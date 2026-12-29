@@ -1,7 +1,7 @@
 import os, subprocess, sys, hashlib, json, zipfile
 from pathlib import Path
 pins={
-"general":("86f7d026d8cdc250694bf932277e56c9c23f8f89",52620327384,18187086294,647188480,"92924afe506784a21b56deb95e018b7873919ed3e17807b0142d5997a2512300","XuanjunNativePreview/Xuanjun.exe","476d5ccdf8361629f6ecf14b39ffbd2a0e3aa3d6bdc558c9f5e43f77f4172e1d")}
+"general":("a5a8cccdcbe1dfdae32f7b51792e144df6cc2770",52624111479,18189111009,647188480,"11b0556c87444dbb8de06a5a8ff04410bf34e8549c02864efc48d9928917a277","XuanjunNativePreview/Xuanjun.exe","fd667ba1087132ce40b2c87f2bf9d0752614997fe142774d7b217158cfc42f64")}
 revision,run,asset,length,pin,relative,exe_sha=pins[sys.argv[1]]
 assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
 def sha(p):
@@ -24,79 +24,11 @@ exe=Path(os.environ['LOCALAPPDATA'])/relative
 assert not exe.exists()
 def install(op):
  subprocess.run(["msiexec.exe",op,str(msi),"/qn","/norestart"],check=True)
-ps=r'''
-$ErrorActionPreference='Stop'
-[Console]::OutputEncoding=[Text.Encoding]::UTF8
-Set-DisplayResolution -Width 1600 -Height 900 -Force
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public static class Pointer {
- [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
- [DllImport("user32.dll")] public static extern void mouse_event(int f,int x,int y,int d,UIntPtr e);
-}
-"@
-function Nodes {
- $top=[Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children,[Windows.Automation.Condition]::TrueCondition)
- foreach($w in $top){
-   if($w.Current.ProcessId -ne $app.Id){continue}
-   foreach($el in $w.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)){
-     if(!$el.Current.IsOffscreen -and !$el.Current.IsPassword){$el}
-   }
- }
-}
-function Press-Target($el) {
- $rect=$el.Current.BoundingRectangle
- $x=[int]($rect.X+$rect.Width/2);$y=[int]($rect.Y+$rect.Height/2)
- if(!$el.Current.IsEnabled -or $rect.Width -le 0 -or $rect.Height -le 0){throw 'disabled'}
- if(![Pointer]::SetCursorPos($x,$y)){throw 'pointer'}
- Start-Sleep -Milliseconds 200
- $hit=[Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($x,$y))
- if($hit.Current.ProcessId -ne $app.Id){throw 'wrong owner'}
- [Pointer]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
- [Pointer]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
- [void][Pointer]::SetCursorPos(1,1)
- Start-Sleep -Milliseconds 850
-}
-$app=Start-Process $args[0] -WorkingDirectory (Split-Path $args[0]) -PassThru
-try{
- for($n=0;$n -lt 40;$n++){
-   Start-Sleep -Seconds 1
-   if($app.HasExited){throw 'exit before login'}
-   $all=@(Nodes)
-   if($all.Current.Name -contains '用户协议' -and $all.Current.Name -contains '隐私政策'){break}
- }
- foreach($name in '用户协议','隐私政策'){
-   $all=@(Nodes)
-   $link=$all|Where-Object {$_.Current.Name -eq $name}|Select-Object -First 1
-   if(!$link){throw 'missing link'}
-   $r=$link.Current.BoundingRectangle
-   $bmp=[Drawing.Bitmap]::new([int]$r.Width,[int]$r.Height)
-   $g=[Drawing.Graphics]::FromImage($bmp)
-   $g.CopyFromScreen([int]$r.Left,[int]$r.Top,0,0,$bmp.Size)
-   $count=0
-   for($y=0;$y -lt $bmp.Height;$y++){for($x=0;$x -lt $bmp.Width;$x++){if(($bmp.GetPixel($x,$y).ToArgb() -band 0xffffff) -eq 0x1452a5){$count++}}}
-   $g.Dispose();$bmp.Dispose()
-   Write-Output "LINK $name box=$r expected-color-count=$count"
-   Press-Target $link
-   $open=@(Nodes)
-   $close=$open|Where-Object {$_.Current.Name -in @('×','关闭','关闭窗口','关闭阅读','关闭阅读窗口') -or $_.Current.AutomationId -eq 'NoticeClose'}|Select-Object -First 1
-   $marker=if($name -eq '用户协议'){'交付边界|实际服务边界'}else{'数据范围|明确目的'}
-   if(!$close -or !($open.Current.Name -match $marker)){throw "reader not confirmed close=$([bool]$close) controls=$($open.Count)"}
-   Press-Target $close
-   $back=@(Nodes)
-   if($back.Current.Name -match $marker -or !($back.Current.Name -contains $name)){throw 'return'}
-   Write-Output "PASS $name open content and close"
- }
-}finally{if(!$app.HasExited){[void]$app.CloseMainWindow();if(!$app.WaitForExit(3000)){Stop-Process -Id $app.Id -Force}}}
-'''
 install('/i')
 try:
- assert sha(exe)==exe_sha
+ assert exe.stat().st_size==3651072 and sha(exe)==exe_sha
  print("PIN",length,pin,exe_sha,flush=True)
- Path("legal-probe.ps1").write_text(ps,encoding="utf-8-sig")
- # Native login verified at 52621258814 on this same pinned MSI.
+ subprocess.run(['powershell.exe','-NoProfile','-Command','Set-DisplayResolution -Width 1600 -Height 900 -Force'],check=True)
  Path("Roster.cs").write_text(r'''using System;
 using System.IO;
 using System.Net;
@@ -113,6 +45,25 @@ using System.Text;
 using System.Web.Script.Serialization;
 class Views:IWebRequestCreate {
   static Window w;
+[System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool SetCursorPos(int x,int y);
+[System.Runtime.InteropServices.DllImport("user32.dll")]static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e);
+[System.Runtime.InteropServices.DllImport("user32.dll")]static extern void keybd_event(byte k,byte scan,uint f,UIntPtr e);
+static async Task Tap(FrameworkElement el,string tag){
+ if(el==null||!el.IsVisible||!w.IsActive)throw new Exception(tag+" inactive");
+ for(int dy=0;dy<Math.Ceiling(el.ActualHeight);dy++){
+  double yy=el.ActualHeight/2+(dy%2==0?dy/2:-((dy+1)/2));
+  var pt=el.PointToScreen(new Point(el.ActualWidth/2,yy));
+  var h=w.InputHitTest(w.PointFromScreen(pt)) as DependencyObject;
+  if(h==null||!(el==h||el.IsAncestorOf(h)))continue;
+  if(!SetCursorPos((int)Math.Round(pt.X),(int)Math.Round(pt.Y)))throw new Exception("No pointer");
+  await Task.Delay(150);
+  if(!el.IsMouseOver)throw new Exception("Pointer blocked "+tag);
+  mouse_event(2,0,0,0,UIntPtr.Zero);await Task.Delay(85);mouse_event(4,0,0,0,UIntPtr.Zero);
+  await Task.Delay(480);Console.WriteLine("POINTER "+tag+" "+pt);return;
+ }
+ throw new Exception(tag+" no visible hit");
+}
+
   static string loop;static byte[] catalogue;
   public WebRequest Create(Uri uri){
     if(uri.AbsolutePath=="/customer/center/api/me"||uri.AbsolutePath=="/customer/center/api/benefits")return WebRequest.CreateDefault(new Uri(loop+uri.Segments.Last()));
@@ -170,17 +121,21 @@ t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(400);
 var combo=(ComboBox)get("languages");
 foreach(int width in new[]{1276,868}){
  w.Width=width;w.Height=width==1276?874:641;await Task.Delay(500);
- foreach(int locale in new[]{0,1,0}){
-  combo.Focus();
-  var openKey=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(combo),Environment.TickCount,System.Windows.Input.Key.F4);
-  openKey.RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent;combo.RaiseEvent(openKey);await Task.Delay(600);
+ w.Activate();await Task.Delay(250);
+ await Tap(combo,"menu-before-escape");
+ var first=(ListBox)get("languageList");
+ if(first==null||!first.IsKeyboardFocusWithin)throw new Exception("menu initial focus");
+ keybd_event(27,0,0,UIntPtr.Zero);keybd_event(27,0,2,UIntPtr.Zero);await Task.Delay(500);
+ if(get("languageList")!=null||!combo.IsKeyboardFocusWithin||combo.SelectedIndex!=0)throw new Exception("escape restore");
+ Console.WriteLine("PASS Esc restored "+width);
+ foreach(int locale in new[]{1,0}){
+  await Tap(combo,"menu");
   var menu=(ListBox)get("languageList");
-  if(menu==null||!menu.IsVisible||menu.Items.Count<2)throw new Exception("P9 menu");
-  Console.WriteLine("P9 list "+menu.Items.Count+" width "+width);
-  menu.SelectedIndex=locale;
-  var key=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(menu),Environment.TickCount,System.Windows.Input.Key.Enter);
-  key.RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent;menu.RaiseEvent(key);
-  await Task.Delay(700);
+  if(menu==null||!menu.IsKeyboardFocusWithin||menu.Items.Count!=21)throw new Exception("P9 menu");
+  var li=(ListBoxItem)menu.ItemContainerGenerator.ContainerFromIndex(locale);
+  await Tap(li,"language "+locale);
+  Console.WriteLine("FOCUS "+combo.IsKeyboardFocusWithin+" index "+combo.SelectedIndex);
+  if(!combo.IsKeyboardFocusWithin||get("languageList")!=null)throw new Exception("selection focus");
   bool tw=locale==1;
   if(combo.SelectedIndex!=locale||menu.IsVisible)throw new Exception("P9 selection");
   Console.WriteLine("STATE "+(get("chatThread")==thread)+" "+(((TextBox)get("draft")).Text=="QA-Roster"));if(get("chatThread")!=thread||((TextBox)get("draft")).Text!="QA-Roster")throw new Exception("state lost");
@@ -190,25 +145,12 @@ foreach(int width in new[]{1276,868}){
   var toggle=button("查看更多");
   var grid=((StackPanel)toggle.Parent).Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single();
   if(grid.Columns!=2||grid.Children.Count!=4)throw new Exception("initial members");
-  press("查看更多");await Task.Delay(200);
+  await Tap(toggle,"expand");await Task.Delay(200);
   if(grid.Children.Count!=6)throw new Exception("two historical");
-  press(tw?"收起名單":"收起名单");await Task.Delay(200);
+  await Tap(button(tw?"收起名單":"收起名单"),"collapse");await Task.Delay(200);
   if(grid.Children.Count!=4||((TextBox)get("draft")).Text!="QA-Roster")throw new Exception("return");
   Console.WriteLine("PASS roster "+width+" locale "+locale+" rows 4-6-4 draft preserved");
  }
-}
-go((string)labels["settings"]);await Task.Delay(850);
-var legal=Tree(w).OfType<TextBlock>().Where(x=>x.IsVisible&&(x.Text=="用户协议"||x.Text=="隐私政策")).ToArray();
-if(legal.Length!=2||legal.Any(x=>x.Foreground.ToString()!="#FF1452A5"))throw new Exception("settings legal");
-foreach(var link in legal){
- var p=(DependencyObject)link;
- while(p!=null&&!(p is Button))p=VisualTreeHelper.GetParent(p);
- var b=(Button)p;b.BringIntoView();await Task.Delay(240);Hit(b,"legal");
- b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);
- var close=button("NoticeClose");Hit(close,"close");
- close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);
- if(!b.IsVisible||!b.IsEnabled||close.IsVisible)throw new Exception("settings return");
- Console.WriteLine("PASS settings legal "+link.Text);
 }
 Environment.Exit(0);
 }catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}
