@@ -34,20 +34,20 @@ try{
  $assembly=[Reflection.Assembly]::Load($image)
  $w=$assembly.GetType('Workspace',$true)
  $w.GetMethods('Instance,Static,NonPublic,Public')|Where-Object Name -match 'Skydive|Freefall|Codex.*Audio|MeetingAi|ScreenField' | ForEach-Object Name
- $method=$w.GetMethod('ScreenFieldStep','Static,NonPublic,Public')
+ $method=$w.GetMethod('ScreenFieldStep',[Reflection.BindingFlags]'Static,NonPublic,Public')
  foreach($n in 0,1,2){
    $fields=@('','1. 输入：搜索',("1. 输入：搜索"+[char]10+"2. 输入：搜索框"))[$n]
    $result=$method.Invoke($null,[object[]]@([string]$fields,'在搜索框输入 春季'))
    if(!$result -or ([bool]$result.Action -ne ($n -eq 1))){throw "field $n"}
    Write-Output "PASS proposal matches=$n"
  }
- $flags='Instance,NonPublic,Public'
+ $flags=[Reflection.BindingFlags]'Instance,NonPublic,Public'
  function New-Blank([Type]$t){[Runtime.Serialization.FormatterServices]::GetUninitializedObject($t)}
  $obj=New-Blank $w
  $gate=$w.GetMethod('CanAskMeetingAi',$flags)
  $room=New-Blank ($gate.GetParameters()[0].ParameterType)
  $client=New-Blank ($w.GetField('enterprise',$flags).FieldType)
- function Set-Guard($name,$value){$w.GetField($name,$flags).SetValue($obj,$value)}
+ function Set-Guard($name,$value){$w.GetField($name,$flags).SetValue($obj,$value.PSObject.BaseObject)}
  Set-Guard meeting $room
  Set-Guard enterprise $client
  $ok=@{hearing=$true;muted=$false;meetingAiAvailable=$true;meetingAiScopeAuthorized=$true;localMeetingAiAllowed=$true;meetingAiConsentUntil=[DateTime]::UtcNow.AddMinutes(1)}
