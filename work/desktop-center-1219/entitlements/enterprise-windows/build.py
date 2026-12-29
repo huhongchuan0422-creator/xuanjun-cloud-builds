@@ -246,4 +246,3 @@ if __name__=='__main__':
     parser.add_argument('--output',type=lambda value:Path(value).resolve(),required=True)
     options=parser.parse_args()
     package(media=options.native_media,output=options.output)
-

@@ -1,0 +1,609 @@
+zh-cn	patent-research	专利系统	完整系统	从技术交底、文献对照到申请文件、提交与缴费跟进，同一案卷连续办理。	件
+zh-cn	geo	GEO 系统	完整系统	按品牌管理问题集、官网诊断、优化任务和引用复测，保留历次结果。	品牌/月
+zh-cn	video-studio	视频工具系统	完整系统	从素材分析、分镜和剪辑到配音、字幕与成片导出，保留项目时间线。	月
+zh-cn	account-access	注册与登录	系统搭建	为客户自己的应用提供注册、验证、登录、修改及找回密码。	月
+zh-cn	admin-framework	管理后台框架	系统搭建	为客户应用搭建管理菜单、页面布局和业务模块入口。	月
+zh-cn	member-roles	成员与角色权限	系统搭建	为成员分配角色，限制能查看的数据和可执行的操作。	月
+zh-cn	merchant-onboarding	商家入驻	系统搭建	收集商家资料，审核入驻申请，退回补充并反馈结果。	月
+zh-cn	customer-consulting-followup	客户档案与跟进	客户与经营	登记客户资料和咨询内容，记录跟进进度与下次联系时间。	月
+zh-cn	approval-task-routing	审批与任务流转	客户与经营	提交申请，按规则分配审批人，查看退回、通过和办理记录。	月
+zh-cn	periodic-report-alerts	周期报表与提醒	客户与经营	按周期汇总已授权数据，异常时提醒指定成员。	月
+zh-cn	content-planning-review	内容策划与审核	客户与经营	编排选题和发布日期，提交稿件并跟进修改意见。	月
+zh-cn	scheduled-jobs	定时任务	客户与经营	让已接入的业务动作按指定时间执行，查看每次执行结果。	月
+zh-cn	project-progress	项目进度与验收	客户与经营	展示多个项目的交付进度、验收结果和对应回执。	月
+zh-cn	ad-slots	广告位管理	客户与经营	设置展示位置、素材及起止时间，按计划上下线。	月
+zh-cn	speech-to-text	语音转文字	语音与文档	录音或导入音频，生成带时间的分段文字并导出逐字稿。	月
+zh-cn	meeting	会议纪要	语音与文档	从会议文字提炼结论、责任人和待办，可直接导入已有文字。	月
+zh-cn	voice-orders	语音录单	语音与文档	将口述需求整理成订单草稿，复核后写入客户的业务系统。	月
+zh-cn	document-ocr	图片文字识别	语音与文档	识别图片中的文字，校对并导出可编辑文本。	月
+zh-cn	document-dates	文档日期检查	语音与文档	检查文档中的日期范围，标出起止倒置等问题。	月
+zh-cn	shot-analysis	视频拆镜	内容制作	导入视频，按镜头切分并输出带时间码和编号的镜头清单。	月
+zh-cn	subtitle-editor	字幕制作	内容制作	导入台词，校对时间轴并导出字幕文件。	月
+zh-cn	voiceover	文字配音	内容制作	将已授权的文稿合成为旁白音轨，供其他项目使用。	月
+zh-cn	asset-library	创作素材库	内容制作	按项目归档素材，标注来源并检索复用。	月
+zh-cn	chapter-editor	章节编辑与审校	内容制作	按章节编辑正文，检查前后内容并保存修订稿。	月
+zh-cn	outline-writing	大纲与章节起草	内容制作	从创作要求整理大纲，再按选定章节起草内容。	月
+zh-cn	parallel-translation	双语对照与翻译	内容制作	按章节对齐原文和译文，逐段修订并导出。	月
+zh-cn	channel-publish	多平台发布	渠道运营	将稿件分发至已授权渠道，记录各渠道提交结果。	月
+zh-cn	channel-report	渠道数据汇总	渠道运营	汇总各授权渠道的内容表现，按时间对比。	月
+zh-cn	comment-inbox	评论管理	渠道运营	集中查看已授权渠道的评论，分配回复并跟踪处理状态。	月
+zh-hant	patent-research	專利系統	完整系統	比對文獻與技術特徵，記錄證據缺口並產生待審草稿。	件
+zh-hant	geo	GEO 系統	完整系統	建立品牌檔案，核對搜尋結果與引用，確認優化工作後以相同問題複測。	品牌/月
+zh-hant	video-studio	影片工具系統	完整系統	剪輯、字幕、配音與成片匯出	月
+zh-hant	account-access	註冊與登入	系統建置	驗證與密碼找回	月
+zh-hant	admin-framework	管理後台框架	系統建置	業務選單與頁面	月
+zh-hant	member-roles	成員與角色權限	系統建置	資料與操作權限	月
+zh-hant	merchant-onboarding	商家進駐	系統建置	申請資料與審核結果	月
+zh-hant	customer-consulting-followup	客戶檔案與追蹤	客戶與營運	客服可整理獲授權查閱的詢問紀錄，將客戶需求連結至追蹤任務。	月
+zh-hant	approval-task-routing	簽核與任務流轉	客戶與營運	流程負責人依核准的權限與簽核規則設定指派條件。	月
+zh-hant	periodic-report-alerts	週期報表與提醒	客戶與營運	依資料負責人確認的統計方式彙整獲授權的資料，交由收件人複核異常。	月
+zh-hant	content-planning-review	內容規劃與審核	客戶與營運	將選題、腳本、素材和審核紀錄整合在同一份企劃中。	月
+zh-hant	scheduled-jobs	排程任務	客戶與營運	執行時間與記錄	月
+zh-hant	project-progress	專案進度與驗收	客戶與營運	里程碑與驗收回執	月
+zh-hant	ad-slots	廣告版位管理	客戶與營運	素材與投放時間	月
+zh-hant	speech-to-text	語音轉文字	語音與文件	帶時間碼的逐字稿	月
+zh-hant	meeting	會議紀錄	語音與文件	將會議錄音轉成逐字稿，按時間戳記分段。	月
+zh-hant	voice-orders	語音建單	語音與文件	待確認訂單	月
+zh-hant	document-ocr	圖片文字辨識	語音與文件	可編輯文字	月
+zh-hant	document-dates	文件日期檢查	語音與文件	辨識單據文字，再依表單規則檢查日期範圍。	月
+zh-hant	shot-analysis	影片分鏡	內容製作	編號與時間碼	月
+zh-hant	subtitle-editor	字幕製作	內容製作	字幕檔	月
+zh-hant	voiceover	文字配音	內容製作	旁白音軌	月
+zh-hant	asset-library	創作素材庫	內容製作	來源與標籤	月
+zh-hant	chapter-editor	章節編輯與審校	內容製作	章節修訂稿	月
+zh-hant	outline-writing	大綱與章節起草	內容製作	章節初稿	月
+zh-hant	parallel-translation	雙語對照與翻譯	內容製作	逐段對照稿	月
+zh-hant	channel-publish	多平台發佈	通路營運	發佈回執	月
+zh-hant	channel-report	通路數據彙整	通路營運	跨期成效比較	月
+zh-hant	comment-inbox	留言管理	通路營運	待回覆清單	月
+en	patent-research	Patent system	Complete systems	Compare documents with technical features, flag evidence gaps and draft a review copy.	case
+en	geo	GEO system	Complete systems	Build a brand profile, check search results and citations, agree on improvements and repeat the same questions.	brand/month
+en	video-studio	Video tools system	Complete systems	Edit footage, add subtitles and narration, then export the finished video.	month
+en	account-access	Registration and sign-in	Application setup	Verify sign-ups and recover passwords.	month
+en	admin-framework	Admin dashboard framework	Application setup	Build menus and connect admin pages.	month
+en	member-roles	Member roles and permissions	Application setup	Limit data access and actions by role.	month
+en	merchant-onboarding	Merchant onboarding	Application setup	Review applications and request missing documents.	month
+en	customer-consulting-followup	Customer records and follow-up	Customer operations	Turn customer inquiries into briefs and follow-up tasks.	month
+en	approval-task-routing	Approvals and task routing	Customer operations	Route requests for approval, assign tasks and keep a record of outcomes.	month
+en	periodic-report-alerts	Scheduled reports and alerts	Customer operations	Summarize authorized data and flag exceptions for review.	month
+en	content-planning-review	Content planning and review	Customer operations	Plan topics, scripts and assets with editorial review and scheduling.	month
+en	scheduled-jobs	Scheduled tasks	Customer operations	Run tasks on a schedule and check each result.	month
+en	project-progress	Project tracking and acceptance	Customer operations	Track milestones, approvals and receipts.	month
+en	ad-slots	Ad placement management	Customer operations	Schedule creatives by placement and date.	month
+en	speech-to-text	Speech to text	Speech and documents	Turn recordings into timestamped transcripts.	month
+en	meeting	Meeting minutes	Speech and documents	Transcribe meeting audio and split the transcript by timestamp.	month
+en	voice-orders	Voice order entry	Speech and documents	Review a draft order created from speech.	month
+en	document-ocr	Image text recognition	Speech and documents	Extract editable text from images.	month
+en	document-dates	Document date checks	Speech and documents	Read text from documents and validate date ranges against form rules.	month
+en	shot-analysis	Video shot breakdown	Content production	Split footage into numbered shots with timecodes.	month
+en	subtitle-editor	Subtitle editing	Content production	Align dialogue to the timeline and export subtitles.	month
+en	voiceover	Text to voice-over	Content production	Create a narration track from an authorized script.	month
+en	asset-library	Creative asset library	Content production	Find reusable assets by project and source.	month
+en	chapter-editor	Chapter editing and review	Content production	Review a chapter and save a revision.	month
+en	outline-writing	Outline and chapter drafting	Content production	Prepare an outline and draft selected chapters.	month
+en	parallel-translation	Parallel texts and translation	Content production	Align translations paragraph by paragraph.	month
+en	channel-publish	Multi-platform publishing	Channel management	Track submission receipts across authorized channels.	month
+en	channel-report	Channel performance reports	Channel management	Compare performance across time periods.	month
+en	comment-inbox	Comment management	Channel management	Assign replies and track unresolved comments.	month
+ja	patent-research	特許システム	システム	文献と技術的特徴を照合し、根拠の不足を記録して確認用の草案を作成。	件
+ja	geo	GEO システム	システム	ブランド情報を登録し、検索結果と引用を確認。改善項目を決めて同じ質問で再検証。	ブランド/月
+ja	video-studio	動画制作システム	システム	編集・字幕・ナレーション・書き出し	月
+ja	account-access	登録とログイン	システム構築	認証とパスワード再設定	月
+ja	admin-framework	管理画面の構築	システム構築	管理メニューと業務画面	月
+ja	member-roles	メンバーと権限	システム構築	役割に応じた操作と閲覧範囲	月
+ja	merchant-onboarding	出店申請	システム構築	出店申請と審査結果	月
+ja	customer-consulting-followup	顧客情報とフォロー	顧客管理	閲覧権限のある問い合わせから要望を記録し、次の対応をタスクとしてひも付けます。	月
+ja	approval-task-routing	承認とタスク割当	顧客管理	業務責任者が各システムで許可された操作の範囲内で申請の振り分け条件を設定します。	月
+ja	periodic-report-alerts	定期レポートと通知	顧客管理	データ管理者が定めた基準で利用許可を得たデータを集計し、受信者が異常値を確認します。	月
+ja	content-planning-review	企画と校閲	顧客管理	テーマ、台本、素材、審査履歴を一つの制作計画にまとめます。	月
+ja	scheduled-jobs	定時実行	顧客管理	実行時刻と結果履歴	月
+ja	project-progress	進捗と検収	顧客管理	マイルストーンと検収記録	月
+ja	ad-slots	広告枠管理	顧客管理	広告素材と掲載期間	月
+ja	speech-to-text	文字起こし	音声・文書	時刻付きの文字起こし	月
+ja	meeting	議事録	音声・文書	会議録音を文字に起こし、時刻情報で分割。	月
+ja	voice-orders	音声受注	音声・文書	確認用の注文下書き	月
+ja	document-ocr	画像文字認識	音声・文書	編集可能なテキスト	月
+ja	document-dates	文書の日付確認	音声・文書	文字を読み取り、帳票の規則に沿って日付範囲を確認。	月
+ja	shot-analysis	動画ショット分析	コンテンツ制作	ショット番号とタイムコード	月
+ja	subtitle-editor	字幕編集	コンテンツ制作	字幕ファイル	月
+ja	voiceover	読み上げ音声	コンテンツ制作	ナレーション音声	月
+ja	asset-library	素材ライブラリ	コンテンツ制作	出典とタグ	月
+ja	chapter-editor	章の編集と校正	コンテンツ制作	校正済み原稿	月
+ja	outline-writing	構成と章の下書き	コンテンツ制作	章の草稿	月
+ja	parallel-translation	対訳と翻訳	コンテンツ制作	段落ごとの対訳	月
+ja	channel-publish	複数媒体への投稿	チャネル運用	投稿結果の記録	月
+ja	channel-report	チャネル集計	チャネル運用	期間別の実績比較	月
+ja	comment-inbox	コメント管理	チャネル運用	返信待ち一覧	月
+ko	patent-research	특허 시스템	전체 시스템	문헌과 기술적 특징을 대조하고 근거가 부족한 부분을 기록해 검토용 초안을 만듭니다.	건
+ko	geo	GEO 시스템	전체 시스템	브랜드 정보를 등록하고 검색 결과와 인용을 검토한 뒤 개선 과제를 정하고 같은 질문으로 재검사합니다.	브랜드/월
+ko	video-studio	영상 도구 시스템	전체 시스템	편집, 자막, 음성 및 내보내기	월
+ko	account-access	가입 및 로그인	시스템 구축	인증 및 비밀번호 재설정	월
+ko	admin-framework	관리자 화면	시스템 구축	메뉴와 관리 화면	월
+ko	member-roles	회원 역할 및 권한	시스템 구축	역할별 데이터 접근	월
+ko	merchant-onboarding	판매자 입점	시스템 구축	신청과 심사 결과	월
+ko	customer-consulting-followup	고객 정보 및 후속 조치	고객 운영	조회 권한이 있는 문의에서 고객 요구사항을 기록하고 후속 작업에 연결합니다.	월
+ko	approval-task-routing	승인 및 업무 배정	고객 운영	업무 책임자가 연동 시스템에서 허용한 범위 안에서 신청 건별 배정 조건을 설정합니다.	월
+ko	periodic-report-alerts	정기 보고서 및 알림	고객 운영	데이터 관리자가 정한 기준으로 허가된 데이터만 집계하고 수신자가 이상치를 확인합니다.	월
+ko	content-planning-review	콘텐츠 기획과 검토	고객 운영	주제와 대본, 제작 자료, 검토 이력을 하나의 제작 계획에 모읍니다.	월
+ko	scheduled-jobs	예약 작업	고객 운영	실행 일정과 기록	월
+ko	project-progress	진행 상황 및 검수	고객 운영	단계별 검수 기록	월
+ko	ad-slots	광고 지면 관리	고객 운영	소재 및 게시 기간	월
+ko	speech-to-text	음성 텍스트 변환	음성 및 문서	시간 표시 원고	월
+ko	meeting	회의록	음성 및 문서	회의 녹음을 텍스트로 옮기고 타임스탬프에 따라 나눕니다.	월
+ko	voice-orders	음성 주문	음성 및 문서	주문 초안	월
+ko	document-ocr	이미지 문자 인식	음성 및 문서	편집 가능한 텍스트	월
+ko	document-dates	문서 날짜 검증	음성 및 문서	문자를 인식하고 양식 규칙에 따라 날짜 범위를 확인합니다.	월
+ko	shot-analysis	영상 샷 분석	콘텐츠 제작	장면 번호 및 타임코드	월
+ko	subtitle-editor	자막 제작	콘텐츠 제작	자막 파일	월
+ko	voiceover	음성 합성	콘텐츠 제작	내레이션 트랙	월
+ko	asset-library	소재 보관함	콘텐츠 제작	출처와 태그	월
+ko	chapter-editor	장별 편집 및 검토	콘텐츠 제작	검토한 원고	월
+ko	outline-writing	개요와 초안	콘텐츠 제작	장별 초안	월
+ko	parallel-translation	대조 번역	콘텐츠 제작	문단별 대조	월
+ko	channel-publish	여러 플랫폼 게시	채널 운영	게시 결과	월
+ko	channel-report	채널 통계	채널 운영	기간별 비교	월
+ko	comment-inbox	댓글 관리	채널 운영	답변 대기 목록	월
+es	patent-research	Sistema de patentes	Sistemas completos	Contrastar documentos y rasgos técnicos, detectar pruebas pendientes y redactar un borrador.	expediente
+es	geo	Sistema GEO	Sistemas completos	Crear el perfil de marca, revisar resultados y citas, acordar mejoras y repetir las mismas preguntas.	marca/mes
+es	video-studio	Sistema de vídeo	Sistemas completos	Edición, subtítulos, narración y exportación	mes
+es	account-access	Registro e inicio de sesión	Configuración	Verificación y recuperación de contraseña	mes
+es	admin-framework	Panel de administración	Configuración	Menús y páginas de gestión	mes
+es	member-roles	Roles y permisos	Configuración	Acceso a datos por rol	mes
+es	merchant-onboarding	Alta de comercios	Configuración	Solicitudes y resultados de revisión	mes
+es	customer-consulting-followup	Fichas y seguimiento de clientes	Clientes y gestión	El equipo de atención revisa las consultas y el de ventas asigna un responsable del seguimiento.	mes
+es	approval-task-routing	Aprobaciones y tareas	Clientes y gestión	Los responsables del proceso definen las reglas y los revisores comprueban los resultados.	mes
+es	periodic-report-alerts	Informes y alertas	Clientes y gestión	El módulo resume los datos autorizados con la frecuencia acordada y señala las anomalías que requieren revisión.	mes
+es	content-planning-review	Planificación y revisión	Clientes y gestión	Los temas, guiones, recursos y registros de revisión se reúnen en un plan de producción.	mes
+es	scheduled-jobs	Tareas programadas	Clientes y gestión	Calendario y registro de ejecución	mes
+es	project-progress	Progreso y aceptación	Clientes y gestión	Hitos y comprobantes	mes
+es	ad-slots	Espacios publicitarios	Clientes y gestión	Material y fechas de publicación	mes
+es	speech-to-text	Transcripción de voz	Voz y documentos	Texto con marcas de tiempo	mes
+es	meeting	Actas de reunión	Voz y documentos	Transcribir grabaciones y dividir el texto por marcas de tiempo.	mes
+es	voice-orders	Pedidos por voz	Voz y documentos	Borrador del pedido	mes
+es	document-ocr	Reconocimiento de texto	Voz y documentos	Texto editable	mes
+es	document-dates	Control de fechas	Voz y documentos	Extraer texto y validar intervalos según las reglas del formulario.	mes
+es	shot-analysis	Desglose de planos	Producción de contenido	Planos numerados con tiempos	mes
+es	subtitle-editor	Subtítulos	Producción de contenido	Archivo de subtítulos	mes
+es	voiceover	Locución sintética	Producción de contenido	Pista de narración	mes
+es	asset-library	Biblioteca de recursos	Producción de contenido	Origen y etiquetas del proyecto	mes
+es	chapter-editor	Edición de capítulos	Producción de contenido	Capítulo revisado	mes
+es	outline-writing	Esquemas y borradores	Producción de contenido	Borrador del capítulo	mes
+es	parallel-translation	Traducción en paralelo	Producción de contenido	Texto alineado por párrafo	mes
+es	channel-publish	Publicación multiplataforma	Canales	Acuses de publicación	mes
+es	channel-report	Informes de canales	Canales	Comparación por periodo	mes
+es	comment-inbox	Comentarios	Canales	Respuestas pendientes	mes
+pt	patent-research	Sistema de patentes	Sistemas completos	Confrontar documentos e características técnicas, apontar lacunas nas provas e preparar uma minuta.	processo
+pt	geo	Sistema GEO	Sistemas completos	Criar perfil da marca, revisar resultados e citações, definir melhorias e repetir as perguntas.	marca/mês
+pt	video-studio	Sistema de vídeo	Sistemas completos	Edição, legendas, áudio e exportação	mês
+pt	account-access	Cadastro e acesso	Configuração	Verificação e recuperação de senha	mês
+pt	admin-framework	Painel administrativo	Configuração	Menus e páginas de gestão	mês
+pt	member-roles	Funções e permissões	Configuração	Acesso por função	mês
+pt	merchant-onboarding	Cadastro de lojistas	Configuração	Pedidos e decisões	mês
+pt	customer-consulting-followup	Clientes e acompanhamento	Clientes e operações	O atendimento revisa as solicitações e a equipe comercial define quem fará o acompanhamento.	mês
+pt	approval-task-routing	Aprovações e tarefas	Clientes e operações	Os responsáveis pelo processo definem as regras e os revisores verificam os resultados.	mês
+pt	periodic-report-alerts	Relatórios e alertas	Clientes e operações	O módulo resume dados autorizados na frequência combinada e lista anomalias para análise.	mês
+pt	content-planning-review	Planejamento e revisão	Clientes e operações	Temas, roteiros, materiais e avaliações ficam reunidos em um plano de produção.	mês
+pt	scheduled-jobs	Tarefas agendadas	Clientes e operações	Horários e resultados	mês
+pt	project-progress	Progresso e aceitação	Clientes e operações	Marcos e comprovantes	mês
+pt	ad-slots	Espaços publicitários	Clientes e operações	Materiais e datas de exibição	mês
+pt	speech-to-text	Transcrição de voz	Voz e documentos	Transcrição com marcações de tempo	mês
+pt	meeting	Atas de reunião	Voz e documentos	Transcrever gravações e dividir o texto por marcas de tempo.	mês
+pt	voice-orders	Pedidos por voz	Voz e documentos	Rascunho do pedido	mês
+pt	document-ocr	Reconhecimento de texto	Voz e documentos	Texto editável	mês
+pt	document-dates	Validação de datas	Voz e documentos	Extrair texto e validar intervalos conforme as regras do formulário.	mês
+pt	shot-analysis	Análise de cenas	Produção de conteúdo	Planos numerados com tempo	mês
+pt	subtitle-editor	Legendas	Produção de conteúdo	Arquivo de legendas	mês
+pt	voiceover	Narração	Produção de conteúdo	Faixa de narração	mês
+pt	asset-library	Biblioteca de recursos	Produção de conteúdo	Fontes e etiquetas	mês
+pt	chapter-editor	Revisão de capítulos	Produção de conteúdo	Capítulo revisado	mês
+pt	outline-writing	Esboços e capítulos	Produção de conteúdo	Rascunho de capítulo	mês
+pt	parallel-translation	Tradução paralela	Produção de conteúdo	Texto alinhado por parágrafo	mês
+pt	channel-publish	Publicação multiplataforma	Canais	Comprovantes de publicação	mês
+pt	channel-report	Relatórios de canais	Canais	Comparação por período	mês
+pt	comment-inbox	Comentários	Canais	Respostas pendentes	mês
+fr	patent-research	Système de brevets	Systèmes complets	Comparer les documents aux caractéristiques techniques, signaler les preuves manquantes et préparer un brouillon.	dossier
+fr	geo	Système GEO	Systèmes complets	Décrire la marque, vérifier résultats et citations, valider les actions puis répéter les questions.	marque/mois
+fr	video-studio	Système de production vidéo	Systèmes complets	Montage, sous-titres, narration et export	mois
+fr	account-access	Inscription et connexion	Configuration	Vérification et récupération du mot de passe	mois
+fr	admin-framework	Interface d’administration	Configuration	Menus et pages métier	mois
+fr	member-roles	Rôles et droits	Configuration	Accès et actions par rôle	mois
+fr	merchant-onboarding	Inscription des vendeurs	Configuration	Dossiers et avis de validation	mois
+fr	customer-consulting-followup	Fiches clients et suivi	Gestion client	Les équipes d’assistance qualifient les demandes et les commerciaux désignent un responsable du suivi.	mois
+fr	approval-task-routing	Validations et tâches	Gestion client	Les responsables de processus définissent les règles et les personnes chargées des validations contrôlent les résultats.	mois
+fr	periodic-report-alerts	Rapports périodiques et alertes	Gestion client	À la fréquence convenue, le module synthétise les données autorisées et signale les écarts à examiner.	mois
+fr	content-planning-review	Planification et révision	Gestion client	Les sujets, scripts, ressources et commentaires de validation figurent dans un même plan de production.	mois
+fr	scheduled-jobs	Tâches planifiées	Gestion client	Exécutions et résultats	mois
+fr	project-progress	Suivi et réception	Gestion client	Jalons et reçus de validation	mois
+fr	ad-slots	Emplacements publicitaires	Gestion client	Visuels et dates de diffusion	mois
+fr	speech-to-text	Transcription audio	Voix et documents	Transcription horodatée	mois
+fr	meeting	Comptes rendus	Voix et documents	Transcrire les enregistrements et segmenter le texte par horodatage.	mois
+fr	voice-orders	Commandes vocales	Voix et documents	Commande à vérifier	mois
+fr	document-ocr	Reconnaissance de texte	Voix et documents	Texte modifiable	mois
+fr	document-dates	Vérification des dates	Voix et documents	Extraire le texte et vérifier les dates selon les règles du formulaire.	mois
+fr	shot-analysis	Découpage vidéo	Production de contenu	Plans numérotés et minutés	mois
+fr	subtitle-editor	Sous-titrage	Production de contenu	Fichier de sous-titres	mois
+fr	voiceover	Voix off	Production de contenu	Piste de narration	mois
+fr	asset-library	Médiathèque	Production de contenu	Sources et classement par projet	mois
+fr	chapter-editor	Révision de chapitres	Production de contenu	Chapitre révisé	mois
+fr	outline-writing	Plan et rédaction	Production de contenu	Première version du chapitre	mois
+fr	parallel-translation	Traduction en parallèle	Production de contenu	Traduction alignée par paragraphe	mois
+fr	channel-publish	Publication multiplateforme	Canaux	Accusés de publication	mois
+fr	channel-report	Rapports par canal	Canaux	Comparaison par période	mois
+fr	comment-inbox	Modération des commentaires	Canaux	Réponses à traiter	mois
+de	patent-research	Patentsystem	Komplettsysteme	Dokumente mit technischen Merkmalen abgleichen, Beleglücken erfassen und einen Prüfentwurf erstellen.	Antrag
+de	geo	GEO-System	Komplettsysteme	Markenprofil anlegen, Suchergebnisse und Quellen prüfen, Maßnahmen festlegen und Fragen wiederholen.	Marke/Monat
+de	video-studio	Videoproduktionssystem	Komplettsysteme	Schnitt, Untertitel, Ton und Export	Monat
+de	account-access	Registrierung und Anmeldung	Systemaufbau	Bestätigung und Passwortwiederherstellung	Monat
+de	admin-framework	Verwaltungsoberfläche	Systemaufbau	Menüs und Verwaltungsseiten	Monat
+de	member-roles	Rollen und Rechte	Systemaufbau	Datenzugriff nach Rolle	Monat
+de	merchant-onboarding	Händleraufnahme	Systemaufbau	Anträge und Prüfstatus	Monat
+de	customer-consulting-followup	Kundendaten und Nachverfolgung	Kundenmanagement	Der Kundenservice sichtet Anfragen, der Vertrieb bestimmt die zuständige Person.	Monat
+de	approval-task-routing	Freigaben und Aufgaben	Kundenmanagement	Prozessverantwortliche legen die Regeln fest, Prüfende kontrollieren die Ergebnisse.	Monat
+de	periodic-report-alerts	Berichte und Warnungen	Kundenmanagement	Das Modul fasst freigegebene Daten zum vereinbarten Zeitpunkt zusammen und markiert Auffälligkeiten zur Prüfung.	Monat
+de	content-planning-review	Redaktionsplanung und Prüfung	Kundenmanagement	Themen, Skripte, Materialien und Rückmeldungen zur Freigabe stehen in einem gemeinsamen Produktionsplan.	Monat
+de	scheduled-jobs	Zeitgesteuerte Aufgaben	Kundenmanagement	Zeitplan und Ergebnisse	Monat
+de	project-progress	Projektstatus und Abnahme	Kundenmanagement	Meilensteine und Abnahmebelege	Monat
+de	ad-slots	Werbeplätze	Kundenmanagement	Motive und Laufzeiten	Monat
+de	speech-to-text	Spracherkennung	Sprache und Dokumente	Transkript mit Zeitstempeln	Monat
+de	meeting	Besprechungsprotokolle	Sprache und Dokumente	Aufnahmen verschriftlichen und den Text nach Zeitstempeln gliedern.	Monat
+de	voice-orders	Aufträge per Sprache	Sprache und Dokumente	Auftragsentwurf zur Prüfung	Monat
+de	document-ocr	Texterkennung	Sprache und Dokumente	Bearbeitbarer Text	Monat
+de	document-dates	Datumsprüfung	Sprache und Dokumente	Text auslesen und Zeiträume nach Formularregeln prüfen.	Monat
+de	shot-analysis	Szenenerkennung	Medienproduktion	Nummerierte Szenen mit Zeitcode	Monat
+de	subtitle-editor	Untertitel	Medienproduktion	Untertiteldatei	Monat
+de	voiceover	Sprachsynthese	Medienproduktion	Sprecheraufnahme	Monat
+de	asset-library	Medienbibliothek	Medienproduktion	Quellen und Projektzuordnung	Monat
+de	chapter-editor	Kapitelkorrektur	Medienproduktion	Überarbeitete Kapitel	Monat
+de	outline-writing	Gliederung und Entwürfe	Medienproduktion	Kapitelentwurf	Monat
+de	parallel-translation	Parallelübersetzung	Medienproduktion	Absatzweiser Textvergleich	Monat
+de	channel-publish	Plattformübergreifendes Publizieren	Kanäle	Veröffentlichungsbelege	Monat
+de	channel-report	Kanalstatistik	Kanäle	Zeitraumvergleich	Monat
+de	comment-inbox	Kommentare	Kanäle	Offene Antworten	Monat
+it	patent-research	Sistema brevetti	Sistemi completi	Confrontare documenti e caratteristiche tecniche, segnalare lacune probatorie e preparare una bozza.	pratica
+it	geo	Sistema GEO	Sistemi completi	Creare un profilo del marchio, verificare risultati e citazioni, concordare interventi e ripetere le domande.	marchio/mese
+it	video-studio	Sistema video	Sistemi completi	Montaggio, sottotitoli, audio ed esportazione	mese
+it	account-access	Registrazione e accesso	Configurazione	Verifica e recupero password	mese
+it	admin-framework	Pannello amministrativo	Configurazione	Menu e pagine di gestione	mese
+it	member-roles	Ruoli e permessi	Configurazione	Accesso ai dati per ruolo	mese
+it	merchant-onboarding	Registrazione venditori	Configurazione	Domande ed esiti	mese
+it	customer-consulting-followup	Schede clienti e contatti	Gestione clienti	L’assistenza esamina le richieste e le vendite individuano chi deve occuparsene.	mese
+it	approval-task-routing	Approvazioni e attività	Gestione clienti	I responsabili del processo definiscono le regole e i revisori verificano gli esiti.	mese
+it	periodic-report-alerts	Report e avvisi	Gestione clienti	Il modulo riepiloga i dati autorizzati alla frequenza concordata e segnala le anomalie da esaminare.	mese
+it	content-planning-review	Pianificazione e revisione	Gestione clienti	Temi, copioni, materiali e revisioni confluiscono in un piano di produzione condiviso.	mese
+it	scheduled-jobs	Attività pianificate	Gestione clienti	Orari e registri	mese
+it	project-progress	Avanzamento e collaudo	Gestione clienti	Fasi e ricevute	mese
+it	ad-slots	Spazi pubblicitari	Gestione clienti	Materiali e periodo di pubblicazione	mese
+it	speech-to-text	Trascrizione vocale	Voce e documenti	Trascrizione con tempi	mese
+it	meeting	Verbali	Voce e documenti	Trascrivere l’audio e suddividere il testo con riferimenti temporali.	mese
+it	voice-orders	Ordini vocali	Voce e documenti	Bozza ordine	mese
+it	document-ocr	Riconoscimento testo	Voce e documenti	Testo modificabile	mese
+it	document-dates	Controllo date	Voce e documenti	Estrarre il testo e controllare gli intervalli secondo le regole del modulo.	mese
+it	shot-analysis	Analisi inquadrature	Contenuti	Inquadrature con codici temporali	mese
+it	subtitle-editor	Sottotitoli	Contenuti	File sottotitoli	mese
+it	voiceover	Voce narrante	Contenuti	Traccia vocale	mese
+it	asset-library	Archivio risorse	Contenuti	Fonti e tag	mese
+it	chapter-editor	Revisione capitoli	Contenuti	Capitolo revisionato	mese
+it	outline-writing	Scaletta e bozze	Contenuti	Bozza del capitolo	mese
+it	parallel-translation	Traduzione parallela	Contenuti	Testi allineati per paragrafo	mese
+it	channel-publish	Pubblicazione multipiattaforma	Canali	Ricevute di pubblicazione	mese
+it	channel-report	Statistiche dei canali	Canali	Confronto tra periodi	mese
+it	comment-inbox	Commenti	Canali	Risposte in sospeso	mese
+nl	patent-research	Octrooisysteem	Complete systemen	Vergelijk documenten en technische kenmerken, noteer ontbrekend bewijs en maak een concept.	aanvraag
+nl	geo	GEO-systeem	Complete systemen	Maak een merkprofiel, controleer zoekresultaten en citaten, bepaal acties en herhaal de vragen.	merk/maand
+nl	video-studio	Videosysteem	Complete systemen	Montage, ondertiteling, audio en export	maand
+nl	account-access	Registratie en aanmelding	Systeemopbouw	Verificatie en wachtwoordherstel	maand
+nl	admin-framework	Beheerpaneel	Systeemopbouw	Menu’s en beheerpagina’s	maand
+nl	member-roles	Rollen en rechten	Systeemopbouw	Gegevenstoegang per rol	maand
+nl	merchant-onboarding	Verkopers aanmelden	Systeemopbouw	Aanvragen en beoordeling	maand
+nl	customer-consulting-followup	Klantdossiers en opvolging	Klantenbeheer	De klantenservice beoordeelt vragen en verkoop wijst een verantwoordelijke voor de opvolging aan.	maand
+nl	approval-task-routing	Goedkeuring en taken	Klantenbeheer	Proceseigenaren stellen regels in en beoordelaars controleren de uitkomst.	maand
+nl	periodic-report-alerts	Rapporten en meldingen	Klantenbeheer	De module vat geautoriseerde gegevens op de afgesproken momenten samen en markeert afwijkingen voor controle.	maand
+nl	content-planning-review	Contentplanning en controle	Klantenbeheer	Onderwerpen, scripts, materialen en beoordelingen komen samen in een productieplan.	maand
+nl	scheduled-jobs	Geplande taken	Klantenbeheer	Planning en resultaten	maand
+nl	project-progress	Voortgang en oplevering	Klantenbeheer	Mijlpalen en ontvangstbewijzen	maand
+nl	ad-slots	Advertentieplaatsen	Klantenbeheer	Materiaal en looptijd	maand
+nl	speech-to-text	Spraak naar tekst	Spraak en documenten	Transcript met tijdcodes	maand
+nl	meeting	Notulen	Spraak en documenten	Zet opnamen om in tekst en splits het verslag op tijdcodes.	maand
+nl	voice-orders	Gesproken bestellingen	Spraak en documenten	Conceptbestelling	maand
+nl	document-ocr	Tekstherkenning	Spraak en documenten	Bewerkbare tekst	maand
+nl	document-dates	Datumcontrole	Spraak en documenten	Lees tekst uit en toets datumbereiken aan formulierregels.	maand
+nl	shot-analysis	Shotanalyse	Contentproductie	Genummerde shots met tijdcodes	maand
+nl	subtitle-editor	Ondertiteling	Contentproductie	Ondertitelbestand	maand
+nl	voiceover	Voice-over	Contentproductie	Vertelspoor	maand
+nl	asset-library	Mediabibliotheek	Contentproductie	Bronnen en labels	maand
+nl	chapter-editor	Hoofdstukken redigeren	Contentproductie	Herzien hoofdstuk	maand
+nl	outline-writing	Opzet en concepten	Contentproductie	Conceptversie	maand
+nl	parallel-translation	Parallelvertaling	Contentproductie	Tekst per alinea	maand
+nl	channel-publish	Publiceren op meerdere platforms	Kanalen	Publicatiebewijzen	maand
+nl	channel-report	Kanaalstatistieken	Kanalen	Perioden vergelijken	maand
+nl	comment-inbox	Reacties	Kanalen	Openstaande reacties	maand
+pl	patent-research	System patentowy	Pełne systemy	Zestaw dokumenty z cechami technicznymi, wskaż braki dowodowe i przygotuj szkic do oceny.	wniosek
+pl	geo	System GEO	Pełne systemy	Utwórz profil marki, sprawdź wyniki i cytowania, uzgodnij poprawki i powtórz pytania.	marka/miesiąc
+pl	video-studio	System wideo	Pełne systemy	Montaż, napisy, głos i eksport	miesiąc
+pl	account-access	Rejestracja i logowanie	Konfiguracja	Weryfikacja i reset hasła	miesiąc
+pl	admin-framework	Panel administracyjny	Konfiguracja	Menu i strony zarządzania	miesiąc
+pl	member-roles	Role i uprawnienia	Konfiguracja	Dostęp według roli	miesiąc
+pl	merchant-onboarding	Rejestracja sprzedawców	Konfiguracja	Wnioski i decyzje	miesiąc
+pl	customer-consulting-followup	Kartoteki klientów i kontakt	Obsługa klientów	Obsługa rozpoznaje potrzeby klientów, a sprzedaż wyznacza osobę odpowiedzialną za dalszy kontakt.	miesiąc
+pl	approval-task-routing	Zatwierdzanie i zadania	Obsługa klientów	Właściciele procesu określają reguły, a osoby zatwierdzające weryfikują wyniki.	miesiąc
+pl	periodic-report-alerts	Raporty i alerty	Obsługa klientów	Moduł podsumowuje dane objęte uprawnieniami w ustalonych odstępach i wskazuje odchylenia do sprawdzenia.	miesiąc
+pl	content-planning-review	Planowanie i ocena treści	Obsługa klientów	Tematy, scenariusze, materiały i uwagi recenzentów trafiają do jednego planu produkcji.	miesiąc
+pl	scheduled-jobs	Harmonogram zadań	Obsługa klientów	Terminy i wyniki	miesiąc
+pl	project-progress	Postęp i odbiór projektu	Obsługa klientów	Etapy i potwierdzenia	miesiąc
+pl	ad-slots	Miejsca reklamowe	Obsługa klientów	Materiały i terminy emisji	miesiąc
+pl	speech-to-text	Transkrypcja	Mowa i dokumenty	Tekst ze znacznikami czasu	miesiąc
+pl	meeting	Protokoły spotkań	Mowa i dokumenty	Przepisz nagranie i podziel tekst według znaczników czasu.	miesiąc
+pl	voice-orders	Zamówienia głosowe	Mowa i dokumenty	Szkic zamówienia	miesiąc
+pl	document-ocr	Rozpoznawanie tekstu	Mowa i dokumenty	Tekst do edycji	miesiąc
+pl	document-dates	Kontrola dat	Mowa i dokumenty	Rozpoznaj tekst i sprawdź zakresy dat według reguł formularza.	miesiąc
+pl	shot-analysis	Analiza ujęć	Tworzenie treści	Numery ujęć i czas	miesiąc
+pl	subtitle-editor	Napisy	Tworzenie treści	Plik napisów	miesiąc
+pl	voiceover	Lektor	Tworzenie treści	Ścieżka lektora	miesiąc
+pl	asset-library	Biblioteka zasobów	Tworzenie treści	Źródła i etykiety	miesiąc
+pl	chapter-editor	Redakcja rozdziałów	Tworzenie treści	Poprawiony rozdział	miesiąc
+pl	outline-writing	Plan i szkice	Tworzenie treści	Szkic rozdziału	miesiąc
+pl	parallel-translation	Tłumaczenie równoległe	Tworzenie treści	Zestawienie akapitów	miesiąc
+pl	channel-publish	Publikacja wielokanałowa	Kanały	Potwierdzenia publikacji	miesiąc
+pl	channel-report	Raporty kanałów	Kanały	Porównanie okresów	miesiąc
+pl	comment-inbox	Komentarze	Kanały	Oczekujące odpowiedzi	miesiąc
+ru	patent-research	Патентная система	Системы	Сопоставьте источники с техническими признаками, отметьте пробелы в доказательствах и составьте черновик.	заявка
+ru	geo	Система GEO	Системы	Создайте профиль бренда, проверьте выдачу и ссылки, согласуйте задачи и повторите вопросы.	бренд/мес.
+ru	video-studio	Видеосистема	Системы	Монтаж, субтитры, озвучка и экспорт	мес.
+ru	account-access	Регистрация и вход	Настройка	Проверка и сброс пароля	мес.
+ru	admin-framework	Панель управления	Настройка	Меню и страницы управления	мес.
+ru	member-roles	Роли и права	Настройка	Доступ по ролям	мес.
+ru	merchant-onboarding	Регистрация продавцов	Настройка	Заявки и решения	мес.
+ru	customer-consulting-followup	Карточки клиентов и контакты	Клиенты	Модуль связывает запрос клиента с задачей на следующий контакт.	мес.
+ru	approval-task-routing	Согласование и задачи	Клиенты	Владелец процесса задаёт условия передачи заявки на проверку и назначает исполнителей.	мес.
+ru	periodic-report-alerts	Отчёты и оповещения	Клиенты	Владелец данных определяет правила расчёта, а получатель проверяет отклонения в сводке по разрешённым данным.	мес.
+ru	content-planning-review	Планирование и проверка	Клиенты	Команда объединяет темы, сценарии, материалы и замечания в одном плане и назначает даты после проверки.	мес.
+ru	scheduled-jobs	Задачи по расписанию	Клиенты	Расписание и результаты	мес.
+ru	project-progress	Ход и приёмка проекта	Клиенты	Этапы и подтверждения	мес.
+ru	ad-slots	Рекламные места	Клиенты	Материалы и сроки показа	мес.
+ru	speech-to-text	Распознавание речи	Речь и документы	Текст с отметками времени	мес.
+ru	meeting	Протоколы встреч	Речь и документы	Преобразуйте запись в текст и разделите его по меткам времени.	мес.
+ru	voice-orders	Заказы голосом	Речь и документы	Черновик заказа	мес.
+ru	document-ocr	Распознавание текста	Речь и документы	Редактируемый текст	мес.
+ru	document-dates	Проверка дат	Речь и документы	Распознайте текст и сверьте периоды с правилами формы.	мес.
+ru	shot-analysis	Разбивка на кадры	Контент	Номера сцен и таймкоды	мес.
+ru	subtitle-editor	Субтитры	Контент	Файл субтитров	мес.
+ru	voiceover	Озвучивание	Контент	Голосовая дорожка	мес.
+ru	asset-library	Медиатека	Контент	Источники и метки	мес.
+ru	chapter-editor	Редактура глав	Контент	Редакция главы	мес.
+ru	outline-writing	План и черновики	Контент	Черновик главы	мес.
+ru	parallel-translation	Параллельный перевод	Контент	Сопоставление абзацев	мес.
+ru	channel-publish	Публикация на площадках	Каналы	Подтверждения публикаций	мес.
+ru	channel-report	Статистика каналов	Каналы	Сравнение периодов	мес.
+ru	comment-inbox	Комментарии	Каналы	Очередь ответов	мес.
+uk	patent-research	Патентна система	Системи	Зіставте документи з технічними ознаками, визначте прогалини в доказах і підготуйте чернетку.	заявка
+uk	geo	Система GEO	Системи	Створіть профіль бренду, перевірте пошук і посилання, узгодьте дії та повторіть запитання.	бренд/міс.
+uk	video-studio	Відеосистема	Системи	Монтаж, субтитри, озвучення та експорт	міс.
+uk	account-access	Реєстрація та вхід	Налаштування	Перевірка і скидання пароля	міс.
+uk	admin-framework	Панель керування	Налаштування	Меню й сторінки керування	міс.
+uk	member-roles	Ролі й права	Налаштування	Доступ за ролями	міс.
+uk	merchant-onboarding	Реєстрація продавців	Налаштування	Заявки й рішення	міс.
+uk	customer-consulting-followup	Картки клієнтів і контакти	Клієнти	Модуль пов’язує потреби клієнта із завданням для наступної розмови.	міс.
+uk	approval-task-routing	Затвердження та завдання	Клієнти	Власник процесу визначає, кому й за яких умов передавати заявку.	міс.
+uk	periodic-report-alerts	Звіти й сповіщення	Клієнти	Власник даних визначає правила розрахунку, а одержувач перевіряє відхилення у зведенні з дозволених даних.	міс.
+uk	content-planning-review	Планування та перевірка	Клієнти	Команда зводить теми, сценарії, матеріали й зауваження в один план і визначає дати після перевірки.	міс.
+uk	scheduled-jobs	Заплановані завдання	Клієнти	Розклад і результати	міс.
+uk	project-progress	Перебіг і приймання	Клієнти	Етапи та підтвердження	міс.
+uk	ad-slots	Рекламні місця	Клієнти	Матеріали й строки показу	міс.
+uk	speech-to-text	Розпізнавання мовлення	Мова й документи	Текст із часом	міс.
+uk	meeting	Протоколи зустрічей	Мова й документи	Перетворіть запис на текст і поділіть його за часовими мітками.	міс.
+uk	voice-orders	Голосові замовлення	Мова й документи	Чернетка замовлення	міс.
+uk	document-ocr	Розпізнавання тексту	Мова й документи	Редагований текст	міс.
+uk	document-dates	Перевірка дат	Мова й документи	Розпізнайте текст і перевірте діапазони дат за правилами форми.	міс.
+uk	shot-analysis	Поділ на кадри	Контент	Номери сцен і таймкоди	міс.
+uk	subtitle-editor	Субтитри	Контент	Файл субтитрів	міс.
+uk	voiceover	Озвучення	Контент	Голосова доріжка	міс.
+uk	asset-library	Медіатека	Контент	Джерела й мітки	міс.
+uk	chapter-editor	Редагування розділів	Контент	Редакція розділу	міс.
+uk	outline-writing	План і чернетки	Контент	Чернетка розділу	міс.
+uk	parallel-translation	Паралельний переклад	Контент	Зіставлення абзаців	міс.
+uk	channel-publish	Публікація на платформах	Канали	Підтвердження публікації	міс.
+uk	channel-report	Звіти каналів	Канали	Порівняння періодів	міс.
+uk	comment-inbox	Коментарі	Канали	Черга відповідей	міс.
+ar	patent-research	نظام البراءات	الأنظمة	قارن الوثائق بالخصائص التقنية وسجّل نقص الأدلة وأعدّ مسودة للمراجعة.	طلب
+ar	geo	نظام GEO	الأنظمة	أنشئ ملف العلامة وراجع نتائج البحث والاستشهادات واتفق على التحسينات ثم كرر الأسئلة.	علامة تجارية/شهر
+ar	video-studio	نظام أدوات الفيديو	الأنظمة	مونتاج وترجمة وصوت وتصدير	شهر
+ar	account-access	التسجيل والدخول	إعداد النظام	التحقق واستعادة كلمة المرور	شهر
+ar	admin-framework	لوحة الإدارة	إعداد النظام	قوائم وصفحات الإدارة	شهر
+ar	member-roles	الأدوار والصلاحيات	إعداد النظام	وصول حسب الدور	شهر
+ar	merchant-onboarding	تسجيل التجار	إعداد النظام	الطلبات ونتائج المراجعة	شهر
+ar	customer-consulting-followup	ملفات العملاء والمتابعة	العملاء والعمليات	تربط هذه الوحدة احتياجات العميل بمهمة التواصل معه مجددًا.	شهر
+ar	approval-task-routing	الموافقات والمهام	العملاء والعمليات	يحدد مسؤول سير العمل شروط إحالة الطلب إلى المراجع أو المكلف بالتنفيذ.	شهر
+ar	periodic-report-alerts	التقارير والتنبيهات	العملاء والعمليات	يحدد مسؤول البيانات قواعد الحساب ويراجع مستلم التقرير الانحرافات في ملخص البيانات المصرح بها.	شهر
+ar	content-planning-review	تخطيط المحتوى ومراجعته	العملاء والعمليات	يجمع الفريق المواضيع والنصوص والمواد وملاحظات المراجعة في خطة واحدة ويحدد المواعيد بعد المراجعة البشرية.	شهر
+ar	scheduled-jobs	المهام المجدولة	العملاء والعمليات	مواعيد التنفيذ والنتائج	شهر
+ar	project-progress	تقدم المشروع واستلامه	العملاء والعمليات	المراحل والإيصالات	شهر
+ar	ad-slots	المساحات الإعلانية	العملاء والعمليات	المواد وفترة العرض	شهر
+ar	speech-to-text	تحويل الصوت إلى نص	الصوت والمستندات	نص بالتوقيت	شهر
+ar	meeting	محاضر الاجتماعات	الصوت والمستندات	حوّل التسجيل إلى نص حرفي وقسّمه حسب الطوابع الزمنية.	شهر
+ar	voice-orders	تسجيل الطلبات صوتيًا	الصوت والمستندات	مسودة الطلب	شهر
+ar	document-ocr	قراءة النصوص من الصور	الصوت والمستندات	نص قابل للتحرير	شهر
+ar	document-dates	مراجعة التواريخ	الصوت والمستندات	استخرج النص وافحص نطاق التواريخ وفق قواعد النموذج.	شهر
+ar	shot-analysis	تحليل اللقطات	إنتاج المحتوى	أرقام اللقطات والتوقيت	شهر
+ar	subtitle-editor	تحرير الترجمات	إنتاج المحتوى	ملف الترجمة	شهر
+ar	voiceover	التعليق الصوتي	إنتاج المحتوى	مسار السرد	شهر
+ar	asset-library	مكتبة الوسائط	إنتاج المحتوى	المصادر والوسوم	شهر
+ar	chapter-editor	مراجعة الفصول	إنتاج المحتوى	فصل منقح	شهر
+ar	outline-writing	المخطط والمسودات	إنتاج المحتوى	مسودة الفصل	شهر
+ar	parallel-translation	الترجمة المتوازية	إنتاج المحتوى	مقارنة الفقرات	شهر
+ar	channel-publish	النشر المتعدد	القنوات	إيصالات النشر	شهر
+ar	channel-report	تقارير القنوات	القنوات	مقارنة الفترات	شهر
+ar	comment-inbox	إدارة التعليقات	القنوات	ردود معلقة	شهر
+tr	patent-research	Patent sistemi	Sistemler	Belgeleri teknik özelliklerle karşılaştırın, kanıt eksiklerini kaydedip taslak hazırlayın.	başvuru
+tr	geo	GEO sistemi	Sistemler	Marka profili oluşturun, sonuçları ve atıfları inceleyin, iyileştirmeleri belirleyip soruları tekrarlayın.	marka/ay
+tr	video-studio	Video araçları sistemi	Sistemler	Kurgu, altyazı, ses ve dışa aktarma	ay
+tr	account-access	Kayıt ve giriş	Kurulum	Doğrulama ve parola sıfırlama	ay
+tr	admin-framework	Yönetim paneli	Kurulum	Menüler ve yönetim sayfaları	ay
+tr	member-roles	Roller ve izinler	Kurulum	Role göre veri erişimi	ay
+tr	merchant-onboarding	Satıcı kaydı	Kurulum	Başvuru ve sonuçlar	ay
+tr	customer-consulting-followup	Müşteri kayıt ve takibi	Müşteri işlemleri	Modül, müşterinin ihtiyacını bir sonraki görüşme için açılan görevle ilişkilendirir.	ay
+tr	approval-task-routing	Onay ve yönlendirme	Müşteri işlemleri	Süreç sorumlusu, hangi talebin kime yönlendirileceğini belirler.	ay
+tr	periodic-report-alerts	Raporlar ve uyarılar	Müşteri işlemleri	Veri sorumlusu hesaplama kurallarını belirler, rapor alıcısı ise izin verilen verilerin özetindeki sapmaları inceler.	ay
+tr	content-planning-review	İçerik planlama ve inceleme	Müşteri işlemleri	Ekip konu, senaryo, materyal ve inceleme notlarını tek planda toplar ve incelemeden sonra takvimi belirler.	ay
+tr	scheduled-jobs	Zamanlanmış görevler	Müşteri işlemleri	Plan ve sonuçlar	ay
+tr	project-progress	Proje takibi ve kabul	Müşteri işlemleri	Aşamalar ve onay kayıtları	ay
+tr	ad-slots	Reklam alanları	Müşteri işlemleri	İçerik ve yayın tarihleri	ay
+tr	speech-to-text	Sesi yazıya çevirme	Ses ve belge	Zamanlı metin	ay
+tr	meeting	Toplantı tutanakları	Ses ve belge	Kaydı metne dönüştürüp zaman damgalarına göre ayırın.	ay
+tr	voice-orders	Sesli sipariş	Ses ve belge	Sipariş taslağı	ay
+tr	document-ocr	Metin tanıma	Ses ve belge	Düzenlenebilir metin	ay
+tr	document-dates	Tarih doğrulama	Ses ve belge	Metni okuyup tarih aralıklarını form kurallarına göre denetleyin.	ay
+tr	shot-analysis	Sahne analizi	İçerik üretimi	Plan numaraları ve zamanlar	ay
+tr	subtitle-editor	Altyazı düzenleme	İçerik üretimi	Altyazı dosyası	ay
+tr	voiceover	Seslendirme	İçerik üretimi	Anlatım kaydı	ay
+tr	asset-library	Medya arşivi	İçerik üretimi	Kaynaklar ve etiketler	ay
+tr	chapter-editor	Bölüm düzenleme	İçerik üretimi	Düzeltilmiş bölüm	ay
+tr	outline-writing	Plan ve taslak	İçerik üretimi	Bölüm taslağı	ay
+tr	parallel-translation	Paralel çeviri	İçerik üretimi	Paragraf karşılaştırması	ay
+tr	channel-publish	Çoklu yayın	Kanallar	Yayın makbuzları	ay
+tr	channel-report	Kanal raporları	Kanallar	Dönem karşılaştırması	ay
+tr	comment-inbox	Yorum yönetimi	Kanallar	Bekleyen yanıtlar	ay
+hi	patent-research	पेटेंट सिस्टम	सिस्टम	तकनीकी विशेषताओं से दस्तावेज़ मिलाएँ, अधूरे प्रमाण दर्ज करें और समीक्षा का मसौदा बनाएँ।	आवेदन
+hi	geo	GEO सिस्टम	सिस्टम	ब्रांड प्रोफ़ाइल बनाएँ, खोज नतीजे और उद्धरण जाँचें, सुधार तय करें और वही सवाल दोहराएँ।	ब्रांड/माह
+hi	video-studio	वीडियो टूल सिस्टम	सिस्टम	संपादन, उपशीर्षक, आवाज़ और निर्यात	माह
+hi	account-access	पंजीकरण और लॉगिन	सेटअप	सत्यापन और पासवर्ड रीसेट	माह
+hi	admin-framework	प्रशासन पैनल	सेटअप	मेनू और प्रबंधन पृष्ठ	माह
+hi	member-roles	भूमिकाएँ और अनुमतियाँ	सेटअप	भूमिका अनुसार पहुँच	माह
+hi	merchant-onboarding	विक्रेता पंजीकरण	सेटअप	आवेदन और निर्णय	माह
+hi	customer-consulting-followup	ग्राहक रिकॉर्ड और संपर्क	ग्राहक प्रबंधन	यह मॉड्यूल ग्राहक की ज़रूरत को अगली बातचीत के काम से जोड़ता है।	माह
+hi	approval-task-routing	अनुमोदन और कार्य	ग्राहक प्रबंधन	प्रक्रिया का प्रभारी तय करता है कि किस शर्त पर अनुरोध किसके पास जाएगा।	माह
+hi	periodic-report-alerts	रिपोर्ट और अलर्ट	ग्राहक प्रबंधन	डेटा का प्रभारी गणना के नियम तय करता है और रिपोर्ट पाने वाला अधिकृत डेटा के सार में असामान्य बदलाव जाँचता है।	माह
+hi	content-planning-review	योजना और समीक्षा	ग्राहक प्रबंधन	टीम विषय, स्क्रिप्ट, सामग्री और टिप्पणियाँ एक योजना में रखती है और समीक्षा के बाद समय तय करती है।	माह
+hi	scheduled-jobs	निर्धारित कार्य	ग्राहक प्रबंधन	समय और नतीजे	माह
+hi	project-progress	प्रगति और स्वीकृति	ग्राहक प्रबंधन	चरण और रसीदें	माह
+hi	ad-slots	विज्ञापन स्थान	ग्राहक प्रबंधन	सामग्री और समय	माह
+hi	speech-to-text	आवाज़ से पाठ	आवाज़ और दस्तावेज़	समय सहित पाठ	माह
+hi	meeting	बैठक के नोट्स	आवाज़ और दस्तावेज़	रिकॉर्डिंग को शब्दशः लिखें और समय चिह्नों से भाग बनाएँ।	माह
+hi	voice-orders	बोलकर ऑर्डर	आवाज़ और दस्तावेज़	ऑर्डर का मसौदा	माह
+hi	document-ocr	चित्र से पाठ	आवाज़ और दस्तावेज़	संपादन योग्य पाठ	माह
+hi	document-dates	तारीख जाँच	आवाज़ और दस्तावेज़	पाठ पहचानें और फ़ॉर्म के नियमों से तारीखों की सीमा मिलाएँ।	माह
+hi	shot-analysis	वीडियो शॉट विश्लेषण	सामग्री निर्माण	शॉट नंबर और समय	माह
+hi	subtitle-editor	उपशीर्षक	सामग्री निर्माण	उपशीर्षक फ़ाइल	माह
+hi	voiceover	वॉइस ओवर	सामग्री निर्माण	वाचन ट्रैक	माह
+hi	asset-library	मीडिया संग्रह	सामग्री निर्माण	स्रोत और टैग	माह
+hi	chapter-editor	अध्याय समीक्षा	सामग्री निर्माण	संशोधित अध्याय	माह
+hi	outline-writing	रूपरेखा और मसौदा	सामग्री निर्माण	अध्याय मसौदा	माह
+hi	parallel-translation	समानांतर अनुवाद	सामग्री निर्माण	अनुच्छेद अनुसार तुलना	माह
+hi	channel-publish	बहु-मंच प्रकाशन	चैनल	प्रकाशन रसीदें	माह
+hi	channel-report	चैनल रिपोर्ट	चैनल	अवधि तुलना	माह
+hi	comment-inbox	टिप्पणी प्रबंधन	चैनल	लंबित उत्तर	माह
+id	patent-research	Sistem paten	Sistem lengkap	Bandingkan dokumen dengan ciri teknis, catat bukti yang kurang dan susun draf untuk ditinjau.	permohonan
+id	geo	Sistem GEO	Sistem lengkap	Buat profil merek, periksa hasil pencarian dan kutipan, sepakati perbaikan lalu ulangi pertanyaan.	merek/bulan
+id	video-studio	Sistem video	Sistem lengkap	Penyuntingan, takarir, suara dan ekspor	bulan
+id	account-access	Pendaftaran dan masuk	Penyiapan	Verifikasi dan pemulihan sandi	bulan
+id	admin-framework	Panel admin	Penyiapan	Menu dan halaman admin	bulan
+id	member-roles	Peran dan izin	Penyiapan	Akses data menurut peran	bulan
+id	merchant-onboarding	Pendaftaran pedagang	Penyiapan	Permohonan dan hasil tinjauan	bulan
+id	customer-consulting-followup	Data dan tindak lanjut pelanggan	Operasi pelanggan	Modul mencatat kebutuhan dari percakapan yang boleh diakses dan menghubungkannya dengan tugas tindak lanjut.	bulan
+id	approval-task-routing	Persetujuan dan tugas	Operasi pelanggan	Pengelola proses menetapkan aturan penugasan sesuai hak akses di setiap sistem yang terhubung.	bulan
+id	periodic-report-alerts	Laporan dan peringatan	Operasi pelanggan	Data yang diizinkan dirangkum sesuai kriteria yang disetujui pengelola data agar penerima laporan dapat memeriksa anomali.	bulan
+id	content-planning-review	Perencanaan dan tinjauan konten	Operasi pelanggan	Tim menyatukan topik, naskah, materi, dan riwayat peninjauan dalam satu rencana produksi.	bulan
+id	scheduled-jobs	Tugas terjadwal	Operasi pelanggan	Jadwal dan hasil	bulan
+id	project-progress	Progres dan penerimaan	Operasi pelanggan	Tahapan dan bukti penerimaan	bulan
+id	ad-slots	Ruang iklan	Operasi pelanggan	Materi dan masa tayang	bulan
+id	speech-to-text	Transkripsi suara	Suara dan dokumen	Teks dengan waktu	bulan
+id	meeting	Notulen rapat	Suara dan dokumen	Ubah rekaman menjadi teks dan bagi menurut penanda waktu.	bulan
+id	voice-orders	Pesanan suara	Suara dan dokumen	Draf pesanan	bulan
+id	document-ocr	Pengenalan teks	Suara dan dokumen	Teks yang dapat diedit	bulan
+id	document-dates	Pemeriksaan tanggal	Suara dan dokumen	Baca teks dan periksa rentang tanggal sesuai aturan formulir.	bulan
+id	shot-analysis	Analisis adegan	Produksi konten	Nomor adegan dan waktu	bulan
+id	subtitle-editor	Penyuntingan takarir	Produksi konten	Berkas takarir	bulan
+id	voiceover	Sulih suara	Produksi konten	Trek narasi	bulan
+id	asset-library	Pustaka aset	Produksi konten	Sumber dan label	bulan
+id	chapter-editor	Penyuntingan bab	Produksi konten	Bab revisi	bulan
+id	outline-writing	Kerangka dan draf	Produksi konten	Draf bab	bulan
+id	parallel-translation	Terjemahan sejajar	Produksi konten	Perbandingan paragraf	bulan
+id	channel-publish	Publikasi lintas platform	Kanal	Bukti publikasi	bulan
+id	channel-report	Laporan kanal	Kanal	Perbandingan periode	bulan
+id	comment-inbox	Pengelolaan komentar	Kanal	Antrean balasan	bulan
+vi	patent-research	Hệ thống sáng chế	Hệ thống	So sánh tài liệu với đặc điểm kỹ thuật, ghi phần thiếu bằng chứng và lập bản thảo để duyệt.	hồ sơ
+vi	geo	Hệ thống GEO	Hệ thống	Lập hồ sơ thương hiệu, kiểm tra kết quả và trích dẫn, chốt việc cải thiện rồi thử lại cùng câu hỏi.	thương hiệu/tháng
+vi	video-studio	Hệ thống video	Hệ thống	Dựng phim, phụ đề, giọng đọc và xuất bản	tháng
+vi	account-access	Đăng ký và đăng nhập	Thiết lập	Xác minh và đặt lại mật khẩu	tháng
+vi	admin-framework	Trang quản trị	Thiết lập	Menu và trang quản trị	tháng
+vi	member-roles	Vai trò và quyền	Thiết lập	Truy cập theo vai trò	tháng
+vi	merchant-onboarding	Đăng ký nhà bán	Thiết lập	Đơn và kết quả xét duyệt	tháng
+vi	customer-consulting-followup	Hồ sơ và chăm sóc khách	Khách hàng	Mô-đun ghi nhận nhu cầu từ những cuộc trao đổi được phép truy cập và liên kết với công việc tiếp theo.	tháng
+vi	approval-task-routing	Phê duyệt và phân việc	Khách hàng	Người phụ trách quy trình đặt điều kiện phân công trong phạm vi quyền được cấp trên từng hệ thống.	tháng
+vi	periodic-report-alerts	Báo cáo và cảnh báo	Khách hàng	Dữ liệu được cấp phép được tổng hợp theo tiêu chí do người quản lý dữ liệu xác nhận để người nhận rà soát bất thường.	tháng
+vi	content-planning-review	Lên kế hoạch và duyệt bài	Khách hàng	Nhóm tập hợp chủ đề, kịch bản, tư liệu và lịch sử duyệt trong cùng một kế hoạch.	tháng
+vi	scheduled-jobs	Tác vụ định kỳ	Khách hàng	Lịch và kết quả	tháng
+vi	project-progress	Tiến độ và nghiệm thu	Khách hàng	Mốc và biên nhận	tháng
+vi	ad-slots	Vị trí quảng cáo	Khách hàng	Tư liệu và lịch hiển thị	tháng
+vi	speech-to-text	Giọng nói thành văn bản	Giọng nói và tài liệu	Văn bản kèm thời gian	tháng
+vi	meeting	Biên bản họp	Giọng nói và tài liệu	Chuyển ghi âm thành văn bản và chia theo mốc thời gian.	tháng
+vi	voice-orders	Nhập đơn bằng giọng nói	Giọng nói và tài liệu	Đơn hàng nháp	tháng
+vi	document-ocr	Nhận dạng chữ	Giọng nói và tài liệu	Văn bản có thể sửa	tháng
+vi	document-dates	Kiểm tra ngày	Giọng nói và tài liệu	Nhận dạng chữ và đối chiếu khoảng ngày theo quy tắc biểu mẫu.	tháng
+vi	shot-analysis	Phân tích cảnh quay	Sản xuất nội dung	Số cảnh và mã thời gian	tháng
+vi	subtitle-editor	Làm phụ đề	Sản xuất nội dung	Tệp phụ đề	tháng
+vi	voiceover	Thuyết minh	Sản xuất nội dung	Bản thu lời dẫn	tháng
+vi	asset-library	Kho tư liệu	Sản xuất nội dung	Nguồn và nhãn	tháng
+vi	chapter-editor	Biên tập chương	Sản xuất nội dung	Chương đã sửa	tháng
+vi	outline-writing	Dàn ý và bản nháp	Sản xuất nội dung	Bản nháp chương	tháng
+vi	parallel-translation	Dịch đối chiếu	Sản xuất nội dung	Đối chiếu từng đoạn	tháng
+vi	channel-publish	Đăng đa nền tảng	Kênh	Biên nhận đăng bài	tháng
+vi	channel-report	Thống kê kênh	Kênh	So sánh theo kỳ	tháng
+vi	comment-inbox	Quản lý bình luận	Kênh	Phản hồi đang chờ	tháng
+th	patent-research	ระบบสิทธิบัตร	ระบบครบชุด	เทียบเอกสารกับลักษณะทางเทคนิค ระบุหลักฐานที่ขาดและทำฉบับร่างให้ตรวจ	คำขอ
+th	geo	ระบบ GEO	ระบบครบชุด	สร้างโปรไฟล์แบรนด์ ตรวจผลค้นหาและการอ้างอิง ตกลงงานปรับปรุงแล้วทดสอบด้วยคำถามเดิม	แบรนด์/เดือน
+th	video-studio	ระบบเครื่องมือวิดีโอ	ระบบครบชุด	ตัดต่อ คำบรรยาย เสียง และส่งออก	เดือน
+th	account-access	สมัครและเข้าสู่ระบบ	ตั้งค่าระบบ	ยืนยันและกู้รหัสผ่าน	เดือน
+th	admin-framework	แผงผู้ดูแล	ตั้งค่าระบบ	เมนูและหน้าจัดการ	เดือน
+th	member-roles	บทบาทและสิทธิ์	ตั้งค่าระบบ	สิทธิ์ข้อมูลตามบทบาท	เดือน
+th	merchant-onboarding	สมัครร้านค้า	ตั้งค่าระบบ	คำขอและผลตรวจ	เดือน
+th	customer-consulting-followup	ข้อมูลและติดตามลูกค้า	จัดการลูกค้า	โมดูลบันทึกความต้องการจากบทสนทนาที่ได้รับสิทธิ์เข้าถึงและเชื่อมโยงกับงานติดตาม	เดือน
+th	approval-task-routing	อนุมัติและมอบหมายงาน	จัดการลูกค้า	ผู้ดูแลกระบวนการกำหนดเงื่อนไขการส่งต่องานตามสิทธิ์ที่ได้รับในแต่ละระบบ	เดือน
+th	periodic-report-alerts	รายงานและแจ้งเตือน	จัดการลูกค้า	สรุปข้อมูลที่ได้รับอนุญาตตามเกณฑ์ที่ผู้ดูแลข้อมูลยืนยัน เพื่อให้ผู้รับรายงานตรวจสอบค่าผิดปกติ	เดือน
+th	content-planning-review	วางแผนและตรวจเนื้อหา	จัดการลูกค้า	รวมหัวข้อ บท เนื้อหาประกอบ และประวัติการตรวจไว้ในแผนการผลิตเดียวกัน	เดือน
+th	scheduled-jobs	งานตามกำหนด	จัดการลูกค้า	กำหนดการและผลลัพธ์	เดือน
+th	project-progress	ติดตามและตรวจรับ	จัดการลูกค้า	ขั้นตอนและใบตรวจรับ	เดือน
+th	ad-slots	พื้นที่โฆษณา	จัดการลูกค้า	สื่อและช่วงเวลาแสดง	เดือน
+th	speech-to-text	ถอดเสียง	เสียงและเอกสาร	ข้อความพร้อมเวลา	เดือน
+th	meeting	บันทึกการประชุม	เสียงและเอกสาร	ถอดเสียงประชุมเป็นข้อความตามคำพูดและแบ่งตามเวลา	เดือน
+th	voice-orders	สั่งซื้อด้วยเสียง	เสียงและเอกสาร	ร่างคำสั่งซื้อ	เดือน
+th	document-ocr	อ่านตัวอักษรจากภาพ	เสียงและเอกสาร	ข้อความแก้ไขได้	เดือน
+th	document-dates	ตรวจวันที่	เสียงและเอกสาร	อ่านข้อความแล้วตรวจช่วงวันที่ตามกฎของแบบฟอร์ม	เดือน
+th	shot-analysis	วิเคราะห์ช็อต	ผลิตเนื้อหา	หมายเลขช็อตและเวลา	เดือน
+th	subtitle-editor	ทำคำบรรยาย	ผลิตเนื้อหา	ไฟล์คำบรรยาย	เดือน
+th	voiceover	เสียงบรรยาย	ผลิตเนื้อหา	แทร็กเสียงบรรยาย	เดือน
+th	asset-library	คลังสื่อ	ผลิตเนื้อหา	แหล่งที่มาและแท็ก	เดือน
+th	chapter-editor	ตรวจแก้บท	ผลิตเนื้อหา	บทที่ตรวจแล้ว	เดือน
+th	outline-writing	โครงเรื่องและร่างบท	ผลิตเนื้อหา	ร่างบท	เดือน
+th	parallel-translation	แปลเทียบภาษา	ผลิตเนื้อหา	เทียบรายย่อหน้า	เดือน
+th	channel-publish	เผยแพร่หลายช่องทาง	จัดการช่องทาง	ใบตอบรับการเผยแพร่	เดือน
+th	channel-report	สถิติช่องทาง	จัดการช่องทาง	เปรียบเทียบรายช่วง	เดือน
+th	comment-inbox	จัดการความคิดเห็น	จัดการช่องทาง	รายการรอตอบ	เดือน
+bn	patent-research	পেটেন্ট সিস্টেম	সিস্টেম	প্রযুক্তিগত বৈশিষ্ট্যের সঙ্গে নথি মিলিয়ে প্রমাণের ঘাটতি লিখুন এবং পর্যালোচনার খসড়া তৈরি করুন।	আবেদন
+bn	geo	GEO সিস্টেম	সিস্টেম	ব্র্যান্ডের প্রোফাইল তৈরি, অনুসন্ধানের ফল ও উদ্ধৃতি যাচাই এবং উন্নতির কাজ ঠিক করে একই প্রশ্ন আবার করুন।	ব্র্যান্ড/মাস
+bn	video-studio	ভিডিও টুল সিস্টেম	সিস্টেম	সম্পাদনা, সাবটাইটেল, কণ্ঠ ও রপ্তানি	মাস
+bn	account-access	নিবন্ধন ও লগইন	সেটআপ	যাচাই ও পাসওয়ার্ড পুনরুদ্ধার	মাস
+bn	admin-framework	প্রশাসন প্যানেল	সেটআপ	মেনু ও প্রশাসনিক পাতা	মাস
+bn	member-roles	ভূমিকা ও অনুমতি	সেটআপ	ভূমিকা অনুযায়ী প্রবেশ	মাস
+bn	merchant-onboarding	বিক্রেতা নিবন্ধন	সেটআপ	আবেদন ও ফলাফল	মাস
+bn	customer-consulting-followup	গ্রাহকের তথ্য ও যোগাযোগ	গ্রাহক ব্যবস্থাপনা	এই মডিউল গ্রাহকের চাহিদার সঙ্গে পরবর্তী যোগাযোগের কাজটি যুক্ত করে।	মাস
+bn	approval-task-routing	অনুমোদন ও কাজ	গ্রাহক ব্যবস্থাপনা	প্রক্রিয়ার দায়িত্বে থাকা ব্যক্তি ঠিক করেন কোন শর্তে আবেদন কার কাছে যাবে।	মাস
+bn	periodic-report-alerts	রিপোর্ট ও সতর্কতা	গ্রাহক ব্যবস্থাপনা	তথ্যের দায়িত্বে থাকা ব্যক্তি হিসাবের নিয়ম ঠিক করেন আর প্রাপক অনুমোদিত তথ্যের সারাংশে থাকা ব্যতিক্রমগুলো যাচাই করেন।	মাস
+bn	content-planning-review	পরিকল্পনা ও পর্যালোচনা	গ্রাহক ব্যবস্থাপনা	দল বিষয়, স্ক্রিপ্ট, উপকরণ ও মন্তব্য এক পরিকল্পনায় সাজিয়ে পর্যালোচনার পর সময়সূচি ঠিক করে।	মাস
+bn	scheduled-jobs	নির্ধারিত কাজ	গ্রাহক ব্যবস্থাপনা	সময় ও ফলাফল	মাস
+bn	project-progress	অগ্রগতি ও গ্রহণ	গ্রাহক ব্যবস্থাপনা	ধাপ ও রসিদ	মাস
+bn	ad-slots	বিজ্ঞাপন স্থান	গ্রাহক ব্যবস্থাপনা	উপকরণ ও সময়	মাস
+bn	speech-to-text	কণ্ঠ থেকে লেখা	কণ্ঠ ও নথি	সময়সহ লেখা	মাস
+bn	meeting	সভার নোট	কণ্ঠ ও নথি	রেকর্ডিং থেকে হুবহু প্রতিলিপি তৈরি করে সময়চিহ্ন অনুযায়ী ভাগ করুন।	মাস
+bn	voice-orders	মৌখিক অর্ডার	কণ্ঠ ও নথি	অর্ডারের খসড়া	মাস
+bn	document-ocr	ছবি থেকে লেখা	কণ্ঠ ও নথি	সম্পাদনাযোগ্য লেখা	মাস
+bn	document-dates	তারিখ যাচাই	কণ্ঠ ও নথি	লেখা শনাক্ত করে ফর্মের নিয়ম অনুযায়ী তারিখের সীমা মিলিয়ে দেখুন।	মাস
+bn	shot-analysis	দৃশ্য বিশ্লেষণ	কনটেন্ট তৈরি	শটের নম্বর ও সময়	মাস
+bn	subtitle-editor	সাবটাইটেল	কনটেন্ট তৈরি	সাবটাইটেল ফাইল	মাস
+bn	voiceover	ধারাভাষ্য	কনটেন্ট তৈরি	ধারাভাষ্য ট্র্যাক	মাস
+bn	asset-library	মিডিয়া সংগ্রহ	কনটেন্ট তৈরি	উৎস ও ট্যাগ	মাস
+bn	chapter-editor	অধ্যায় সম্পাদনা	কনটেন্ট তৈরি	সংশোধিত অধ্যায়	মাস
+bn	outline-writing	রূপরেখা ও খসড়া	কনটেন্ট তৈরি	অধ্যায়ের খসড়া	মাস
+bn	parallel-translation	সমান্তরাল অনুবাদ	কনটেন্ট তৈরি	অনুচ্ছেদ তুলনা	মাস
+bn	channel-publish	বহুমাধ্যমে প্রকাশ	চ্যানেল	প্রকাশনার রসিদ	মাস
+bn	channel-report	চ্যানেল রিপোর্ট	চ্যানেল	সময়ভিত্তিক তুলনা	মাস
+bn	comment-inbox	মন্তব্য ব্যবস্থাপনা	চ্যানেল	মুলতবি উত্তর	মাস
