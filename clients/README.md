@@ -23,3 +23,13 @@
 - 两套字体分别沿用原产品资源，保留 [Bootstrap Icons 许可](general-android/LICENSE.icons.txt)。品牌图仅用于玄钧AI新的客户端展示。
 
 [Windows 作业记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52457668284) · [Android 作业记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions?query=branch%3Acodex%2Fui-native-1229)
+
+## 公开界面检查结果
+
+| 内容 | 证据 | 覆盖范围 |
+| --- | --- | --- |
+| 企业和通用 Windows | [两套 WPF 代码编译及检查](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52457668284) | 企业 32 项、通用 6 项界面方法。安装后读取程序仅编译 |
+| 企业 Android | [原生模拟器图例](../evidence/native-ui/52459788112/enterprise/) | 63 帧已记录，保留 39 张供直接核对 |
+| 通用 Android | [原生模拟器图例](../evidence/native-ui/52459788112/general/) | 48 帧已记录，保留 28 张。原有三个窄屏判定未通过，已按两种宽度的原始行高[复算](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52461262539) |
+
+[Android 首次完整记录和复核范围](../evidence/native-ui/52459788112/)含原始失败、取证修正及验收边界。打开 [Windows 脚本](../jobs/windows-client-pages/) 或 [Android 脚本](../jobs/android-client-pages/) 可查看执行方法。
