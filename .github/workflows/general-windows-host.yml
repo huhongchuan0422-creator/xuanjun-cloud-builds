@@ -5,6 +5,7 @@ on:
     branches: [codex/ui-native-1229]
     paths:
       - 'jobs/general-windows-host/**'
+      - 'work/acp-integration/family/shared-modules/xj3/windows/NativeChat.cs'
       - 'work/acp-integration/family/shared-modules/xj3/windows/AccountAccess.cs'
       - '.github/workflows/general-windows-host.yml'
 permissions:

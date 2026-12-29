@@ -526,38 +526,42 @@ partial class Workspace {
    var header=new DockPanel();
    var details=chatThread==null?null:chatThread.MemberLabels;
    if(details!=null&&details.Length>0){
+    bool traditional=words[0]=="zh-hant";
     var people=new StackPanel();
     var bar=new DockPanel();
-    var leave=Btn("退出讨论",()=>{});leave.Template=ChatToolButton;leave.Foreground=Ink("#bc2525");leave.Cursor=System.Windows.Input.Cursors.Arrow;leave.IsEnabled=false;
+    var leave=Btn(traditional?"退出討論":"退出讨论",()=>{});leave.Template=ChatToolButton;leave.Foreground=Ink("#9a3434");leave.Cursor=System.Windows.Input.Cursors.Arrow;leave.IsEnabled=false;
     leave.ToolTip="当前讨论未提供退出操作";ToolTipService.SetShowOnDisabled(leave,true);
     leave.MinHeight=22;leave.Padding=new Thickness(5,1,5,1);leave.Margin=new Thickness(3,0,3,0);
-    Add(bar,leave,Dock.Right);bar.Children.Add(Text("团队协作 · "+details.Length+" 人",14,true));people.Children.Add(bar);
+    Add(bar,leave,Dock.Right);bar.Children.Add(SizedText((traditional?"團隊協作 · ":"团队协作 · ")+details.Length+" 人",13,true));people.Children.Add(bar);
     var members=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
     Func<string,FrameworkElement> memberRow=entry=>{
      var row=new DockPanel{MinHeight=36};
      var parts=(entry??"").Split(new[]{"  "},2,StringSplitOptions.None);
      if(parts.Length==2){
-      var name=Text(parts[0],13,true);name.Width=31;name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
+      var name=SizedText(parts[0],13,true);name.Width=39;name.Margin=new Thickness(0,4,6,4);name.Foreground=Ink("#18324f");name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
       Add(row,name,Dock.Left);
      }
-     var memberState=SizedText(parts[parts.Length-1],12,false);memberState.Margin=new Thickness(2,4,0,4);memberState.Foreground=Ink("#18324f");row.Children.Add(memberState);
+     var memberState=SizedText(parts[parts.Length-1],13,false);memberState.Margin=new Thickness(0,4,4,4);memberState.Foreground=Ink("#18324f");row.Children.Add(memberState);
      return row;
     };
     foreach(string member in details.Concat(chatThread.PendingMemberLabels??new string[0]))members.Children.Add(memberRow(member));
     people.Children.Add(members);
     var earlier=chatThread.PastMemberLabels;
     if(earlier!=null&&earlier.Length!=0){
-     var more=new StackPanel{Visibility=Visibility.Collapsed};
-     foreach(string member in earlier)more.Children.Add(memberRow(member));
-     var toggle=Btn("查看更多",()=>{});toggle.MinHeight=23;toggle.Padding=new Thickness(6,1,6,1);toggle.Margin=new Thickness(4,2,4,0);
+     var pastRows=earlier.Select(memberRow).ToArray();
+     bool expanded=false;
+     var toggle=Btn("查看更多",()=>{});toggle.HorizontalAlignment=HorizontalAlignment.Left;toggle.FontSize=13;toggle.Foreground=Ink("#155bbc");toggle.BorderBrush=Ink("#bcd3f1");toggle.MinHeight=23;toggle.Padding=new Thickness(6,1,6,1);toggle.Margin=new Thickness(4,2,4,0);
      toggle.Click+=(o,e)=>{
-      bool expand=more.Visibility!=Visibility.Visible;
-      more.Visibility=expand?Visibility.Visible:Visibility.Collapsed;toggle.Content=expand?"收起":"查看更多";
+      expanded=!expanded;
+      foreach(var row in pastRows){
+       if(expanded)members.Children.Add(row);else members.Children.Remove(row);
+      }
+      toggle.Content=expanded?(traditional?"收起名單":"收起名单"):"查看更多";
      };
-     people.Children.Add(more);people.Children.Add(toggle);
+     people.Children.Add(toggle);
     }
-    var group=new Border{Child=people,Background=Ink("#f5f9ff"),BorderThickness=new Thickness(1),BorderBrush=Ink("#cde0fd"),
-     CornerRadius=new CornerRadius(10),Padding=new Thickness(8,10,8,15),Margin=new Thickness(0,-7,0,0),Width=Math.Max(270,Math.Min(490,ActualWidth*.39))};
+    var group=new Border{Child=people,Background=Ink("#f5f9ff"),BorderThickness=new Thickness(1),BorderBrush=Ink("#d6e4f6"),
+     CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,-7,0,0),Width=Math.Max(270,Math.Min(490,ActualWidth*.39))};
     Add(header,group,Dock.Right);
    }
    var intro=new StackPanel();
