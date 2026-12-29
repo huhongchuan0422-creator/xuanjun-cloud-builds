@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 
 
@@ -25,14 +26,20 @@ def main(stage):
             raise FileNotFoundError(executable)
     elif stage == "test":
         build.verify_native_ui(executable)
+        output = Path(os.environ["XJ_OUT"])
+        candidate = output / executable.name
+        shutil.copyfile(executable, candidate)
+        checksum = build.sha(candidate)
+        if checksum != build.sha(executable):
+            raise RuntimeError("Candidate copy changed the verified host")
         receipt = {
             "revision": os.environ["GITHUB_SHA"],
             "version": build.version,
-            "bytes": executable.stat().st_size,
-            "sha256": build.sha(executable),
+            "bytes": candidate.stat().st_size,
+            "sha256": checksum,
             "scope": "Native host compile and static UI verification only",
         }
-        (Path(os.environ["XJ_OUT"]) / "enterprise-windows-host.json").write_text(
+        (output / "enterprise-windows-host.json").write_text(
             json.dumps(receipt, indent=2) + "\n", encoding="utf8"
         )
     else:
@@ -41,3 +48,4 @@ def main(stage):
 
 if __name__ == "__main__":
     main(sys.argv[1])
+
