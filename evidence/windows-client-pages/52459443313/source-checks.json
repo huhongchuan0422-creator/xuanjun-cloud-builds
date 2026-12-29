@@ -1,0 +1,14 @@
+{
+  "commit": "c25e6c777891f627a702eff73957be9324077668",
+  "scope": "UI source methods only. Installer readers compiled but not invoked.",
+  "general": {
+    "sha256": "e399db583b5171d82cba1e26f70576eb0d605b4ddf964853d03da3861733d5d6",
+    "size": 49664,
+    "checks": 26
+  },
+  "enterprise": {
+    "sha256": "f975a32094a20caa9623f5cc1ad568f08bf25f38372e0620d6af3d6c6890d6cb",
+    "size": 50176,
+    "checks": 52
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "c25e6c777891f627a702eff73957be9324077668",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52459443313",
+  "archive_sha256": "47ed620f50c5b8f660d5ceabd65683bc346c3cdd1119a39c2f3d7498a2e5f582",
+  "frames": [
+    {
+      "file": "enterprise-public-modal-1140.png",
+      "bytes": 5377,
+      "sha256": "f575cf439f51874c2f41a49403548197f536cd828b98f271639c5918b59fc439",
+      "size": [
+        500,
+        640
+      ]
+    },
+    {
+      "file": "enterprise-public-modal-806.png",
+      "bytes": 4801,
+      "sha256": "f0f3885cce6689c85bdc97bfbac564c50267c593e7f968f5ed6e4f60621f6486",
+      "size": [
+        500,
+        481
+      ]
+    },
+    {
+      "file": "general-public-link-1260-initial.png",
+      "bytes": 5357,
+      "sha256": "3d030a49b42439193893f0e8a407029c47cb54df05ec4003ad6335352b768cc1",
+      "size": [
+        225,
+        749
+      ]
+    },
+    {
+      "file": "general-public-link-1260-returned.png",
+      "bytes": 5357,
+      "sha256": "3d030a49b42439193893f0e8a407029c47cb54df05ec4003ad6335352b768cc1",
+      "size": [
+        225,
+        749
+      ]
+    },
+    {
+      "file": "general-public-link-1260-selected.png",
+      "bytes": 5402,
+      "sha256": "2e387d5b7a3d46f1095f744d268f5b73e60009b860cbed13cb078000e9e3751d",
+      "size": [
+        225,
+        749
+      ]
+    },
+    {
+      "file": "general-public-link-852-initial.png",
+      "bytes": 5195,
+      "sha256": "5589eb0c19aac7bca25141403caeef7d69cd2fc0563a42449b9b7030be8bd8e0",
+      "size": [
+        225,
+        563
+      ]
+    },
+    {
+      "file": "general-public-link-852-returned.png",
+      "bytes": 5195,
+      "sha256": "5589eb0c19aac7bca25141403caeef7d69cd2fc0563a42449b9b7030be8bd8e0",
+      "size": [
+        225,
+        563
+      ]
+    },
+    {
+      "file": "general-public-link-852-selected.png",
+      "bytes": 5240,
+      "sha256": "f44b33874c68117b3bb3c79e6f3ada6e6a69d039a11388cfd897247b78098098",
+      "size": [
+        225,
+        563
+      ]
+    },
+    {
+      "file": "source-checks.json",
+      "bytes": 432,
+      "sha256": "09879dd756ce11d032a344bcbf74b545a06a681f132f5bfb26b674cde16e32d3"
+    }
+  ]
+}
