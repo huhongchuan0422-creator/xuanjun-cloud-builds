@@ -59,6 +59,9 @@ def package_catalog(res):
             for label, translation in {
                 "账号": "Account",
                 "邮箱验证码": "Email verification code",
+                "注册并登录": "Create account and sign in",
+                "请输入邮箱验证码。": "Enter the email verification code.",
+                "两次输入的新密码不一致。": "The new passwords do not match.",
                 "请输入账号和密码。": "Enter your account and password.",
                 "显示密码": "Show password",
                 "隐藏密码": "Hide password",
