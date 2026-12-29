@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(dir=build_dir) as path:
          '--custom-package','com.xuanjun.customer.review',resources)
     classes=d/'classes'
     classes.mkdir()
-    call('javac','-encoding','UTF-8','--release','8','-classpath',jar,'-d',classes,'NativeWorkspaceActivity.java','WalletOrder.java',
+    call('javac','-encoding','UTF-8','--release','8','-classpath',jar,'-d',classes,'NativeWorkspaceActivity.java','WalletOrder.java','WalletStatement.java',
          'WalletPresentation.java','AccountReader.java','ConversationList.java','WorkspaceVisits.java','WorkspaceState.java','WorkspacePages.java','WalletViewData.java','OrbitPanel.java',
          *(['ReviewActivity.java'] if preview else []),
          *(android_shared/n for n in ['AcpClient.java','ClientUpdates.java','FreefallFrames.java','FreefallCapture.java','UpdatePolicy.java','UiLanguage.java','InviteFocusRing.java']),next(d.rglob('R.java')))
@@ -171,6 +171,6 @@ with tempfile.TemporaryDirectory(dir=build_dir) as path:
         'packageSha256':hashlib.sha256(out.read_bytes()).hexdigest(),
         'classes':view_classes,
         'sources':{f:hashlib.sha256((base/f).read_bytes()).hexdigest() for f in
-           ['NativeWorkspaceActivity.java','WorkspacePages.java','WorkspaceState.java','WorkspaceVisits.java','ConversationList.java','AccountReader.java','WalletPresentation.java','OrbitPanel.java','WalletViewData.java','AndroidManifest.xml','build.py']}},
+           ['NativeWorkspaceActivity.java','WalletStatement.java','WorkspacePages.java','WorkspaceState.java','WorkspaceVisits.java','ConversationList.java','AccountReader.java','WalletPresentation.java','OrbitPanel.java','WalletViewData.java','AndroidManifest.xml','build.py']}},
         ensure_ascii=False,sort_keys=True,indent=2),encoding='utf8')
     print(out.name,out.stat().st_size,hashlib.sha256(out.read_bytes()).hexdigest())

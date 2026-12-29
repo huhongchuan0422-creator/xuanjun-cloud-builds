@@ -19,8 +19,13 @@
     ],
     [
       "work/mobile-shell-1219-next/NativeWorkspaceActivity.java",
-      63247,
-      "9f39175d2297797def4633465b6c3f76910fa0198e280db2616911837ed43841"
+      64367,
+      "bdbf181841a2df4dcd682a0c38b6960b15ee146155c962e5ed4afef458f305d9"
+    ],
+    [
+      "work/mobile-shell-1219-next/WalletStatement.java",
+      4134,
+      "bc7d60c1075e29a582e1607848f2cb75dd63472d3b6a2a4fd3b697a317fa4c9d"
     ],
     [
       "work/mobile-shell-1219-next/WalletOrder.java",
@@ -54,8 +59,8 @@
     ],
     [
       "work/mobile-shell-1219-next/WorkspacePages.java",
-      151670,
-      "86ac48b1ee530db58dead31b3f2bea8560656f63ac4fe166db1f8624fbf619d3"
+      151730,
+      "07604f0ebee68d10840919ff027b85355ebe00dd2bbd564ba696ea8756d4d10b"
     ],
     [
       "work/mobile-shell-1219-next/WalletViewData.java",
@@ -74,8 +79,8 @@
     ],
     [
       "work/mobile-shell-1219-next/build.py",
-      12277,
-      "17b772d48dea65c5b66f871c5dac533668c3ef7e948101269a280b291e4980f9"
+      12323,
+      "eba00f844f89a6b73665a5d59428df00625f82cbb3e2c5981e748d15630745e7"
     ],
     [
       "work/mobile-shell-1219-next/AndroidManifest.xml",

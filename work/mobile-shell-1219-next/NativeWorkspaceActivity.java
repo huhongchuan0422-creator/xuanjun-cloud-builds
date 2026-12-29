@@ -777,18 +777,35 @@ public final class NativeWorkspaceActivity extends Activity {
         }else if("钱包".equals(tab)||"共建共享".equals(tab)){
             final String id=tab.equals("钱包")?"wallet":"share";
             WorkspaceState owner=display;
-            owner.wallet=new WalletViewData();servicePackData=null;
+            final WalletViewData wallet=new WalletViewData();
+            owner.wallet=wallet;servicePackData=null;
             pages.open(id);
+            final String[][][] movements={null};
             request(scope->{
                 JSONObject response=http(scope,"benefits",null);
-                if(account==null||!account.equals(response.opt("user_id")))throw new SecurityException();
+                if(scope.member==null||!scope.member.equals(response.opt("user_id")))throw new SecurityException();
+                JSONObject benefits=response.optJSONObject("benefits");
+                if("wallet".equals(id)&&benefits!=null){
+                    try{
+                        movements[0]=WalletStatement.read(scope.member,benefits,cursor->
+                            http(scope,"wallet_order",new JSONObject().put("op","statement_page").put("cursor",cursor)));
+                    }catch(AccessDenied denied){
+                        if(!scope.current()||sessionRejected(scope,denied))throw denied;
+                    }catch(SecurityException wrongIdentity){
+                        throw wrongIdentity;
+                    }catch(Exception missingStatement){
+                        if(!scope.current())throw missingStatement;
+                    }
+                }
                 return response;
             },result->{
-                if(display!=owner||!pages.active(id))return;
+                if(display!=owner||owner.wallet!=wallet||!pages.active(id))return;
                 JSONObject data=result.optJSONObject("benefits");
                 if(data==null){ui.text(feedback,"暂时无法读取权益。");return;}
                 presentBenefits(data,owner);
+                if(movements[0]!=null)wallet.movements=movements[0];
                 pages.open(id);
+                if("wallet".equals(id)&&movements[0]==null)ui.text(feedback,"暂时无法读取钱包流水，请稍后重试。");
             });
         }
     }

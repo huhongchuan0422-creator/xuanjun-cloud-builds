@@ -1478,7 +1478,7 @@ final class WorkspacePages {
         return null;
     }
     private void movementCard(String[] row){
-        ledger(card(row[4]),"余额类型",row[0],"发生时间",row[1]+" "+row[2],"关联单号",row[5],"币种","人民币","资金变动",row[6],"交易后余额",row[7],"状态",row[8]);
+        ledger(card(row[4]),"余额类型",row[0],"发生时间",row[1]+" "+row[2],"关联单号",WalletStatement.label(row),"币种","人民币","资金变动",row[6],"交易后余额",row[7],"状态",row[8]);
     }
     private TextView movementLabel(String label){
         TextView value=text(label,13,0xff56708f,false);
@@ -1538,9 +1538,9 @@ final class WorkspacePages {
                 if(selection[2].length()==10&&row[1].compareTo(selection[2])<0||selection[3].length()==10&&row[1].compareTo(selection[3])>0)continue;
                 LinearLayout line=line(),left=col();line.setPadding(dp(2),0,dp(2),0);
                 left.addView(text(row[4],16,INK,false),lp(-1,dp(24),0));left.addView(movementLabel(row[1]+" "+row[2]+" · "+row[8]),lp(-1,dp(24),0));
-                left.addView(movementLabel(row[5]),lp(-1,dp(24),0));
+                left.addView(movementLabel(WalletStatement.label(row)),lp(-1,dp(24),0));
                 line.addView(left,weight(-2));line.addView(movementLabel(row[6]));
-                tap(line,row[4]+" "+row[5],()->{movement=row.clone();show(row==completed?"completed-order":"fund-movement");});
+                tap(line,row[4]+" "+WalletStatement.label(row),()->{movement=row.clone();show(row==completed?"completed-order":"fund-movement");});
                 list.addView(line,lp(-1,dp(92),0));list.addView(divider(),lp(-1,dp(1),0));
             }
             if(list.getChildCount()==0){TextView t=text("暂无符合条件的记录",16,INK,false);t.setGravity(Gravity.CENTER);list.addView(t,lp(-1,dp(70),0));}
