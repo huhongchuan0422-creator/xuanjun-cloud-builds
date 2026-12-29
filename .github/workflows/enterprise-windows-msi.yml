@@ -39,6 +39,7 @@ jobs:
           $file = Get-Item -LiteralPath $exe
           $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($digest -cne $verify.files.NativeExe -or $file.VersionInfo.ProductVersion -cne '0.1.197') { throw 'Installed binary differs from the built manifest' }
+          Write-Host "CANDIDATE $($file.VersionInfo.ProductVersion) $((Get-Item -LiteralPath $msi).Length) $((Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash) $($file.Length) $digest"
           $uninstalled = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList @('/x', ('"' + $msi + '"'), '/qn', '/norestart', '/l*v', ('"' + $uninstallLog + '"'))
           if ($uninstalled.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw "Enterprise uninstall failed: $($uninstalled.ExitCode)" }
           @{productVersion='0.1.197'; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
