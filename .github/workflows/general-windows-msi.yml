@@ -18,6 +18,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+      - name: Record native chat and account UI input hashes
+        shell: pwsh
+        run: |
+          $ui = 'work/acp-integration/family/shared-modules/xj3/windows'
+          Get-FileHash "$ui/NativeChat.cs","$ui/AccountAccess.cs" -Algorithm SHA256 | ForEach-Object { Write-Host "UI_SOURCE $([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }
       - name: Build and verify the original General MSI
         env:
           GH_TOKEN: ${{ github.token }}
