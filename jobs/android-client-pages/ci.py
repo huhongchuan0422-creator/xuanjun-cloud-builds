@@ -11,7 +11,7 @@ adb=sdk/"platform-tools/adb"
 jar=sdk/"platforms/android-35/android.jar"
 build=sdk/"build-tools/35.0.0"
 def run(*args,**kw):
-    return subprocess.run(args,check=True,timeout=kw.pop("timeout",900),**kw)
+    return subprocess.run([str(v) for v in args],check=True,timeout=kw.pop("timeout",900),**kw)
 def sha(f):
     return hashlib.sha256(f.read_bytes()).hexdigest()
 from android_pages import require_clean_emulator,capture
@@ -21,7 +21,7 @@ icon=common/"res/drawable-nodpi/xuanjun.png"
 shared=source.parent/"android-enterprise-ui"
 cases={
   "enterprise":{"pkg":"org.example.xjenterpriseviews","review":"com.xuanjun.enterprise.IsolatedViews",
-      "routes":["gift","coupon-balance","screen-assist","profile","settings","staff","help"]},
+      "routes":["meeting","meeting-invite","invite","gift","coupon-balance","screen-assist","profile","settings","staff","help"]},
   "general":{"pkg":"com.xuanjun.customer.nativeqa","review":"com.xuanjun.customer.review.ReviewActivity",
       "routes":["benefits","share-records","invite","share","chat-invite","meeting-invite","settings","feedback","balance","orders","income-detail","package-balance","packages","coupon-list","trade","withdraw","withdraw-income","deposit"]}}
 def compile_ui(name,spec):
@@ -148,6 +148,8 @@ elif sys.argv[1]=="test":
                 try:
                     spec["gaps"]=capture(device,spec,folder,apk)
                 except Exception as err:
+                    import traceback
+                    print("GAP_ORIGIN",[(Path(f.filename).name,f.lineno,f.name) for f in traceback.extract_tb(err.__traceback__)][-6:])
                     spec["gaps"]=[type(err).__name__]
                     print("UI_GAP",name,type(err).__name__,str(err)[:110] if isinstance(err,RuntimeError) else "")
                 shell("am","force-stop",app)

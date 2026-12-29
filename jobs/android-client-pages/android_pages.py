@@ -87,6 +87,45 @@ def capture(device,spec,out,apk):
         report()
     def report():
         (out/"routes.json").write_text(json.dumps(journal,ensure_ascii=False,indent=2),encoding="utf8")
+    def capture_selection(route,width):
+        # Only the existing disconnected QA activity, first checkbox and return. No invite button.
+        require_geometry(device,width)
+        open_app(review,route)
+        key=f"{route}-{width}"
+        def first():
+            focused(review)
+            boxes=[n for n in dump().iter("node") if n.get("package")==app and
+                   n.get("class")=="android.widget.CheckBox" and n.get("checkable")=="true" and
+                   n.get("enabled")=="true" and n.get("clickable")=="true"]
+            if not boxes:raise RuntimeError("No visible checkbox")
+            return boxes[0]
+        initial=first()
+        if initial.get("checked")!="false":raise RuntimeError("Preselected item")
+        bounds=initial.get("bounds","")
+        x,y,r,b=map(int,re.findall(r"\d+",bounds))
+        if x>=r or y>=b or r>width or b>844:raise RuntimeError("Checkbox clipped")
+        photo(key+"-before",review,"unchecked, before tap",width)
+        for state in ("true","false"):
+            current=first()
+            if current.get("bounds")!=bounds or current.get("checked")==state:raise RuntimeError("State changed before touch")
+            focused(review)
+            shell("input","tap",(r+x)//2,(b+y)//2)
+            tapped=time.monotonic()
+            if state=="true":photo(key+"-first",review,"first available frame, see tap timing",width,tapped)
+            time.sleep(max(0,1-(time.monotonic()-tapped)))
+            photo(key+"-checked-"+state,review,"offline checkbox, settled",width,tapped)
+            result=first()
+            if result.get("bounds")!=bounds or result.get("checked")!=state:raise RuntimeError("Unexpected state")
+        activate("返回",width)
+        time.sleep(.75)
+        photo(key+"-return",review,"returned after deselecting, no call or invite",width)
+        nodes=screen_nodes()
+        if route=="meeting-invite":
+            if not any(n.get("text")=="开始预览通话" for n in nodes):
+                raise RuntimeError("Missing preview meeting after leaving selection")
+            journal[key+"-return"]["meetingType"]="offline-preview-only"
+        elif any(n.get("class")=="android.widget.CheckBox" for n in nodes):
+            raise RuntimeError("Still showing participant selection")
     def share_selection(route,width,tab_label):
         require_geometry(device,width)
         open_app(review,route)
@@ -299,6 +338,8 @@ def capture(device,spec,out,apk):
                 if data.get("case")==name:data["caseState"]="recorded"
         except (RuntimeError,ValueError,subprocess.SubprocessError,ET.ParseError) as error:
             errors.append(name)
+            import traceback
+            print("GAP_ORIGIN",name,[(f.name,f.lineno) for f in traceback.extract_tb(error)][-4:])
             journal[name]["reason"]=type(error).__name__
             print("UI_GAP",name,type(error).__name__,str(error)[:95] if isinstance(error,RuntimeError) else "")
         finally:
@@ -323,5 +364,12 @@ def capture(device,spec,out,apk):
         for width in (390,320):
             record_case("gift-"+str(width),gift_page,width)
             record_case("screen-assist-"+str(width),check_assist,width)
+        for route,width in [("meeting-invite",320),("meeting-invite",360),("meeting-invite",361),("meeting-invite",390),("invite",390)]:
+            record_case(route+"-"+str(width),capture_selection,route,width)
     print("APP_STATES",app,len([v for v in journal.values() if "frame" in v]),"gaps",len(errors))
+    for name,record in journal.items():
+        if "issues" in record:print("UI_GAP",name,record["issues"])
+        if name.endswith(("-end","-after-scroll","-stop-settled","-back","-returned","-checked-true")):
+            print("ENTRY_VIEW",name,record.get("position"),record.get("caseState"),record.get("afterTapMs"),
+                  record.get("sameAsBeforeLeaving"),record.get("sameAsEntry"),record.get("visible"),record.get("measuredOffsetsPx"))
     return errors

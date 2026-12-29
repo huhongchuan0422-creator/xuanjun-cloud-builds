@@ -5,9 +5,36 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.*;
 import com.xuanjun.mobile.UiLanguage;
+import org.json.*;
+import java.util.Set;
 
 /** Offline-only host. No network, microphone, input service, real user, storage or purchase. */
-public final class IsolatedViews extends Activity {
+public final class IsolatedViews extends Activity implements MeetingInvite.Actions {
+    private MeetingInvite sheet;
+    @Override public boolean isPreview(){return true;}
+    @Override public void start(String room){throw new UnsupportedOperationException("No call in the view runner");}
+    @Override public void invitePeople(MeetingInvite view,String room,String requestId,Set<String> selected,JSONArray candidates){
+        throw new UnsupportedOperationException("No delivery in the view runner");
+    }
+    private static JSONObject participant(String id,String nick,String name,String masked)throws JSONException{
+        return new JSONObject().put("id",id).put("kind","member").put("name",name)
+              .put("fullname",name).put("nickname",nick).put("maskedEmail",masked);
+    }
+    @Override public void loadPeople(MeetingInvite view,String room){
+        if(view!=sheet||!"offline".equals(room))throw new IllegalStateException();
+        try{
+            JSONArray people=new JSONArray()
+                .put(participant("review-1","小林","林示例","li•••@e•••.invalid"))
+                .put(participant("review-2","小周","周示例","zh•••@e•••.invalid"))
+                .put(participant("review-3","","陈示例","ch•••@e•••.invalid"));
+            view.render("call_candidates",people);
+            view.render("call_history",new JSONArray());
+        }catch(JSONException invalid){throw new IllegalStateException(invalid);}
+    }
+    @Override protected void onDestroy(){
+        if(sheet!=null){sheet.dismiss();sheet=null;}
+        super.onDestroy();
+    }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
@@ -30,6 +57,14 @@ public final class IsolatedViews extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root.addView(footer,-1,-2);
         setContentView(root);
         UiLanguage ui=new UiLanguage(this);
+        if("meeting".equals(target)||"meeting-invite".equals(target)||"invite".equals(target)){
+            display("chat");
+            sheet=new MeetingInvite(this,ui,this,"offline",()->{},()->{},()->{});
+            sheet.show();
+            if("invite".equals(target))sheet.chooseMembers();
+            else if("meeting-invite".equals(target))sheet.choose();
+            return;
+        }
         if("chat".equals(target)){
             EnterpriseChat view=new EnterpriseChat(this,ui,header,content,footer,null,false,route->{
                 if("assist".equals(route))display("screen-assist");
