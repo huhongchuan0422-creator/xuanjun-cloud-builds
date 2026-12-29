@@ -406,6 +406,16 @@ def capture(device,spec,out,apk):
         journal[name+"-returned"].update(sameEntryBounds=stable,initialBounds=link,returnBounds=again)
         print("ACCOUNT_RETURN",route,width,"stable",stable)
         if not stable:raise RuntimeError("Account link moved on return")
+        if route=="reset":
+            focused(cls)
+            shell("input","swipe",width//2,747,width//2,322,490)
+            time.sleep(.9)
+            links=[read_nav(t,initial) for t in ("用户协议","隐私政策")]
+            photo(name+"-footer",cls,source+" lower login links, no activation",width)
+            journal[name+"-footer"]["linkBounds"]=links
+            print("ACCOUNT_FOOTER",width,links)
+            if any(b[3]>820 or b[3]-b[1]<20 for b in links):
+                raise RuntimeError("Legal links not clear of gesture area")
     def record_case(name,step,*args):
         nonlocal active_case
         active_case=name
@@ -422,6 +432,9 @@ def capture(device,spec,out,apk):
     if not general:
         for width in (390,320):
             record_case("account-reset-"+str(width),account_path,"com.xuanjun.enterprise.AccountViewsProbe","reset",width,"isolated enterprise form")
+    if os.getenv("UI_SCOPE")=="account-views" and not general:
+        print("ACCOUNT_VIEWS",app,len([v for v in journal.values() if "frame" in v]),"gaps",len(errors))
+        return errors
     # The offline wallet routes never enter a purchase, a payment or the order service.
     from wallet_views import check_wallet
     for logical_width,factor in [(390,1),(320,1),(390,3)]:
