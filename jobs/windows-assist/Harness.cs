@@ -67,6 +67,7 @@ partial class Workspace {
         b.Click+=(s,e)=>{count++;result.Text="Visible result "+count;Marker(label+count);};
         field.TextChanged+=(s,e)=>{if(field.Text=="春季")Marker(label+"input");};
         stack.Children.Add(result);stack.Children.Add(b);stack.Children.Add(field);
+        if(label=="Protected")stack.Children.Add(new PasswordBox{Height=34});
         var w=new Window{Title="Synthetic "+label,Content=stack,Width=500,Height=270,
             Left=label=="A"?20:40,Top=label=="A"?20:55,Topmost=false};
         w.ContentRendered+=(s,e)=>{w.Activate();Marker(label+"ready");};
@@ -85,7 +86,7 @@ partial class Workspace {
             throw new TimeoutException("Fixture never reported a rendered HWND");
         }catch{if(!p.HasExited)p.Kill();p.Dispose();throw;}
     }
-    static IntPtr Foreground(Process p){
+    static IntPtr OwnForeground(Process p){
         p.Refresh();var h=p.MainWindowHandle;
         if(h==IntPtr.Zero)throw new Exception("No interactive HWND on this runner");
         SetForegroundWindow(h);Thread.Sleep(400);
@@ -122,26 +123,29 @@ partial class Workspace {
         }
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder type,int len);
-    [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
-    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int mode);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
-    static void OwnConsole(Action test){
-        var console=GetConsoleWindow();
-        var restore=console!=IntPtr.Zero&&IsWindowVisible(console)&&!IsIconic(console);
+    static void CleanRunnerDesktop(Action test){
+        if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted"||
+           Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||
+           Environment.GetEnvironmentVariable("XJ_CLOUD_ONLY")!="1")throw new InvalidOperationException("Hosted only");
+        // The ephemeral image starts with a console owned by the runner service. Use
+        // the standard Show Desktop action before opening either synthetic app.
+        // Do not alter how product code inspects any surface.
+        var shellType=Type.GetTypeFromProgID("Shell.Application",true);
+        var shell=Activator.CreateInstance(shellType);
         try{
-            // The CI console can contain the runner command line. Minimize ONLY this
-            // test process's own console. Never exempt any window from privacy checks.
-            if(restore){ShowWindow(console,6);Thread.Sleep(350);}
-            Console.WriteLine("Runner console minimized="+(restore&&IsIconic(console)));
+            shellType.InvokeMember("MinimizeAll",System.Reflection.BindingFlags.InvokeMethod,null,shell,null);
+            Thread.Sleep(1000);
             test();
-        }finally{if(restore)ShowWindow(console,9);}
+        }finally{
+            try{shellType.InvokeMember("UndoMinimizeAll",System.Reflection.BindingFlags.InvokeMethod,null,shell,null);}
+            finally{Marshal.FinalReleaseComObject(shell);}
+        }
     }
     static void Targets(string helper){
         Directory.CreateDirectory(MyFolder);
         Process a=null,b=null;
         try{
-            a=Start("A");var h=Foreground(a);
+            a=Start("A");var h=OwnForeground(a);
             using(var capture=new FreefallWindowBridge(helper)){
                 Console.WriteLine("Interactive="+Environment.UserInteractive+" session="+a.SessionId);
                 var first=Frame(capture,a,h);
@@ -167,7 +171,7 @@ partial class Workspace {
                 Demand(driver.Execute(input.Number,input.Text,true).StartsWith("已执行"),"input");
                 Thread.Sleep(400);Demand(Marked("Ainput")&&!first.SequenceEqual(Frame(capture,a,h)),"visual change");
                 var old=ScreenNavigationStep(driver.Read(),"点击查看详情");Demand(old.Number>0,"second suggestion");
-                b=Start("B");var next=Foreground(b);
+                b=Start("B");var next=OwnForeground(b);
                 Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"prior target rejected");
                 Demand(EnterpriseWindowCapture.LocalDesktopAsync(h,a.Id,a.StartTime.ToUniversalTime().Ticks,CancellationToken.None).GetAwaiter().GetResult()==null,"reject previous fullscreen source");
                 driver.Stop();capture.Dispose();
@@ -183,6 +187,15 @@ partial class Workspace {
                 var pending=ScreenNavigationStep(second.Read(),"点击查看详情");
                 second.Stop();
                 Demand(pending!=null&&pending.Number>0&&!second.Execute(pending.Number,null,true).StartsWith("已执行")&&!Marked("B2"),"stop while original target is still active");
+                var protectedTarget=Start("Protected");
+                try{
+                    var blocked=OwnForeground(protectedTarget);
+                    Demand(!EnterpriseWindowActions.FrameSurfaceSafe(blocked,protectedTarget.Id,CancellationToken.None),"protected field refused");
+                    Demand(EnterpriseWindowCapture.CaptureDesktop()==null,"protected field blocked full desktop preview");
+                }finally{
+                    if(!protectedTarget.HasExited){protectedTarget.CloseMainWindow();if(!protectedTarget.WaitForExit(4000))protectedTarget.Kill();}
+                    protectedTarget.Dispose();
+                }
                 Demand(complete,"entire hosted desktop frame in memory");
             }
         }finally{
@@ -276,13 +289,13 @@ partial class Workspace {
                 var buttons=row.Children.OfType<Button>().ToArray();
                 var preview=w.enterprisePreview;
                 Demand(preview.Source==null&&!w.screenConsent.ViewGranted,"enterprise starts without a frame");
-                Push(buttons[0]);a=Start("C");Foreground(a);
+                Push(buttons[0]);a=Start("C");OwnForeground(a);
                 WaitFrame(()=>preview.Source!=null,"enterprise first frame");
                 Demand(!w.screenConsent.ControlGranted&&w.screenConsent.ViewGranted,"enterprise read only");
                 Demand(Full(preview),"enterprise full screen");
                 Push(buttons[1]);
                 WaitFrame(()=>preview.Source!=null&&w.screenConsent.ControlGranted,"enterprise control grant");
-                b=Start("D");Foreground(b);
+                b=Start("D");OwnForeground(b);
                 WaitFrame(()=>w.screenConsent.Allows("synthetic",b.MainWindowHandle,b.Id,b.StartTime.ToUniversalTime().Ticks,true)&&preview.Source!=null,"enterprise binds new process");
                 Demand(!w.screenConsent.Allows("synthetic",a.MainWindowHandle,a.Id,a.StartTime.ToUniversalTime().Ticks,true),"enterprise previous process rejected");
                 Push(buttons[2]);Spin(1100);
@@ -296,11 +309,11 @@ partial class Workspace {
                 var preview=page.Children.OfType<Image>().Single();
                 var view=line.Children.OfType<Button>().First();
                 Demand(preview.Source==null&&!checkbox.IsEnabled,"general no frame before grant");
-                Push(view);a=Start("C");Foreground(a);
+                Push(view);a=Start("C");OwnForeground(a);
                 WaitFrame(()=>preview.Source!=null&&checkbox.IsEnabled,"general first frame");
                 Demand(Full(preview),"general full screen");
                 checkbox.IsChecked=true;Demand(checkbox.IsChecked==true,"general control grant");
-                b=Start("D");Foreground(b);
+                b=Start("D");OwnForeground(b);
                 WaitFrame(()=>checkbox.IsChecked!=true&&preview.Source!=null&&checkbox.IsEnabled,"general old grant invalid on switch");
                 granted=false;
                 WaitFrame(()=>w.screenDialog==null,"general authority revoked");
@@ -314,9 +327,9 @@ partial class Workspace {
     }
     [STAThread] static int Main(string[] args){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 4;
-        if(args.Length==1&&(args[0]=="A"||args[0]=="B"||args[0]=="C"||args[0]=="D")){ShowTarget(args[0]);return 0;}
-        if(args.Length==2&&args[0]=="synthetic"){OwnConsole(()=>Targets(args[1]));return 0;}
-        if(args.Length==1&&(args[0]=="enterprise"||args[0]=="general")){OwnConsole(()=>UiSession(args[0]));return 0;}
+        if(args.Length==1&&(args[0]=="A"||args[0]=="B"||args[0]=="C"||args[0]=="D"||args[0]=="Protected")){ShowTarget(args[0]);return 0;}
+        if(args.Length==2&&args[0]=="synthetic"){CleanRunnerDesktop(()=>Targets(args[1]));return 0;}
+        if(args.Length==1&&(args[0]=="enterprise"||args[0]=="general")){CleanRunnerDesktop(()=>UiSession(args[0]));return 0;}
         if(args.Length==1&&args[0]=="chooser"){Choose();return 0;}
         CheckStoreBinding();DispatchChecks();return 0;
     }
