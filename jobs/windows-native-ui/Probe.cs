@@ -239,13 +239,82 @@ partial class Workspace {
         Check(MatchingCycleDisplay(12,12,"U")=="U"&&MatchingCycleDisplay(12,11,"U")==""&&MatchingCycleDisplay(0,0,"U")==""&&MatchingCycleDisplay(12,12,null)=="","only show matching supplied equivalents");
         Console.WriteLine("PASS general footer 96/120/144, top shortcut, rail, matching display");
     }
+ static void StyleCurrentNewChat(Button link,ComboBox selector){
+  var style=new Style(typeof(Button));
+  style.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));
+  style.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(0)));
+  var selected=new DataTrigger{
+   Binding=new System.Windows.Data.Binding("IsDropDownOpen"){Source=selector},
+   Value=false
+  };
+  selected.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#dceafb")));
+  selected.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(2,0,0,0)));
+  selected.Setters.Add(new Setter(Control.FontWeightProperty,FontWeights.Bold));
+  style.Triggers.Add(selected);
+  link.ClearValue(Control.BackgroundProperty);
+  link.ClearValue(Control.BorderThicknessProperty);
+  link.BorderBrush=Ink("#1765e6");
+  link.Style=style;
+ }
+
+    void LayerChecks(){
+        var language=new ComboBox{Width=126,Height=34};
+        language.Items.Add("简体中文");language.Items.Add("English");language.SelectedIndex=0;
+        var link=new Button{Content="新建聊天",Height=28,Width=185,Template=SoftButton,Background=Brushes.Transparent,BorderThickness=new Thickness(0)};
+        var links=new StackPanel{Background=Ink("#f1f6fc"),Width=192};links.Children.Add(link);links.Children.Add(language);
+        StyleCurrentNewChat(link,language);
+        Content=links;Width=380;Height=260;Wait(100);
+        for(int i=0;i<5;i++){
+            bool open=i%2!=0;
+            language.IsDropDownOpen=open;Wait(100);
+            Check(language.IsDropDownOpen==open&&language.SelectedIndex==0,"language selector "+i);
+            Check(link.BorderThickness.Left==(open?0:2)&&link.FontWeight==(open?FontWeights.Normal:FontWeights.Bold),"empty chat stripe "+i);
+            Check(((SolidColorBrush)link.Background).Color.A==(open?0:255)&&link.ActualHeight==28&&link.ActualWidth==185,"chat geometry "+i);
+            Shot("language-state-"+i);
+        }
+        foreach(int w in new[]{1058,650}){
+            var panel=new StackPanel();
+            var scroll=new ScrollViewer{Content=panel,Width=w,Height=745,VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Left};
+  scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
+  scroll.Padding=new Thickness(24,18,7,0);
+            panel.Children.Add(new Border{Height=46});
+ var items=new WrapPanel{Margin=new Thickness(-2.5,0,.5,20)};panel.Children.Add(items);
+ items.SizeChanged+=(o,e)=>{
+  bool paired=items.ActualWidth>=767;
+  double width=items.ActualWidth/(paired?2:1);
+  if(width>0&&width!=items.ItemWidth)items.ItemWidth=width;
+ };
+
+            for(int j=0;j<14;j++){
+                var card=new Border{Background=Brushes.White,BorderBrush=Ink("#dceafb"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(18),Height=j<2?322:j<4?250:213,Margin=new Thickness(6)};
+                card.Child=new TextBlock{Text="Item "+(j+1),Margin=new Thickness(24,47,20,0),FontSize=16,FontWeight=FontWeights.Bold};
+                items.Children.Add(card);
+            }
+            Width=w+40;Height=836;Content=scroll;Wait(120);UpdateLayout();
+            Check(scroll.ViewportHeight==727&&scroll.VerticalOffset==0&&scroll.ScrollableHeight>0,"viewport excludes only top padding "+w);
+            Check(Math.Abs(items.ItemWidth-items.ActualWidth/(w>700?2:1))<.1,"original column count "+w);
+            var title=(TextBlock)((Border)items.Children[4]).Child;
+            var start=title.TranslatePoint(new Point(),scroll);
+            if(w>700)Check(start.Y+title.DesiredSize.Height-title.Margin.Top<=745,"third title visible");
+            Shot("catalogue-top-"+w);
+            scroll.ScrollToEnd();Wait(110);
+            var last=(Border)items.Children[13];
+            double bottom=last.TranslatePoint(new Point(0,last.ActualHeight),scroll).Y;
+            Check(scroll.VerticalOffset>0&&Math.Abs(bottom-(scroll.ActualHeight-26))<=1,"end keeps trailing gap "+w);
+            Shot("catalogue-end-"+w);
+            scroll.ScrollToTop();Wait(110);
+            Check(scroll.VerticalOffset==0&&title.TranslatePoint(new Point(),scroll)==start,"scroll restored "+w);
+            Shot("catalogue-return-"+w);
+        }
+        Console.WriteLine("PASS general open, close and reopen language selection and return to catalogue");
+    }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 9;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
         try{
-            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();
+            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();ui.LayerChecks();
             Console.WriteLine("WPF_CHECKS "+ui.checks);return 0;
         }finally{ui.Close();app.Shutdown();}
     }
