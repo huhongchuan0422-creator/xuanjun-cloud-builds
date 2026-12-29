@@ -11,14 +11,26 @@ def displacement(previous,current,top,bottom):
     deltas={a[k]-b[k] for k in a.keys() & b.keys()}
     return deltas.pop() if len(deltas)==1 else None
 
-def complete_item(rows,expected,top,bottom):
+def row_minima(screen_dp,density=1):
+    # Same frame width, clamping and Math.round as WorkspacePages.scale / dp.
+    # The replay supplies the measured width at its enforced 160 dpi.
+    if screen_dp<=0 or density<=0:raise ValueError("Invalid viewport")
+    scale=max(.82,min(1.08,screen_dp/390))
+    return tuple(int(value*scale*density+.5) for value in (20,25))
+
+def complete_item(rows,expected,top,bottom,screen_dp=390,density=1):
+    label_height,value_height=row_minima(screen_dp,density)
     def last_box(value):
         return next((b for t,b in reversed(rows) if t==value),None)
     header,caption,tail=map(last_box,expected)
-    complete=bool(header and caption and tail and top<=header[1]<header[3]<=caption[1]
-                  and caption[3]-caption[1]>=20 and caption[3]<=tail[1]
-                  and tail[3]-tail[1]>=25 and tail[3]<bottom and rows[-1][0]==expected[-1])
-    return dict(lastTitle=header,lastLabel=caption,lastValue=tail,completeLastRow=complete)
+    complete=bool(rows and rows[-1][0]==expected[-1] and fits_bounds(header,caption,tail,top,bottom,screen_dp,density))
+    return dict(expectedRowHeights=[label_height,value_height],lastTitle=header,lastLabel=caption,lastValue=tail,completeLastRow=complete)
+
+def fits_bounds(header,caption,tail,top,bottom,screen_dp,density=1):
+    label_height,value_height=row_minima(screen_dp,density)
+    return bool(header and caption and tail and top<=header[1]<header[3]<=caption[1]
+                  and caption[3]-caption[1]>=label_height and caption[3]<=tail[1]
+                  and tail[3]-tail[1]>=value_height and tail[3]<bottom)
 
 def scroll_result(first,last,stable,moved):
     failures=[]

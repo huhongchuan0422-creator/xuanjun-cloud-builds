@@ -181,6 +181,7 @@ def capture(device,spec,out,apk):
             if x<0 or x>=r or r>width or y<0 or y>=b or b>844:raise RuntimeError("Invalid bounds")
             return x,y,r,b
         from scroll_metrics import complete_item,displacement,scroll_result,return_checks
+        if not re.search(r"(?:Physical|Override) density: 160\s*$",shell("wm","density").strip()):raise RuntimeError("Wrong screen density")
         def sample():
             focused(review)
             nodes=[n for n in dump().iter("node") if n.get("package")==app]
@@ -201,7 +202,7 @@ def capture(device,spec,out,apk):
             if not rows:raise RuntimeError("No content below tabs")
             title,label,end=(("chen***@example.com","抵扣券奖励","未获券") if route=="invite"
                              else ("推荐奖励 · +1 ECV","关联记录","示例推荐 01"))
-            item=complete_item(rows,(title,label,end),top,bottom)
+            item=complete_item(rows,(title,label,end),top,bottom,screen_dp=width)
             digest=hashlib.sha256(json.dumps(rows,ensure_ascii=False).encode()).hexdigest()
             return dict(rowsSha256=digest,rows=len(rows),contentTop=top,contentBottom=bottom,
                         scrollable=sc[0].get("scrollable")=="true",**item),rows

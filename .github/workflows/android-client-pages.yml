@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != 'bdc98cbb227d48ab9da1d9236445827ffd93d8ae' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
@@ -54,71 +54,18 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  archive-approved-views:
-    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/codex/ui-native-1229' && github.event.before == 'bdc98cbb227d48ab9da1d9236445827ffd93d8ae'
+  recorded-geometry:
+    if: github.event.before == '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     runs-on: ubuntu-24.04
-    timeout-minutes: 9
-    permissions:
-      actions: read
-      contents: write
+    timeout-minutes: 5
     steps:
-      - name: Keep scoped emulator PNGs by artifact and individual image digest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -I - <<'PY'
-          import io,base64,json,hashlib,os,subprocess,zipfile,struct
-          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
-          def api(path,body=None,verb="POST"):
-              cmd=["gh","api",repo+path]
-              if body is not None:cmd+=["--method",verb,"--input","-"]
-              return subprocess.check_output(cmd,input=json.dumps(body).encode() if body is not None else None,timeout=40)
-          def decode(*args):return json.loads(api(*args))
-          tree=[]
-          def sha(data):return hashlib.sha256(data).hexdigest()
-          for item in [{"client":"enterprise","id":18120015692,"bytes":2283235,"sha256":"68213e0a68cc3bf589a9ea3bb826852da9abc9c2f8db9c7f2f98b619105e3823","revision":"454cc189d62021e9ffa192b9b1bf071d7eca34a8","run":52459788112,"frames":["screen-assist-390-start","screen-assist-390-view-settled","screen-assist-390-operate-settled","screen-assist-390-stop-first","screen-assist-390-stop-settled","screen-assist-390-returned","screen-assist-390-again","screen-assist-320-stop-settled","gift-390-origin","gift-390-start","gift-390-end","gift-390-returned","gift-320-origin","gift-320-start","gift-320-end","gift-320-returned","meeting","meeting-invite-320-before","meeting-invite-320-checked-true","meeting-invite-320-checked-false","meeting-invite-320-return","meeting-invite-360-before","meeting-invite-360-checked-true","meeting-invite-360-checked-false","meeting-invite-360-return","meeting-invite-361-before","meeting-invite-361-checked-true","meeting-invite-361-checked-false","meeting-invite-361-return","meeting-invite-390-before","meeting-invite-390-first","meeting-invite-390-checked-true","meeting-invite-390-checked-false","meeting-invite-390-return","invite-390-before","invite-390-first","invite-390-checked-true","invite-390-checked-false","invite-390-return"]},{"client":"general","id":18119706002,"bytes":2539826,"sha256":"ecabb7b4b36b803d2bb86d593c5e48a61dbc4d859fe6010c70b41181f2994dda","revision":"454cc189d62021e9ffa192b9b1bf071d7eca34a8","run":52459788112,"frames":["feedback","chat-invite","orders","packages","benefits-320-top","benefits-320-after-scroll","benefits-320-back","benefits-320-returned","benefits-390-top","benefits-390-after-scroll","benefits-390-back","benefits-390-returned","share-records-320-top","share-records-320-after-scroll","share-records-320-back","share-records-320-returned","share-records-390-top","share-records-390-after-scroll","share-records-390-back","share-records-390-returned","invite-320-top","invite-320-after-scroll","invite-320-back","invite-320-returned","invite-390-top","invite-390-after-scroll","invite-390-back","invite-390-returned"]}]:
-              who=item["client"]
-              run=decode("actions/runs/"+str(item["run"]))
-              assert run["head_sha"]==item["revision"] and run["head_branch"]=="codex/ui-native-1229"
-              assert run["path"]==".github/workflows/android-client-pages.yml" and run["head_repository"]["full_name"]==os.environ["GITHUB_REPOSITORY"]
-              package=api("actions/artifacts/"+str(item["id"])+"/zip")
-              assert sha(package)==item["sha256"] and len(package)==item["bytes"]
-              folder="evidence/native-ui/"+str(item["run"])+"/"+who+"/"
-              frames=[]
-              with zipfile.ZipFile(io.BytesIO(package)) as z:
-                  journal=json.loads(z.read(who+"-routes.json"))
-                  meta=json.loads(z.read("native-views.json"))
-                  assert meta["commit"]==item["revision"] and list(meta["cases"])==[who]
-                  for stem in item["frames"]:
-                      key=stem+".png"
-                      path=who+"-"+key
-                      record=journal[stem]
-                      assert z.namelist().count(path)==1 and z.getinfo(path).file_size<750000
-                      assert record["frame"]==key
-                      if record.get("caseState")=="incomplete":
-                          assert who=="general" and record["case"] in ("benefits-320","share-records-320","invite-320")
-                          assert journal[record["case"]]["issues"]==["last-row"]
-                          record["originalIssues"]=journal[record["case"]]["issues"]
-                      else: assert record.get("caseState","recorded")=="recorded"
-                      png=z.read(path)
-                      assert sha(png)==record["sha256"] and png[:8]==bytes.fromhex("89504e470d0a1a0a")
-                      width,height=struct.unpack(">II",png[16:24])
-                      assert width in (320,360,361,390) and height==844
-                      oid=decode("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
-                      tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
-                      frames.append(dict(file=key,bytes=len(png),sha256=sha(png),pixels=[width,height],route=record))
-                  header=dict(client=who,scope=meta["scope"],source=run["html_url"],runConclusion=run["conclusion"],
-                              revision=item["revision"],archive=item["id"],archiveSHA=sha(package),archiveBytes=len(package),
-                              hostSHA=meta["cases"][who]["sha256"],hostBytes=meta["cases"][who]["bytes"],
-                              dex=meta["cases"][who]["dex"],gaps=meta["cases"][who]["gaps"],frames=frames)
-                  tree.append(dict(type="blob",mode="100644",path=folder+"index.json",content=json.dumps(header,indent=2)))
-                  print("CLOUD_FRAMES",who,len(frames),folder)
-          head=os.environ["GITHUB_SHA"]
-          branch="heads/codex/ui-native-1229"
-          assert decode("git/ref/"+branch)["object"]["sha"]==head
-          base=decode("git/commits/"+head)["tree"]["sha"]
-          update=decode("git/trees",dict(base_tree=base,tree=tree))
-          commit=decode("git/commits",dict(message="Retain approved synthetic Android page states with exact SHA-256 [skip ci]",tree=update["sha"],parents=[head]))
-          result=decode("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
-          print("CLOUD_ARCHIVE",result["object"]["sha"])
-          PY
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python -B jobs/android-client-pages/verify_recorded_geometry.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: row-geometry-${{ github.sha }}
+          path: ${{ runner.temp }}/geometry.json
+          if-no-files-found: error
+          retention-days: 7
