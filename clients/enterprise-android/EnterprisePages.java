@@ -543,7 +543,10 @@ final class EnterprisePages {
         final boolean adjust=detail&&right.getText().toString().contains("¥");
         final float original=right.getLetterSpacing();
         float density=a.getResources().getDisplayMetrics().density;
-        float wideSpacing=.056f-.004f*Math.max(0f,Math.min(2f,density-1f));
+        // Keep the tracking of signed movement rows independent of the unsigned allowance.
+        float wideSpacing=.056f;
+        if(detail&&right.getText().toString().startsWith("¥"))
+            wideSpacing-=.004f*Math.max(0f,Math.min(2f,density-1f));
         final float expanded=right.getText().length()>12?wideSpacing:.0625f;
         final android.graphics.Paint measured=adjust?new android.graphics.Paint(right.getPaint()):null;
         LinearLayout line=new LinearLayout(a){
