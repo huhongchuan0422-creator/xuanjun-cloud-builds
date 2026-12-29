@@ -33,6 +33,9 @@ jobs:
             evidence/share-scroll-082
             evidence/wallet-actions-c672aa4b
             evidence/orbit-states-1d2bc9fe
+            evidence/legal-foreground-da2b6ffc
+            evidence/windows-installed-links-batch
+            evidence/native-batch-da2b6ffc
           persist-credentials: false
       - run: python -m pip install -q playwright
       - shell: python
@@ -56,6 +59,8 @@ jobs:
                   page.route('https://**/*',route)
                   page.goto(Path('jobs/check-ui-indexes',name+'.html').resolve().as_uri())
                   assert page.locator('nav a').count()==total
+                  if name=='windows':
+                      assert page.evaluate('installedFrames.filter(f=>!f.keys.length).map(x=>x.name)')==[]
                   frames=0
                   for i in range(total):
                       item=page.locator('nav a').nth(i)
@@ -73,6 +78,8 @@ jobs:
                           try:
                               img.evaluate('im=>im.decode()',timeout=3000)
                               href=img.get_attribute('src')
+                              if j==0 and not any(x in href for x in ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']):
+                                  failures.append('prior main '+item.get_attribute('href'))
                               digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/',1)[1]).read_bytes()).hexdigest()
                               assert digest in page.locator('#digest,footer').first.inner_text()
                               frames+=1
