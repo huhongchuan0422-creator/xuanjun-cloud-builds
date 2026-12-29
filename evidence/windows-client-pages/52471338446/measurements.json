@@ -1,0 +1,301 @@
+{
+  "commit": "6603b431f9fd715486c0fc09df64849f67a17149",
+  "enterprise": {
+    "sha256": "eeb27e977cae127f4c1f65729a261bcdf6bbf0444e12551484fed6f72ee68a3b",
+    "size": 103424,
+    "checks": 517
+  },
+  "general": {
+    "sha256": "0142eef7c42d7f32ec76ce80b8415294f1ae30a6e6d5a1512767451696ee1299",
+    "size": 47104,
+    "checks": 6
+  },
+  "rail": [
+    {
+      "name": "wide",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "358b1333894209d72c717db356a842d02e7fd612994c5e4bb69255e4b7ba6ea8",
+      "bytes": 18460
+    },
+    {
+      "name": "section-0",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "conversation:0"
+      ],
+      "sha256": "a6ab7a4f124a3864d037226a9816fdb8438d6bc9db2d711d4e3dd30fc1584a65",
+      "bytes": 18648
+    },
+    {
+      "name": "section-1",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "conversation:1"
+      ],
+      "sha256": "c6be30d9f043d609a1534abc1fa1fe960fb38807eca56e337476afb78566df00",
+      "bytes": 18559
+    },
+    {
+      "name": "section-2",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "conversation:2"
+      ],
+      "sha256": "379684d4757d7b9432e37bf8ba4d22264c8fda0af90de47d224b601e5163bc6f",
+      "bytes": 18604
+    },
+    {
+      "name": "section-3",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "conversation:3"
+      ],
+      "sha256": "03952b8f9d4e35f007ff1d04842ccf46cc9a8a192f6560059c2796ffd5d15250",
+      "bytes": 18554
+    },
+    {
+      "name": "settings",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "设置管理"
+      ],
+      "sha256": "d9856b3407b2a4b3d8a741ad10d00e7b4143e2c64846d08ead59ec2585c1609e",
+      "bytes": 18438
+    },
+    {
+      "name": "service",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "专利申请"
+      ],
+      "sha256": "c34824ef3495a6a4b55f749a0e25ef25fa33e1ab8323906ec5380c4a2a6e5b91",
+      "bytes": 18621
+    },
+    {
+      "name": "compact",
+      "clientPixels": [
+        1140,
+        767
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 767,
+      "railWidth": 246,
+      "railHeight": 704,
+      "offset": 0,
+      "scrollEnd": 5.5,
+      "viewportBottom": 657.5,
+      "footerY": 657.5,
+      "historyEnd": 655,
+      "topGap": 0,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "5184a947e1822b7dd113f02bcc4ee2c57fa409b134898ce20ec231a35e65f0f2",
+      "bytes": 18228
+    },
+    {
+      "name": "short",
+      "clientPixels": [
+        806,
+        525
+      ],
+      "outerWidth": 806,
+      "outerHeight": 525,
+      "railWidth": 217.08,
+      "railHeight": 462,
+      "offset": 0,
+      "scrollEnd": 276.5,
+      "viewportBottom": 415.5,
+      "footerY": 415.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "6b7fb2eb532a1b98414483bd1825ff18496d68ce435cc9717d47308ca7a4cc02",
+      "bytes": 14256
+    },
+    {
+      "name": "short-end",
+      "clientPixels": [
+        806,
+        525
+      ],
+      "outerWidth": 806,
+      "outerHeight": 525,
+      "railWidth": 217.08,
+      "railHeight": 462,
+      "offset": 276.5,
+      "scrollEnd": 276.5,
+      "viewportBottom": 415.5,
+      "footerY": 415.5,
+      "historyEnd": 407.5,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "a6c4eb30a53c1052fab0cadfbba93f0de596423c9a5b6e69a6a67e3399b7397e",
+      "bytes": 10200
+    },
+    {
+      "name": "long-end",
+      "clientPixels": [
+        806,
+        525
+      ],
+      "outerWidth": 806,
+      "outerHeight": 525,
+      "railWidth": 217.08,
+      "railHeight": 462,
+      "offset": 1696.5,
+      "scrollEnd": 1696.5,
+      "viewportBottom": 415.5,
+      "footerY": 415.5,
+      "historyEnd": -302.5,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "c02e4fffab4686bfbe56e2eeca73a2834e9708169292896c68d3131f6346db80",
+      "bytes": 4459
+    },
+    {
+      "name": "long-reopen",
+      "clientPixels": [
+        806,
+        525
+      ],
+      "outerWidth": 806,
+      "outerHeight": 525,
+      "railWidth": 217.08,
+      "railHeight": 462,
+      "offset": 1696.5,
+      "scrollEnd": 1696.5,
+      "viewportBottom": 415.5,
+      "footerY": 415.5,
+      "historyEnd": -302.5,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "c02e4fffab4686bfbe56e2eeca73a2834e9708169292896c68d3131f6346db80",
+      "bytes": 4459
+    },
+    {
+      "name": "returned",
+      "clientPixels": [
+        1140,
+        806
+      ],
+      "outerWidth": 1140,
+      "outerHeight": 806,
+      "railWidth": 246,
+      "railHeight": 743,
+      "offset": 0,
+      "scrollEnd": 0,
+      "viewportBottom": 696.5,
+      "footerY": 696.5,
+      "historyEnd": 684,
+      "topGap": 9,
+      "selected": [
+        "新建聊天"
+      ],
+      "sha256": "358b1333894209d72c717db356a842d02e7fd612994c5e4bb69255e4b7ba6ea8",
+      "bytes": 18460
+    }
+  ]
+}
