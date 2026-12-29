@@ -26,6 +26,6 @@ def unpack():
     shutil.copy2(out / name, extracted / name)
 
 def test():
-    subprocess.run([str(extracted / name)], check=True, timeout=30)
+    subprocess.run([str(extracted / name), str(source / "enterprise-navigation-locales.txt")], check=True, timeout=30)
 
 {"build": build, "unpack": unpack, "test": test}[sys.argv[1]]()
