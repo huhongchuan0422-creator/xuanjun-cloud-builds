@@ -21,6 +21,38 @@ partial class Workspace {
     }
     // Render the window visual, not its margin-offset StackPanel.
     static readonly List<string> gaps=new List<string>();
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct GiftRect { public int Left,Top,Right,Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct GiftPoint { public int X,Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetClientRect(IntPtr h,out GiftRect bounds);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr h,out GiftRect bounds);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool ClientToScreen(IntPtr h,ref GiftPoint p);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr h,IntPtr destination,uint flags);
+    static bool SaveOwnedGift(IntPtr h,string key,int width,int height){
+        if(width<120||width>2048||height<100||height>2048)throw new InvalidOperationException("Gift bounds");
+        using(var image=new System.Drawing.Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format24bppRgb)){
+            using(var graph=System.Drawing.Graphics.FromImage(image)){
+                var dc=graph.GetHdc();
+                try{if(!PrintWindow(h,dc,2))return false;}
+                finally{graph.ReleaseHdc(dc);}
+            }
+            // An empty or all-black print is not a usable non-client capture.
+            int paper=0,ticket=0;
+            for(int y=0;y<height;y+=4)for(int x=0;x<width;x+=4){
+                var color=image.GetPixel(x,y);
+                if(color.R>230&&color.G>230&&color.B>230)paper++;
+                if(color.R>105&&color.G<100&&color.B<110)ticket++;
+            }
+            if(paper<50||ticket<50)return false;
+            image.Save(key+"-gift-window.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        return true;
+    }
     static void CaptureGiftFrame(Window window,string name){
         window.UpdateLayout();
         var root=window.Content as StackPanel;
@@ -47,10 +79,26 @@ partial class Workspace {
         var a=controls[0];var b=controls[1];
         var left=a.TranslatePoint(new Point(0,0),visual);
         var right=b.TranslatePoint(new Point(0,0),visual);
-        double insetLeft=left.X,insetRight=size.Width-right.X-b.ActualWidth;
-        double groupCenter=(left.X+right.X+b.ActualWidth)/2,midpoint=size.Width/2;
+        if(window.Owner==null||!window.IsVisible)throw new InvalidOperationException("Owned dialog required");
+        var h=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        GiftRect frameBounds,client;
+        var origin=new GiftPoint();
+        if(h==IntPtr.Zero||!GetClientRect(h,out client)||!GetWindowRect(h,out frameBounds)||!ClientToScreen(h,ref origin))
+            throw new InvalidOperationException("Cannot locate gift edges");
         var sourceDpi=PresentationSource.FromVisual(window).CompositionTarget.TransformToDevice;
-        var geometry=new {group=Path.GetFileName(name),width=size.Width,height=size.Height,center=groupCenter,midpoint=midpoint,
+        double sx=sourceDpi.M11,sy=sourceDpi.M22;
+        double clientWidth=(client.Right-client.Left)/sx,clientHeight=(client.Bottom-client.Top)/sy;
+        double insetLeft=left.X,insetRight=clientWidth-right.X-b.ActualWidth;
+        double groupCenter=(left.X+right.X+b.ActualWidth)/2,midpoint=clientWidth/2;
+        // WPF button coordinates have the client origin, not the outer border origin.
+        var firstScreen=a.PointToScreen(new Point(0,0));
+        var endScreen=b.PointToScreen(new Point(b.ActualWidth,b.ActualHeight));
+        double outerLeft=(firstScreen.X-frameBounds.Left)/sx,outerRight=(frameBounds.Right-endScreen.X)/sx;
+        int pxWidth=frameBounds.Right-frameBounds.Left,pxHeight=frameBounds.Bottom-frameBounds.Top;
+        bool printed=SaveOwnedGift(h,name,pxWidth,pxHeight);
+        var geometry=new {group=Path.GetFileName(name),width=clientWidth,height=clientHeight,center=groupCenter,midpoint=midpoint,
+            outerWidthPx=pxWidth,outerHeightPx=pxHeight,clientLeftPx=origin.X-frameBounds.Left,
+            clientTopPx=origin.Y-frameBounds.Top,outerLeft=outerLeft,outerRight=outerRight,wholeWindow=printed,
             insetLeft=insetLeft,insetRight=insetRight,gap=right.X-left.X-a.ActualWidth,
             scaleX=sourceDpi.M11,scaleY=sourceDpi.M22,
             buttons=controls.Select(x=>{
@@ -58,7 +106,9 @@ partial class Workspace {
                 return new {centerX=at.X,centerY=at.Y,width=x.ActualWidth,height=x.ActualHeight};
             }).ToArray()};
         File.AppendAllText("gift-geometry.jsonl",new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(geometry)+"\n");
-        if(Math.Abs(insetLeft-insetRight)>1||Math.Abs(groupCenter-midpoint)>.5||
+        Console.WriteLine("GIFT_GROUP "+new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(geometry));
+        if(Math.Abs(insetLeft-insetRight)>1||Math.Abs(groupCenter-midpoint)>.5||Math.Abs(outerLeft-outerRight)>1||
+           left.Y+a.ActualHeight>clientHeight||right.Y+b.ActualHeight>clientHeight||
            Math.Abs(a.ActualWidth-b.ActualWidth)>1||Math.Abs(a.ActualHeight-b.ActualHeight)>1||
            Math.Abs(left.Y-right.Y)>1||geometry.gap<0){
             gaps.Add(name+"-geometry");
@@ -68,7 +118,7 @@ partial class Workspace {
         // Extra raster sizes never count as a system scaling or monitor change.
         foreach(int dpi in new[]{96,120,144}){
             var factor=dpi/96d;
-            var frame=new RenderTargetBitmap((int)Math.Ceiling(size.Width*factor),(int)Math.Ceiling(size.Height*factor),dpi,dpi,PixelFormats.Pbgra32);
+            var frame=new RenderTargetBitmap((int)Math.Ceiling(clientWidth*factor),(int)Math.Ceiling(clientHeight*factor),dpi,dpi,PixelFormats.Pbgra32);
             frame.Render(visual);
             var image=new PngBitmapEncoder();image.Frames.Add(BitmapFrame.Create(frame));
             var suffix=dpi==96?"":"-raster-"+dpi;

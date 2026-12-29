@@ -12,7 +12,7 @@ if sys.argv[1]=="build":
     fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
     refs=["WindowsBase","PresentationFramework","PresentationCore","UIAutomationClient","UIAutomationTypes","UIAutomationProvider"]
     exe=work/"Presentation.exe"
-    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll","/r:System.Web.Extensions.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs","ExtraViews.cs"],cwd=source,check=True)
+    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll","/r:System.Web.Extensions.dll","/r:System.Drawing.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs","ExtraViews.cs"],cwd=source,check=True)
     with zipfile.ZipFile(stage,"w") as package:
         package.write(exe,exe.name)
     (work/"sha256").write_text(digest(exe),"ascii")
@@ -41,6 +41,7 @@ elif sys.argv[1]=="test":
     groups=[json.loads(line) for line in (extract/"gift-geometry.jsonl").read_text(encoding="utf-8-sig").splitlines()]
     assert [g["group"] for g in groups]==["defer","first","requirements"]
     for g in groups:
+        assert g["wholeWindow"] and (out/(g["group"]+"-gift-window.png")).is_file()
         assert len(g["buttons"])==2 and abs(g["insetLeft"]-g["insetRight"])<=1
         assert abs(g["center"]-g["midpoint"])<=.5
         assert all((out/(g["group"]+"-gift-whole"+extra+".png")).is_file() for extra in ("","-raster-120","-raster-144"))
