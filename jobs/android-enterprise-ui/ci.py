@@ -10,6 +10,22 @@ cmd=sdk/"cmdline-tools/latest/bin"
 adb=sdk/"platform-tools/adb"
 jar=sdk/"platforms/android-35/android.jar"
 build=sdk/"build-tools/35.0.0"
+def require_geometry(device,width,height=844):
+    # wm size returns before the compositor has applied the new viewport.
+    device("shell","wm","size",f"{width}x{height}",timeout=16)
+    ready=0
+    samples=[]
+    end=time.monotonic()+35
+    while time.monotonic()<end:
+        raw=device("exec-out","screencap","-p",stdout=subprocess.PIPE,timeout=15).stdout
+        if not raw.startswith(b"\x89PNG\r\n\x1a\n") or raw[12:16]!=b"IHDR":raise RuntimeError("Invalid display frame")
+        actual=(int.from_bytes(raw[16:20],"big"),int.from_bytes(raw[20:24],"big"))
+        samples.append(actual)
+        ready=ready+1 if actual==(width,height) else 0
+        if ready==2:return samples
+        time.sleep(.22)
+    raise RuntimeError("Display size was not stable")
+
 def require_clean_emulator(shell,app):
     user=shell("am","get-current-user").strip()
     if user!="0":raise RuntimeError("Need disposable primary user")
@@ -120,11 +136,9 @@ elif sys.argv[1]=="test":
             require_clean_emulator(shell,app+".suffix")
             sizes=[]
             for width in (320,360,361,390):
-                shell("wm","size",f"{width}x844")
-                time.sleep(.9)
-                raw=device("exec-out","screencap","-p",stdout=subprocess.PIPE,timeout=20).stdout
-                if not raw.startswith(b"\x89PNG"):raise RuntimeError("No capture")
-                sizes.append([width,int.from_bytes(raw[16:20],"big"),int.from_bytes(raw[20:24],"big")])
+                samples=require_geometry(device,width)
+                sizes.append([width,*samples[-1]])
+                print("VIEWPORT",width,"frames",len(samples),"first",samples[0],"last",samples[-1])
             print("EMU_GEOMETRY",sizes)
             print("INVENTORY clean, installed, suffix, empty, malformed, wrong user, offline PASS")
             (out/"emulator-geometry.json").write_text(json.dumps(dict(dimensions=sizes,inventory="checked; no package names collected")))

@@ -25,6 +25,8 @@ elif sys.argv[1]=="unpack":
 elif sys.argv[1]=="test":
     exe=extract/"Presentation.exe"
     assert digest(exe)==(work/"sha256").read_text("ascii")
+    for host in ["powershell.exe","pwsh.exe"]:
+        running=subprocess.run([host,"-NoProfile","-NonInteractive","-File",str(source/"scalar.ps1")],check=True,timeout=60)
     result=subprocess.run([exe],cwd=extract,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
     text=result.stdout.decode("utf8",errors="replace")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
