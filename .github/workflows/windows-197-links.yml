@@ -16,5 +16,32 @@ jobs:
             evidence/windows-197-continuity
             evidence/installed-windows-196-157
             jobs/windows-197-links
-      - run: python -m pip install Pillow==11.3.0
-      - run: python -B jobs/windows-197-links/ci.py
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 6638e10408d47c7d01798fae050feaeb71b401fd
+          path: pointer
+          persist-credentials: false
+          sparse-checkout: evidence/windows-hover-197
+      - shell: python
+        run: |
+          from pathlib import Path
+          import json,hashlib
+          sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          root=Path('pointer/evidence/windows-hover-197')
+          assert sha(root/'index.json')=='c84299bafa4395f816c80772161f8f33085362159651af3c1f9e0f01b6efb4c1'
+          rows=json.loads((root/'index.json').read_text())
+          assert len(rows)==9 and sum(x[-1] for x in rows)==356024
+          for run,a,f,w,h,d,n in rows:
+              assert str(run)=='52603886627' and sha(root/a/f)==d and (root/a/f).stat().st_size==n
+          def find(folder,k):
+              p=Path('evidence')/folder
+              a,f,d,=[(a,f,d) for r,a,f,w,h,d,n in json.loads((p/'index.json').read_text()) if Path(f).name=='822-'+k+'.png'][0]
+              assert sha(p/a/f)==d
+              return d
+          for k in ('company','help','staff'):
+              away,over,back=[sha(root/'18179404408'/('822-'+k+'-'+s+'.png')) for s in ('away','over','back')]
+              assert away==back and away!=over
+              assert find('installed-windows-196-157',k)==(away if k=='help' else over)
+              assert find('windows-197-continuity',k)==(over if k=='help' else away)
+              print('PASS',k,'same state exact bytes and restoration')
+
