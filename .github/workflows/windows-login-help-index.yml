@@ -1,0 +1,52 @@
+name: Preserve enterprise Windows login help views
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-login-help-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/windows-login-help-197
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52602358182","18179287907","55956f2e814b0b5eaba37c6666a75303f21f691598ffc68a0011826c3422ecc6"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/windows-login-help-197')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              required={p+s+'.png' for p in ('login','login-help','login-return') for s in ('','-client')}
+              assert required<=set(names)<=required|{'login-help-other.png','login-help-other-client.png'}
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert (w,h)==(1140,761) if name.endswith('-client.png') else w>1140 and h>761
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/windows-login-help-197
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
