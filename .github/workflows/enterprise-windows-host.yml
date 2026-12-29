@@ -5,6 +5,9 @@ on:
     branches: [codex/ui-native-1229]
     paths:
       - 'jobs/enterprise-windows-host/**'
+      - 'work/desktop-center-1219/entitlements/enterprise-windows/**'
+      - 'work/acp-integration/family/shared-modules/**'
+      - 'shared-modules/**'
       - '.github/workflows/enterprise-windows-host.yml'
 permissions:
   contents: read
