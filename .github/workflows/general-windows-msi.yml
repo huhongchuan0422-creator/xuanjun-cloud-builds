@@ -18,11 +18,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Record native chat and account UI input hashes
+      - name: Record chat, account and statement UI input hashes
         shell: pwsh
         run: |
           $ui = 'work/acp-integration/family/shared-modules/xj3/windows'
-          $sources=Get-FileHash "$ui/NativeChat.cs","$ui/AccountAccess.cs","$ui/Language.cs" -Algorithm SHA256 | ForEach-Object {
+          $sources=Get-FileHash "$ui/NativeChat.cs","$ui/AccountAccess.cs","$ui/Language.cs","$ui/CenterSession.cs","$ui/Wallet.cs" -Algorithm SHA256 | ForEach-Object {
             $file=[IO.Path]::GetFileName($_.Path)
             Write-Host "UI_SOURCE $file $($_.Hash)"
             [pscustomobject]@{name=$file; sha256=$_.Hash.ToLowerInvariant()}
