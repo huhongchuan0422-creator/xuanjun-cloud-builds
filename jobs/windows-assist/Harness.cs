@@ -52,7 +52,7 @@ partial class Workspace {
         Demand(ScreenFieldStep(controls,"在搜索框输入 春季").Number==3,"named input");
     }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
     static string MyFolder {get{return Path.Combine(Path.GetTempPath(),"xj-ui-"+Environment.GetEnvironmentVariable("GITHUB_RUN_ID"));}}
     static void Marker(string name){File.WriteAllText(Path.Combine(MyFolder,name),"1");}
     static bool Marked(string name){return File.Exists(Path.Combine(MyFolder,name));}
@@ -122,6 +122,21 @@ partial class Workspace {
         }
     }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder type,int len);
+    [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int mode);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    static void OwnConsole(Action test){
+        var console=GetConsoleWindow();
+        var restore=console!=IntPtr.Zero&&IsWindowVisible(console)&&!IsIconic(console);
+        try{
+            // The CI console can contain the runner command line. Minimize ONLY this
+            // test process's own console. Never exempt any window from privacy checks.
+            if(restore){ShowWindow(console,6);Thread.Sleep(350);}
+            Console.WriteLine("Runner console minimized="+(restore&&IsIconic(console)));
+            test();
+        }finally{if(restore)ShowWindow(console,9);}
+    }
     static void Targets(string helper){
         Directory.CreateDirectory(MyFolder);
         Process a=null,b=null;
@@ -133,11 +148,11 @@ partial class Workspace {
                 EnterpriseWindowCapture.ScreenBounds bounds;
                 Demand(EnterpriseWindowCapture.DesktopBounds(out bounds),"desktop bounds");
                 Demand(EnterpriseWindowCapture.CaptureDesktop(new CancellationToken(true))==null,"cancel before desktop capture");
-                var entire=EnterpriseWindowCapture.CaptureDesktop();
+                var entire=EnterpriseWindowCapture.LocalDesktopAsync(h,a.Id,a.StartTime.ToUniversalTime().Ticks,CancellationToken.None).GetAwaiter().GetResult();
                 if(entire==null){
                     DesktopHealth(bounds,h);
                     Thread.Sleep(850);
-                    entire=EnterpriseWindowCapture.CaptureDesktop();
+                    entire=EnterpriseWindowCapture.LocalDesktopAsync(h,a.Id,a.StartTime.ToUniversalTime().Ticks,CancellationToken.None).GetAwaiter().GetResult();
                 }
                 var complete=entire!=null&&entire.PixelWidth==bounds.Width&&entire.PixelHeight==bounds.Height;
                 Console.WriteLine("Entire desktop checked="+complete);
@@ -154,6 +169,7 @@ partial class Workspace {
                 var old=ScreenNavigationStep(driver.Read(),"点击查看详情");Demand(old.Number>0,"second suggestion");
                 b=Start("B");var next=Foreground(b);
                 Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"prior target rejected");
+                Demand(EnterpriseWindowCapture.LocalDesktopAsync(h,a.Id,a.StartTime.ToUniversalTime().Ticks,CancellationToken.None).GetAwaiter().GetResult()==null,"reject previous fullscreen source");
                 driver.Stop();capture.Dispose();
                 Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"stopped action rejected");
                 Demand(capture.CaptureAsync(next,b.Id,b.StartTime.ToUniversalTime().Ticks).GetAwaiter().GetResult()==null,"reader disposed");
@@ -225,7 +241,7 @@ partial class Workspace {
     [STAThread] static int Main(string[] args){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 4;
         if(args.Length==1&&(args[0]=="A"||args[0]=="B")){ShowTarget(args[0]);return 0;}
-        if(args.Length==2&&args[0]=="synthetic"){Targets(args[1]);return 0;}
+        if(args.Length==2&&args[0]=="synthetic"){OwnConsole(()=>Targets(args[1]));return 0;}
         if(args.Length==1&&args[0]=="chooser"){Choose();return 0;}
         CheckStoreBinding();DispatchChecks();return 0;
     }

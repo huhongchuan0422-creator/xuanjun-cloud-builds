@@ -40,6 +40,7 @@ sealed class EnterpriseWindowActions
         "出生日期", "社会保障", "收款", "退款", "银行卡", "证件", "转发", "发布", "发送给", "联系人"
     };
     static readonly string[] FrameSensitive = {
+        "无痕", "無痕", "隐私浏览", "隱私瀏覽", "私密浏览", "私密瀏覽", "Incognito", "InPrivate", "Private Browsing",
         "密码", "验证码", "恢复密钥", "访问密钥", "私钥", "支付确认", "付款确认", "转账确认", "银行卡号", "身份证号",
         "账户凭据", "应急访问", "安全桌面", "windows security", "password", "passcode", "passphrase", "security code",
         "verification code", "api key", "access key", "recovery key", "private key", "credit card number", "confirm payment"

@@ -155,6 +155,17 @@ sealed class EnterpriseWindowCapture : IDisposable
         return top;
     }
 
+    // The desktop image is for the local preview only. Do not hand this image
+    // to OCR, a model, a log, or the per-window action resolver.
+    internal static Task<BitmapSource> LocalDesktopAsync(IntPtr window, int pid, long started, CancellationToken token)
+    {
+        return Task.Run(() => {
+            if (token.IsCancellationRequested || !Active(window, pid, started)) return null;
+            var image = CaptureDesktop(token);
+            return token.IsCancellationRequested || !Active(window, pid, started) ? null : image;
+        });
+    }
+
     public static BitmapSource CaptureDesktop()
     {
         return CaptureDesktop(CancellationToken.None);
