@@ -71,7 +71,7 @@ jobs:
             static Window w;
             static string loop;static byte[] catalogue;
             public WebRequest Create(Uri uri){
-              if(uri.AbsolutePath=="/customer/center/api/me"||uri.AbsolutePath=="/customer/center/api/benefits")return WebRequest.CreateDefault(new Uri(loop+uri.Segments.Last()));
+              if(uri.AbsolutePath=="/customer/center/api/workspace"||uri.AbsolutePath=="/customer/center/api/me"||uri.AbsolutePath=="/customer/center/api/benefits")return WebRequest.CreateDefault(new Uri(loop+uri.Segments.Last()));
               if(uri.AbsolutePath!="/api/public/saas/catalog/v1")throw new InvalidOperationException("unexpected route");
               return WebRequest.CreateDefault(new Uri(loop));
             }
@@ -80,7 +80,7 @@ jobs:
                 var c=await l.GetContextAsync();
                 var op=c.Request.Url.AbsolutePath;
                 Console.WriteLine("FIXTURE "+op);
-                byte[] b=op=="/me"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"account_masked\":\"sample\"}"):op=="/benefits"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"benefits\":{\"rule\":\"WEB-23\"}}"):catalogue;
+                byte[] b=op=="/workspace"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"schemaVersion\":1,\"projects\":[],\"sources\":{\"projects\":\"ready\"}}"):op=="/me"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"account_masked\":\"sample\"}"):op=="/benefits"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"benefits\":{\"rule\":\"WEB-23\"}}"):catalogue;
                 c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
               }
             }
@@ -133,6 +133,7 @@ jobs:
                 var st=sf.FieldType;
                 var session=Activator.CreateInstance(st,true);
                 st.GetProperty("Id",flags).SetValue(session,"ui-demo",null);
+                st.GetField("marketProof",flags).SetValue(session,Guid.NewGuid().ToString("N"));
                 st.GetProperty("Label",flags).SetValue(session,"\u793a\u4f8b\u8d26\u53f7",null);
                 var ap=st.GetProperty("Applications",flags);
                 ap.SetValue(session,new JavaScriptSerializer().Deserialize("{\"projects\":[],\"sources\":{\"projects\":\"ready\"}}",ap.PropertyType),null);
