@@ -100,10 +100,11 @@ jobs:
                   }
               }
               Write-Output "Window icon $kind visible pixels $visible"
+              if ($visible -eq 0) { throw 'Fully transparent window icon' }
               $icon.Dispose()
           }
           $buttons | ForEach-Object { Write-Output ("Login action: " + $_.Current.Name) }
-          $forgot = @($buttons | Where-Object { $_.Current.Name -match '忘记密码|找回密码|忘記密碼|找回密碼|(?i:forgot|recover|reset password)' })
+          $forgot = @($buttons | Where-Object { $_.Current.Name -match '^\u5fd8\u8bb0\u5bc6\u7801$|^\u627e\u56de\u5bc6\u7801$|forgot password' })
           if ($forgot.Count -ne 1) { throw 'Password recovery button not uniquely identified' }
           $forgot[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
           $null = Save-AccountWindow 'recovery'
