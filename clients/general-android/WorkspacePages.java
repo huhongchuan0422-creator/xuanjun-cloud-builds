@@ -1280,7 +1280,12 @@ final class WorkspacePages {
             }else if("coupon".equals(page)&&i==0)fitRecordSpacing(value,.034f);
             else if("coupon-hundred".equals(page)&&(i==0||i==fields.length-2)
                     &&fields[i+1]!=null&&fields[i+1].contains("\u00a5")&&fields[i+1].contains("USDT")){
-                fitRecordSpacing(value,i==0?.034f:.014f);
+                // Measure a tabular run at the current font scale. Some system faces
+                // already fill the approved 12em column, others need extra tracking.
+                String probe="\u00a50,000.00 \u2248 000.00 USDT";
+                float em=value.getTextSize();
+                float gap=em>0?(12f-value.getPaint().measureText(probe)/em)/(probe.length()-1):0f;
+                fitRecordSpacing(value,Math.min(.045f,Math.max(0f,gap)));
             }
             else if(("completed-order".equals(page)||"fund-movement".equals(page))
                     &&fields[i+1]!=null&&fields[i+1].matches("(?=.*[0-9])[0-9A-Za-z:+¥., −-]+")){

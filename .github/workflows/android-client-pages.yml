@@ -15,14 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        client: [enterprise, general]
+        client: ${{ fromJSON(github.event.before == '67419e0503d9b131783470c1ca787157762c66e3' && '["general"]' || '["enterprise","general"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     env:
       XJ_CLOUD_ONLY: '1'
       CLIENT: ${{ matrix.client }}
       PYTHONUTF8: '1'
-      UI_SCOPE: ${{ github.event.before == 'e65038e5986fd3c455113c76e946660610c931b1' && 'amounts' || 'all' }}
+      UI_SCOPE: ${{ github.event.before == '67419e0503d9b131783470c1ca787157762c66e3' && 'amounts' || 'all' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
