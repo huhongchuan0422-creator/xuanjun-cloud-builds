@@ -77,9 +77,20 @@ partial class Workspace {
         var pt=item.TranslatePoint(new Point(),host);
         return new[]{pt.X,pt.Y,item.ActualWidth,item.ActualHeight};
     }
+    static DependencyObject HitVisual(DependencyObject result){
+        // Text hit testing may yield an inline Run. Only accept it via the real containing visual.
+        while(result is ContentElement){
+            var content=(ContentElement)result;
+            var parent=ContentOperations.GetParent(content);
+            if(parent==null&&content is FrameworkContentElement)parent=((FrameworkContentElement)content).Parent;
+            if(parent==null||ReferenceEquals(parent,result))return null;
+            result=parent;
+        }
+        return result is Visual?result:null;
+    }
     static bool Live(FrameworkElement item,FrameworkElement host){
         var p=item.TranslatePoint(new Point(item.ActualWidth/2,item.ActualHeight/2),host);
-        var target=host.InputHitTest(p) as DependencyObject;
+        var target=HitVisual(host.InputHitTest(p) as DependencyObject);
         return item.IsVisible&&p.X>=0&&p.Y>=0&&p.X<host.ActualWidth&&p.Y<host.ActualHeight&&
             target!=null&&(item==target||item.IsAncestorOf(target));
     }

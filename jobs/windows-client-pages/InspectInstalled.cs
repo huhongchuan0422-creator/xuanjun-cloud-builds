@@ -49,13 +49,24 @@ sealed class InspectInstalled : IWebRequestCreate {
         }
         throw new TimeoutException(stage);
     }
+    static DependencyObject HitVisual(DependencyObject result){
+        // Text hit testing may yield an inline Run. Only accept it via the real containing visual.
+        while(result is ContentElement){
+            var content=(ContentElement)result;
+            var parent=ContentOperations.GetParent(content);
+            if(parent==null&&content is FrameworkContentElement)parent=((FrameworkContentElement)content).Parent;
+            if(parent==null||ReferenceEquals(parent,result))return null;
+            result=parent;
+        }
+        return result is Visual?result:null;
+    }
     static async Task Click(Button button){
         if(button==null||!button.IsEnabled||!button.IsVisible)throw new InvalidOperationException("Not actionable");
         button.BringIntoView();await Task.Delay(140);
         var owner=Window.GetWindow(button);
         owner.UpdateLayout();
         var center=button.TranslatePoint(new Point(button.ActualWidth/2,button.ActualHeight/2),owner);
-        var hit=owner.InputHitTest(center) as DependencyObject;
+        var hit=HitVisual(owner.InputHitTest(center) as DependencyObject);
         if(hit==null||hit!=button&&!button.IsAncestorOf(hit))throw new InvalidOperationException("Hit test");
         // A modal button must run on its own dispatcher turn.
         app.Dispatcher.BeginInvoke(DispatcherPriority.Normal,new Action(()=>button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
@@ -518,7 +529,7 @@ sealed class InspectInstalled : IWebRequestCreate {
         foreach(var action in controls){
             var corner=action.TranslatePoint(new Point(0,0),visual);
             var center=action.TranslatePoint(new Point(action.ActualWidth/2,action.ActualHeight/2),visual);
-            var hit=visual.InputHitTest(center) as DependencyObject;
+            var hit=HitVisual(visual.InputHitTest(center) as DependencyObject);
             if(!action.IsVisible||!action.IsEnabled||action.ActualWidth<120||action.ActualHeight<36||
                corner.X<0||corner.Y<0||corner.X+action.ActualWidth>size.Width+.1||
                corner.Y+action.ActualHeight>size.Height+.1||hit==null||
