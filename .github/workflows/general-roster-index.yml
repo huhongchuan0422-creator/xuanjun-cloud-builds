@@ -13,16 +13,17 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          sparse-checkout: evidence/general-roster-f6ae409b
+          sparse-checkout: evidence/general-roster-2f3548bd
+      - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52619132070","18187200496","a0e16f62340e0db26993d7daa3394f38b8dd1a5428fa6fdb48c6ffc699c67a46"]]
+          sources=[["52619942329","18186037782","3815f3ec530a831d738260eed9922e378618061d1483f25cf8a501c0c7ad2130"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/general-roster-f6ae409b')
+          root=pathlib.Path('evidence/general-roster-2f3548bd')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
@@ -40,6 +41,21 @@ jobs:
                   assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
                   w,h=struct.unpack('>II',frame[16:24])
                   assert (w,h)==((1276,874) if name.startswith('1276-') else (868,641))
+                  if name.startswith('1276-') and name.endswith('before.png'):
+                      from PIL import Image
+                      im=Image.open(io.BytesIO(frame)).convert("RGB")
+                      points=[(x,y) for x in range(650,1220) for y in range(100,340) if im.getpixel((x,y))==(245,249,255)]
+                      xx,yy=zip(*points)
+                      bounds=(min(xx)-1,min(yy)-1,max(xx)+2,max(yy)+2)
+                      print('BOX',name,bounds)
+                      assert bounds==(716,145,1207,289)
+                      bands=[]
+                      for y in range(211,255):
+                          if any(max(im.getpixel((x,y)))<175 for x in range(995,1196)):
+                              if not bands or y>bands[-1][1]+1:bands.append([y,y])
+                              else: bands[-1][1]=y
+                      print('PENDING',name,bands)
+                      assert len(bands)==1
                   dest=root/ident/name
                   dest.parent.mkdir(exist_ok=True,parents=True)
                   dest.write_bytes(frame)
@@ -50,7 +66,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/general-roster-f6ae409b
+          git add -f -- evidence/general-roster-2f3548bd
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
