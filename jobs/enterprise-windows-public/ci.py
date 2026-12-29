@@ -12,7 +12,7 @@ extracted = Path(os.environ["XJ_EXTRACT"])
 def build():
     framework = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319"
     wpf = framework / "WPF"
-    sources = ("DesktopLocaleBinding.cs", "DesktopAssistIntent.cs", "Check.cs")
+    sources = ("DesktopLocaleBinding.cs", "Check.cs")
     references = ("WindowsBase.dll", "PresentationCore.dll", "PresentationFramework.dll")
     subprocess.run(
         [str(framework / "csc.exe"), "/nologo", "/codepage:65001",
