@@ -122,7 +122,10 @@ jobs:
           nodes=[n for n in ET.parse('evidence/window.xml').iter() if n.get('package')==os.environ['PACKAGE']]
           txt=''.join(n.get('text','')+n.get('content-desc','') for n in nodes)
           print('LOGIN',len(nodes),{k:k in txt for k in ('登录','邮箱','密码','注册')})
-          assert '登录' in txt and ('密码' in txt or '邮箱' in txt)
+          print('ENTRY',[(n.get('text','') or n.get('content-desc',''))[:48] for n in nodes if n.get('text') or n.get('content-desc')])
+          assert any(k in txt.lower() for k in ('登录','sign in','log in','login'))
+          assert any(k in txt.lower() for k in ('密码','邮箱','账号','password','email','account'))
+          assert any(k in txt.lower() for k in ('忘记密码','forgot password'))
           PY
           adb shell pidof "$PACKAGE"
           adb uninstall "$PACKAGE"
