@@ -1,0 +1,48 @@
+name: RC5 browser acceptance on delivered package
+on:
+  push:
+    branches: ['qa/bid-rc5-browser-1230']
+    paths: ['jobs/bid-independent/**', '.github/workflows/bid-rc5-browser.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/bid-independent
+      - name: Verify pinned delivery from original runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,hashlib,io,zipfile,pathlib
+          blob=subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18175359608/zip"])
+          with zipfile.ZipFile(io.BytesIO(blob)) as z:
+              item,=[f for f in z.namelist() if f.split('/')[-1]=="bid-0.1.0-rc5.zip"]
+              data=z.read(item)
+          assert len(data)==61194 and hashlib.sha256(data).hexdigest()=="4e80337012247071dad8c3e8ecafaa1c15493a31b5f1b2772e33a7287dd9830d"
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              z.extractall(pathlib.Path(os.environ["RUNNER_TEMP"])/"bid-service")
+          print("RC5 61194 bytes digest verified")
+          PY
+      - name: Public tender original only
+        run: |
+          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
+          if test -s notice.pdf; then sha256sum notice.pdf; fi
+      - name: Browser prerequisites
+        run: |
+          python3 -m pip install -q playwright -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
+          if ! fc-list :lang=zh | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
+      - name: Independent browser scenarios
+        run: python3 -B jobs/bid-independent/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d6-rc5-browser-proof
+          retention-days: 7
+          path: proof/
