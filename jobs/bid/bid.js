@@ -75,7 +75,7 @@ export function mountBid(view,scope,call,initial,bridge){
   if(step===0){
    html=wide('<label>读取招标文件<input type="file" id="file" accept=".pdf,.docx,.txt"></label><small>选取有权使用的文件。请核对识别结果，扫描不清时需要补充原文。</small>')+
     wide(field(session,'query','地区、产品或服务')+btn('search','查找公告')+(!ctx.sources.length?'<p>暂未开通公告来源，可选取文件或下一步填写公告。</p>':''))+
-    hits.map((a,i)=>wide(btn('hit:'+i,a.title+' · '+(a.lot||'整体项目')+' · '+a.site))).join('')+
+    hits.map((a,i)=>wide(btn('hit:'+i,a.kind+' · '+a.title+' · '+(a.lot||'整体项目')+' · '+a.site)+'<p>'+esc(a.date)+' · '+esc(a.url)+'</p>')).join('')+
     (d.document?wide('<b>'+esc(d.document)+'</b> · '+d.pages+' 页　'+esc(d.title)):'')
   }
   if(step===1)html=f('title','项目名称')+f('projectCode','项目编号（如有）')+f('lot','标段或包号（不分包留空）')+f('origin','公告来源')+wide('投标公司　'+esc(profile.body.name||'未填写')+btn('company','核对公司资料'))+f('document','正式文件及版本')
@@ -103,7 +103,9 @@ export function mountBid(view,scope,call,initial,bridge){
    html=wide((job.events||[]).map(x=>'<p>'+esc(x.note)+'</p>').join('')||'暂无跟进记录')
    if(job.state==='frozen'&&roles('submit'))html+=opt(session,'kind','记录类型',step===8?'解密记录|开标记录|评标澄清':'候选人公示|中标通知|未中标|终止|合同跟进|保证金退还')+field(session,'note','依据、时间与后续安排','area')+wide(btn('event','记录本次跟进'))
   }
-  grid.innerHTML=(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
+  const team=ctx.tasks&&job.rev&&[2,3,4,5,6].includes(step)?wide(btn('tasks','分工与待办')):''
+  const news=step===0&&ctx.sources.length?wide(btn('inbox','公告变更')+(profile.body.keywords?btn('watch','刷新关注项目'):'')):''
+  grid.innerHTML=team+news+(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
   if(step===5)prices()
   if(step===3&&job.state==='draft'&&roles('edit')){
    grid.insertAdjacentHTML('afterbegin',wide('<label>追加补遗或澄清文件<input type="file" id="supplement" accept=".pdf,.docx,.txt"></label><small>保留原条款，变更后重新确认截止时间和受影响的材料。</small>'))
@@ -113,7 +115,7 @@ export function mountBid(view,scope,call,initial,bridge){
   if(job.state==='draft'&&roles('edit')){
    for(const el of grid.querySelectorAll('#file,#supplement,[data-k=deadline]'))el.disabled=false
   }
-  if(!roles('edit')&&step<7)grid.querySelectorAll('input:not([data-k=query]),textarea,button:not([data-act^="step:"]):not([data-act=search]):not([data-act=assess]):not([data-act=check])').forEach(b=>b.disabled=true)
+  if(!roles('edit')&&step<7)grid.querySelectorAll('input:not([data-k=query]),textarea,button:not([data-act^="step:"]):not([data-act=search]):not([data-act=assess]):not([data-act=check]):not([data-act=inbox]):not([data-act=tasks])').forEach(b=>b.disabled=true)
   $('footer').innerHTML=(step?btn('step:'+(step-1),'上一步'):'')+(!locked()&&roles('edit')?btn('save','保存草稿'):'')+(job.state==='frozen'&&roles('edit')?btn('revise','继续修订')+btn('fresh','另建修订'):'')+btn(act,next,true)
   msg('')
  }
@@ -204,8 +206,37 @@ export function mountBid(view,scope,call,initial,bridge){
   Object.assign(d,{document:file.name,sha256:info.sha256,pages:info.pages,findings,warnings:info.warnings,title:info.title||'',origin:file.name,deadline:date(only('deadline')),opening:date(only('opening')),limit:roles('quote')?only('limit'):undefined,risk:roles('quote')?only('risk'):undefined,qualification:lines('qualification'),scoring:lines('score'),changes:lines('clarification')})
   change();draw();msg(expired()?'文件显示已截止，请核对版本，当前仅供复盘。':'已读取，多个候选值请对照原文确认。')
  }
+ let tasks=[],notices=[]
+ async function showTasks(){
+  tasks=(await api('task.list',{pack:job.pack,edition:job.edition})).items
+  const labels={assigned:'待领取',claimed:'办理中',submitted:'待复核',returned:'待修改',confirmed:'已确认','task.claim':'领取','task.submit':'提交复核','task.return':'退回补充','task.confirm':'确认完成'}
+  panel={chapter:steps[step]};dialog.dataset.kind='tasks'
+  dialog.innerHTML='<h2>分工与待办</h2><p>'+esc(d.title)+' · 第 '+job.edition+' 版</p>'+
+    (tasks.map((task,i)=>'<div class="entry"><b>'+esc(task.chapter)+' · '+esc(labels[task.state])+'</b><p>'+esc(task.assignee)+' · '+esc(task.due)+'</p>'+task.actions.map(action=>btn(action+':'+i,labels[action])).join('')+'</div>').join('')||'<p>本版暂无待办。</p>')+
+    (roles('edit')&&!locked()?field(panel,'chapter','章节或事项（勿写报价）')+field(panel,'assignee','企业成员编号')+field(panel,'due','完成时间（北京时间）','datetime-local')+btn('task.create','分派任务',true):'')+
+    '<footer>'+btn('close','返回标包')+'</footer><p id="notice"></p>'
+  if(!dialog.open)dialog.showModal()
+ }
+ async function inbox(){
+  const r=await api('inbox');notices=r.items
+  dialog.dataset.kind='news'
+  dialog.innerHTML='<h2>公告变更 · '+r.unread+' 条未读</h2>'+
+    r.statuses.filter(x=>x.error).map(x=>'<p>'+esc(x.site)+' · '+esc(x.error)+' 上次成功：'+esc(x.lastSuccess||'暂无')+'</p>').join('')+
+    (notices.map((x,i)=>'<div class="entry"><b>'+esc(x.kind)+' · '+esc(x.title)+'</b><p>'+esc(x.site)+' · '+esc(x.date)+'　'+esc(x.lot)+'</p><p>'+esc(x.url)+'</p>'+(x.read?'已读':btn('ack:'+i,'标记已读'))+'</div>').join('')||'<p>暂无已获取的公告。</p>')+
+    '<footer>'+btn('close','返回找标')+'</footer><p id="notice"></p>'
+  if(!dialog.open)dialog.showModal()
+ }
  async function run(a){
   const [cmd,arg]=a.split(':'),n=Number(arg)
+  if(cmd==='inbox'){await inbox();return}
+  if(cmd==='ack'){await api('ack',{id:notices[n].id});await inbox();return}
+  if(cmd==='tasks'){await showTasks();return}
+  if(cmd.startsWith('task.')){
+   const task=tasks[n]
+   const fields=cmd==='task.create'?{chapter:panel.chapter,assignee:panel.assignee,due:panel.due}:{id:task.id,rev:task.rev}
+   if(cmd==='task.submit'&&dirty)throw Error('请先返回标包保存修改，再提交复核。')
+   await write(cmd,{pack:job.pack,edition:job.edition,...fields});await showTasks();return
+  }
   if(cmd==='step'){move(n);return}
   if(cmd==='assess'){
    const r=await api('assess',{body:d})
@@ -238,11 +269,17 @@ export function mountBid(view,scope,call,initial,bridge){
    const j=list[n];const t=cmd==='new'?fresh():await api('get',{pack:j.pack,edition:j.edition})
    accept(t);dialog.close();move(job.state==='draft'?d.step||0:7);return
   }
-  if(cmd==='search'){
-   const r=await api('search',{query:session.query||profile.body.keywords||'',site:profile.body.site==='全部'?'':profile.body.site})
-   hits=r.items;draw();msg(!r.configured?'请先由企业开通授权来源。':r.unavailable.length?'未能读取：'+r.unavailable.join('、'):'找到 '+hits.length+' 条公告');return
+  if(cmd==='search'||cmd==='watch'){
+   const r=cmd==='watch'?await api('watch'):await api('search',{query:session.query||profile.body.keywords||'',site:profile.body.site==='全部'?'':profile.body.site})
+   hits=r.items;draw();msg(!r.configured?'请先由企业开通授权来源。':r.unavailable.length?'来源暂不可用，保留历史公告：'+r.unavailable.join('、'):'找到 '+hits.length+' 个标包，'+r.unread+' 条未读公告。');return
   }
-  if(cmd==='hit'){if(!freshStart())return;const x=hits[n];Object.assign(d,{title:x.title,origin:x.url,projectCode:x.code,lot:x.lot});change();move(1);return}
+  if(cmd==='hit'){
+   const x=hits[n]
+   if(x.kind==='撤销')throw Error('此项目已有撤销公告，请核对原网站。')
+   if(!freshStart())return
+   Object.assign(d,{title:x.title,origin:x.url,projectCode:x.code,lot:x.lot,changes:(x.history||[]).filter(y=>y.kind!=='新公告').map(y=>[y.kind,y.date,y.title,y.url].join(' · ')).join('\n')})
+   change();move(1);return
+  }
   if(cmd==='next'){
    if(step===9){await run('jobs');return}
    if(!locked()&&step===1&&(!d.title?.trim()||!d.origin?.trim()))throw Error('请填写项目名称和公告来源')

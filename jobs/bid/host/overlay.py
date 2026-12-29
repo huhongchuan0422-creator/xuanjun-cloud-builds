@@ -72,6 +72,10 @@ def stage(root, target, assets):
     }
 ''')
     if prefix == EW:
+        # The enterprise application subject identifies an organization-specific
+        # binding. The service catalog supplies the separate stable product id.
+        before('EnterpriseClient.cs','        public string subject, mode;',
+               '        public string product;')
         before('EnterpriseClient.cs','    string bearer;', '''
     public void BindBid(HttpWebRequest r){
         if(String.IsNullOrEmpty(bearer))throw new InvalidOperationException();
@@ -79,7 +83,8 @@ def stage(root, target, assets):
     }
 ''')
         before('EnterpriseSettings.cs','            string state=app.mode=="buyout"?', '''
-            if(app.subject=="bid"&&(app.active||app.mode=="buyout")){
+            if(app.product=="bid"&&!String.IsNullOrWhiteSpace(app.subject)&&
+                (app.active||app.mode=="buyout")){
                 var client=enterprise;
                 var member=account;
                 var launch=CommandButton("智能投标",async ()=>{
@@ -108,7 +113,8 @@ def stage(root, target, assets):
         if(bidPane!=null){bidPane.close();bidPane=null;}
 ''')
             before(file,'                label(app.getString("name")+" · "+state,17);','''
-                if("bid".equals(app.optString("subject"))&&
+                if("bid".equals(app.opt("product"))&&app.opt("subject") instanceof String&&
+                    !app.optString("subject").trim().isEmpty()&&
                     (app.optBoolean("active")||"buyout".equals(app.optString("mode")))){
                     final String grant=token;
                     buttonCopy("智能投标",v->{

@@ -7,14 +7,32 @@ from http.cookies import SimpleCookie
 from . import create_bid_app
 
 
+def project_applications(services, db, org, result):
+    """Extend only the host's previously authorized my_applications rows."""
+    catalog=services.application_catalog(db)
+    rows=[]
+    for row in result['applications']:
+        item=catalog.get(row['subject']) or {}
+        if item.get('org')!=org:
+            continue
+        visible=dict(row)
+        visible.pop('product',None)
+        if item.get('product')=='bid':
+            visible['product']='bid'
+        rows.append(visible)
+    return dict(result,applications=rows)
+
+
 def mount_center(*, center, enterprise, resolve_binding, database,
-                 sources=None, assistant=None):
+                 sources=None, assistant=None, member=None):
     """center() and enterprise() supply the original request-scoped services.
 
     resolve_binding(channel, uid, org) must re-read the active project and
     explicit bid role assignments. Never infer submit/quote from membership.
     Returns {subject, tenant, company, project, version, roles, ...}. The
     registered customer project also carries a revision and an active grant.
+    center() supplies (center, workspace, saas, mapping) from the customer
+    workspace. enterprise() supplies (center, accounts, services, authority).
     """
     def session(env):
         route=env.get('SCRIPT_NAME','')+env.get('PATH_INFO','')
@@ -35,10 +53,19 @@ def mount_center(*, center, enterprise, resolve_binding, database,
         channel,token,csrf=ctx
         try:
             if channel=='customer':
-                c=center()
-                uid=c.session(token,csrf)
+                c,workspace,saas,mapping=center()
+                uid=c._account_session(token,csrf,'workspace')
+                scopes=workspace.customer_scope(c,token,csrf,saas)(uid)
+                if len(scopes)!=1:
+                    return None
+                current=scopes[0]
+                products=workspace.purchased(c,token,csrf,current,saas,mapping)
+                if not any(p.get('key')=='bid' for p in products):
+                    return None
                 g=resolve_binding(channel,uid,None)
                 if not g or g['subject']!='bid' or g['user']!=uid or g['active'] is not True:
+                    return None
+                if (current.project,current.tenant,current.revision)!=(g['project'],g['tenant'],g['revision']):
                     return None
                 project,role,data=c.project(uid,g['project'],('OWNER','EDITOR','VIEWER','REVIEWER'))
                 if not (project['tenant']==data['tenant']==g['tenant']
@@ -51,22 +78,31 @@ def mount_center(*, center, enterprise, resolve_binding, database,
                 if role in ('VIEWER','REVIEWER') and set(g['roles'])-{'read'}:
                     return None
             else:
-                c,accounts,services=enterprise()
+                c,accounts,services,authority=enterprise()
                 with c.tx():
                     member=accounts.current(c,accounts.digest(token.encode()))
                     if member['initial'] or c.db.execute("SELECT v FROM settings WHERE k='maintenance'").fetchone()[0]!='0':
                         return None
                     uid,org=member['id'],member['org']
-                    grant=services.execute(c,member,dict(action='service_application',subject='bid'))
-                    if grant.get('subject')!='bid':
-                        return None
                     g=resolve_binding(channel,uid,org)
-                    if not g or g['user']!=uid or g['subject']!='bid' or g['company']!=org or g['active'] is not True:
+                    if not g or g['user']!=uid or g['company']!=org or g['active'] is not True:
                         return None
+                    subject=g['subject']
+                    item=services.application_catalog(c.db).get(subject,{})
+                    if item.get('org')!=org or item.get('product')!='bid':
+                        return None
+                    grant=services.execute(c,member,dict(action='service_application',subject=subject))
+                    if grant.get('subject')!=subject:
+                        return None
+                route=authority.enterprise_application_mount(org,uid,subject,'bid')
+                expected=dict(org=org,member=uid,subject=subject,product='bid',
+                              project=g['project'],feature='bid',revision=g['revision'])
+                if route!=expected or type(route['revision']) is not int or route['revision']<=0:
+                    return None
             return {key:g[key] for key in ('tenant','user','company','project','version','roles')}
         except Exception:
             # Host denial, maintenance or missing enterprise/project binding.
             return None
 
     return create_bid_app(database=database,resolve_context=session,authorize=authorize,
-                          sources=sources,assistant=assistant)
+                          sources=sources,assistant=assistant,member=member)

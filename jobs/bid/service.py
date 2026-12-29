@@ -6,7 +6,8 @@ import re
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
-from urllib.parse import urlsplit
+from .monitor import Monitor
+from .collaboration import Collaboration
 from .reader import analyze
 from .eligibility import assess
 from .store import StoreError
@@ -96,11 +97,13 @@ def inspect_bid(body, profile):
     return dict(issues=issues,total=format(total,'.2f'))
 
 class BidService:
-    def __init__(self,store,authorize,*,sources=None,assistant=None):
+    def __init__(self,store,authorize,*,sources=None,assistant=None,member=None):
         self.store=store
         self.authorize=authorize
         self.sources=sources or {}
         self.assistant=assistant
+        self.monitor=Monitor(store.path,self.sources)
+        self.tasks=Collaboration(store,member) if member else None
 
     def invoke(self,context,action,data):
         scope=self.authorize(context)
@@ -121,7 +124,20 @@ class BidService:
         def profile():
             return self.store.dispatch(scope,'profile.get',{})
         if action=='context':
-            result={**{k:scope[k] for k in ('company','project','version','roles')},'sources':list(self.sources),'assistant':bool(self.assistant)}
+            result={**{k:scope[k] for k in ('company','project','version','roles')},'sources':list(self.sources),'assistant':bool(self.assistant),'tasks':bool(self.tasks)}
+        elif action.startswith('task.'):
+            if not self.tasks:raise PermissionError('请先连接企业成员目录')
+            result=self.tasks.dispatch(scope,action,data,check)
+        elif action=='inbox':
+            result=self.monitor.inbox(scope)
+        elif action=='ack':
+            result=self.monitor.ack(scope,data['id'])
+        elif action=='watch':
+            pref=profile()['body']
+            if not str(pref.get('keywords') or '').strip():
+                raise ValueError('请先填写关注关键词')
+            site=pref.get('site')
+            result=self.monitor.refresh(scope,pref['keywords'],None if site=='全部' else site)
         elif action=='assess':
             p=profile()
             result={'items':list(qualification_rows(dict(data['body'],profileVersion=p['rev']),p['body'])),'profileVersion':p['rev']}
@@ -144,22 +160,8 @@ class BidService:
             result['findings']=evidence
             result['sha256']=hashlib.sha256(content).hexdigest()
         elif action=='search':
-            items,failures={},[]
             query=str(data.get('query','')).strip()[:180]
-            for name,fetch in self.sources.items():
-                if data.get('site') and name!=data['site']:
-                    continue
-                try:
-                    for i,x in enumerate(fetch(scope,query)):
-                        if i>=200:break
-                        link=x['url']
-                        if urlsplit(link).scheme!='https':continue
-                        key=(x.get('issuer'),x.get('code') or link,x.get('lot'),x.get('revision') or link)
-                        items[key]={k:str(x.get(k,'') or '')[:1000] for k in ('title','issuer','code','lot','url','date','revision')}
-                        items[key]['site']=name
-                except Exception:
-                    failures.append(name)
-            result={'items':list(items.values()),'unavailable':failures,'configured':bool(self.sources)}
+            result=self.monitor.refresh(scope,query,data.get('site') or None)
         elif action in ('check','compose','export'):
             job=saved()
             b=job['body']
