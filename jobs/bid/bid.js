@@ -153,7 +153,15 @@ export function mountBid(view,scope,call,initial,bridge){
     return
   }
   if(locked()&&!(job.state==='draft'&&k==='deadline'))return
-  if(i!=null)d.lines[i][k]=val;else d[k]=val
+  const row=a.closest('[data-rule]')
+  if(row){
+   d.reviews??={}
+   d.reviews[row.dataset.rule]??={}
+   d.reviews[row.dataset.rule][k]=val
+  }else if(i!=null)d.lines[i][k]=val;else d[k]=val
+  if(step===2&&['qualification','qual','pre'].includes(k)){
+   $('#assessment').textContent='条件已修改，请再次比对公司资质。'
+  }
   if(step===2&&k!=='eligibility')delete d.eligibility
   if(step===3)d.checkedChanges=false
   if(step<=4)d.reviewed=false
@@ -201,7 +209,13 @@ export function mountBid(view,scope,call,initial,bridge){
   if(cmd==='step'){move(n);return}
   if(cmd==='assess'){
    const r=await api('assess',{body:d})
-   $('#assessment').textContent=r.items.map(x=>[x.status,x.label,x.reason,x.page?'第 '+x.page+' 页':''].join(' · ')).join('\n')||'缺少可核条款，需回查公告。'
+   $('#assessment').innerHTML=r.items.map(x=>{
+    const summary=esc([x.status,x.label,x.reason,x.page?'第 '+x.page+' 页':''].join(' · '))
+    const proof=d.reviews?.[x.key]||{}
+    const form=x.status==='待核实'&&!locked()&&roles('edit')?
+      field(proof,'clause','公告或补遗页码、条款号')+field(proof,'reference','证明名称及档案位置')+field(proof,'reason','核对结论及理由'):''
+    return '<div class="entry" data-rule="'+esc(x.key)+'"><p>'+summary+'</p>'+form+'</div>'
+   }).join('')||'缺少可核条款，需回查公告。'
    return
   }
   if(cmd==='close'){dialog.close();return}

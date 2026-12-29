@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import re
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from io import BytesIO
@@ -16,6 +17,26 @@ def instant(v):
     t = datetime.fromisoformat(v)
     return t if t.tzinfo else t.replace(tzinfo=CN)
 
+def evidence_text(value):
+    if not isinstance(value,str):
+        return False
+    value=re.sub(r'\s+', '',value)
+    return bool(value and not re.search(
+        r'^(?:[-—/？?]+|无|暂无|没有|待定|未提供|待确认|不详|未知|待核实|空|none|null|n/a)$|'
+        r'未找到|待补|未上传|缺证明|缺少证明|暂无证明|未取得|未核实|尚未提供|没有证明|【待',value,re.I))
+
+
+def qualification_rows(body,profile):
+    basis=[body.get(k) for k in ('title','lot','origin','document','sha256','addenda',
+                                'deadline','changes','qualification','profileVersion')]
+    basis.append(profile)
+    prefix=hashlib.sha256(json.dumps(basis,sort_keys=True,ensure_ascii=False).encode())
+    for item in assess(body,profile):
+        h=prefix.copy()
+        h.update(json.dumps(item,sort_keys=True,ensure_ascii=False).encode())
+        yield dict(item,key=h.hexdigest())
+
+
 def inspect_bid(body, profile):
     issues = []
     def require(cond, step, message):
@@ -23,10 +44,18 @@ def inspect_bid(body, profile):
             issues.append(dict(step=step, message=message))
     get = body.get
     require(str(get('title') or '').strip() and get('origin'), 1, '填写项目名称和原公告来源')
-    for item in assess(body,profile):
-        require(item['status']!='不符合',2,item['label']+'：'+item['reason'])
+    reviews=get('reviews') or {}
+    for item in qualification_rows(body,profile):
+        if item['status']=='匹配':
+            continue
+        if item['status']=='不符合':
+            require(False,2,item['label']+'：'+item['reason'])
+            continue
+        record=reviews.get(item['key'],{})
+        require(all(evidence_text(record.get(k)) for k in ('clause','reference','reason')),
+                2,item['label']+' · 请逐项补充原文、证明及复核依据')
     require(profile.get('name'), 2, '先填写本企业资料')
-    require(get('eligibility') == '符合' and str(get('proof') or '').strip() and str(get('qualification') or '').strip(), 2, '核对资格条件并填写证明出处')
+    require(get('eligibility') == '符合' and evidence_text(get('proof')) and evidence_text(get('qualification')), 2, '核对资格条件并填写有效证明出处')
     require(get('qual') == '资格后审' or (get('qual') == '资格预审' and get('pre') == '已通过'), 2, '核实审查方式与预审结果')
     require(get('document') and get('terms') and get('checkedChanges') is True, 3, '核对正式文件、条款及最新补遗')
     try:
@@ -36,7 +65,12 @@ def inspect_bid(body, profile):
     except (ValueError, TypeError):
         require(False, 3, '补齐截止和开标时间')
     require(get('bondRule')=='无需提供' or (get('bondRule')=='需要提供' and get('bondProof')),3,'核实保证金要求和凭证')
-    require(get('channel') in ('电子递交','现场递交','邮寄递交') and get('sign') in ('需要签章','无需签章') and get('unlock') in ('需要解密','无需解密') and str(get('destination') or '').strip(),3,'确认递交地点、方式、签章与解密要求')
+    # Preserve the supported RC2 descriptions when reopening prior records.
+    channel=get('channel')
+    require(channel in ('电子递交','现场递交','邮寄递交','电子','现场','邮寄','线上','线下','纸质')
+            and get('sign') in ('需要签章','无需签章','单位签章','电子签章','签字盖章','加盖公章')
+            and get('unlock') in ('需要解密','无需解密','限时解密','在线解密','现场解密')
+            and evidence_text(get('destination')),3,'确认递交地点、方式、签章与解密要求')
     require(str(get('materials') or '').strip() and str(get('response') or '').strip() and '【待补' not in get('response','') and get('reviewed') is True,4,'补全响应措施、附件，核对原件')
     require(get('annex') in ('齐全','无另册'),4,'核对清单、图纸和其他另册附件')
     total = Decimal('0')
@@ -89,7 +123,8 @@ class BidService:
         if action=='context':
             result={**{k:scope[k] for k in ('company','project','version','roles')},'sources':list(self.sources),'assistant':bool(self.assistant)}
         elif action=='assess':
-            result={'items':assess(data['body'],profile()['body'])}
+            p=profile()
+            result={'items':list(qualification_rows(dict(data['body'],profileVersion=p['rev']),p['body'])),'profileVersion':p['rev']}
         elif action=='readFile':
             if not roles.intersection({'edit','admin'}):
                 raise PermissionError('需要编辑权限')
