@@ -153,12 +153,12 @@ jobs:
           }
           $back = '^\u8fd4\u56de(\u767b\u5f55)?$'
           Invoke-AccountAction $recovery $back
-          $home = Save-AccountWindow 'after-recovery'
+          $loginActions = Save-AccountWindow 'after-recovery'
           if ($exe -like '*Enterprise.exe') {
-              Invoke-AccountAction $home '^\u7d27\u6025\u6c42\u52a9$'
+              Invoke-AccountAction $loginActions '^\u7d27\u6025\u6c42\u52a9$'
               $page = Save-AccountWindow 'urgent'
           } else {
-              Invoke-AccountAction $home '^\u6ce8\u518c\u8d26\u53f7$'
+              Invoke-AccountAction $loginActions '^\u6ce8\u518c\u8d26\u53f7$'
               $page = Save-AccountWindow 'register'
           }
           Invoke-AccountAction $page $back
