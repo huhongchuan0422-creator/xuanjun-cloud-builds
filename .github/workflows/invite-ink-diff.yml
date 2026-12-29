@@ -1,0 +1,55 @@
+name: Compare invite symbol ink with the isolated CSS sizing rule
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/invite-ink-diff.yml']
+permissions:
+  contents: read
+jobs:
+  glyph:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/general-invite-da2b6ffc
+          persist-credentials: false
+      - run: python -m pip install pillow playwright
+      - shell: python
+        run: |
+          import io, json, hashlib
+          from pathlib import Path
+          from PIL import Image
+          from playwright.sync_api import sync_playwright
+          root=Path('evidence/general-invite-da2b6ffc')
+          index=root/'index.json'
+          assert hashlib.sha256(index.read_bytes()).hexdigest()=='f68012a17700fe4ca63c06b2972319ece3801bdcd4b370371d9b5e1799fc40a8'
+          def ink(frame):
+              im=frame.convert('RGB')
+              w,h=im.size
+              points=[(x,y) for y in range(12,h-12) for x in range(12,w-12) if im.getpixel((x,y))[0]<205 and im.getpixel((x,y))[2]-im.getpixel((x,y))[0]>20]
+              assert points
+              xs,ys=zip(*points)
+              return [(max(v)-min(v)+1)/2 for v in (xs,ys)]+[(max(v)+min(v)+1-size)/4 for v,size in [(xs,w),(ys,h)]]+[len(points)]
+          for origin,asset,name,w,h,digest,size in json.loads(index.read_text()):
+              if not name.endswith(('-empty.png','-two.png')):continue
+              raw=(root/asset/name).read_bytes()
+              assert hashlib.sha256(raw).hexdigest()==digest
+              im=Image.open(io.BytesIO(raw))
+              assert im.size==(780,1688)
+              sheet=name in ['chat-empty.png','chat-two.png']
+              x,y,height=(517,834,88) if sheet else (554,326,94)
+              for i in range(2):
+                  l=x+98*i
+                  print('NATIVE',name,i,ink(im.crop((l,y,l+88,y+height))))
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
+              page.set_content("""<style>body{font:16px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}button{font:inherit;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:white;color:#10468f;border:1px solid #bed3ef;width:44px;height:47px;font-size:20px;padding:0}</style><button id="plus">&#xff0b;</button><button id="minus">&#x2212;</button>""")
+              c=page.context.new_cdp_session(page)
+              c.send('DOM.enable');c.send('CSS.enable')
+              doc=c.send('DOM.getDocument')['root']['nodeId']
+              for key in ('#plus','#minus'):
+                  pic=page.locator(key).screenshot()
+                  node=c.send('DOM.querySelector',dict(nodeId=doc,selector=key))['nodeId']
+                  print('CSS_SAMPLE',key,ink(Image.open(io.BytesIO(pic))),c.send('CSS.getPlatformFontsForNode',dict(nodeId=node))['fonts'])
+              browser.close()
