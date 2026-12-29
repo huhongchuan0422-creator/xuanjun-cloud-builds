@@ -11,17 +11,16 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != '2fed0511fff3da1c3b9c50f3ee2669389d647fd8' && github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
-        client: ${{ fromJSON(github.event.before == '7c36f1313cb95bb5c16ad30ae796eb32c5a5132f' && '["enterprise"]' || '["enterprise","general"]') }}
+        client: [enterprise, general]
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     env:
       XJ_CLOUD_ONLY: '1'
       CLIENT: ${{ matrix.client }}
-      UI_SCOPE: ${{ github.event.before == '7c36f1313cb95bb5c16ad30ae796eb32c5a5132f' && 'amounts' || 'all' }}
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -70,3 +69,65 @@ jobs:
           path: ${{ runner.temp }}/geometry.json
           if-no-files-found: error
           retention-days: 7
+
+  keep-reviewed-view-captures:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == '2fed0511fff3da1c3b9c50f3ee2669389d647fd8' && github.ref == 'refs/heads/codex/ui-native-1229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Preserve only the verified verified native wallet and detail views
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import base64,hashlib,io,json,os,struct,subprocess,zipfile
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,data=None,verb='POST'):
+              args=['gh','api',repo+path]
+              if data is not None:args+=['--method',verb,'--input','-']
+              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
+          def obj(*args):return json.loads(api(*args))
+          job=obj("actions/runs/52482212785")
+          assert job["head_sha"]=="2fed0511fff3da1c3b9c50f3ee2669389d647fd8" and job["conclusion"]=="success"
+          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/android-client-pages.yml"
+          data=api("actions/artifacts/18126734676/zip")
+          assert len(data)==1956941 and hashlib.sha256(data).hexdigest()=="873da287896bdd818c268ecdc4d452b8c447b17168248f4fb90c7ff3cd19ada8"
+          folder="evidence/android-client-pages/52482212785/"
+          records=[]
+          tree=[]
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              report=json.loads(z.read("native-views.json"))
+              assert report["commit"]==job["head_sha"] and report["cases"]["enterprise"]["gaps"]==[]
+              log=json.loads(z.read("enterprise-routes.json"))
+              for dp,scale in ((390,1),(320,1),(390,3)):
+                  group="money-"+str(dp)+"-"+str(scale)
+                  assert log[group]["state"]=="recorded"
+                  for suffix in ("stored","service","allowance","wallet","orders","bill-1","bill-1-back","bill-2","bill-2-back"):
+                      name=group+"-"+suffix
+                      meta=log[name]
+                      assert meta["case"]==group and meta["caseState"]=="recorded" and meta["frame"]==name+".png"
+                      if suffix.endswith("-back"):
+                          assert meta["views"]==log[group+"-orders"]["views"]
+                      key="enterprise-"+name+".png"
+                      assert z.namelist().count(key)==1 and 1000<z.getinfo(key).file_size<1500000
+                      png=z.read(key)
+                      assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
+                      assert hashlib.sha256(png).hexdigest()==meta["sha256"]
+                      assert struct.unpack(">II",png[16:24])==(dp*scale,844*scale)
+                      oid=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
+                      tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
+                      records.append(dict(file=key,bytes=len(png),size=[dp*scale,844*scale],sha256=meta["sha256"],ink=meta.get("inkDp"),views=meta["views"]))
+          manifest=dict(scope="Android enterprise display controls, synthetic ledger only, no payment or login",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
+          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/ui-native-1229"
+          assert obj("git/ref/"+branch)["object"]["sha"]==head
+          base=obj("git/commits/"+head)["tree"]["sha"]
+          update=obj("git/trees",dict(base_tree=base,tree=tree))
+          commit=obj("git/commits",dict(message="Keep verified Android wallet and detail views from 52482212785 [skip ci]",tree=update["sha"],parents=[head]))
+          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
