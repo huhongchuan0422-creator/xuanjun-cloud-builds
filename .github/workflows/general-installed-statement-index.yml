@@ -1,0 +1,68 @@
+name: Archive the installed statement and all matching desktop views
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-installed-statement-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-installed-statement
+            evidence/general-installed-chat/index.json
+          sparse-checkout-cone-mode: false
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52631108124","18191101753","b43a50f68c181495418d9df17c37cfeb82c2411cfa7f3998280c199bd0d76d16"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-installed-statement')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              refs={}
+              for folder,source,prefix in [('general-installed-chat','52627699880','')]:
+                  for origin,asset,name,w,h,digest,size in json.loads(pathlib.Path('evidence',folder,'index.json').read_text()):
+                      if origin!=source: continue
+                      refs[prefix+name]=digest
+              assert len(refs)==152,len(refs)
+              names=set(refs)|{'windows-statement/evidence/statement.png','windows-statement/evidence/statement-bottom.png'}
+              for width in ('1276','868'):
+                  for action in ('languages','close'): names.add('windows-roster/evidence/'+width+'-0-'+action+'.png')
+              assert names<=set(z.namelist()),sorted(names-set(z.namelist()))
+              for width in ('1276','868'):
+                  for lang in ('0','1'):
+                      pre='windows-roster/evidence/'+width+'-'+lang+'-'
+                      assert z.read(pre+'before.png')==z.read(pre+'returned.png')
+                      if lang=='0':assert z.read(pre+'before.png')==z.read(pre+'close.png')
+                      print('RESTORE',width,lang)
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if name in refs and refs[name]!=sha(frame):print('CHANGE',name)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-installed-statement
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
