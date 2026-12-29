@@ -1,0 +1,1170 @@
+{
+  "client": "general",
+  "scope": "UI source with offline host, no external permissions or production rollout",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52467889836",
+  "runConclusion": "success",
+  "revision": "c26f612150f7ed02d1dd22e6fd9b66adf928940d",
+  "archive": 18123265313,
+  "archiveSHA": "93eafdc31699a7deb70132c58c84ba5aea7944ca183016e36f33312a1d90e36d",
+  "archiveBytes": 1587400,
+  "hostSHA": "d8fe3c3c056c9f44ef32f19657e9fc58e8e71136a41976213eb2c88c6811ae79",
+  "hostBytes": 3117826,
+  "dex": "f0af4a3af6cfc0297d52965f60368aa829ad761e92ade198e343f21cf2da4ad6",
+  "gaps": [],
+  "inputs": {
+    "AccountReader.java": "4c6ea21958e8c06b26e63127a27011b312bf8d0ab1cd5ac621e6da2146ccd359",
+    "ConversationList.java": "29e7ed803ecf95ffc8bd9aecc4fd11b017e2685b413a05b25d91e5c6108da17f",
+    "OrbitPanel.java": "4873e68ed93412d078a8dee57d7952ffed60f9357e3edae327744992e25095d7",
+    "ReviewActivity.java": "05bd483cbe034a1cd2d2000eb9edc84ffe81ba08b00773acfaa99aa9565f4217",
+    "WalletPresentation.java": "c0188fbce015c1c1ebe9fb71125a6c069105f882097514bc01778592f0d3cfa9",
+    "WalletViewData.java": "0005c16b442a03b2d03ded30b588522508498121917245b470807d2e4c6935b7",
+    "WorkspacePages.java": "3915ff5a8208b57f0d06e7af9bf18a855eb1774e49608a1c8b9ab0f31ced3dfd",
+    "WorkspaceState.java": "e4e4ef75dcf12eae31f6ef41665eb7d4b77083bcfe9ae7d9b868d39dc85ebf19",
+    "WorkspaceVisits.java": "20bc8770b0995be8e45a070cc6adc82988e216fdf6ebb073c62a621b12a9c132",
+    "InviteFocusRing.java": "37a93e97300570428dee7251734688b1f5f3fb5477d6caeb4a8f6196232f2f9b",
+    "UiLanguage.java": "44f2245b6a138f11b9659a6636557132186da2142ecfde9b725c8e09e2a9b5a6",
+    "R.java": "a6d18e8944e6c86698b9629dac4af9a0f19966dc3e66d94dc7312c8e9d17f74f"
+  },
+  "frames": [
+    {
+      "file": "money-390-1-list.png",
+      "bytes": 62033,
+      "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-list.png",
+        "entry": "isolated native view",
+        "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+        "views": [
+          [
+            193,
+            162,
+            353,
+            180
+          ],
+          [
+            204,
+            222,
+            353,
+            238
+          ],
+          [
+            243,
+            245,
+            353,
+            261
+          ],
+          [
+            243,
+            268,
+            353,
+            284
+          ]
+        ],
+        "ink": [
+          [
+            193,
+            165,
+            352,
+            178
+          ],
+          [
+            204,
+            225,
+            353,
+            237
+          ],
+          [
+            243,
+            248,
+            353,
+            258
+          ],
+          [
+            243,
+            271,
+            353,
+            281
+          ]
+        ],
+        "inkDp": [
+          [
+            193.0,
+            165.0,
+            352.0,
+            178.0
+          ],
+          [
+            204.0,
+            225.0,
+            353.0,
+            237.0
+          ],
+          [
+            243.0,
+            248.0,
+            353.0,
+            258.0
+          ],
+          [
+            243.0,
+            271.0,
+            353.0,
+            281.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-hundred.png",
+      "bytes": 46960,
+      "sha256": "93badf40e3c0b84d7b3dd9baff78a07f9e514580705ac7c5482d5e24509d37ab",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-hundred.png",
+        "entry": "isolated native view",
+        "sha256": "93badf40e3c0b84d7b3dd9baff78a07f9e514580705ac7c5482d5e24509d37ab",
+        "views": [
+          [
+            37,
+            185,
+            353,
+            210
+          ],
+          [
+            37,
+            503,
+            353,
+            528
+          ]
+        ],
+        "ink": [
+          [
+            38,
+            191,
+            205,
+            203
+          ],
+          [
+            38,
+            509,
+            228,
+            523
+          ]
+        ],
+        "inkDp": [
+          [
+            38.0,
+            191.0,
+            205.0,
+            203.0
+          ],
+          [
+            38.0,
+            509.0,
+            228.0,
+            523.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-hundred-back.png",
+      "bytes": 62033,
+      "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-hundred-back.png",
+        "entry": "isolated native view",
+        "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+        "views": [
+          [
+            193,
+            162,
+            353,
+            180
+          ],
+          [
+            204,
+            222,
+            353,
+            238
+          ],
+          [
+            243,
+            245,
+            353,
+            261
+          ],
+          [
+            243,
+            268,
+            353,
+            284
+          ]
+        ],
+        "ink": [
+          [
+            193,
+            165,
+            352,
+            178
+          ],
+          [
+            204,
+            225,
+            353,
+            237
+          ],
+          [
+            243,
+            248,
+            353,
+            258
+          ],
+          [
+            243,
+            271,
+            353,
+            281
+          ]
+        ],
+        "inkDp": [
+          [
+            193.0,
+            165.0,
+            352.0,
+            178.0
+          ],
+          [
+            204.0,
+            225.0,
+            353.0,
+            237.0
+          ],
+          [
+            243.0,
+            248.0,
+            353.0,
+            258.0
+          ],
+          [
+            243.0,
+            271.0,
+            353.0,
+            281.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-newcomer.png",
+      "bytes": 77841,
+      "sha256": "2d7620d491820f522903041825730a172d4d5b6ab21c6cda85ab97f86f5606e4",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-newcomer.png",
+        "entry": "isolated native view",
+        "sha256": "2d7620d491820f522903041825730a172d4d5b6ab21c6cda85ab97f86f5606e4",
+        "views": [
+          [
+            37,
+            185,
+            353,
+            210
+          ]
+        ],
+        "ink": [
+          [
+            38,
+            191,
+            228,
+            205
+          ]
+        ],
+        "inkDp": [
+          [
+            38.0,
+            191.0,
+            228.0,
+            205.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-newcomer-back.png",
+      "bytes": 62033,
+      "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-newcomer-back.png",
+        "entry": "isolated native view",
+        "sha256": "fbeb692a5196ff8abfcd101e29de3d9adc5353e4731cddfb4646c8a25cc9d861",
+        "views": [
+          [
+            193,
+            162,
+            353,
+            180
+          ],
+          [
+            204,
+            222,
+            353,
+            238
+          ],
+          [
+            243,
+            245,
+            353,
+            261
+          ],
+          [
+            243,
+            268,
+            353,
+            284
+          ]
+        ],
+        "ink": [
+          [
+            193,
+            165,
+            352,
+            178
+          ],
+          [
+            204,
+            225,
+            353,
+            237
+          ],
+          [
+            243,
+            248,
+            353,
+            258
+          ],
+          [
+            243,
+            271,
+            353,
+            281
+          ]
+        ],
+        "inkDp": [
+          [
+            193.0,
+            165.0,
+            352.0,
+            178.0
+          ],
+          [
+            204.0,
+            225.0,
+            353.0,
+            237.0
+          ],
+          [
+            243.0,
+            248.0,
+            353.0,
+            258.0
+          ],
+          [
+            243.0,
+            271.0,
+            353.0,
+            281.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-list.png",
+      "bytes": 201455,
+      "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-list.png",
+        "entry": "isolated native view",
+        "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+        "views": [
+          [
+            560,
+            488,
+            1059,
+            541
+          ],
+          [
+            600,
+            667,
+            1059,
+            716
+          ],
+          [
+            723,
+            736,
+            1059,
+            785
+          ],
+          [
+            723,
+            805,
+            1059,
+            854
+          ]
+        ],
+        "ink": [
+          [
+            560,
+            497,
+            1058,
+            538
+          ],
+          [
+            600,
+            676,
+            1059,
+            713
+          ],
+          [
+            723,
+            745,
+            1058,
+            776
+          ],
+          [
+            723,
+            814,
+            1058,
+            845
+          ]
+        ],
+        "inkDp": [
+          [
+            186.67,
+            165.67,
+            352.67,
+            179.33
+          ],
+          [
+            200.0,
+            225.33,
+            353.0,
+            237.67
+          ],
+          [
+            241.0,
+            248.33,
+            352.67,
+            258.67
+          ],
+          [
+            241.0,
+            271.33,
+            352.67,
+            281.67
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-hundred.png",
+      "bytes": 150149,
+      "sha256": "2a827743ec3b1abb58695c9d5f210f02d0ae0d7f4cb4f5ffb90767e63b703c06",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-hundred.png",
+        "entry": "isolated native view",
+        "sha256": "2a827743ec3b1abb58695c9d5f210f02d0ae0d7f4cb4f5ffb90767e63b703c06",
+        "views": [
+          [
+            111,
+            555,
+            1059,
+            630
+          ],
+          [
+            111,
+            1509,
+            1059,
+            1584
+          ]
+        ],
+        "ink": [
+          [
+            112,
+            575,
+            617,
+            609
+          ],
+          [
+            112,
+            1529,
+            684,
+            1569
+          ]
+        ],
+        "inkDp": [
+          [
+            37.33,
+            191.67,
+            205.67,
+            203.0
+          ],
+          [
+            37.33,
+            509.67,
+            228.0,
+            523.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-hundred-back.png",
+      "bytes": 201455,
+      "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-hundred-back.png",
+        "entry": "isolated native view",
+        "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+        "views": [
+          [
+            560,
+            488,
+            1059,
+            541
+          ],
+          [
+            600,
+            667,
+            1059,
+            716
+          ],
+          [
+            723,
+            736,
+            1059,
+            785
+          ],
+          [
+            723,
+            805,
+            1059,
+            854
+          ]
+        ],
+        "ink": [
+          [
+            560,
+            497,
+            1058,
+            538
+          ],
+          [
+            600,
+            676,
+            1059,
+            713
+          ],
+          [
+            723,
+            745,
+            1058,
+            776
+          ],
+          [
+            723,
+            814,
+            1058,
+            845
+          ]
+        ],
+        "inkDp": [
+          [
+            186.67,
+            165.67,
+            352.67,
+            179.33
+          ],
+          [
+            200.0,
+            225.33,
+            353.0,
+            237.67
+          ],
+          [
+            241.0,
+            248.33,
+            352.67,
+            258.67
+          ],
+          [
+            241.0,
+            271.33,
+            352.67,
+            281.67
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-newcomer.png",
+      "bytes": 262291,
+      "sha256": "34234b0eada9bbf31d2dcc46991876ac0a6d4443c95725471903a4a7fdbe3c5e",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-newcomer.png",
+        "entry": "isolated native view",
+        "sha256": "34234b0eada9bbf31d2dcc46991876ac0a6d4443c95725471903a4a7fdbe3c5e",
+        "views": [
+          [
+            111,
+            555,
+            1059,
+            630
+          ]
+        ],
+        "ink": [
+          [
+            112,
+            575,
+            685,
+            615
+          ]
+        ],
+        "inkDp": [
+          [
+            37.33,
+            191.67,
+            228.33,
+            205.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-newcomer-back.png",
+      "bytes": 201455,
+      "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-newcomer-back.png",
+        "entry": "isolated native view",
+        "sha256": "9d204f9dd2aacd84f293d743e6e3ad1c40618092eaa0d63d799a1e06216482f0",
+        "views": [
+          [
+            560,
+            488,
+            1059,
+            541
+          ],
+          [
+            600,
+            667,
+            1059,
+            716
+          ],
+          [
+            723,
+            736,
+            1059,
+            785
+          ],
+          [
+            723,
+            805,
+            1059,
+            854
+          ]
+        ],
+        "ink": [
+          [
+            560,
+            497,
+            1058,
+            538
+          ],
+          [
+            600,
+            676,
+            1059,
+            713
+          ],
+          [
+            723,
+            745,
+            1058,
+            776
+          ],
+          [
+            723,
+            814,
+            1058,
+            845
+          ]
+        ],
+        "inkDp": [
+          [
+            186.67,
+            165.67,
+            352.67,
+            179.33
+          ],
+          [
+            200.0,
+            225.33,
+            353.0,
+            237.67
+          ],
+          [
+            241.0,
+            248.33,
+            352.67,
+            258.67
+          ],
+          [
+            241.0,
+            271.33,
+            352.67,
+            281.67
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-list.png",
+      "bytes": 46924,
+      "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-list.png",
+        "entry": "isolated native view",
+        "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+        "views": [
+          [
+            151,
+            137,
+            290,
+            151
+          ],
+          [
+            169,
+            185,
+            290,
+            199
+          ],
+          [
+            202,
+            204,
+            290,
+            218
+          ],
+          [
+            202,
+            223,
+            290,
+            237
+          ]
+        ],
+        "ink": [
+          [
+            151,
+            139,
+            289,
+            150
+          ],
+          [
+            169,
+            188,
+            290,
+            197
+          ],
+          [
+            202,
+            207,
+            290,
+            215
+          ],
+          [
+            202,
+            226,
+            290,
+            234
+          ]
+        ],
+        "inkDp": [
+          [
+            151.0,
+            139.0,
+            289.0,
+            150.0
+          ],
+          [
+            169.0,
+            188.0,
+            290.0,
+            197.0
+          ],
+          [
+            202.0,
+            207.0,
+            290.0,
+            215.0
+          ],
+          [
+            202.0,
+            226.0,
+            290.0,
+            234.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-hundred.png",
+      "bytes": 37950,
+      "sha256": "f34f0e05b92a323d7969591448194cea84ddde5474a51a85728206bbfc10545f",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-hundred.png",
+        "entry": "isolated native view",
+        "sha256": "f34f0e05b92a323d7969591448194cea84ddde5474a51a85728206bbfc10545f",
+        "views": [
+          [
+            30,
+            155,
+            290,
+            176
+          ],
+          [
+            30,
+            419,
+            290,
+            440
+          ]
+        ],
+        "ink": [
+          [
+            31,
+            161,
+            165,
+            170
+          ],
+          [
+            31,
+            425,
+            184,
+            435
+          ]
+        ],
+        "inkDp": [
+          [
+            31.0,
+            161.0,
+            165.0,
+            170.0
+          ],
+          [
+            31.0,
+            425.0,
+            184.0,
+            435.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-hundred-back.png",
+      "bytes": 46924,
+      "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-hundred-back.png",
+        "entry": "isolated native view",
+        "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+        "views": [
+          [
+            151,
+            137,
+            290,
+            151
+          ],
+          [
+            169,
+            185,
+            290,
+            199
+          ],
+          [
+            202,
+            204,
+            290,
+            218
+          ],
+          [
+            202,
+            223,
+            290,
+            237
+          ]
+        ],
+        "ink": [
+          [
+            151,
+            139,
+            289,
+            150
+          ],
+          [
+            169,
+            188,
+            290,
+            197
+          ],
+          [
+            202,
+            207,
+            290,
+            215
+          ],
+          [
+            202,
+            226,
+            290,
+            234
+          ]
+        ],
+        "inkDp": [
+          [
+            151.0,
+            139.0,
+            289.0,
+            150.0
+          ],
+          [
+            169.0,
+            188.0,
+            290.0,
+            197.0
+          ],
+          [
+            202.0,
+            207.0,
+            290.0,
+            215.0
+          ],
+          [
+            202.0,
+            226.0,
+            290.0,
+            234.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-newcomer.png",
+      "bytes": 61868,
+      "sha256": "5d0353e5086ba51aef572f66476a0234e0441f9d4d581718d6bfbfd1cfe5a930",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-newcomer.png",
+        "entry": "isolated native view",
+        "sha256": "5d0353e5086ba51aef572f66476a0234e0441f9d4d581718d6bfbfd1cfe5a930",
+        "views": [
+          [
+            30,
+            155,
+            290,
+            176
+          ]
+        ],
+        "ink": [
+          [
+            31,
+            161,
+            181,
+            171
+          ]
+        ],
+        "inkDp": [
+          [
+            31.0,
+            161.0,
+            181.0,
+            171.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-newcomer-back.png",
+      "bytes": 46924,
+      "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-newcomer-back.png",
+        "entry": "isolated native view",
+        "sha256": "85f619c2b78d9d3b96dcbc6bc45de1075cbeedcbcbd54e87080757a6e79363b3",
+        "views": [
+          [
+            151,
+            137,
+            290,
+            151
+          ],
+          [
+            169,
+            185,
+            290,
+            199
+          ],
+          [
+            202,
+            204,
+            290,
+            218
+          ],
+          [
+            202,
+            223,
+            290,
+            237
+          ]
+        ],
+        "ink": [
+          [
+            151,
+            139,
+            289,
+            150
+          ],
+          [
+            169,
+            188,
+            290,
+            197
+          ],
+          [
+            202,
+            207,
+            290,
+            215
+          ],
+          [
+            202,
+            226,
+            290,
+            234
+          ]
+        ],
+        "inkDp": [
+          [
+            151.0,
+            139.0,
+            289.0,
+            150.0
+          ],
+          [
+            169.0,
+            188.0,
+            290.0,
+            197.0
+          ],
+          [
+            202.0,
+            207.0,
+            290.0,
+            215.0
+          ],
+          [
+            202.0,
+            226.0,
+            290.0,
+            234.0
+          ]
+        ]
+      }
+    }
+  ]
+}

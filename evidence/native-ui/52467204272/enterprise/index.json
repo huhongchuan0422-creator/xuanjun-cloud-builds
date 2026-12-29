@@ -1,0 +1,1181 @@
+{
+  "client": "enterprise",
+  "scope": "UI source with offline host, no external permissions or production rollout",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52467204272",
+  "runConclusion": "success",
+  "revision": "67419e0503d9b131783470c1ca787157762c66e3",
+  "archive": 18121772534,
+  "archiveSHA": "692bab03cc720d109026fba77d285df5423ba05ee14b3341f294b690784d1b13",
+  "archiveBytes": 1692537,
+  "hostSHA": "52185ee5648fee678830e207ebbb556e0a5940c100c8ec8650dabff2af259286",
+  "hostBytes": 3085062,
+  "dex": "1355b138b860aad268aa7fd83219f00526aa7bf30e4aa569c79882c414448526",
+  "gaps": [],
+  "inputs": {
+    "EnterpriseAccountViews.java": "e7e5c6548dc24048eac6e6896f6b94c3190c1829f1f3e65d3da9e4d29ed2e6ec",
+    "EnterpriseChat.java": "fddb73924fff039ce2843322118aa7cf1f1a6e2043aa98db40126e2a0f0f864d",
+    "EnterpriseDialogs.java": "c9703bd6f98a9707ef5ae8a65b2d17ae426ac0cd094152a2008a31c997ef35d6",
+    "EnterpriseDisplayState.java": "5802f1b4edc4b4410aad5fed15fd6b1e2c070399c2742e7579de0b09c7c2de8a",
+    "EnterpriseDrawer.java": "be8939a9aae76fc09130a3a4de92aa59223a425e13c969fb38e1b4e29b5edd3d",
+    "EnterpriseEntry.java": "8ae91e0349c6ea3ea347f29a973777a0719a5f7051ba78879c740aed87a1ccba",
+    "EnterprisePages.java": "fa9b90ce6d1592c161a0c934296672312eef445e7f1d8789d55b68c5f5f45e8c",
+    "EnterpriseReader.java": "60649788447108b3c723a866bb65cb98f9358badc78183f5d8f4819bcf4d96dc",
+    "MeetingInvite.java": "5366f48d578f3dee3df2c9d9e6e6b17054a027e539f6530338169f8a64d74685",
+    "WalletPresentation.java": "bd40ede858fe751773bbe71444857bf537fa6db5dfec677e14ebf55e65133aa0",
+    "InviteFocusRing.java": "37a93e97300570428dee7251734688b1f5f3fb5477d6caeb4a8f6196232f2f9b",
+    "UiLanguage.java": "44f2245b6a138f11b9659a6636557132186da2142ecfde9b725c8e09e2a9b5a6",
+    "R.java": "ac1fbfd8d0e445d8eeab9639babb091e2ff21902a44b4c06bfa15fc8faac7e99",
+    "IsolatedViews.java": "c5a5a522a42a9c4eeebd937281ed0c93376a393b4a4de05f88aebd80ce23c1de"
+  },
+  "frames": [
+    {
+      "file": "money-390-1-allowance.png",
+      "bytes": 46905,
+      "sha256": "6f196453e98aae612cda153ed9997f376e8da44fca3ef2db6671c6e9ca72268a",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-allowance.png",
+        "entry": "isolated native view",
+        "sha256": "6f196453e98aae612cda153ed9997f376e8da44fca3ef2db6671c6e9ca72268a",
+        "views": [
+          [
+            169,
+            134,
+            357,
+            158
+          ],
+          [
+            201,
+            338,
+            357,
+            362
+          ],
+          [
+            33,
+            436,
+            230,
+            461
+          ]
+        ],
+        "ink": [
+          [
+            170,
+            140,
+            356,
+            154
+          ],
+          [
+            202,
+            344,
+            356,
+            356
+          ],
+          [
+            34,
+            442,
+            229,
+            456
+          ]
+        ],
+        "inkDp": [
+          [
+            170.0,
+            140.0,
+            356.0,
+            154.0
+          ],
+          [
+            202.0,
+            344.0,
+            356.0,
+            356.0
+          ],
+          [
+            34.0,
+            442.0,
+            229.0,
+            456.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-wallet.png",
+      "bytes": 55441,
+      "sha256": "8da4ac6dd55b784ba6a5af300e7fab6d67c363530d46acf57c5a3e97503234a4",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-wallet.png",
+        "entry": "isolated native view",
+        "sha256": "8da4ac6dd55b784ba6a5af300e7fab6d67c363530d46acf57c5a3e97503234a4",
+        "views": []
+      }
+    },
+    {
+      "file": "money-390-1-orders.png",
+      "bytes": 49489,
+      "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-orders.png",
+        "entry": "isolated native view",
+        "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+        "views": [
+          [
+            311,
+            407,
+            361,
+            432
+          ],
+          [
+            311,
+            581,
+            361,
+            606
+          ]
+        ],
+        "ink": [
+          [
+            312,
+            414,
+            360,
+            425
+          ],
+          [
+            312,
+            588,
+            360,
+            599
+          ]
+        ],
+        "inkDp": [
+          [
+            312.0,
+            414.0,
+            360.0,
+            425.0
+          ],
+          [
+            312.0,
+            588.0,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-bill-1.png",
+      "bytes": 41719,
+      "sha256": "b3be0acc7cd6f29bcb8dd699318e06776861e7a32a0f58ccbb47e519885f730a",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-bill-1.png",
+        "entry": "isolated native view",
+        "sha256": "b3be0acc7cd6f29bcb8dd699318e06776861e7a32a0f58ccbb47e519885f730a",
+        "views": [
+          [
+            307,
+            132,
+            357,
+            157
+          ],
+          [
+            298,
+            305,
+            357,
+            330
+          ],
+          [
+            298,
+            433,
+            357,
+            458
+          ]
+        ],
+        "ink": [
+          [
+            308,
+            139,
+            356,
+            150
+          ],
+          [
+            299,
+            312,
+            356,
+            323
+          ],
+          [
+            299,
+            440,
+            356,
+            451
+          ]
+        ],
+        "inkDp": [
+          [
+            308.0,
+            139.0,
+            356.0,
+            150.0
+          ],
+          [
+            299.0,
+            312.0,
+            356.0,
+            323.0
+          ],
+          [
+            299.0,
+            440.0,
+            356.0,
+            451.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-bill-1-back.png",
+      "bytes": 49489,
+      "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-bill-1-back.png",
+        "entry": "isolated native view",
+        "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+        "views": [
+          [
+            311,
+            407,
+            361,
+            432
+          ],
+          [
+            311,
+            581,
+            361,
+            606
+          ]
+        ],
+        "ink": [
+          [
+            312,
+            414,
+            360,
+            425
+          ],
+          [
+            312,
+            588,
+            360,
+            599
+          ]
+        ],
+        "inkDp": [
+          [
+            312.0,
+            414.0,
+            360.0,
+            425.0
+          ],
+          [
+            312.0,
+            588.0,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-bill-2.png",
+      "bytes": 27603,
+      "sha256": "b404c53bc12aa082894eac4eef6633f0185857401d7577453113957db96854df",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-bill-2.png",
+        "entry": "isolated native view",
+        "sha256": "b404c53bc12aa082894eac4eef6633f0185857401d7577453113957db96854df",
+        "views": [
+          [
+            307,
+            132,
+            357,
+            157
+          ]
+        ],
+        "ink": [
+          [
+            308,
+            139,
+            356,
+            150
+          ]
+        ],
+        "inkDp": [
+          [
+            308.0,
+            139.0,
+            356.0,
+            150.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-1-bill-2-back.png",
+      "bytes": 49489,
+      "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "case": "money-390-1",
+        "caseState": "recorded",
+        "frame": "money-390-1-bill-2-back.png",
+        "entry": "isolated native view",
+        "sha256": "fc46f108ef566caf4a8bc8c179b325232c319fd9d244b97884b33f8a2ccfaa31",
+        "views": [
+          [
+            311,
+            407,
+            361,
+            432
+          ],
+          [
+            311,
+            581,
+            361,
+            606
+          ]
+        ],
+        "ink": [
+          [
+            312,
+            414,
+            360,
+            425
+          ],
+          [
+            312,
+            588,
+            360,
+            599
+          ]
+        ],
+        "inkDp": [
+          [
+            312.0,
+            414.0,
+            360.0,
+            425.0
+          ],
+          [
+            312.0,
+            588.0,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-allowance.png",
+      "bytes": 152233,
+      "sha256": "8e7fb0463a6541f03e285fe09f6e1d61418e621f85452b9b756dcf8f5ded2867",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-allowance.png",
+        "entry": "isolated native view",
+        "sha256": "8e7fb0463a6541f03e285fe09f6e1d61418e621f85452b9b756dcf8f5ded2867",
+        "views": [
+          [
+            498,
+            401,
+            1071,
+            474
+          ],
+          [
+            598,
+            1013,
+            1071,
+            1086
+          ],
+          [
+            99,
+            1308,
+            698,
+            1383
+          ]
+        ],
+        "ink": [
+          [
+            499,
+            423,
+            1069,
+            465
+          ],
+          [
+            602,
+            1035,
+            1070,
+            1069
+          ],
+          [
+            100,
+            1330,
+            697,
+            1372
+          ]
+        ],
+        "inkDp": [
+          [
+            166.33,
+            141.0,
+            356.33,
+            155.0
+          ],
+          [
+            200.67,
+            345.0,
+            356.67,
+            356.33
+          ],
+          [
+            33.33,
+            443.33,
+            232.33,
+            457.33
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-wallet.png",
+      "bytes": 180417,
+      "sha256": "dd343f6e13093e8310a3f14d260dd61fb8ce3deb19600a4828dda1e7ecad3010",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-wallet.png",
+        "entry": "isolated native view",
+        "sha256": "dd343f6e13093e8310a3f14d260dd61fb8ce3deb19600a4828dda1e7ecad3010",
+        "views": []
+      }
+    },
+    {
+      "file": "money-390-3-orders.png",
+      "bytes": 162711,
+      "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-orders.png",
+        "entry": "isolated native view",
+        "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+        "views": [
+          [
+            931,
+            1223,
+            1083,
+            1297
+          ],
+          [
+            931,
+            1744,
+            1083,
+            1818
+          ]
+        ],
+        "ink": [
+          [
+            932,
+            1242,
+            1080,
+            1276
+          ],
+          [
+            932,
+            1763,
+            1080,
+            1797
+          ]
+        ],
+        "inkDp": [
+          [
+            310.67,
+            414.0,
+            360.0,
+            425.33
+          ],
+          [
+            310.67,
+            587.67,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-bill-1.png",
+      "bytes": 141347,
+      "sha256": "5744ac5a009c930b069ebfb2ad6fef528b157d4bf1f51833fba1626c648c84df",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-bill-1.png",
+        "entry": "isolated native view",
+        "sha256": "5744ac5a009c930b069ebfb2ad6fef528b157d4bf1f51833fba1626c648c84df",
+        "views": [
+          [
+            919,
+            396,
+            1071,
+            470
+          ],
+          [
+            893,
+            915,
+            1071,
+            989
+          ],
+          [
+            892,
+            1299,
+            1071,
+            1373
+          ]
+        ],
+        "ink": [
+          [
+            920,
+            415,
+            1068,
+            449
+          ],
+          [
+            894,
+            934,
+            1068,
+            968
+          ],
+          [
+            896,
+            1318,
+            1068,
+            1352
+          ]
+        ],
+        "inkDp": [
+          [
+            306.67,
+            138.33,
+            356.0,
+            149.67
+          ],
+          [
+            298.0,
+            311.33,
+            356.0,
+            322.67
+          ],
+          [
+            298.67,
+            439.33,
+            356.0,
+            450.67
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-bill-1-back.png",
+      "bytes": 162711,
+      "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-bill-1-back.png",
+        "entry": "isolated native view",
+        "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+        "views": [
+          [
+            931,
+            1223,
+            1083,
+            1297
+          ],
+          [
+            931,
+            1744,
+            1083,
+            1818
+          ]
+        ],
+        "ink": [
+          [
+            932,
+            1242,
+            1080,
+            1276
+          ],
+          [
+            932,
+            1763,
+            1080,
+            1797
+          ]
+        ],
+        "inkDp": [
+          [
+            310.67,
+            414.0,
+            360.0,
+            425.33
+          ],
+          [
+            310.67,
+            587.67,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-bill-2.png",
+      "bytes": 93477,
+      "sha256": "c05bf21efea9e4a38af63ab6e2fecb051abbf3d00729c8529a873e8ea8a0c2b2",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-bill-2.png",
+        "entry": "isolated native view",
+        "sha256": "c05bf21efea9e4a38af63ab6e2fecb051abbf3d00729c8529a873e8ea8a0c2b2",
+        "views": [
+          [
+            919,
+            396,
+            1071,
+            470
+          ]
+        ],
+        "ink": [
+          [
+            920,
+            415,
+            1068,
+            449
+          ]
+        ],
+        "inkDp": [
+          [
+            306.67,
+            138.33,
+            356.0,
+            149.67
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-390-3-bill-2-back.png",
+      "bytes": 162711,
+      "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+      "pixels": [
+        1170,
+        2532
+      ],
+      "route": {
+        "case": "money-390-3",
+        "caseState": "recorded",
+        "frame": "money-390-3-bill-2-back.png",
+        "entry": "isolated native view",
+        "sha256": "a22d8fec332e3b87b121949e07121fd49018a5d20cc53bdedcd98eb509ce7911",
+        "views": [
+          [
+            931,
+            1223,
+            1083,
+            1297
+          ],
+          [
+            931,
+            1744,
+            1083,
+            1818
+          ]
+        ],
+        "ink": [
+          [
+            932,
+            1242,
+            1080,
+            1276
+          ],
+          [
+            932,
+            1763,
+            1080,
+            1797
+          ]
+        ],
+        "inkDp": [
+          [
+            310.67,
+            414.0,
+            360.0,
+            425.33
+          ],
+          [
+            310.67,
+            587.67,
+            360.0,
+            599.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-allowance.png",
+      "bytes": 41443,
+      "sha256": "49bc8ca2bf8cd8103cc95854b27bb01b143fabe12466eb67d154296f021ba98b",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-allowance.png",
+        "entry": "isolated native view",
+        "sha256": "49bc8ca2bf8cd8103cc95854b27bb01b143fabe12466eb67d154296f021ba98b",
+        "views": [
+          [
+            127,
+            122,
+            291,
+            145
+          ],
+          [
+            155,
+            305,
+            291,
+            328
+          ],
+          [
+            29,
+            395,
+            201,
+            418
+          ]
+        ],
+        "ink": [
+          [
+            127,
+            129,
+            289,
+            141
+          ],
+          [
+            156,
+            312,
+            290,
+            322
+          ],
+          [
+            29,
+            402,
+            199,
+            414
+          ]
+        ],
+        "inkDp": [
+          [
+            127.0,
+            129.0,
+            289.0,
+            141.0
+          ],
+          [
+            156.0,
+            312.0,
+            290.0,
+            322.0
+          ],
+          [
+            29.0,
+            402.0,
+            199.0,
+            414.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-wallet.png",
+      "bytes": 52538,
+      "sha256": "8e504977776b5ff008d3e539b19c13d47b21b1f7f397b4e48b8af62aaf8e9448",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-wallet.png",
+        "entry": "isolated native view",
+        "sha256": "8e504977776b5ff008d3e539b19c13d47b21b1f7f397b4e48b8af62aaf8e9448",
+        "views": []
+      }
+    },
+    {
+      "file": "money-320-1-orders.png",
+      "bytes": 46951,
+      "sha256": "ead8e669779ba6f64d16846469395e0b385814f43ac06802bab84ba66f9ca98a",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-orders.png",
+        "entry": "isolated native view",
+        "sha256": "ead8e669779ba6f64d16846469395e0b385814f43ac06802bab84ba66f9ca98a",
+        "views": [
+          [
+            250,
+            449,
+            294,
+            471
+          ],
+          [
+            250,
+            605,
+            294,
+            627
+          ]
+        ],
+        "ink": [
+          [
+            250,
+            454,
+            293,
+            464
+          ],
+          [
+            250,
+            610,
+            293,
+            620
+          ]
+        ],
+        "inkDp": [
+          [
+            250.0,
+            454.0,
+            293.0,
+            464.0
+          ],
+          [
+            250.0,
+            610.0,
+            293.0,
+            620.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-bill-1.png",
+      "bytes": 36535,
+      "sha256": "8ee246850ff5e77434c4f1bca32360f97a64134969be03ef101658855cc14900",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-bill-1.png",
+        "entry": "isolated native view",
+        "sha256": "8ee246850ff5e77434c4f1bca32360f97a64134969be03ef101658855cc14900",
+        "views": [
+          [
+            247,
+            121,
+            291,
+            143
+          ],
+          [
+            239,
+            276,
+            291,
+            298
+          ],
+          [
+            239,
+            391,
+            291,
+            413
+          ]
+        ],
+        "ink": [
+          [
+            247,
+            126,
+            290,
+            136
+          ],
+          [
+            239,
+            281,
+            290,
+            291
+          ],
+          [
+            240,
+            396,
+            290,
+            406
+          ]
+        ],
+        "inkDp": [
+          [
+            247.0,
+            126.0,
+            290.0,
+            136.0
+          ],
+          [
+            239.0,
+            281.0,
+            290.0,
+            291.0
+          ],
+          [
+            240.0,
+            396.0,
+            290.0,
+            406.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-bill-1-back.png",
+      "bytes": 46983,
+      "sha256": "3815dcd4cbb1a4579c60b5b5864718706e9008e446cb0315274655c51fd7a440",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-bill-1-back.png",
+        "entry": "isolated native view",
+        "sha256": "3815dcd4cbb1a4579c60b5b5864718706e9008e446cb0315274655c51fd7a440",
+        "views": [
+          [
+            250,
+            449,
+            294,
+            471
+          ],
+          [
+            250,
+            605,
+            294,
+            627
+          ]
+        ],
+        "ink": [
+          [
+            250,
+            454,
+            293,
+            464
+          ],
+          [
+            250,
+            610,
+            293,
+            620
+          ]
+        ],
+        "inkDp": [
+          [
+            250.0,
+            454.0,
+            293.0,
+            464.0
+          ],
+          [
+            250.0,
+            610.0,
+            293.0,
+            620.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-bill-2.png",
+      "bytes": 24549,
+      "sha256": "296816c2d213c471cd4342d54f97abfcb20e5db6d4f52db496b5b88acd6e96e5",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-bill-2.png",
+        "entry": "isolated native view",
+        "sha256": "296816c2d213c471cd4342d54f97abfcb20e5db6d4f52db496b5b88acd6e96e5",
+        "views": [
+          [
+            247,
+            121,
+            291,
+            143
+          ]
+        ],
+        "ink": [
+          [
+            247,
+            126,
+            290,
+            136
+          ]
+        ],
+        "inkDp": [
+          [
+            247.0,
+            126.0,
+            290.0,
+            136.0
+          ]
+        ]
+      }
+    },
+    {
+      "file": "money-320-1-bill-2-back.png",
+      "bytes": 46983,
+      "sha256": "3815dcd4cbb1a4579c60b5b5864718706e9008e446cb0315274655c51fd7a440",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "case": "money-320-1",
+        "caseState": "recorded",
+        "frame": "money-320-1-bill-2-back.png",
+        "entry": "isolated native view",
+        "sha256": "3815dcd4cbb1a4579c60b5b5864718706e9008e446cb0315274655c51fd7a440",
+        "views": [
+          [
+            250,
+            449,
+            294,
+            471
+          ],
+          [
+            250,
+            605,
+            294,
+            627
+          ]
+        ],
+        "ink": [
+          [
+            250,
+            454,
+            293,
+            464
+          ],
+          [
+            250,
+            610,
+            293,
+            620
+          ]
+        ],
+        "inkDp": [
+          [
+            250.0,
+            454.0,
+            293.0,
+            464.0
+          ],
+          [
+            250.0,
+            610.0,
+            293.0,
+            620.0
+          ]
+        ]
+      }
+    }
+  ]
+}
