@@ -1,0 +1,65 @@
+name: Archive verified public WPF frames
+on:
+  push:
+    branches: [codex/qa-ui-native-1229]
+    paths: ['.github/workflows/public-view-receipt.yml']
+permissions: {}
+jobs:
+  archive-fixed-frames:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == 'c25e6c777891f627a702eff73957be9324077668' && github.ref == 'refs/heads/codex/qa-ui-native-1229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Keep isolated WPF views from one pinned successful run, no installer or user input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import base64,hashlib,io,json,os,struct,subprocess,zipfile
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,data=None,verb='POST'):
+              args=['gh','api',repo+path]
+              if data is not None:args+=['--method',verb,'--input','-']
+              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
+          def obj(*args):return json.loads(api(*args))
+          job=obj("actions/runs/52459443313")
+          assert job["head_sha"]=="c25e6c777891f627a702eff73957be9324077668" and job["conclusion"]=="success"
+          assert job["head_branch"]=="codex/qa-ui-native-1229" and job["path"]==".github/workflows/cloud.yml"
+          data=api("actions/artifacts/18118063003/zip")
+          assert len(data)==45664 and hashlib.sha256(data).hexdigest()=="47ed620f50c5b8f660d5ceabd65683bc346c3cdd1119a39c2f3d7498a2e5f582"
+          folder="evidence/windows-client-pages/52459443313/"
+          records=[]
+          tree=[]
+          pinned=[{"file":"enterprise-public-modal-1140.png","bytes":5377,"sha256":"f575cf439f51874c2f41a49403548197f536cd828b98f271639c5918b59fc439"},{"file":"enterprise-public-modal-806.png","bytes":4801,"sha256":"f0f3885cce6689c85bdc97bfbac564c50267c593e7f968f5ed6e4f60621f6486"},{"file":"general-public-link-1260-initial.png","bytes":5357,"sha256":"3d030a49b42439193893f0e8a407029c47cb54df05ec4003ad6335352b768cc1"},{"file":"general-public-link-1260-returned.png","bytes":5357,"sha256":"3d030a49b42439193893f0e8a407029c47cb54df05ec4003ad6335352b768cc1"},{"file":"general-public-link-1260-selected.png","bytes":5402,"sha256":"2e387d5b7a3d46f1095f744d268f5b73e60009b860cbed13cb078000e9e3751d"},{"file":"general-public-link-852-initial.png","bytes":5195,"sha256":"5589eb0c19aac7bca25141403caeef7d69cd2fc0563a42449b9b7030be8bd8e0"},{"file":"general-public-link-852-returned.png","bytes":5195,"sha256":"5589eb0c19aac7bca25141403caeef7d69cd2fc0563a42449b9b7030be8bd8e0"},{"file":"general-public-link-852-selected.png","bytes":5240,"sha256":"f44b33874c68117b3bb3c79e6f3ada6e6a69d039a11388cfd897247b78098098"},{"file":"source-checks.json","bytes":432,"sha256":"09879dd756ce11d032a344bcbf74b545a06a681f132f5bfb26b674cde16e32d3"}]
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              assert sorted(z.namelist())==sorted(['receipt.json']+[p['file'] for p in pinned])
+              assert z.getinfo('receipt.json').file_size<12000
+              receipt=json.loads(z.read('receipt.json'))
+              assert receipt['revision']==job['head_sha'] and receipt['items']==pinned and receipt['product']=='windows-client-pages'
+              for p in pinned:
+                  key=p['file']
+                  assert '/' not in key and z.getinfo(key).file_size==p['bytes'] and p['bytes']<100000
+                  payload=z.read(key)
+                  assert hashlib.sha256(payload).hexdigest()==p['sha256']
+                  if key == 'source-checks.json':
+                      assert json.loads(payload)['commit']==job['head_sha']
+                  else:
+                      assert key.endswith('.png') and payload[:8]==bytes.fromhex('89504e470d0a1a0a')
+                      p['size']=struct.unpack('>II',payload[16:24])
+                  blob=obj('git/blobs',dict(content=base64.b64encode(payload).decode(),encoding='base64'))['sha']
+                  records.append(p)
+                  tree.append(dict(path=folder+key,type="blob",mode="100644",sha=blob))
+          manifest=dict(scope="isolated WPF controls only, not an installed client",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
+          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/qa-ui-native-1229"
+          assert obj("git/ref/"+branch)["object"]["sha"]==head
+          base=obj("git/commits/"+head)["tree"]["sha"]
+          update=obj("git/trees",dict(base_tree=base,tree=tree))
+          commit=obj("git/commits",dict(message="Keep verified UI evidence for 52459443313 [skip ci]",tree=update["sha"],parents=[head]))
+          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
