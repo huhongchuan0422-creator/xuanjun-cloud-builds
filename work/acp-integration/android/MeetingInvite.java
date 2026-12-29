@@ -189,7 +189,7 @@ final class MeetingInvite extends Dialog {
         android.graphics.drawable.StateListDrawable inviteButton=new android.graphics.drawable.StateListDrawable();
         inviteButton.addState(new int[]{android.R.attr.state_enabled},bg(INVITE_BLUE,0,9));
         inviteButton.addState(new int[]{},bg(0xff719ad3,0,9));
-        confirm.setBackground(inviteButton);confirm.setTextColor(Color.WHITE);confirm.getPaint().setFakeBoldText(true);place(body,confirm,10);
+        confirm.setBackground(inviteButton);confirm.setTextColor(Color.WHITE);place(body,confirm,10);
         body.addView(new Space(host),-1,dp(10));
         status=text("正在连接…",16,false);status.setMinHeight(dp(25));place(body,status,0);
         TextView caption=text("邀请历史",15,true);EnterprisePages.homeWeight(caption,700,.009f);caption.setMinHeight(dp(23));
