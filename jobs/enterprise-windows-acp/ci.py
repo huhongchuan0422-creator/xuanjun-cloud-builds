@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tarfile
 from urllib.request import urlopen
@@ -37,7 +38,9 @@ def main(stage):
                 path = extracted / name
                 if name == "LICENSE.txt":
                     # The platform npm package omits the license included by the original installer.
-                    shutil.copyfile(Path(__file__).with_name(name), path)
+                    notice = Path(__file__).with_name(name).relative_to(source).as_posix()
+                    original = subprocess.check_output(["git", "show", "HEAD:" + notice], cwd=source)
+                    path.write_bytes(original)
                     if digest(path) != checksum:
                         raise ValueError("Original Codex ACP license differs from the desktop manifest")
                     continue
@@ -66,3 +69,4 @@ def main(stage):
 
 if __name__ == "__main__":
     main(sys.argv[1])
+
