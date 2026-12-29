@@ -1,0 +1,23 @@
+name: Independent native legal link check
+on:
+  push:
+    branches: [qa/windows-legal-msi-pair]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  original:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [enterprise,general]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/windows-msi-legal
+      - run: python -B jobs/windows-msi-legal/ci.py ${{ matrix.app }}
+        env:
+          GH_TOKEN: ${{ github.token }}
