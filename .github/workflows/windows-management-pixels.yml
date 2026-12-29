@@ -1,0 +1,39 @@
+name: Measure management button pixels from installed Windows captures
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-management-pixels.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python -m pip install --quiet Pillow==11.3.0
+      - shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import io,subprocess,zipfile,hashlib,collections,json
+          from PIL import Image
+          raw=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18163120131/zip'])
+          assert hashlib.sha256(raw).hexdigest()=='93210acee2130f7e7f1b3b27e61644b413a216b8e3a2184b39ec695d1a1b0e89'
+          z=zipfile.ZipFile(io.BytesIO(raw))
+          results={}
+          for i in range(4):
+              for state in ['empty','draft','cleared']:
+                  key=f'm{i}-{state}'
+                  data=z.read(key+'.png')
+                  image=Image.open(io.BytesIO(data)).convert('RGB')
+                  colors=collections.Counter(image.crop((280,238,322,259)).getdata())
+                  color,count=colors.most_common(1)[0]
+                  print('COLOR',key,image.size,color,count)
+                  results[key]=dict(rgb=color,count=count,sha=hashlib.sha256(data).hexdigest())
+          open('pixels.json','w').write(json.dumps(results,indent=2))
+          assert all(x['rgb']==(18,91,197) and x['count']>400 for x in results.values())
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: management-pixels
+          path: pixels.json
