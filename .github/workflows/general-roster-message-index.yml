@@ -1,0 +1,63 @@
+name: Preserve general Windows roster before, expanded and restored states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-roster-message-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/chat-states-a6c6e37b
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52626774190","18190210629","9ad21aba2a614783e6819610492b45c5da11f69d6b3518ccbcf36119c508e030"],["52626769598","18187984036","f34fe455ba88c516554a4fec44f8e264f25188f9c70296e2c4666089ddb32ba0"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/chat-states-a6c6e37b')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              if run=='52626774190':
+                  required={str(size)+'-'+str(lang)+'-'+s+'.png' for size in (868,1276) for lang in (0,1) for s in ('before','expanded','returned')}
+                  required.update(['no-members.png','matched.png','unrelated.png','cleared.png'])
+                  assert z.read('matched.png')==z.read('unrelated.png')
+                  assert z.read('no-members.png')!=z.read('matched.png')
+                  for size in (868,1276):
+                      for lang in (0,1):
+                          prefix=str(size)+'-'+str(lang)+'-'
+                          print('RESTORED',prefix,z.read(prefix+'before.png')==z.read(prefix+'returned.png'))
+              else:
+                  required={str(size)+'-'+str(lang)+'-'+state+'.png' for size in (868,1276) for lang in (0,1) for state in ('open','return')}
+                  required.update(['868-dismiss.png','1276-dismiss.png'])
+              assert set(names)==required,sorted(required^set(names))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert (w,h)==((1276,874) if not name.startswith(('868-','cleared')) else (868,641))
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/chat-states-a6c6e37b
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
