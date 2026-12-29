@@ -36,7 +36,8 @@ def main(stage):
             for name, checksum in files.items():
                 prefix = "package/bin/" if name == "codex-acp.exe" else "package/"
                 member = package.getmember(prefix + name)
-                if not member.isfile() or member.size > 100 * 1024 * 1024:
+                size_valid = member.size == 187467560 if name == "codex-acp.exe" else 0 < member.size <= 1024 * 1024
+                if not member.isfile() or not size_valid:
                     raise ValueError("Unexpected Codex ACP package member: " + name)
                 path = extracted / name
                 with package.extractfile(member) as item, path.open("xb") as output:
