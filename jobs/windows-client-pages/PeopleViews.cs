@@ -12,6 +12,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 partial class Workspace {
     static string InvitationText(string title){return title;}
@@ -329,8 +330,46 @@ partial class Workspace {
         DrawIdle(element);
         var measured=RailRectangle();
         Need(element.ActualWidth>0&&element.ActualHeight>0,"visible "+id);
-        WriteFrame(element,id);
-        personViews.Add(new {id,scope,client=measured,width=element.ActualWidth,height=element.ActualHeight,notes});
+        var root=(FrameworkElement)Content;
+        DrawIdle(root);
+        var origin=element.TranslatePoint(new Point(),root);
+        var frame=new RenderTargetBitmap((int)Math.Round(root.ActualWidth),(int)Math.Round(root.ActualHeight),96,96,PixelFormats.Pbgra32);
+        frame.Render(root);
+        int x=(int)Math.Round(origin.X),y=(int)Math.Round(origin.Y);
+        int width=(int)Math.Round(element.ActualWidth),height=(int)Math.Round(element.ActualHeight);
+        Need(x>=0&&y>=0&&x+width<=frame.PixelWidth&&y+height<=frame.PixelHeight,id+" capture bounds");
+        var crop=new CroppedBitmap(frame,new Int32Rect(x,y,width,height));
+        var bytes=new byte[4*width*height];
+        crop.CopyPixels(bytes,width*4,0);
+        int ink=0,visiblePixels=0;
+        for(int at=0;at<bytes.Length;at+=4){
+            if(bytes[at+3]!=255)continue;
+            visiblePixels++;
+            if(bytes[at+2]<140&&bytes[at+1]<165)ink++;
+        }
+        Need(ink>250&&visiblePixels>width*height*.95,id+" empty capture");
+        var checks=new List<object>();
+        if(id.StartsWith("invite-")){
+            var panel=(Border)element;
+            foreach(var item in MemberRows(panel).Where(v=>v.IsVisible)){
+                var ring=(Border)item.Template.FindName("MemberRing",item);
+                var center=Relative(ring,panel);
+                int cx=(int)Math.Round(center.X),cy=(int)Math.Round(center.Y);
+                Need(cx>=8&&cy>=8&&cx+8<width&&cy+8<height,"circle within panel");
+                int blue=0,white=0;
+                for(int j=-6;j<6;j++)for(int k=-6;k<6;k++){
+                    int a=((cy+j)*width+cx+k)*4;
+                    if(bytes[a+2]<90&&bytes[a+1]<160&&bytes[a]>165)blue++;
+                    if(bytes[a+2]>175&&bytes[a+1]>175&&bytes[a]>190)white++;
+                }
+                Console.WriteLine("CIRCLE "+id+" "+blue+" "+white+" "+item.IsChecked);
+                Need(item.IsChecked==true?blue>=70&&white>=4:blue<=3&&white>=125,"ink and state disagree "+id);
+                checks.Add(new{cx,cy,blue,white});
+            }
+        }
+        var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(crop));
+        using(var dest=File.Create(Path.Combine(output,id+".png")))encoder.Save(dest);
+        personViews.Add(new {id,scope,client=measured,x,y,width,height,ink,visiblePixels,circles=checks,notes});
         Console.WriteLine("NATIVE_PERSON "+id+" "+measured[0]+"x"+measured[1]+" "+element.ActualWidth+"x"+element.ActualHeight);
     }
     static CheckBox[] MemberRows(Border panel){

@@ -95,6 +95,15 @@ elif sys.argv[1]=="test":
         image=out/(nm+".png")
         v["sha256"]=digest(image)
         v["bytes"]=image.stat().st_size
+    byId={row["id"]:row for row in people}
+    for size in ("806","1140"):
+        def view(screen,state):return byId[f"{screen}-{size}-{state}"]
+        assert len({view("invite",state)["sha256"] for state in ("empty","one","two","external","joined")})==5
+        assert view("invite","empty")["sha256"]==view("invite","clear")["sha256"]
+        assert view("nickname","default")["sha256"]==view("nickname","return")["sha256"]
+        assert view("nickname","default")["sha256"]!=view("nickname","long")["sha256"]
+        for state in ("empty","one","two","clear"):
+            assert len(view("invite",state)["circles"])==3
     report["people"]=people
     (out/"source-checks.json").write_text(json.dumps(report,indent=2))
 else:raise SystemExit(2)
