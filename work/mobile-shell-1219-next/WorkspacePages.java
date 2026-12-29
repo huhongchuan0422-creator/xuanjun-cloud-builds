@@ -757,7 +757,8 @@ final class WorkspacePages {
                         if(plus)emails.add(idx+1,"");else if(emails.size()>1)emails.remove(idx);
                         invite(container,sheet,plus?idx+1:-1);
                     });
-                    op.setPadding(0,0,0,0);op.setTextSize(inviteSymbolSize(sheet,plus)*scale());op.setTextColor(0xff10468f);op.setMinHeight(0);op.setContentDescription(plus?"添加邮箱":"移除邮箱");
+                    op.setPadding(0,sheet?0:dp(plus?2:3),0,0);op.setTextSize(inviteSymbolSize(sheet,plus)*scale());op.setTextColor(0xff10468f);op.setMinHeight(0);op.setContentDescription(plus?"添加邮箱":"移除邮箱");
+                    if(!sheet&&!plus)op.setTextScaleX(1.17f);
                     if(!plus&&emails.size()==1){op.setEnabled(false);op.setAlpha(.45f);}
                     LinearLayout.LayoutParams p=lp(dp(44),dp(sheet?44:47),0);p.leftMargin=dp(5);r.addView(op,p);
                 }
