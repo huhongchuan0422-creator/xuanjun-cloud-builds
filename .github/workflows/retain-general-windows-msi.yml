@@ -1,0 +1,87 @@
+name: Retain the verified General MSI candidate
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/retain-general-windows-msi.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: xuanjun-general-msi-archive
+  cancel-in-progress: false
+jobs:
+  retain:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retain the exact MSI and installation receipts in a draft
+        shell: python
+        run: |
+          import hashlib, json, os, shutil, subprocess, time, zipfile
+          from pathlib import Path
+
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          repo = os.environ['GITHUB_REPOSITORY']
+          run = 52548239389
+          asset = 18155543905
+          revision = '9730ac8ad5d285a1bc6cc991cc1c474d35d74595'
+          archive_sha = '634abed91463a9cef6033ed903cc3dc4fa65c275fcee208ce7a99b38dac9d9c2'
+          msi_sha = 'd876bcf63c66433e2605dc2902745d2409b8bba74a12c6c8c89a0821ae5ed49a'
+
+          def gh(*args, output=subprocess.PIPE):
+              return subprocess.run(['gh', *args], stdout=output, check=True).stdout
+
+          def get(path):
+              return json.loads(gh('api', 'repos/' + repo + '/' + path))
+
+          def sha(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          info = get(f'actions/runs/{run}')
+          assert info['head_sha'] == revision and info['conclusion'] == 'success'
+          meta = get(f'actions/artifacts/{asset}')
+          assert not meta['expired'] and meta['workflow_run']['id'] == run
+          assert meta['size_in_bytes'] == 647202090 and meta['digest'] == 'sha256:' + archive_sha
+          archive = Path('General-0.1.157-MSI-evidence.zip')
+          with archive.open('xb') as output:
+              gh('api', f'repos/{repo}/actions/artifacts/{asset}/zip', output=output)
+          assert archive.stat().st_size == meta['size_in_bytes'] and sha(archive) == archive_sha
+          msi = Path('Xuanjun-Native-0.1.157-x64.msi')
+          with zipfile.ZipFile(archive) as source:
+              assert set(source.namelist()) == {msi.name, 'verified.json', 'fresh-install.json'}
+              receipt = json.loads(source.read('verified.json'))
+              install = json.loads(source.read('fresh-install.json').decode('utf-8-sig'))
+              assert receipt['sha256'] == msi_sha and receipt['version'] == install['productVersion'] == '0.1.157'
+              assert install['installExit'] == install['uninstallExit'] == 0
+              assert install['nativeExeSha256'] == receipt['files']['NativeExe']
+              with source.open(msi.name) as item, msi.open('xb') as output:
+                  shutil.copyfileobj(item, output)
+          assert sha(msi) == msi_sha
+          tag = 'archive-general-msi-52548239389'
+          target = os.environ['GITHUB_SHA']
+
+          def find():
+              return next((row for row in get('releases?per_page=100') if row['tag_name'] == tag), None)
+
+          draft = find()
+          if draft is None:
+              gh('release', 'create', tag, '--repo', repo, '--target', target, '--draft', '--prerelease',
+                 '--title', 'General Windows 0.1.157 cloud MSI candidate',
+                 '--notes', 'Unsigned original MSI. Hosted fresh install and uninstall verified. Not published.',
+                 str(msi), str(archive))
+          for delay in (0, 2, 4, 8, 16):
+              time.sleep(delay)
+              draft = find()
+              if draft and len(draft['assets']) == 2:
+                  break
+          assert draft and draft['draft'] and draft['target_commitish'] == target
+          assets = {row['name']: row for row in draft['assets']}
+          assert set(assets) == {msi.name, archive.name}
+          for path in (msi, archive):
+              row = assets[path.name]
+              assert row['state'] == 'uploaded' and row['size'] == path.stat().st_size and row['digest'] == 'sha256:' + sha(path)
+              print('MSI_ARCHIVE', row['id'], path.name, row['size'], row['digest'])
