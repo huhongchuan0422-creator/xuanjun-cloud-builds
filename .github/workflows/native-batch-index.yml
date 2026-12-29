@@ -1,0 +1,72 @@
+name: Preserve post-install Windows and Android states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/native-batch-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/native-batch-da2b6ffc
+            evidence/*/index.json
+          sparse-checkout-cone-mode: false
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52607934714","18181209902","4fffe8f6bb8cbfd7e85c9b3e932a3d0b8022a5d3120077f25e85785cf663190c","client-viewport-general-android"],["52607934714","18180763725","526f5159a6b728e6d3fb4c07fa0ee1fd986aee3a8251cbb643cfc6e67f18921a","client-viewport-enterprise-android"],["52607942653","18181636426","16953f05f3b46ac3a1ce788b89486e524bc4349a6347cf56256342ea37cdbc1e","account-review-enterprise-android"],["52607942653","18181027928","0a1a9facfce6850e5e5f91112a8661e9a5f0fb8f2d2ae0d628747d21f2c9b58a","zh-install-general-android"],["52607942653","18180728377","136780a77a5d4ffdb77eb8a081832c84359b4e98440cb3d6bd0b8ac93a0befa4","zh-install-enterprise-android"],["52607995455","18179839960","6d6b8eb191c336d03ed0cbaa3ab793835aedce8d04f6a3d4fdb84f341da6aecc","enterprise-windows-pinned-states"],["52608610509","18182242248","4399db093baa37a268326ca7fc619795f6aadc15ee6bb130519fa1144885a228","general-windows-pinned-states"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/native-batch-da2b6ffc')
+          index=[]
+          groups={"windows-settings-nine":"52561098357","windows-settings-wide":"52561432553","windows-management-states":"52562142793","windows-optimization-views":"52562754462","windows-wallet-six":"52566493882","windows-seat-retry":"52567516571","windows-custom-scope":"52563077762","windows-gift-views":"52567946819","windows-service-entries":"52573531419","windows-general-views":"52569300237","windows-settings-feedback":"52570268958","windows-general-personal":"52570858203","windows-general-directory":"52574651078","windows-backup-panel":"52575474154","windows-backup-artboard":"52576125691","windows-empty-apps":"52582112024","windows-invite-reference":"52579845557","windows-offline-three":"52594585398","windows-login-help-states":"52602358182","windows-197-reset-cert":"52573593913"}
+          ref={}
+          for d in ('installed-windows-196-157','general-directory-157','backup-panel-157','isolated-backup-157','general-empty-157','invite-client-197','three-states-197','windows-login-help-197','windows-197-continuity','android-content-1d2bc9fe'):
+              for prev,aid,file,w,h,old,size in json.loads(pathlib.Path('evidence',d,'index.json').read_text()):
+                  if d=='android-content-1d2bc9fe':
+                      ref[{'18177968775':'client-viewport-general-android','18176959016':'client-viewport-enterprise-android','18178492306':'zh-install-general-android','18177248476':'zh-install-enterprise-android','18176264543':'account-review-enterprise-android'}[aid],file]=old
+                  elif prev=='52602855855':
+                      ref['enterprise-windows-pinned-states',file]=old
+                  elif prev=='52603150797':
+                      ref['enterprise-windows-pinned-states','windows-197-reset-cert/evidence/'+file]=old
+                  else:
+                      for key,v in groups.items():
+                          if prev==v:
+                              prod='general' if key in ["windows-general-views","windows-settings-feedback","windows-general-personal","windows-general-directory","windows-backup-panel","windows-backup-artboard","windows-empty-apps"] else 'enterprise'
+                              ref[prod+'-windows-pinned-states',key+'/evidence/'+file]=old
+          for run,ident,digest,product in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names={file for prod,file in ref if prod==product}
+              assert names and names<=set(z.namelist()),sorted(names-set(z.namelist()))[:12]
+              changed=[]
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if 'android' in product: assert (w,h)==(780,1688)
+                  if sha(frame)!=ref[product,name]: changed.append(name)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('CHANGED',product,len(changed),changed[:3])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/native-batch-da2b6ffc
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
