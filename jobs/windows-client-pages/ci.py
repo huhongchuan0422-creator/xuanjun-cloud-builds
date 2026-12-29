@@ -19,7 +19,11 @@ if sys.argv[1]=="build":
     failed=[]
     for name in names:
         files=[*sorted((root/"windows-shared").glob("*.cs")),*sorted((root/(name+"-windows")).glob("*.cs")),here/"PageChecks.cs"]
-        if name=="enterprise":files.append(here/"CheckoutViews.cs")
+        if name=="enterprise":
+            files.extend([here/"CheckoutViews.cs",here/"NavigationChecks.cs"])
+            info=json.loads((root/"sources.json").read_text("utf-8"))
+            rel="enterprise-windows/EnterpriseClient.cs"
+            assert digest(root/rel)==info[rel]["sha256"],"Navigation source differs from manifest"
         if compile_cs(work/(name+".exe"),files,name.upper()):failed.append(name)
     for check in ("FamilyReview","InspectInstalled"):
         if compile_cs(work/(check+".exe"),[here/(check+".cs")],"UI_ONLY"):failed.append(check)
@@ -53,5 +57,15 @@ elif sys.argv[1]=="test":
             png=out/(row["name"]+"-"+variant+".png")
             row[variant+"Sha256"]=digest(png)
     report["offlineCheckout"]=captures
+    rail=json.loads((out/"rail-states.json").read_text(encoding="utf-8-sig"))
+    expected={"wide","compact","returned","short","short-end","long-end","long-reopen","service","settings"}
+    expected.update({"section-"+str(i) for i in range(4)})
+    assert len(rail)==len(expected) and {r["name"] for r in rail}==expected
+    for r in rail:
+        png=out/("rail-"+r["name"]+".png")
+        assert len(r["selected"])==1 and r["viewportBottom"]<=r["footerY"]+.5
+        r["sha256"]=digest(png)
+        r["bytes"]=png.stat().st_size
+    report["isolatedNavigation"]=rail
     (out/"source-checks.json").write_text(json.dumps(report,indent=2))
 else:raise SystemExit(2)
