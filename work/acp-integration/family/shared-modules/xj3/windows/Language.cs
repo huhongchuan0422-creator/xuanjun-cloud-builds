@@ -14,10 +14,13 @@ partial class Workspace {
  TextBlock projectCaption;
  string currentView,shopSearch="";
  Grid languageLayer;
+ static readonly DependencyProperty LanguageOverlayOpenProperty=DependencyProperty.RegisterAttached(
+  "LanguageOverlayOpen",typeof(bool),typeof(Workspace),new PropertyMetadata(false));
  ListBox languageList;
  void CloseLanguages(){
   var layer=languageLayer;
   languageList=null;languageLayer=null;
+  languages.SetValue(LanguageOverlayOpenProperty,false);
   if(layer!=null)layers.Children.Remove(layer);
   languages.IsDropDownOpen=false;
  }
@@ -93,6 +96,7 @@ partial class Workspace {
   shadow.SetBinding(HeightProperty,new System.Windows.Data.Binding("ActualHeight"){Source=list});
   shadow.SetBinding(MarginProperty,new System.Windows.Data.Binding("Margin"){Source=list});
   languageLayer.Children.Add(shadow);languageLayer.Children.Add(list);layers.Children.Add(languageLayer);
+  languages.SetValue(LanguageOverlayOpenProperty,true);
   PlaceLanguages();list.ScrollIntoView(list.SelectedItem);
   languageLayer.PreviewMouseLeftButtonDown+=(s,e)=>{if(!list.IsMouseOver){CloseLanguages();e.Handled=true;}};
   Action choose=()=>{

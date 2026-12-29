@@ -107,7 +107,7 @@ partial class Workspace {
   style.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));
   style.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(0)));
   var selected=new DataTrigger{
-   Binding=new System.Windows.Data.Binding("IsDropDownOpen"){Source=selector},
+   Binding=new System.Windows.Data.Binding{Path=new PropertyPath(LanguageOverlayOpenProperty),Source=selector},
    Value=false
   };
   selected.Setters.Add(new Setter(Control.BackgroundProperty,Ink("#dceafb")));
