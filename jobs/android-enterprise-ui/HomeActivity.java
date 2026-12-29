@@ -525,7 +525,12 @@ public final class HomeActivity extends Activity {
         setContentView(root);
         root.postDelayed(()->{
             try{
-                for(CheckBox item:boxes)expect(item.performClick()&&item.isChecked(),"box selected by native click");
+                // CompoundButton toggles before it reports whether an extra OnClickListener handled the event.
+                for(CheckBox item:boxes){
+                    expect(!item.isChecked(),"box initially clear");
+                    item.performClick();
+                    expect(item.isChecked(),"box selected by native click");
+                }
                 sampleControls(root,0);
             }catch(Throwable t){checkFailure(t);}
         },250);

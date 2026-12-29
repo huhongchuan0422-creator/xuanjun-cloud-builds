@@ -92,6 +92,9 @@ elif sys.argv[1]=="test":
                 if summary.startswith(("PASS ","FAIL ")):break
                 time.sleep(1)
             print("HOME_RESULT",summary[:220])
+            trace=device("logcat","-d","-s","System.out:I","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
+            for line in trace.splitlines():
+                if "BOX_FRAME " in line:print("BOX_FRAME",line.split("BOX_FRAME ")[-1][:40])
             if not summary.startswith("PASS "):
                 diagnostic=device("logcat","-d","-t","150","AndroidRuntime:E","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
                 print("\n".join(l[:200] for l in diagnostic.splitlines() if "Exception" in l or app in l)[:550])
