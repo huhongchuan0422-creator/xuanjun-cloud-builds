@@ -35,3 +35,5 @@
 | 通用 Android | [原生模拟器图例](../evidence/native-ui/52459788112/general/) | 48 帧已记录，保留 28 张。原有三个窄屏判定未通过，已按两种宽度的原始行高[复算](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52461262539) |
 
 [Android 首次完整记录和复核范围](../evidence/native-ui/52459788112/)含原始失败、取证修正及验收边界。打开 [Windows 脚本](../jobs/windows-client-pages/) 或 [Android 脚本](../jobs/android-client-pages/) 可查看执行方法。
+
+[安卓钱包、账单和两种抵扣券的同宽实图](../evidence/native-ui/wallet/)含两档屏幕宽度和两种显示密度，逐项列出详情和返回状态。
