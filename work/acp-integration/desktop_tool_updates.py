@@ -239,7 +239,7 @@ def locked(root):
         yield
 
 
-def refresh(cache=None, *, build_freefall=True):
+def refresh(cache=None, *, build_freefall=True, pinned=None, diagnostics=False):
     """Release builds call once; use returned candidates only, retain bundled tools for None."""
     root = Path(cache or Path(os.environ["LOCALAPPDATA"]) / "Xuanjun-UI-QA-cache/tool-upstream").resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -255,7 +255,8 @@ def refresh(cache=None, *, build_freefall=True):
                 try:
                     previous = previous_candidate(root, key)
                     report[key] = previous
-                    release = metadata(GH + repo + "/releases/latest")
+                    release_path = "/releases/tags/v" + pinned[key] if pinned else "/releases/latest"
+                    release = metadata(GH + repo + release_path)
                     tag = release["tag_name"]
                     require(tag.startswith("v") and not release["draft"] and not release["prerelease"], "unstable release")
                     version = tag[1:]
@@ -275,6 +276,8 @@ def refresh(cache=None, *, build_freefall=True):
                     report["refreshed"].append(key)
                 except Exception as exc:
                     report["errors"][key] = type(exc).__name__
+                    if diagnostics:
+                        print(key, type(exc).__name__, str(exc), flush=True)
     except OSError as exc:
         report["errors"]["lock"] = type(exc).__name__
     return report

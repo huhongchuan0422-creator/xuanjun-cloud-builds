@@ -31,7 +31,9 @@ def main(stage):
         if tools.digest(node) != context_windows.DIGESTS["node.exe"]:
             raise ValueError("Node runtime differs from the original build")
         os.environ["XJ_NODE_SOURCE"] = str(node)
-        context, freefall, lock = tools.prepare()
+        context, freefall, lock = tools.prepare(
+            pinned={"context": tools.CTX_FLOOR, "freefall": tools.FF_FLOOR}, diagnostics=True
+        )
         with ZipFile(archive, "x") as bundle:
             for name, file in context.items():
                 bundle.write(file, "context-mode/" + name)

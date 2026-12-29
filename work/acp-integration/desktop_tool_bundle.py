@@ -18,11 +18,11 @@ def digest(file):
     with Path(file).open('rb') as stream:
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
-def prepare(*,offline=False):
+def prepare(*,offline=False,pinned=None,diagnostics=False):
     # Only build workers access upstream. The installed app consumes its signed host release.
     offline=offline or os.environ.get('XJ_USE_VERIFIED_TOOL_CACHE')=='1'
     result=({key:updates.previous_candidate(ROOT.resolve(),key) for key in ('context','freefall')}
-            if offline else updates.refresh())
+            if offline else updates.refresh(pinned=pinned, diagnostics=diagnostics))
     c=result.get('context')
     f=result.get('freefall')
     if not c or not f:
