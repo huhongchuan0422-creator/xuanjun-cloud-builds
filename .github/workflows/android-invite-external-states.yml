@@ -135,7 +135,9 @@ jobs:
           "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/uitextprobe/Sample.class
           "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
           zip -qj probe.apk dex/classes.dex
-          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated probe.apk
+          keytool -genkeypair -alias probe -keystore probe.p12 -storetype PKCS12 -storepass probeTest -keypass probeTest -dname CN=OfflineTextProbe -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks probe.p12 --ks-pass pass:probeTest probe.apk
+          rm -f probe.p12
           adb install -t probe.apk
           adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
           python -m pip install --quiet Pillow==11.3.0
