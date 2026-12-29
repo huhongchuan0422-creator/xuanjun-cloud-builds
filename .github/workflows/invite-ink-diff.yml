@@ -22,7 +22,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           root=Path('evidence/general-invite-da2b6ffc')
           index=root/'index.json'
-          assert hashlib.sha256(index.read_bytes()).hexdigest()=='f68012a17700fe4ca63c06b2972319ece3801bdcd4b370371d9b5e1799fc40a8'
+          assert hashlib.sha256(index.read_bytes().replace(b'\r\n',b'\n')).hexdigest()=='f68012a17700fe4ca63c06b2972319ece3801bdcd4b370371d9b5e1799fc40a8'
           def ink(frame):
               im=frame.convert('RGB')
               w,h=im.size
