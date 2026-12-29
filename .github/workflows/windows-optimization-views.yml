@@ -1,0 +1,186 @@
+name: Check installed optimization and quote tabs
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-optimization-views.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            asset: 18153264941
+            archive: c512d50ee811ecd95296ee5e180bec997371a5764fb4b161482a377f3c3a7b6f
+            msi: 75b7932e4ff701c33f8358826d217afe7db6afc4cc5ef80b07f2faf9fed945c8
+            exe: EnterpriseWorkspace/Enterprise.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/customer/center/api/enterprise")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var a=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd())["action"].ToString();
+                Console.WriteLine("READ "+a);
+                if(!new[]{"me","brand_history","enterprise_plan","services","staff","feedback_list","directory"}.Contains(a) && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{applications=new string[0],role="admin",id="qa-1",fullname="\u6797\u793a\u4f8b",company="\u793a\u4f8b\u79d1\u6280",nickname="\u793a\u4f8b\u8d26\u53f7",localContent=true,seats=2,chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=new string[0],chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],memberIds=new string[0],members=new[]{new{id="m1",nickname="\u5c0f\u6797",fullname="\u6797\u4e00",maskedEmail="l***@example.invalid"},new{id="m2",nickname="\u5c0f\u821f",fullname="\u5468\u4e8c",maskedEmail="z***@example.invalid"}},items=new string[0],people=new string[0]}));
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var field=t.GetField("account",BindingFlags.Instance|BindingFlags.NonPublic);
+                var account=new JavaScriptSerializer().Deserialize("{\"role\":\"admin\",\"id\":\"qa-1\",\"company\":\"\u793a\u4f8b\u79d1\u6280\",\"name\":\"\u793a\u4f8b\u8d26\u53f7\",\"localContent\":true}",field.FieldType);
+                field.SetValue(w,account);
+                await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
+                await Task.Delay(700);
+                var entry=Tree(w).OfType<TextBox>().Single(x=>x.IsVisible&&x.AcceptsReturn);
+                string[] names={"\u667a\u80fd\u4f18\u5316","\u65b0\u589e\u7cfb\u7edf","\u65b0\u589e\u5de5\u5177","\u7cfb\u7edf\u62a5\u4ef7"};
+                string[] hints={"\u63cf\u8ff0\u4f60\u73b0\u5728\u7528\u7684\u529f\u80fd\u3001\u9047\u5230\u7684\u95ee\u9898\u548c\u5e0c\u671b\u8fbe\u5230\u7684\u6548\u679c\u3002","\u63cf\u8ff0\u65b0\u7cfb\u7edf\u8981\u89e3\u51b3\u7684\u95ee\u9898\u3001\u4f7f\u7528\u4eba\u5458\u548c\u4e3b\u8981\u4e1a\u52a1\u6d41\u7a0b\u3002","\u63cf\u8ff0\u8981\u65b0\u589e\u7684\u529f\u80fd\u3001\u4f7f\u7528\u4eba\u5458\u548c\u9700\u8981\u63a5\u5165\u7684\u4e1a\u52a1\u6d41\u7a0b\u3002","\u6682\u65e0\u62a5\u4ef7"};
+                Func<int,Button> tab=k=>Tree(w).OfType<Button>().Single(x=>x.IsVisible&&Equals(x.Tag,k)&&Equals(x.Content,names[k]));
+                entry.Text="\u5355\u804a\u4fdd\u7559\u5185\u5bb9";
+                Hit(Find(names[0]),"open");
+                Click(names[0]);await Task.Delay(500);
+                foreach(int width in new[]{1156,822}){
+                  w.Width=width;w.Height=width==822?592:845;await Task.Delay(400);
+                  int seq=0;
+                  foreach(int k in new[]{0,1,2,3,2,1,0}){
+                    var b=tab(k);Hit(b,names[k]);
+                    b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(500);
+                    string key=width+"-"+seq+"-"+k;
+                    Save(w,key);
+                    bool hint=Tree(w).OfType<TextBlock>().Any(x=>x.IsVisible&&x.Text==hints[k]);
+                    Console.WriteLine("TAB "+key+" "+b.Background+" hint="+hint+" length="+entry.Text.Length);
+                    if(seq<3&&width==1156){
+                      if(entry.Text!="")throw new Exception("chat draft leaked");
+                      entry.Text="\u8349\u7a3f"+k;
+                    }else if(k!=3&&entry.Text!="\u8349\u7a3f"+k)throw new Exception("wrong tab draft");
+                    if(k==3&&!hint)throw new Exception("empty quote absent");
+                    seq++;
+                  }
+                }
+                entry.Focus();
+                var e=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,PresentationSource.FromVisual(entry),Environment.TickCount,System.Windows.Input.Key.Escape);
+                e.RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent;entry.RaiseEvent(e);await Task.Delay(450);
+                Save(w,"return-chat");
+                if(entry.Text!="\u5355\u804a\u4fdd\u7559\u5185\u5bb9"||Tree(w).OfType<Button>().Any(x=>x.IsVisible&&Equals(x.Content,names[3])))throw new Exception("chat return");
+                File.WriteAllText("evidence/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              var client=Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true);
+              w=(Window)Activator.CreateInstance(t,new object[]{client});
+              w.MaxWidth=1156;w.MaxHeight=845;w.Width=1156;w.Height=845;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
+          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          foreach($key in @('1156-3-3','822-3-3','return-chat')){
+            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: optimization-${{ matrix.app }}
+          path: evidence/
+          retention-days: 7
