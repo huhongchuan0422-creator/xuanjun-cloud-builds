@@ -1,0 +1,54 @@
+name: Preserve Windows language selection from real mouse events
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-language-shared-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/general-language-shared-0851fb0f
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52623609008","18189125312","8c84bfd89122ae727bf21350b88d83a1a14f0de9842c79c0553f79059c414f2e"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-language-shared-0851fb0f')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              required={k+'-'+s+'.png' for k in ('login','settings','catalog') for s in ('before','0-open','1-open','0-return','1-return','last','escape')}
+              assert set(names)==required,sorted(required^set(names))
+              for k in ('login','settings','catalog'):
+                  print('RESTORE',k,z.read(k+'-before.png')==z.read(k+'-0-return.png'),z.read(k+'-0-return.png')==z.read(k+'-escape.png'))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert (w,h)==(1276,874)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-language-shared-0851fb0f
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
