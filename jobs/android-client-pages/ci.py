@@ -24,6 +24,8 @@ cases={
       "routes":["meeting","meeting-invite","invite","gift","coupon-balance","screen-assist","profile","settings","staff","help"]},
   "general":{"pkg":"com.xuanjun.customer.nativeqa","review":"com.xuanjun.customer.review.ReviewActivity",
       "routes":["benefits","share-records","invite","share","chat-invite","meeting-invite","settings","feedback","balance","orders","income-detail","package-balance","packages","coupon-list","trade","withdraw","withdraw-income","deposit"]}}
+target=os.environ["CLIENT"]
+cases={target:cases[target]}
 def compile_ui(name,spec):
     folder=work/name
     folder.mkdir()
@@ -63,6 +65,8 @@ def compile_ui(name,spec):
     return dict(sha256=sha(apk),bytes=apk.stat().st_size,dex=sha(folder/"classes.dex"),
                 inputs={p.name:sha(p) for p in sources})
 if sys.argv[1]=="build":
+    from android_pages import validate_failure_reporting
+    validate_failure_reporting()
     assert sha(icon)=="4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
     if not jar.exists() or not build.exists():run(cmd/"sdkmanager","platforms;android-35","build-tools;35.0.0")
     key=work/"emulator.jks"

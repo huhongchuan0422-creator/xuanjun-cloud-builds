@@ -27,6 +27,41 @@ def require_clean_emulator(shell,app):
     if "android" not in packages:raise RuntimeError("Incomplete package inventory")
     if app in packages:raise RuntimeError("Preexisting install")
 
+def describe_failure(error):
+    import traceback
+    frames=traceback.extract_tb(error.__traceback__,limit=-4)
+    return dict(reason=type(error).__name__,origin=[(f.name,f.lineno) for f in frames])
+
+def record_attempt(journal,errors,name,step,*args):
+    journal[name]={"state":"incomplete"}
+    try:
+        step(*args)
+    except (RuntimeError,ValueError,subprocess.SubprocessError,ET.ParseError,TypeError,KeyError,IndexError,AttributeError) as error:
+        errors.append(name)
+        journal[name].update(describe_failure(error))
+        print("GAP_ORIGIN",name,journal[name]["origin"])
+        print("UI_GAP",name,type(error).__name__,str(error)[:95] if isinstance(error,RuntimeError) else "")
+    else:
+        journal[name]["state"]="recorded"
+        for data in journal.values():
+            if data.get("case")==name:data["caseState"]="recorded"
+
+def validate_failure_reporting():
+    # A failed step must not attach later frames to the failed case or block the next route.
+    journal,errors={},[]
+    def broken():
+        journal["partial"]={"case":"broken","caseState":"incomplete"}
+        raise RuntimeError("intentional offline negative control")
+    import contextlib,io
+    with contextlib.redirect_stdout(io.StringIO()):
+        record_attempt(journal,errors,"broken",broken)
+        record_attempt(journal,errors,"following",lambda:None)
+    if (errors!=["broken"] or journal["broken"]["reason"]!="RuntimeError" or
+        journal["broken"]["origin"][-1][0]!="broken" or journal["partial"]["caseState"]!="incomplete" or
+        journal["following"]["state"]!="recorded"):
+        raise AssertionError("Original failure not retained")
+    print("FAILURE_REPORTING partial=incomplete following=recorded")
+
 def capture(device,spec,out,apk):
     app=spec["pkg"]
     import os
@@ -136,6 +171,7 @@ def capture(device,spec,out,apk):
             matches=[n for n in dump().iter("node") if n.get("package")==app and
                      n.get("content-desc")==text and n.get("clickable")=="true" and n.get("enabled")=="true"]
             if len(matches)!=1 or matches[0].get("selected")!=selected:
+                print("TAB_CHECK",name,text,selected,[(node.get("selected"),node.get("bounds")) for node in matches])
                 raise RuntimeError("Missing or incorrect shared tab")
             x,y,r,b=map(int,re.findall(r"\d+",matches[0].get("bounds","")))
             if x>=r or y>=b or r>width or b>=320:raise RuntimeError("Tab clipped")
@@ -152,7 +188,9 @@ def capture(device,spec,out,apk):
             if len(sc)!=1:raise RuntimeError("No unique sharing viewport")
             keys={"推荐收益","新人权益","生态权益值","邀请好友","明细","找问题，领奖励"}
             buttons=[n for n in sc[0].iter("node") if n.get("content-desc") in keys and n.get("clickable")=="true"]
-            if {n.get("content-desc") for n in buttons}!=keys:raise RuntimeError("Pinned tabs unavailable")
+            if {n.get("content-desc") for n in buttons}!=keys:
+                print("TAB_MISSING",name,sorted(keys-{n.get("content-desc") for n in buttons}))
+                raise RuntimeError("Pinned tabs unavailable")
             if [n.get("content-desc") for n in buttons if n.get("selected")=="true"]!=[tab_label]:
                 raise RuntimeError("Lost selected tab")
             top=max(box(n)[3] for n in buttons)
@@ -170,6 +208,7 @@ def capture(device,spec,out,apk):
         first,previous_rows=sample()
         last=first
         journal[name+"-top"]["geometry"]=first
+        print("SCROLL_BEGIN",name,first)
         stable=0
         moved=False
         distances=[]
@@ -190,6 +229,7 @@ def capture(device,spec,out,apk):
                                fullyVisibleAtEntry=first["completeLastRow"],
                                actualScroll=moved and first!=last,measuredOffsetsPx=distances)
         position,failures=scroll_result(first,last,stable,moved)
+        print("SCROLL_END",name,last,position,stable,distances)
         journal[endkey]["position"]=position
         report()
         # There is no row detail on these three lists. Check back-stack restoration separately
@@ -332,16 +372,7 @@ def capture(device,spec,out,apk):
         journal[name]={"state":"incomplete"}
         report()
         try:
-            step(*args)
-            journal[name]["state"]="recorded"
-            for data in journal.values():
-                if data.get("case")==name:data["caseState"]="recorded"
-        except (RuntimeError,ValueError,subprocess.SubprocessError,ET.ParseError) as error:
-            errors.append(name)
-            import traceback
-            print("GAP_ORIGIN",name,[(f.name,f.lineno) for f in traceback.extract_tb(error)][-4:])
-            journal[name]["reason"]=type(error).__name__
-            print("UI_GAP",name,type(error).__name__,str(error)[:95] if isinstance(error,RuntimeError) else "")
+            record_attempt(journal,errors,name,step,*args)
         finally:
             active_case=None
             report()
