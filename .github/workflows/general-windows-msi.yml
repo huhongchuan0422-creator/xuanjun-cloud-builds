@@ -1,0 +1,53 @@
+name: General Windows original MSI candidate
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/general-windows-msi.yml'
+      - 'jobs/general-windows-msi/**'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  package:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build and verify the original General MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: '1'
+        run: python -B jobs/general-windows-msi/ci.py
+      - name: Install and uninstall on the isolated hosted runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $build = Join-Path $env:RUNNER_TEMP 'general-msi-candidate'
+          $msi = Join-Path $build 'Xuanjun-Native-0.1.157-x64.msi'
+          $exe = Join-Path $env:LOCALAPPDATA 'XuanjunNativePreview/Xuanjun.exe'
+          if (Test-Path -LiteralPath $exe) { throw 'Runner already contains General Windows' }
+          $verify = Get-Content -LiteralPath (Join-Path $build 'verified.json') -Raw | ConvertFrom-Json
+          $installLog = Join-Path $env:RUNNER_TEMP 'enterprise-install.log'
+          $uninstallLog = Join-Path $env:RUNNER_TEMP 'enterprise-uninstall.log'
+          $installed = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList @('/i', ('"' + $msi + '"'), '/qn', '/norestart', '/l*v', ('"' + $installLog + '"'))
+          if ($installed.ExitCode -ne 0) { throw "General installation failed: $($installed.ExitCode)" }
+          $file = Get-Item -LiteralPath $exe
+          $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -cne $verify.files.NativeExe -or $file.VersionInfo.ProductVersion -cne '0.1.157') { throw 'Installed binary differs from the built manifest' }
+          $uninstalled = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList @('/x', ('"' + $msi + '"'), '/qn', '/norestart', '/l*v', ('"' + $uninstallLog + '"'))
+          if ($uninstalled.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw "General uninstall failed: $($uninstalled.ExitCode)" }
+          @{productVersion='0.1.157'; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
+          Get-FileHash -LiteralPath $msi -Algorithm SHA256
+      - name: Keep the scoped MSI candidate and receipts
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: general-windows-msi-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/general-msi-candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
