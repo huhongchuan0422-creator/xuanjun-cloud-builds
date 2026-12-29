@@ -41,6 +41,14 @@ def check_wallet(device,shell,open_page,focused,nodes,geometry,journal,report,ou
             seen.add(match)
             boxes.append(rect(match))
         rec["views"]=boxes
+        if not general and suffix in ("stored","service","allowance","bill-1","bill-2"):
+            rows=boxes if suffix in ("allowance","bill-1") else boxes[-1:]
+            edge=subprocess.run(["java","-cp",os.environ["XJ_WORK"],"LedgerEdge",str(file),str(scale),
+                                 *[str(b[3]) for b in rows]],stdout=subprocess.PIPE,text=True,timeout=20)
+            rec["edges"]=[list(map(int,l.split())) for l in edge.stdout.splitlines()]
+            print("LEDGER_EDGE",name,rec["edges"],flush=True)
+            report()
+            if edge.returncode or len(rec["edges"])!=len(rows):journal[case].setdefault("edgeIssues",[]).append(name)
         if boxes:
             command=["java","-Djava.awt.headless=true","-cp",os.environ["XJ_WORK"],"WalletMetrics",str(file)]
             result=subprocess.run(command+[str(x) for box in boxes for x in box],timeout=20,
@@ -113,3 +121,5 @@ def check_wallet(device,shell,open_page,focused,nodes,geometry,journal,report,ou
             capture(order+"-back",["¥50.00","¥30.00"],labels)
             if journal[case+"-"+order+"-back"]["views"]!=journal[case+"-orders"]["views"]:
                 raise RuntimeError("Order return position changed")
+
+    if journal[case].get("edgeIssues"):raise RuntimeError("Ledger card edge unavailable")

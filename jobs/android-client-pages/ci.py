@@ -70,7 +70,7 @@ def compile_ui(name,spec):
     return dict(sha256=sha(apk),bytes=apk.stat().st_size,dex=sha(folder/"classes.dex"),
                 inputs={p.name:sha(p) for p in sources})
 if sys.argv[1]=="build":
-    run("javac","-encoding","UTF-8","-d",work,source/"WalletMetrics.java",source/"AccountMetrics.java")
+    run("javac","-encoding","UTF-8","-d",work,source/"WalletMetrics.java",source/"AccountMetrics.java",source/"LedgerEdge.java")
     from android_pages import validate_failure_reporting
     validate_failure_reporting()
     assert sha(icon)=="4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"

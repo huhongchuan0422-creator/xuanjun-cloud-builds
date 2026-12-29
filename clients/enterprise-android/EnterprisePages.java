@@ -78,15 +78,23 @@ final class EnterprisePages {
     }
     private static final int INK=0xff122640,BLUE=0xff155bbb,LINE=0xffe6edf8;
     EnterprisePages(Activity host,UiLanguage copy,Data model,Open actions,LinearLayout header,LinearLayout content,LinearLayout footer,String page){
-        a=host;ui=copy;open=actions;data=model;body=content;walletPage="wallet".equals(page);
+        a=host;ui=copy;open=actions;data=model;walletPage="wallet".equals(page);
         icons=Typeface.createFromAsset(a.getAssets(),"enterprise-icons.ttf");
         android.util.DisplayMetrics m=a.getResources().getDisplayMetrics();
         boolean fixedControls="screen-assist".equals(page)||"checkout".equals(page)
             ||(page.startsWith("checkout-")&&!"checkout-seats".equals(page));
         scale=fixedControls?1f:Math.max(.9f,Math.min(1f,m.widthPixels/(390f*m.density)));
         int inset=px(fixedControls&&a.getResources().getConfiguration().screenWidthDp<=360?11:16);
+        boolean ledger=!model.controlsFromHost&&("stored-balance".equals(page)||"service-balance".equals(page)
+            ||"coupon-balance".equals(page)||"bill-detail".equals(page));
+        if(ledger){
+            // Paint in the existing gutters, without changing the cards' measured bounds or hit targets.
+            content.setPadding(0,0,0,0);
+            body=new LedgerColumn();
+            content.addView(body,-1,-2);
+        }else body=content;
         body.setPadding(inset,inset,inset,inset);
-        if(body.getParent() instanceof ScrollView)((ScrollView)body.getParent()).setVerticalScrollBarEnabled(false);
+        if(content.getParent() instanceof ScrollView)((ScrollView)content.getParent()).setVerticalScrollBarEnabled(false);
         boolean home=page.equals("project"),prefs=page.equals("settings"),loginHelp=page.equals("login-help");
         FrameLayout bar=new FrameLayout(a);
         LinearLayout left=row();left.setPadding(px(15),0,0,0);
@@ -206,9 +214,28 @@ final class EnterprisePages {
         TextView h=text(name,17,true);h.setMinHeight(px(50));h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(0,px(20),0,px(4));body.addView(h);
     }
+    private final class LedgerColumn extends LinearLayout {
+        private final android.graphics.Paint shade=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        LedgerColumn(){
+            super(EnterprisePages.this.a);
+            setOrientation(VERTICAL);
+            setWillNotDraw(false);
+            shade.setColor(Color.WHITE);
+            shade.setShadowLayer(px(7),0,px(2),0x08233c57);
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas){
+            super.onDraw(canvas);
+            int radius=px(16);
+            for(int i=0;i<getChildCount();i++){
+                View card=getChildAt(i);
+                if(!(card instanceof LinearLayout)||card.getVisibility()!=VISIBLE)continue;
+                canvas.drawRoundRect(card.getLeft(),card.getTop(),card.getRight(),card.getBottom(),radius,radius,shade);
+            }
+        }
+    }
     private LinearLayout card(){
         LinearLayout panel=column();panel.setBackground(box(Color.WHITE,0xffdbe7fa,16));
-        panel.setElevation(px(1));
+        if(!(body instanceof LedgerColumn))panel.setElevation(px(1));
         int horizontal=px(walletPage?13:17),vertical=px(walletPage?10:17);
         panel.setPadding(horizontal,vertical,horizontal,vertical);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=px(walletPage?(body.getChildCount()==0?0:8):10);
@@ -515,7 +542,9 @@ final class EnterprisePages {
     private LinearLayout appendPair(LinearLayout p,TextView left,TextView right,int gap,boolean detail){
         final boolean adjust=detail&&right.getText().toString().contains("¥");
         final float original=right.getLetterSpacing();
-        final float expanded=right.getText().length()>12?.056f:.0625f;
+        float density=a.getResources().getDisplayMetrics().density;
+        float wideSpacing=.056f-.004f*Math.max(0f,Math.min(2f,density-1f));
+        final float expanded=right.getText().length()>12?wideSpacing:.0625f;
         final android.graphics.Paint measured=adjust?new android.graphics.Paint(right.getPaint()):null;
         LinearLayout line=new LinearLayout(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
