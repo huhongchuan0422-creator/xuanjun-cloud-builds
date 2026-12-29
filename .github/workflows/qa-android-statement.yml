@@ -142,7 +142,7 @@ jobs:
               JSONObject row=new JSONObject().put("kind","流水").put("title","测试记录").put("reference","RAW29954").put("at",1730000100).put("amount","-1.00").put("status","已扣款");
               String mode=getIntent().getStringExtra("mode");
               if(!mode.equals("absent"))row.put("displayNo",mode.equals("valid")?"Q0081":"bad9");
-              JSONObject page=new JSONObject().put("user_id","sample").put("entries",new JSONArray().put(row));
+              JSONObject page=new JSONObject().put("user_id","sample").put("nextCursor",JSONObject.NULL).put("entries",new JSONArray().put(row));
               Method read=target("WalletStatement").getDeclaredMethod("read",String.class,JSONObject.class,target("WalletStatement$Fetch"));
               read.setAccessible(true);
               String[][] rows=(String[][])read.invoke(null,"sample",new JSONObject().put("statement",page),null);
