@@ -151,7 +151,7 @@ jobs:
               x,y,r,b = map(int, re.findall(r'\d+',node.get('bounds')))
               adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
           forgot = ('忘记密码','忘记密码？','Forgot password?','Forgot password')
-          back = ('返回','返回登录','Back','Back to login')
+          back = ('返回','返回登录','Back','Back to login','Back to sign in')
           home = capture('login')
           click(home,forgot)
           recovery = capture('recovery')
@@ -159,7 +159,7 @@ jobs:
           returned = capture('after-recovery')
           find(returned,forgot)
           if package == 'com.xuanjun.customer.review':
-              click(returned,('注册账号','Register','Sign up'))
+              click(returned,('注册账号','Register','Sign up','Create account'))
               register = capture('register')
               click(register,back)
               find(capture('after-registration'),forgot)
@@ -171,7 +171,7 @@ jobs:
                   raise RuntimeError('No unique new validation link')
               click(validation,(errors[0].get('text'),))
               help_page = capture('login-help')
-              click(help_page,('返回登录','Back to login','Back to sign in','Back'))
+              click(help_page,('返回登录','Back to login','Back to sign in'))
               find(capture('after-help'),forgot)
           PY
           printf '%s\n' 'Fresh offline emulator install with temporary test signing; no same-sign upgrade or independent acceptance.' > evidence/scope.txt
