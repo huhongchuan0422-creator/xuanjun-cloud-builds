@@ -10,6 +10,14 @@ cmd=sdk/"cmdline-tools/latest/bin"
 adb=sdk/"platform-tools/adb"
 jar=sdk/"platforms/android-35/android.jar"
 build=sdk/"build-tools/35.0.0"
+def selected_chinese(shell,app):
+    answer=shell("cmd","locale","get-app-locales",app,"--user","0")
+    return re.search(r"\[zh[-_]CN\]",answer,re.I) is not None
+
+def set_chinese(shell,app):
+    shell("cmd","locale","set-app-locales",app,"--user","0","--locales","zh-CN")
+    if not selected_chinese(shell,app):raise RuntimeError("Simplified Chinese was not applied")
+
 def require_geometry(device,width,height=844):
     # wm size returns before the compositor has applied the new viewport.
     device("shell","wm","size",f"{width}x{height}",timeout=16)
@@ -133,6 +141,17 @@ elif sys.argv[1]=="test":
             must_refuse(lambda *args:"10",app,"primary user")
             device("install","-t",apk,timeout=120)
             must_refuse(shell,app,"Preexisting")
+            set_chinese(shell,app)
+            raw=shell("dumpsys","package",app)
+            packageVersion=re.search(r"^\s*versionName=(\S+)",raw,re.M)
+            print("LOCALE_SELECTED",selected_chinese(shell,app))
+            print("IDENTITY_FIELDS",bool(re.search(r"^\s*(?:userId|appId)=(\d+)",raw,re.M)),bool(re.search(r"^\s*firstInstallTime=(.+)$",raw,re.M)))
+            if not re.search(r"^\s*(?:userId|appId)=(\d+)",raw,re.M) or not re.search(r"^\s*firstInstallTime=(.+)$",raw,re.M):
+                raise RuntimeError("Missing package identity")
+            base=shell("pm","path",app)
+            if not re.fullmatch(r"package:/data/app/[a-zA-Z0-9+/=_~.-]+/base\.apk",base):raise RuntimeError("Missing unique installed APK")
+            if shell("sha256sum",base[8:]).split()[0]!=sha(apk):raise RuntimeError("Installed payload differs")
+            print("INSTALLED_PAYLOAD_MATCH")
             require_clean_emulator(shell,app+".suffix")
             sizes=[]
             for width in (320,360,361,390):
