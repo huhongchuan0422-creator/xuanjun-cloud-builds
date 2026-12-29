@@ -39,6 +39,12 @@ jobs:
               sheet=name in ['chat-empty.png','chat-two.png']
               x,y,height=(517,834,88) if sheet else (554,326,94)
               y-=48 # original screenshot removed the status bar before archiving
+              if name=='chat-two.png':
+                  # Locate both centered dialog rows from the plus marks, not the original single row.
+                  ys=[j for j in range(y-80,y+height+80) if sum(im.getpixel((k,j))[0]<125 for k in range(x+24,x+64))>=16]
+                  print('DIALOG_ROWS',ys)
+                  assert ys and 90<=max(ys)-min(ys)<=112
+                  y=min(ys)-height//2
               for i in range(2):
                   l=x+98*i
                   metrics=ink(im.crop((l,y,l+88,y+height)))
