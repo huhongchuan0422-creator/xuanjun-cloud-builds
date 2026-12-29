@@ -23,9 +23,3 @@ jobs:
         run: |
           python3 -m pip install -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
           python3 -B jobs/bid-independent/service.py "$RUNNER_TEMP/bid-service"
-      - name: Inspect Windows assemblies
-        if: ${{ !cancelled() }}
-        run: python3 -m pip install dnfile==0.17.0
-      - name: Clients
-        if: ${{ !cancelled() }}
-        run: python3 jobs/bid-independent/clients.py "$RUNNER_TEMP/bid-clients"

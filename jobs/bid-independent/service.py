@@ -27,7 +27,7 @@ if manifest["commit"] != "fd03d3c10bcc4cf307afb349b493c495c7b0f164":
 package = root / "bid"
 files = {p.relative_to(package).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
          for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
-if files != manifest["files"] or len(files) != 22:
+if files != manifest["files"] or len(files) != 23 or "customer_host.py" not in files:
     raise SystemExit("unexpected service contents")
 sys.path[:0] = [str(root), str(root / "deps")]
 from bid.http_app import make_app
