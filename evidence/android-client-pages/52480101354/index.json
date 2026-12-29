@@ -1,0 +1,210 @@
+{
+  "scope": "isolated native Android account controls only, no sign in or code request",
+  "commit": "d660ab4e6ba42f63dcad58f606e9b4998bc8d8e5",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52480101354",
+  "archive_sha256": "a3211c20a43385c386ccf3d14f2a8caeadd5e0ca86c61e01f79f139e3d7605c7",
+  "frames": [
+    {
+      "file": "enterprise-account-reset-390-start.png",
+      "bytes": 28118,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a441ac6bd400344d9520aed70b5b2268ec91972fba7872ddb9fd8ff2afaf2357",
+      "links": null,
+      "entry": [
+        36,
+        610,
+        124,
+        654
+      ],
+      "returned": [
+        36,
+        610,
+        124,
+        654
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-390-form.png",
+      "bytes": 25539,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "e1d1586b6c7ed40b05c6a3648a7a91f43578b3ddf99e522e2e16c8c142ea8c81",
+      "links": null,
+      "entry": [
+        36,
+        610,
+        124,
+        654
+      ],
+      "returned": [
+        36,
+        610,
+        124,
+        654
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-390-returned.png",
+      "bytes": 28118,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a441ac6bd400344d9520aed70b5b2268ec91972fba7872ddb9fd8ff2afaf2357",
+      "links": null,
+      "entry": [
+        36,
+        610,
+        124,
+        654
+      ],
+      "returned": [
+        36,
+        610,
+        124,
+        654
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-390-footer.png",
+      "bytes": 28085,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a1ef930c44cf5df5c9750cd22abd7a23c45dd2618451e3ec4be8e97ee94f7904",
+      "links": [
+        [
+          125,
+          746,
+          195,
+          770
+        ],
+        [
+          195,
+          746,
+          265,
+          770
+        ]
+      ],
+      "entry": [
+        36,
+        610,
+        124,
+        654
+      ],
+      "returned": [
+        36,
+        610,
+        124,
+        654
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-start.png",
+      "bytes": 25528,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "cebbd69cbab4f7d5834a75da94184d8db5b7e05bb56b0ae900347025c2b6badb",
+      "links": null,
+      "entry": [
+        27,
+        602,
+        115,
+        646
+      ],
+      "returned": [
+        27,
+        602,
+        115,
+        646
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-form.png",
+      "bytes": 23285,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "088cdd87a69db8886bd15af36083b0b76d539366d5d0024cae7847b808538c5d",
+      "links": null,
+      "entry": [
+        27,
+        602,
+        115,
+        646
+      ],
+      "returned": [
+        27,
+        602,
+        115,
+        646
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-returned.png",
+      "bytes": 25528,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "cebbd69cbab4f7d5834a75da94184d8db5b7e05bb56b0ae900347025c2b6badb",
+      "links": null,
+      "entry": [
+        27,
+        602,
+        115,
+        646
+      ],
+      "returned": [
+        27,
+        602,
+        115,
+        646
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-footer.png",
+      "bytes": 25527,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "4220fa73d38434974960b976c6995592751d28c04cd9eff4d870c7c86dfcefef",
+      "links": [
+        [
+          100,
+          753,
+          160,
+          775
+        ],
+        [
+          160,
+          753,
+          220,
+          775
+        ]
+      ],
+      "entry": [
+        27,
+        602,
+        115,
+        646
+      ],
+      "returned": [
+        27,
+        602,
+        115,
+        646
+      ]
+    }
+  ]
+}
