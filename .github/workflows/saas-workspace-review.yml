@@ -69,6 +69,15 @@ jobs:
                   assert p.evaluate('chats.length===2 && room===1 && chats[room].used===2 && !chats[room].people.length && !target.includes(1)')
                   shot('removed')
                   click('我的对话');click('进入对话');assert p.input_value('#message')=='私聊草稿'
+                  click('我的对话');p.get_by_role('button',name='进入对话',exact=True).nth(1).click()
+                  click('查看成员视角');assert '无权查看' in p.inner_text('#view') and '请财务' not in p.inner_text('#view');shot('denied');click('返回管理视角')
+                  click('管理权限');p.locator('input[type=number]').fill('6');click('核对邀请');p.check('#grant');click('确认并进入')
+                  p.fill('#message','离群期间记录');click('发送');add();click('受邀人视角');click('接受邀请')
+                  click('查看成员视角');assert '加入后暂无新消息' in p.inner_text('#view');shot('rejoin');click('返回管理视角')
+                  p.fill('#message','重新加入后的新消息');click('发送');click('查看成员视角')
+                  view=p.inner_text('#view')
+                  assert '重新加入后的新消息' in view and '离群期间记录' not in view and '请财务' not in view and '私聊草稿' not in view
+                  shot('member');click('返回管理视角');assert '离群期间记录' in p.inner_text('#view')
                   print('PASS',width)
                   p.close()
               browser.close()
