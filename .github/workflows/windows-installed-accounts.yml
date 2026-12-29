@@ -98,10 +98,18 @@ jobs:
               $icon.Save((Join-Path $pwd "evidence/icon-$kind.png"),[Drawing.Imaging.ImageFormat]::Png)
               $reference = [Drawing.Icon]::new($brandFile,$icon.Width,$icon.Height).ToBitmap()
               $reference.Save((Join-Path $pwd "evidence/reference-$kind.png"),[Drawing.Imaging.ImageFormat]::Png)
+              Write-Output "Icon size $($icon.Width) reference $($reference.Width)"
+              $scaled = [Drawing.Bitmap]::new($reference,$icon.Width,$icon.Height)
+              $brandBlue = 0
+              $scaledError = 0
               $different = 0
               $visible = 0
               for ($x=0; $x -lt $icon.Width; $x++) {
                   for ($y=0; $y -lt $icon.Height; $y++) {
+                      $p = $icon.GetPixel($x,$y)
+                      $v = $scaled.GetPixel($x,$y)
+                      if ($p.B -gt $p.R+50 -and $p.A -gt 120) { $brandBlue++ }
+                      $scaledError += [Math]::Abs([int]$p.B-$v.B)+[Math]::Abs([int]$p.R-$v.R)+[Math]::Abs([int]$p.G-$v.G)
                       if ($icon.GetPixel($x,$y).ToArgb() -ne $reference.GetPixel($x,$y).ToArgb()) { $different++ }
                       if ($icon.GetPixel($x,$y).A -gt 0) { $visible++ }
                   }
@@ -109,6 +117,8 @@ jobs:
               Write-Output "Window icon $kind visible pixels $visible"
               if ($visible -eq 0) { throw 'Fully transparent window icon' }
               Write-Output "Brand comparison $kind pixel differences $different"
+              Write-Output "Brand blue pixels $brandBlue scaled RGB mean error $($scaledError / (3*$icon.Width*$icon.Height))"
+              $scaled.Dispose()
               $reference.Dispose()
               $icon.Dispose()
           }
