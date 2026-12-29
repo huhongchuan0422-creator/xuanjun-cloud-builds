@@ -142,11 +142,14 @@ jobs:
                 Action<string> press=name=>{var b=button(name);if(!b.IsEnabled)throw new Exception("Disabled "+name);Hit(b,name);b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
                 var entry=(TextBox)get("draft");
                 entry.Text="Draft 157";await Task.Delay(350);
+                Console.WriteLine("BEFORE draft="+(entry.Text=="Draft 157")+" len="+entry.Text.Length+" loaded="+entry.IsLoaded+" visible="+entry.IsVisible+" owned="+string.Join(",",w.OwnedWindows.Cast<Window>().Where(x=>x.IsVisible).Select(x=>x.GetType().Name+"/"+x.ActualWidth+"x"+x.ActualHeight)));
                 Save(w,"chat");
                 Console.WriteLine("PHONE_ENABLED "+button("\u4f1a\u8bae\u901a\u8bdd").IsEnabled);
                 var inspect=InspectChooser();
                 press("ScreenAssist");await inspect;await Task.Delay(400);
-                if(entry.Text!="Draft 157"||w.OwnedWindows.Cast<Window>().Any(x=>x.IsVisible))throw new Exception("Screen return");
+                var remaining=w.OwnedWindows.Cast<Window>().Where(x=>x.IsVisible).ToArray();
+                Console.WriteLine("RETURN draft="+(entry.Text=="Draft 157")+" len="+entry.Text.Length+" same="+ReferenceEquals(entry,get("draft"))+" loaded="+entry.IsLoaded+" visible="+entry.IsVisible+" owned="+string.Join(",",remaining.Select(x=>x.GetType().Name+"/"+x.ActualWidth+"x"+x.ActualHeight)));
+                bool screenOk=entry.Text=="Draft 157"&&entry.IsVisible&&ReferenceEquals(entry,get("draft"))&&!remaining.Any(x=>x.Title=="\u770b\u5c4f\u534f\u52a9");
                 Save(w,"screen-return");
                 press("\u9080\u8bf7\u6210\u5458");await Task.Delay(450);
                 Func<TextBox[]> fields=()=>Tree(w).OfType<TextBox>().Where(x=>x.Name=="InviteEmail"&&x.IsVisible).ToArray();
@@ -167,7 +170,8 @@ jobs:
                 press("InviteEmailTab");await Task.Delay(350);Save(w,"restore");
                 if(fields().Single().Text!="sample@example.org")throw new Exception("Lost email");
                 press("InviteClose");await Task.Delay(350);
-                if(fields().Length!=0||entry.Text!="Draft 157")throw new Exception("Lost draft");
+                Console.WriteLine("AFTER invite fields="+fields().Length+" draft="+(entry.Text=="Draft 157"));
+                if(!screenOk||fields().Length!=0||entry.Text!="Draft 157")throw new Exception("Lost draft or open dialog");
                 Save(w,"returned");
                 Console.WriteLine("DRAFT_OK");
                 File.WriteAllText("evidence/completed","ok");
