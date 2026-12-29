@@ -34,12 +34,18 @@ def main(stage):
     elif stage == "unpack":
         with tarfile.open(archive, "r:gz") as package:
             for name, checksum in files.items():
+                path = extracted / name
+                if name == "LICENSE.txt":
+                    # The platform npm package omits the license included by the original installer.
+                    shutil.copyfile(Path(__file__).with_name(name), path)
+                    if digest(path) != checksum:
+                        raise ValueError("Original Codex ACP license differs from the desktop manifest")
+                    continue
                 prefix = "package/bin/" if name == "codex-acp.exe" else "package/"
                 member = package.getmember(prefix + name)
                 size_valid = member.size == 187467560 if name == "codex-acp.exe" else 0 < member.size <= 1024 * 1024
                 if not member.isfile() or not size_valid:
                     raise ValueError("Unexpected Codex ACP package member: " + name)
-                path = extracted / name
                 with package.extractfile(member) as item, path.open("xb") as output:
                     shutil.copyfileobj(item, output)
                 if digest(path) != checksum:
@@ -60,4 +66,3 @@ def main(stage):
 
 if __name__ == "__main__":
     main(sys.argv[1])
-
