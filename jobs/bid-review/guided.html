@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>智能投标 · 业务流审阅 02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152a48;background:#f4f7fc;font:15px/1.65 "Microsoft YaHei",sans-serif}header{background:white;position:sticky;top:0;z-index:2;border-bottom:1px solid #dce5f3}main,.wrap{max-width:1010px;margin:auto;padding:0 24px}.bar,footer,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}.bar{padding:16px 0 10px}.bar b{font-size:19px}small,.muted{color:#596e89;font-size:13px}nav{display:flex;gap:6px}button{font:inherit;cursor:pointer;border:0;background:transparent;color:#2155d9;border-radius:9px;padding:10px 14px}nav button{flex:1;color:#566a85;border-radius:8px 8px 0 0;border-bottom:3px solid transparent}nav .on{background:#eaf2ff;color:#2155d9;border-color:#2155d9;font-weight:bold}button:hover{background:#edf3ff}button:disabled{color:#8695aa;cursor:default}i{display:inline-grid;place-items:center;font:600 13px Arial;width:24px;height:24px;border-radius:50%;background:#edf2fa;margin-right:8px}.on i,.primary{background:#2155d9;color:white}.primary:hover{background:#1948bc}.primary:disabled{background:#dce6f5;color:#506682}.tools{margin:18px 0;color:#536b88;font-size:14px}article{background:white;border:1px solid #dfe8f6;border-radius:18px;padding:28px 34px;box-shadow:0 8px 30px #143c8008}h1{font-size:26px;line-height:1.4;margin:0 0 16px}aside{background:#eff5ff;border-radius:12px;padding:16px 20px;color:#244577}aside b{color:#2155d9;display:block;margin-bottom:4px}.row{padding:15px 4px;border-bottom:1px solid #e6edf5}.row span{flex:1}.row small{display:block;margin-top:3px}em{font:normal 13px/1.6 inherit;font-style:normal;font-size:13px;color:#2155d9;background:#eff5ff;border-radius:6px;padding:4px 9px}.warn{background:#fff4df;color:#8e4c05}footer{padding-top:20px;flex-wrap:wrap}.primary{font-weight:bold;padding:12px 22px}label{display:block;margin-top:18px}input{accent-color:#2155d9;width:17px;height:17px;vertical-align:middle;margin-right:8px}.below{text-align:center;padding:14px 0 32px}#review{padding:14px 0;border-top:1px solid #dbe5f4}#review button{font-size:13px;padding:6px}#review .on{background:#dceaff}button:focus-visible{outline:3px solid #749bf8}
+@media(max-width:650px){body{font-size:14px}.wrap,main{padding:0 10px}.bar{padding:9px 0}.bar b{font-size:16px}nav{gap:1px}nav button{padding:5px 0;font-size:12px}i{display:grid;margin:0 auto 3px;width:20px;height:20px}article{padding:17px 14px}h1{font-size:20px}aside{padding:12px}.tools{margin:10px 0;font-size:12px}.tools button{padding:4px}.row{gap:6px;padding:12px 0}.row small{font-size:12px}em{padding:3px 5px;font-size:12px}footer{gap:4px}.primary{width:100%;order:-1}.bar small{font-size:11px}.below button{font-size:13px}}
+</style>
+<header><div class="wrap"><div class="bar"><b>智能投标</b><small>业务流审阅 02　·　模拟操作</small></div><nav aria-label="投标进度"></nav></div></header>
+<main><div class="tools"><span id="context"></span><button onclick="go(0)">重新演示</button></div><article aria-live="polite"></article><div class="below"></div><div id="review"><small>审阅目录　·　点击顶部步骤或下方场景可预览，演示进度仅本页有效</small><div id="links"></div></div></main>
+<script>
+const steps=['找标','选标包','备标','审标','递交跟进'];
+const screens=[
+[0,'找标范围','这次想投什么项目？','我已按企业现有产品列出找标范围。可以直接用这组条件，也可以从手里的招标文件开始。','产品|配网开关、环网柜|供货类;地区|华东、华南|两地;平台|国家电网、南方电网 · 只看报名未截止的采购公告|示例范围','按这些条件找标',1,'已有招标文件',2],
+[0,'推荐结果','先看最值得跟进的标包','26 条公告合并为 18 个标包。包 03 与主力产品相符，明天中午截止报名，建议先核资格。','华东配网开关采购 · 包 03|12 月 31 日 12:00 截止报名 · 有一份交期补遗|优先查看;华南环网柜采购 · 包 07|12 月 31 日 17:00 截止报名 · 缺少对应型号的检测报告|暂缓;其余 16 个标包|已排除纯检修、地区不符和型号不符项目|不匹配','核对包 03 的资格',3,'调整找标条件',0],
+[0,'已有文件','从招标文件确认项目','示例文件包含两个标包。我已按清单定位配网开关，并将补遗附在原文件下。','招标文件.pdf|批次 DL-26-12 · 包 03 配网开关|已识别;补遗 01.pdf|第 2 页更新交货期 · 需一并查看|已关联','选用包 03，核对资格',3],
+[1,'资格核对','先补一份验收单，再决定是否参投','主体、型号、检测报告已匹配。还差一份业绩证明和一次交期确认。先处理业绩，补完我会带你回到这里。','业绩要求 · 第 3.2 条|两份同类合同均须附验收单。合同 A 齐全，合同 B 只有合同正文。|缺 1 份;交期 · 补遗 01|原要求 60 天，新要求 45 天。|待确认','补合同 B 验收单',4,'暂不参投，返回找标',1],
+[1,'补齐业绩','这份验收单属于合同 B 吗？','我从企业材料中找到了同名候选件。请核对编号和验收主体，确认后仅关联到当前包。','合同 B · 合同号 HT-026|配网开关供货 · 采购方甲|原合同;验收单 · HT-026|采购方甲 · 型号一致 · 有验收签章|候选件','关联材料并返回核对',5,'没有合适材料',6,'已核对原件，确认属于同一合同'],
+[1,'确认交期','能按新要求在 45 天内交货吗？','两份业绩已齐。补遗替代了第 18 页原条款，不能沿用模板里的 60 天。请生产负责人确认排期。','合同 A、B|合同和验收单已配对|2 / 2;生产 30 天 ＋ 检测 5 天 ＋ 运输 8 天|合计 43 天，预计余量 2 天。以合同签订日起算。|待确认','确认参投，查看报名要求',7,'无法满足，返回找标',1,'生产负责人已核实 45 天交期'],
+[1,'等待材料','等待商务组补齐验收单','当前包保留在资格核对。取得原件前不计入有效业绩，也不进入报名。','商务组 · 合同 B 验收单|建议 12 月 30 日 16:00 前补齐|待补;报名截止|12 月 31 日 12:00，逾期需重新核对公告|注意时间','已取得材料，重新核对',4,'放弃本包，返回找标',1],
+[1,'报名核对','核对报名结果，取得正式文件','本示例要求先在采购平台报名。请由授权人办理，回来后核对凭证和正式文件版本。','报名凭证 BM-003|DL-26-12 · 包 03 · 12 月 30 日 15:00|示例凭证;正式文件与补遗|招标文件 v1、补遗 01 · 与研判时一致|已比对;递交截止|次年 1 月 8 日 09:00 · 北京时间|已提取','确认报名结果，准备标书',8,'尚未报名',17,'已在平台核对报名成功及最新文件'],
+[2,'材料对照','核对 AI 为本包选出的材料','我将招标要求拆成三部分。已有证明直接引用，交付计划按刚确认的排期起草，价格必须由你提供。','商务标|主体、授权书、同类业绩 A 与 B · 第 3.2 条|已配齐;技术标|参数表、检测报告、43 天排期 · 补遗 01|可起草;报价表|100 台配网开关 · 含税单价待确认|待定价','查看标书草稿',9],
+[2,'核对草稿','这份交付承诺与排期一致吗？','我已把旧模板的 60 天改成 45 天，并同步修改商务偏差表。请核对承诺和附件。','技术标 · 第 6 章|自合同签订之日起 45 天内完成交付。附 43 天生产、检测与运输排期。|草稿 v2;商务偏差表 · 第 4 行|响应补遗 01，交货期 45 天，无偏差。|同步修改','采用此稿，核对报价',10,'回到交期确认',5],
+[2,'确认报价','请负责人确认含税报价','这是企业提供的模拟报价。我只检查数量、单位和合计，不替企业定价。','配网开关 · 100 台|含税单价 8,600 元 / 台|企业报价;含税合计 860,000 元|人民币捌拾陆万元整 · 与分项合计一致|计算一致','确认报价，开始审标',11,'报价需要调整',18,'授权负责人已确认本包价格'],
+[3,'风险定位','发现一处旧包号，需要修正','商务标封面仍写着包 02，和本次包 03 不一致。我已定位到原文，只建议替换这一个字段。','原稿 · 商务标第 1 页|DL-26-12 / 包 02|包号错误;建议改为|DL-26-12 / 包 03 · 依据招标清单第 3 行|待采用;其他检查|两份业绩、45 天交期和 86 万元报价一致|已核对','采用修正并重新审标',12,'返回草稿核对',9],
+[3,'复核定稿','请核对即将签章的版本','已将包号修正为 03，复核未发现上一步的冲突。请负责人查阅完整文件，确认后固定本次版本。','商务标、技术标、报价表|同一批次和包号 · 交期 45 天 · 含税 860,000 元|版本 v3;签章位置|授权书、投标函、报价表共 3 处|待签章','确认定稿，查看签章清单',13,'返回修改并重新审标',9,'已审阅文件并同意使用 v3'],
+[4,'签章','请授权人完成签章','请在指定工具中签章。签完先核对文件版本和签章结果，再进入递交。','定稿 v3 · 包 03|授权书、投标函、报价表|3 处;签章后核验|签章主体与投标主体一致，文件内容未变|待本人核对','已签章，核对递交信息',14,'文件有变，返回复审',11,'已核对签章工具显示的结果'],
+[4,'递交','最后核对一次，再由授权人递交','请在采购平台选择本包并上传签章件。平台提交后，回来核对回执。此演示不会向平台发送文件。','华东配网开关采购|DL-26-12 · 包 03 · v3 签章件|待递交;截止时间|次年 1 月 8 日 09:00 · 北京时间|以平台为准','已在平台操作，核对回执',15,'平台明确退回文件',19],
+[4,'核对回执','平台是否已受理包 03？','上传成功不能证明递交成功。请核对平台回执中的批次、包号和受理时间。没有回执时先查记录。','示例回执 HZ-003|DL-26-12 · 包 03 · 1 月 7 日 15:26|平台已受理;下一节点|1 月 8 日 09:30 开标 · 依公告办理解密|待跟进','归档回执，跟进开标',16,'没有回执或包号不符',20,'已核对平台受理记录与本包一致'],
+[4,'开标跟进','递交已确认，接下来跟进开标','本包已关联受理回执。按平台通知完成开标和解密，等结果公示后再做复盘。','回执 HZ-003|包 03 · 1 月 7 日 15:26|已归档;开标与解密|1 月 8 日 09:30 · 由授权人按通知办理|待办理','预览公示后的复盘',21],
+[1,'等待报名','报名尚未完成','请先在采购平台办理报名。未取得凭证时保留在这一步，避免把报名申请当成报名成功。','截止时间|12 月 31 日 12:00 · 北京时间|待报名','取得凭证，返回核对',7],
+[2,'等待调价','报价待负责人修订','请负责人更正分项报价后再核对。本次演示沿用示例价格，未确认前不能定稿。','含税单价与数量|重新核对合计、币种和单位|待确认','拿到修订表，返回报价',10],
+[4,'平台退回','先核对退回原因','示例退回原因是投标函漏签。请使用同一版定稿补签，再核对递交信息。','投标函 · 第 2 页|缺少授权签章|需补签','返回签章清单',13],
+[4,'等待回执','暂时不要重复提交','请查平台递交记录；仍无法确认时联系平台并留存记录。只有明确退回才走修复流程。','DL-26-12 · 包 03|尚未确认受理，注意递交截止时间|待核实','已找到回执，返回核对',15,'平台确认退回',19],
+[4,'复盘归档','本次投标已归档','以下为公示后的模拟场景。已将本包定稿、回执、开标记录与公示关联。下次可复用业绩材料，价格与交期需要重新确认。','开标记录|按通知完成解密 · 平台记录已核对|已完成;结果公示 · 包 03|未中标，未公开分项得分，不推断失标原因。|已归档;下次改进|提前备齐同类合同验收单，减少临近截止时的补件。|建议','开始下一次找标',0]
+];
+const $=q=>document.querySelector(q),first=[0,3,8,11,13];let current=0,preview=false,trail=[],actual=0;
+function go(n){if(preview){show(n);return}if(n===0)trail=[];else trail.push(current);actual=n;show(n)}
+function review(n){preview=true;show(n)}
+function resume(){preview=false;show(actual)}
+function show(n){
+current=n;const [step,name,title,help,rows,action,next,alt,other,check]=screens[n];
+$('nav').innerHTML=steps.map((s,j)=>'<button '+(j===step?'class="on" aria-current="step"':'')+' onclick="review('+first[j]+')"><i>'+(j+1)+'</i>'+s+'</button>').join('');
+$('#context').textContent=(preview?'预览 · ':'')+(n<3?'第 1 步 / 5':'配网开关 · 包 03')+'　/　'+name;
+$('.tools button').textContent=preview?'回到办理进度':'重新演示';
+$('.tools button').onclick=()=>preview?resume():go(0);
+$('article').innerHTML='<h1>'+title+'</h1><aside><b>玄钧AI新 · '+(step+1)+' / 5</b>'+help+'</aside>'+rows.split(';').map(row=>{const [a,b,c]=row.split('|');return '<div class="row"><span><b>'+a+'</b><small>'+b+'</small></span><em class="'+(/缺|待|错误|退回|补签|注意/.test(c)?'warn':'')+'">'+c+'</em></div>'}).join('')+(check?'<label><input type="checkbox" onchange="document.querySelector(\'.primary\').disabled=!this.checked">'+check+'</label>':'')+'<footer><small>'+(next?'下一步 · '+screens[next][1]:'本次流程结束')+'</small><button class="primary" '+(check?'disabled':'')+' onclick="go('+next+')">'+action+'</button></footer>';
+$('.below').innerHTML=(!preview&&trail.length&&n<15?'<button onclick="actual=trail.pop();show(actual)">上一步</button>':'')+(alt?'<button class="alt" onclick="go('+other+')">'+alt+'</button>':'')+(preview?'<button onclick="resume()">退出预览，回到原进度</button>':'');
+$('#links').innerHTML=screens.map((v,j)=>'<button class="'+(n===j?'on':'')+'" onclick="review('+j+')">'+v[1]+'</button>').join('');
+window.scrollTo(0,0)}
+show(0)
+</script></html>
