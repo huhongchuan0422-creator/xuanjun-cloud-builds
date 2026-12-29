@@ -1,0 +1,17 @@
+name: Enterprise Windows native host
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - 'jobs/enterprise-windows-host/**'
+      - '.github/workflows/enterprise-windows-host.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: enterprise-windows-host
+      platform: windows-2022
+
