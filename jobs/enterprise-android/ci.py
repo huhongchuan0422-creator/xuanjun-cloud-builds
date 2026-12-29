@@ -24,7 +24,7 @@ def main():
         output = Path(os.environ["XJ_OUT"])
         if sys.argv[1:] not in (["unpack"], ["test"]):
             raise ValueError("Unknown workflow stage")
-        receipt = json.loads((output / "receipt.json").read_text("utf8"))
+        receipt = json.loads((output / "enterprise-android.json").read_text("utf8"))
         for item in receipt["pair"].values():
             apk = output / item["file"]
             if apk.stat().st_size != item["bytes"] or sha(apk) != item["sha256"]:
@@ -60,7 +60,8 @@ def main():
                    pair=candidates)
     if not public:
         receipt["previous"] = inputs["previous"]
-    (output / "receipt.json").write_text(json.dumps(receipt, indent=2), "utf8")
+    name = "enterprise-android.json" if public else "receipt.json"
+    (output / name).write_text(json.dumps(receipt, indent=2), "utf8")
     print("ENTERPRISE_APK_PAIR", version, candidates["regular"]["sha256"], flush=True)
 
 

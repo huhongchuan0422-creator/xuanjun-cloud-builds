@@ -24,7 +24,7 @@ def main():
         output = Path(os.environ["XJ_OUT"])
         if sys.argv[1:] not in (["unpack"], ["test"]):
             raise ValueError("Unknown workflow stage")
-        receipt = json.loads((output / "receipt.json").read_text("utf8"))
+        receipt = json.loads((output / "general-android.json").read_text("utf8"))
         for item in receipt["artifacts"].values():
             apk = output / item["file"]
             if apk.stat().st_size != item["bytes"] or sha(apk) != item["sha256"]:
@@ -63,7 +63,8 @@ def main():
                    artifacts=artifacts, scope="Unsigned general Android candidates")
     if not public:
         receipt["previous"] = pinned["previous"]
-    (out / "receipt.json").write_text(json.dumps(receipt, indent=2), "utf8")
+    name = "general-android.json" if public else "receipt.json"
+    (out / name).write_text(json.dumps(receipt, indent=2), "utf8")
 
 
 if __name__ == "__main__":
