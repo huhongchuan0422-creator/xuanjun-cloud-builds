@@ -49,6 +49,7 @@ jobs:
             evidence/general-language-shared-0851fb0f
             evidence/general-installed-language
             evidence/general-installed-chat
+            evidence/chat-states-a6c6e37b
           persist-credentials: false
       - run: python -m pip install -q playwright pillow
       - shell: python
