@@ -1,0 +1,50 @@
+name: Index synthetic installed Windows PNG evidence
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-installed-evidence.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/installed-windows-196-157
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52570858203","18163794527","e3559c89da69f72a94c9cfbab6029e1ac71f44ec32eab21c39c6f6ea24a1fda0"],["52570268958","18166510416","407a25c0ba45263dfb4189c08c155def3d7a363dbde80eb6214c2e0ea4e874ce"],["52569300237","18164698585","1b3e12578762260b0c01eee443b01c1add0c6bb62b58819ae5b8b87e6a610c67"],["52567946819","18164092375","962d80dbb0226149f23aafb220f021ec8f2ee777a92ddd7bdf00a90ed9c40bcf"],["52567516571","18163689324","c764dc8dc2dad15d463a6db52ed25aa3f80dc0c54a922c3aa976b1276fedc56b"],["52566493882","18162684048","df39b9eaad8e0ed515d4cc72078c03aa13e43048c1c1167756add004a503e71d"],["52562754462","18160898579","5af1bdf9c2164e1d9f8502a8aace28265cfdd30c78f4b666dad53f0ac83440ca"],["52563077762","18163385328","c3e3070c070b33c06051c10e6db98c1f666f991bca334c7ee708a73664d9dedf"],["52562142793","18163120131","93210acee2130f7e7f1b3b27e61644b413a216b8e3a2184b39ec695d1a1b0e89"],["52561098357","18162685652","fc77fb21afbf6d05579f0a8f050c519456d5bd9788288f7afd7e79e46aeca6cb"],["52561432553","18161253622","3ad0ca411d4d03cc6588a95c0d3730ccaa273099dc60f9efc29eebbc536da58a"],["52559536298","18160623587","6f75cc333365d89d28302114683d75a608faebb52d8c71077c9474c08338267b"],["52559100427","18161445397","1c854c27d570bbc5b10a57550daf71416010b15abc8a2446570ca9938f2f86b0"],["52551363758","18158250655","ffd5b0861e10b1d2dda3982d93f99c90cb672b2284e426bc2162261b5965bfb4"],["52551363758","18156414765","ec6942c33aaf9f6c896d156c7005b83d2e2e6153ecccb70b768911c17d0c7dd0"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/installed-windows-196-157')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              assert names
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/installed-windows-196-157
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
