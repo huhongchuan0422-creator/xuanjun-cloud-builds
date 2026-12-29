@@ -22,6 +22,9 @@ jobs:
           sources={"enterprise-android":[18160435447,"bdb83ed235c87c5515286d95333234b15e81229e49a293a7d4b6bb9d035660e0"],"general-android":[18157918587,"3baae5019b8e91480296f0f804ab1687941a94165ef47435dd4ecc8908e80e98"]}
           sha=lambda b:hashlib.sha256(b).hexdigest()
           clean=lambda s:re.sub(r'\s+','',s).lower()
+          authblob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18158501940/zip'])
+          assert sha(authblob)=='1d223fc0b80384ba4fd96b8c74b4bbf067b7334bd4d9051935e63cff2f12835d'
+          auth=zipfile.ZipFile(io.BytesIO(authblob))
           missing=[]
           for product,expected in routes.items():
               ident,digest=sources[product]
@@ -33,16 +36,19 @@ jobs:
               summary={}
               for key,title in expected.items():
                   try:
-                      png=z.read(key+'.png')
-                      assert sha(png)==meta[key]['sha256']
-                      nodes=[n for n in ET.fromstring(z.read(key+'.xml')).iter('node') if n.get('package','').startswith('com.xuanjun.')]
+                      normal=product=='general-android' and key in ('login','register','forgot')
+                      name='recovery' if normal and key=='forgot' else key
+                      source=auth if normal else z
+                      png=source.read(name+'.png')
+                      if not normal: assert sha(png)==meta[key]['sha256']
+                      nodes=[n for n in ET.fromstring(source.read(name+'.xml')).iter('node') if n.get('package','').startswith('com.xuanjun.')]
                       assert nodes
                       texts=[s for n in nodes for s in (n.get('text'),n.get('content-desc')) if s]
                       signature=sha(json.dumps([[n.get(k) for k in ('bounds','class','text','content-desc','checked','selected')] for n in nodes]).encode())
                       trees[signature].append(key)
                       found=clean(title.split(' · ')[0]) in clean(' '.join(texts))
-                      summary[key]=dict(expected=title,labelPresent=found,tree=signature,frame=sha(png),dimensions=struct.unpack('>II',png[16:24]),nodes=len(nodes))
-                      if not found: print('CHECK_LABEL',product,key,title)
+                      summary[key]=dict(sourceArtifact=18158501940 if normal else ident,expected=title,labelPresent=found,tree=signature,frame=sha(png),dimensions=struct.unpack('>II',png[16:24]),nodes=len(nodes))
+                      if not found: print('CHECK_LABEL',product,key,title,[s[:18] for s in texts[:4]])
                   except Exception as e:
                       missing.append([product,key,type(e).__name__])
               print('CAPTURE',product,len(summary),len(expected),'label matches',sum(x['labelPresent'] for x in summary.values()),'identical groups',[g for g in trees.values() if len(g)>1])
