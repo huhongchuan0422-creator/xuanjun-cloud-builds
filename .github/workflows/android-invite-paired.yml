@@ -123,9 +123,9 @@ jobs:
           keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
           "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
           "$signer" verify signed-test.apk
-          rm -f isolated.p12
           if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
           "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out old-signed.apk prior.apk
+          rm -f isolated.p12
           "$signer" verify old-signed.apk
           cat > AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.uitextprobe">
