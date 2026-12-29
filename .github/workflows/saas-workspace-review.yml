@@ -1,0 +1,62 @@
+name: Inspect both offline design journeys
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/saas-workspace-review.yml','jobs/saas-workspace-review/index.html']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: jobs/saas-workspace-review
+          persist-credentials: false
+      - run: python -m pip install -q playwright
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          out=Path('frames');out.mkdir()
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for width,height in [(1366,900),(390,844),(320,720)]:
+                  p=browser.new_page(viewport=dict(width=width,height=height))
+                  p.set_default_timeout(3500)
+                  p.on('pageerror',lambda err:print('JSERROR',str(err)))
+                  p.goto(Path('jobs/saas-workspace-review/index.html').resolve().as_uri())
+                  def shot(key):
+                      p.screenshot(path=out/f'{width}-{key}.png',full_page=True)
+                      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),key
+                  def click(name):
+                      p.get_by_role('button',name=name,exact=True).first.click()
+                  shot('tokens')
+                  click('选择模型');p.locator('textarea').fill('按产品编号汇总公开资料')
+                  click('核对价格与用量');shot('price');click('确认接入')
+                  assert p.evaluate('jobs.length===0 && cap===1000')
+                  p.check('#consent');click('确认接入');click('开始演示');shot('progress')
+                  click('停止任务');assert p.evaluate('cap===988')
+                  click('发布 Token');p.uncheck('#sel2');click('核对发布内容');assert '三个' in p.inner_text('#error')
+                  p.check('#sel2');shot('publish');click('核对发布内容');click('确认发布')
+                  click('发布任务');p.fill('#jobtitle','核对目录');p.fill('#detail','交付清单');click('核对发布内容');click('确认发布');shot('requests')
+                  click('查看任务');assert '本人' in p.inner_text('#error')
+                  p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier')
+                  p.evaluate("location.hash='employees'")
+                  p.wait_for_selector('text=单独对话');shot('roles');click('单独对话')
+                  p.fill('#message','私聊草稿');click('邀请成员')
+                  p.get_by_label('销售 AI').check();p.get_by_label('林经理').check();p.locator('input[type=number]').fill('2')
+                  shot('invite');click('核对邀请');shot('scope');p.check('#grant');click('确认并进入')
+                  assert not p.input_value('#message')
+                  click('@销售');p.fill('#message','请财务与销售一起核对本月进度');click('发送');shot('group')
+                  assert p.evaluate('chats[room].used===2 && chats[room].msg.length===3')
+                  p.fill('#message','再来一次');click('发送');assert '额度不足' in p.inner_text('#error')
+                  click('我的对话');click('进入对话');assert p.input_value('#message')=='私聊草稿'
+                  print('PASS',width)
+                  p.close()
+              browser.close()
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: review-only
+          path: frames/
