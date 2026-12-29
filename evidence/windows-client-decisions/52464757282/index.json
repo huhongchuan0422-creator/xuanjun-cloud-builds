@@ -1,0 +1,42 @@
+{
+  "scope": "Cloud log index for pure decisions and compile-only bindings. No client install, screen, input, network or audio exercise.",
+  "product": "windows-client-decisions",
+  "revision": "2fed90e7f6e07ff8155818855b44293ce2247f3c",
+  "run": "52464757282",
+  "attempt": "1",
+  "runner": "Windows",
+  "items": [
+    {
+      "file": "decision-receipt.json",
+      "bytes": 2206,
+      "sha256": "805740ebfed2b2d955c805f495e5f9e21951e8c7205dd37ebf25a810c856643e"
+    }
+  ],
+  "url": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52464757282/job/162302002329",
+  "artifact": {
+    "id": 18119374760,
+    "bytes": 2832,
+    "sha256": "0b7b6f43e868b269720ca330e119a3df4266eb5bf32504d8d5673aa0df3acbe9",
+    "expires_utc": "2027-01-05T06:29:53Z"
+  },
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/tree/2fed90e7f6e07ff8155818855b44293ce2247f3c/jobs/windows-client-decisions",
+  "log_lines": [
+    "TYPE_CHECK_ONLY 0cd8f88a34eec84ff0b4733c69ade819ea4cf9ec466594e190e37171435bcdfb",
+    "PASS exact expected=1 proposed=1",
+    "PASS natural-command-echo expected=1 proposed=1",
+    "PASS known-wrong-target expected=0 proposed=0",
+    "PASS question-only expected=0 proposed=0",
+    "PASS negation expected=0 proposed=0",
+    "PASS only-explain expected=0 proposed=0",
+    "PASS stop expected=0 proposed=0",
+    "PASS blocked-action expected=0 proposed=0",
+    "PASS explicit-refusal expected=0 proposed=0",
+    "PASS missing-control expected=0 proposed=0",
+    "PASS not-a-button expected=0 proposed=0",
+    "PASS read-only expected=0 proposed=0",
+    "PASS search-is-local expected=3 proposed=3",
+    "13 decision cases, 0 mismatches; no user confirmation or action attempted",
+    "COMMAND_CHECKS 52",
+    "CALLBACK_CHECKS 7"
+  ]
+}

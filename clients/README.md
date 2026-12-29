@@ -29,6 +29,8 @@
 | 内容 | 证据 | 覆盖范围 |
 | --- | --- | --- |
 | 企业和通用 Windows | [两套 WPF 代码编译及检查](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52457668284) | 企业 32 项、通用 6 项界面方法。安装后读取程序仅编译 |
+| 企业 Windows 六类收银 | [36 张原生界面和控件位置](../evidence/windows-client-pages/52462408814/) · [运行记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52462408814) | 扩展检查共计企业 165 项、通用 6 项，已包含上一行。使用合成数据，未付款 |
+| 企业 Windows 看屏和会议 | [原生绑定与判断代码](../jobs/windows-client-decisions/) · [72 项检查摘要](../evidence/windows-client-decisions/52464757282/index.json) · [运行记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52464757282) | 13 项指令选择、52 项指令及确认、7 项会议回调身份检查。界面绑定仅编译。未操作桌面、采集声音或接通会议 |
 | 企业 Android | [原生模拟器图例](../evidence/native-ui/52459788112/enterprise/) | 63 帧已记录，保留 39 张供直接核对 |
 | 通用 Android | [原生模拟器图例](../evidence/native-ui/52459788112/general/) | 48 帧已记录，保留 28 张。原有三个窄屏判定未通过，已按两种宽度的原始行高[复算](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52461262539) |
 
