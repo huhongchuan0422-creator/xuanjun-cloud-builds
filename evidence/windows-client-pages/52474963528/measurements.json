@@ -1,0 +1,777 @@
+{
+  "commit": "eb88a5e7661d66df54e3fe6a0b75abe3e82bca05",
+  "enterprise": {
+    "sha256": "8e470006d4457ae021705e6432a23fb22a9044bde8954be5a9773d620a800b95",
+    "size": 1533952,
+    "checks": 809
+  },
+  "general": {
+    "sha256": "7e4380eecb47639343fb17b26961f0aea2a50a1394dd0298440d24d90dab5b52",
+    "size": 47104,
+    "checks": 6
+  },
+  "people": [
+    {
+      "id": "invite-1140-empty",
+      "scope": "native invitation panel",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 10254,
+      "visiblePixels": 256335,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 173,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 305,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 305,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 164.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "3282858c66654bcc81151886aa25958df845262bfb0850842d9b68432325c69e",
+      "bytes": 20308
+    },
+    {
+      "id": "invite-1140-one",
+      "scope": "native invitation panel",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 11353,
+      "visiblePixels": 256335,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 173,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 305,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 305,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 164.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "b1ab9cfc89500048b31cb721e57b0722e5b496a9723d8ebeaed4b85a3f0c9504",
+      "bytes": 22486
+    },
+    {
+      "id": "invite-1140-two",
+      "scope": "native invitation panel",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 11584,
+      "visiblePixels": 256335,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 173,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 305,
+          "cy": 243,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 305,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 164.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 234.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "19133d8cc85e14f8b95f7b19edc0ba773c2854af90eff9e1b40c57c457246602",
+      "bytes": 22683
+    },
+    {
+      "id": "invite-1140-clear",
+      "scope": "native invitation panel",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 10254,
+      "visiblePixels": 256335,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 173,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 305,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 305,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 164.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 306,
+          "height": 69,
+          "circleX": 296,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "3282858c66654bcc81151886aa25958df845262bfb0850842d9b68432325c69e",
+      "bytes": 20308
+    },
+    {
+      "id": "invite-1140-external",
+      "scope": "two offline email fields",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 10305,
+      "visiblePixels": 256335,
+      "circles": [],
+      "notes": {
+        "fields": 2
+      },
+      "sha256": "93ba615cdffb17ceb12298106f5ceaad6fab896f6f1655703e82718816c64b73",
+      "bytes": 19050
+    },
+    {
+      "id": "invite-1140-joined",
+      "scope": "existing member list",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 794,
+      "y": 62,
+      "width": 345,
+      "height": 743,
+      "ink": 6953,
+      "visiblePixels": 256335,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 198,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 164.02,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 189.02,
+          "selected": false
+        }
+      ],
+      "sha256": "4102ad2bd89550ba95681f745dfc364b42112c76a4779a1b44f25c31da1d7ef0",
+      "bytes": 16888
+    },
+    {
+      "id": "nickname-1140-default",
+      "scope": "native nickname body",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 275,
+      "y": 82,
+      "width": 480,
+      "height": 703,
+      "ink": 8532,
+      "visiblePixels": 337440,
+      "circles": [],
+      "notes": {
+        "x": 0,
+        "y": 327.02
+      },
+      "sha256": "e3a18ceede6856ba3f8cd696a050a9d3ff5cf2f3a1611492d29b172f57ad9664",
+      "bytes": 32839
+    },
+    {
+      "id": "nickname-1140-long",
+      "scope": "native nickname body",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 275,
+      "y": 82,
+      "width": 480,
+      "height": 703,
+      "ink": 14097,
+      "visiblePixels": 337440,
+      "circles": [],
+      "notes": {
+        "count": 40,
+        "heights": [
+          33.02,
+          33.02
+        ]
+      },
+      "sha256": "067cbb06740eda811a9ca044fc9a9d9174cefa43b90ab1fb2ad0d17b24837fe4",
+      "bytes": 23890
+    },
+    {
+      "id": "nickname-1140-return",
+      "scope": "native nickname body",
+      "client": [
+        1140,
+        806
+      ],
+      "x": 275,
+      "y": 82,
+      "width": 480,
+      "height": 703,
+      "ink": 8532,
+      "visiblePixels": 337440,
+      "circles": [],
+      "notes": {
+        "x": 0,
+        "y": 327.02
+      },
+      "sha256": "e3a18ceede6856ba3f8cd696a050a9d3ff5cf2f3a1611492d29b172f57ad9664",
+      "bytes": 32839
+    },
+    {
+      "id": "invite-806-empty",
+      "scope": "native invitation panel",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 10254,
+      "visiblePixels": 159390,
+      "circles": [
+        {
+          "cx": 288,
+          "cy": 173,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 288,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 288,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 164.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 289,
+          "height": 68,
+          "circleX": 279,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "bd7a86954a0a802332c0809339ad90349379b359adb032a5c58f5f2a2d115cd8",
+      "bytes": 19342
+    },
+    {
+      "id": "invite-806-one",
+      "scope": "native invitation panel",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 10549,
+      "visiblePixels": 159390,
+      "circles": [
+        {
+          "cx": 288,
+          "cy": 173,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 288,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 288,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 164.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 289,
+          "height": 68,
+          "circleX": 279,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "02dfb93d6cdaa654662f0ba8ddaf3c8ed39fb020c9589737d5321649e58a87a6",
+      "bytes": 20077
+    },
+    {
+      "id": "invite-806-two",
+      "scope": "native invitation panel",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 10780,
+      "visiblePixels": 159390,
+      "circles": [
+        {
+          "cx": 288,
+          "cy": 173,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 288,
+          "cy": 243,
+          "blue": 126,
+          "white": 9
+        },
+        {
+          "cx": 288,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 164.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 234.01,
+          "selected": true
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 289,
+          "height": 68,
+          "circleX": 279,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "216131194cf40b2d01796a057e2f03e56fac0193f8100eb708e26fa70ad79174",
+      "bytes": 20271
+    },
+    {
+      "id": "invite-806-clear",
+      "scope": "native invitation panel",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 10254,
+      "visiblePixels": 159390,
+      "circles": [
+        {
+          "cx": 288,
+          "cy": 173,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 288,
+          "cy": 243,
+          "blue": 0,
+          "white": 144
+        },
+        {
+          "cx": 288,
+          "cy": 313,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 138.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 164.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 208.51,
+          "width": 289,
+          "height": 69,
+          "circleX": 279,
+          "circleY": 234.01,
+          "selected": false
+        },
+        {
+          "left": 20,
+          "top": 278.51,
+          "width": 289,
+          "height": 68,
+          "circleX": 279,
+          "circleY": 303.51,
+          "selected": false
+        }
+      ],
+      "sha256": "bd7a86954a0a802332c0809339ad90349379b359adb032a5c58f5f2a2d115cd8",
+      "bytes": 19342
+    },
+    {
+      "id": "invite-806-external",
+      "scope": "two offline email fields",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 10305,
+      "visiblePixels": 159390,
+      "circles": [],
+      "notes": {
+        "fields": 2
+      },
+      "sha256": "46b4d9664ce6074303114c118bef397468c61dcaaf083e46644cc3548551514f",
+      "bytes": 17722
+    },
+    {
+      "id": "invite-806-joined",
+      "scope": "existing member list",
+      "client": [
+        806,
+        525
+      ],
+      "x": 460,
+      "y": 62,
+      "width": 345,
+      "height": 462,
+      "ink": 6953,
+      "visiblePixels": 159390,
+      "circles": [
+        {
+          "cx": 305,
+          "cy": 198,
+          "blue": 0,
+          "white": 144
+        }
+      ],
+      "notes": [
+        {
+          "left": 20,
+          "top": 164.02,
+          "width": 306,
+          "height": 68,
+          "circleX": 296,
+          "circleY": 189.02,
+          "selected": false
+        }
+      ],
+      "sha256": "1b691583ad1b6d1fff7cf5e627e645df02f3a515c98d76b45f93b467be2fce14",
+      "bytes": 15636
+    },
+    {
+      "id": "nickname-806-default",
+      "scope": "native nickname body",
+      "client": [
+        806,
+        525
+      ],
+      "x": 234,
+      "y": 78,
+      "width": 480,
+      "height": 430,
+      "ink": 8540,
+      "visiblePixels": 206400,
+      "circles": [],
+      "notes": {
+        "x": 0,
+        "y": 327.02
+      },
+      "sha256": "95270ae916ecdef9f2e482a3b39e997b3747085f40f50d80f87f0d6db84fe2b6",
+      "bytes": 33867
+    },
+    {
+      "id": "nickname-806-long",
+      "scope": "native nickname body",
+      "client": [
+        806,
+        525
+      ],
+      "x": 234,
+      "y": 78,
+      "width": 480,
+      "height": 430,
+      "ink": 14444,
+      "visiblePixels": 206400,
+      "circles": [],
+      "notes": {
+        "count": 40,
+        "heights": [
+          33.02,
+          33.02
+        ]
+      },
+      "sha256": "9cedb171588c7740e647927927625e499c1d06537fe44b773925a081fd336ea7",
+      "bytes": 25126
+    },
+    {
+      "id": "nickname-806-return",
+      "scope": "native nickname body",
+      "client": [
+        806,
+        525
+      ],
+      "x": 234,
+      "y": 78,
+      "width": 480,
+      "height": 430,
+      "ink": 8540,
+      "visiblePixels": 206400,
+      "circles": [],
+      "notes": {
+        "x": 0,
+        "y": 327.02
+      },
+      "sha256": "95270ae916ecdef9f2e482a3b39e997b3747085f40f50d80f87f0d6db84fe2b6",
+      "bytes": 33867
+    }
+  ]
+}
