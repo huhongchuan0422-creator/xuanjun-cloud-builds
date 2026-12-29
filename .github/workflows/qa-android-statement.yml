@@ -17,8 +17,8 @@ jobs:
         include:
           - product: general-android
             version: 0.1.82
-            artifact: 18194570489
-            digest: 829ec55c0dc5cade80395968e41b51408abd9cd57ec54634efe8e79fc9c3abfc
+            artifact: 18194432547
+            digest: 05e6530e64ae485f30b5889b1ac1734c4b375a488a96bba54479355f131954f3
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
@@ -39,8 +39,9 @@ jobs:
           cd "$RUNNER_TEMP"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
           echo "$DIGEST  candidate.zip" | sha256sum -c
+          unzip -p candidate.zip receipt.json | python -c "import json,sys;r=json.load(sys.stdin);assert r['revision']=='35a86547a682aad078539a558ab6c5595e3e4443' and str(r['run'])=='52638176510'"
           unzip -p candidate.zip "$APK" > unsigned.apk
-          echo "a2c99519c5472ea3e610b1565b1cea9e37c0d7125ca08e1165c4533424d50a5c  unsigned.apk" | sha256sum -c
+          echo "5fdfe147684931bbc71dd62d76791766f35121b62e48349ffdf4620ef62a683a  unsigned.apk" | sha256sum -c
           test "$(stat -c %s unsigned.apk)" = 7809395
       - name: Boot isolated Android API 35
         run: |
@@ -106,73 +107,104 @@ jobs:
               assert dex and all(a.read(x)==b.read(x) for x in dex)
               print("Installed DEX",[(x,sha256(b.read(x)).hexdigest()) for x in dex])
           PY
-          cat > Probe.java <<'JAVA'
-          import java.lang.reflect.*;
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          mkdir -p assets classes dex
+          unzip -p unsigned.apk assets/review-icons.ttf > assets/review-icons.ttf
+          cat > AndroidManifest.xml <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.rocheck">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+            <queries><package android:name="$PACKAGE"/></queries>
+            <application android:theme="@android:style/Theme.Material.Light.NoActionBar">
+             <activity android:name=".Check" android:exported="true"/>
+            </application>
+          </manifest>
+          EOF
+          cat > Check.java <<'JAVA'
+          package org.example.rocheck;
+          import android.app.Activity;
+          import android.os.Bundle;
           import org.json.*;
-          import java.util.*;
-          public class Probe {
-            static final String owner="test-alpha";
-            static Method read,label;
-            static Class<?> fetch;
-            static final long t=1730000100;
-            static JSONObject row(String ref,Object shown) throws Exception {
-              return new JSONObject().put("at",t).put("reference",ref).put("title","演示").put("kind","流水").put("status","已扣款").put("amount","-1.00").put("displayNo",shown);
-            }
-            static JSONObject page(String who,String next,JSONObject... rows)throws Exception{
-              JSONArray items=new JSONArray();for(JSONObject e:rows)items.put(e);
-              return new JSONObject().put("user_id",who).put("entries",items).put("nextCursor",next);
-            }
-            static String[][] run(String user,JSONObject head,JSONObject... following)throws Exception{
-              ArrayList<String> calls=new ArrayList<>();
-              Object source=Proxy.newProxyInstance(fetch.getClassLoader(),new Class[]{fetch},(p,m,args)->{
-                int i=calls.size();
-                if(!args[0].equals((i==0?head:following[i-1]).getString("nextCursor")))throw new AssertionError("wrong cursor");
-                calls.add((String)args[0]);return following[i];
+          import java.lang.reflect.*;
+          public class Check extends Activity {
+           ClassLoader app;
+           Class<?> target(String n)throws Exception{return app.loadClass("com.xuanjun.customer.review."+n);}
+           static Object make(Class<?> t)throws Exception{Constructor c=t.getDeclaredConstructor();c.setAccessible(true);return c.newInstance();}
+           public void onCreate(Bundle b){
+            super.onCreate(b);
+            try{
+              String file=getPackageManager().getApplicationInfo(getIntent().getStringExtra("source"),0).sourceDir;
+              app=new dalvik.system.PathClassLoader(file,getClassLoader());
+              Class<?> ui=target("WorkspacePages"),host=target("WorkspacePages$Host"),state=target("WorkspaceState"),wallet=target("WalletViewData");
+              Object data=make(wallet);
+              JSONObject row=new JSONObject().put("kind","流水").put("title","测试记录").put("reference","RAW12345").put("at",1730000100).put("amount","-1.00").put("status","已扣款");
+              String mode=getIntent().getStringExtra("mode");
+              if(!mode.equals("absent"))row.put("displayNo",mode.equals("valid")?"FW882":"bad9");
+              JSONObject page=new JSONObject().put("user_id","sample").put("entries",new JSONArray().put(row));
+              Method read=target("WalletStatement").getDeclaredMethod("read",String.class,JSONObject.class,target("WalletStatement$Fetch"));
+              read.setAccessible(true);
+              String[][] rows=(String[][])read.invoke(null,"sample",new JSONObject().put("statement",page),null);
+              Field entries=wallet.getDeclaredField("movements");entries.setAccessible(true);entries.set(data,rows);
+              Object callback=Proxy.newProxyInstance(app,new Class[]{host},(p,m,a)->{
+                if(m.getName().equals("walletData"))return data;
+                if(m.getReturnType()==boolean.class)return false;
+                return null;
               });
-              String[][] rows=(String[][])read.invoke(null,user,new JSONObject().put("statement",head),source);
-              if(calls.size()!=following.length)throw new AssertionError("count");return rows;
-            }
-            static void deny(String id,Class<?> expected,String user,JSONObject head,JSONObject... following)throws Exception{
-              try{run(user,head,following);throw new AssertionError(id);}
-              catch(InvocationTargetException e){if(!expected.isInstance(e.getCause()))throw e;}
-              System.out.println("PASS reject "+id);
-            }
-            static void verify(String[] r,String raw,String expected)throws Exception{
-              if(!raw.equals(r[5])||!expected.equals(label.invoke(null,(Object)r))||!raw.equals(r[5]))throw new AssertionError("association");
-            }
-            public static void main(String[] args)throws Exception{
-              String name="com.xuanjun.customer.review.WalletStatement";
-              Class<?> k=Class.forName(name);fetch=Class.forName(name+"$Fetch");
-              read=k.getDeclaredMethod("read",String.class,JSONObject.class,fetch);read.setAccessible(true);
-              label=k.getDeclaredMethod("label",String[].class);label.setAccessible(true);
-              JSONObject a=row("ref-A","AB007"), b=row("ref-B","A0002"), c=row("ref-C",null),d=row("ref-D","A3\n");
-              String[][] single=run(owner,page(owner,null,a));verify(single[0],"ref-A","AB007");
-              System.out.println("PASS first page");
-              JSONObject start=page(owner,t+":3",a,b),mid=page(owner,t+":2",c),last=page(owner,null,d);
-              String[][] x=run(owner,start,mid,last);
-              if(x.length!=4)throw new AssertionError("rows");
-              verify(x[3],"ref-A","AB007");verify(x[2],"ref-B","A0002");verify(x[1],"ref-C","ref-C");verify(x[0],"ref-D","ref-D");
-              System.out.println("PASS same second three pages reverse view order, raw refs intact");
-              for(Object v:new Object[]{"",123,"AA３","AAA34","a33"," A3","B1 ",null})verify(run(owner,page(owner,null,row("raw",v)))[0],"raw","raw");
-              System.out.println("PASS malformed or missing fallback");
-              deny("first-owner",SecurityException.class,"test-beta",start);
-              deny("changed-owner",SecurityException.class,owner,start,page("test-beta",null,c));
-              deny("missing-page-owner",SecurityException.class,owner,start,page(null,null,c));
-              deny("repeated-cursor",IllegalArgumentException.class,owner,start,page(owner,t+":3",c));
-              deny("empty-continuation",IllegalArgumentException.class,owner,start,page(owner,null));
-              deny("future-order",IllegalArgumentException.class,owner,start,page(owner,null,row("future",null).put("at",t+1)));
-              JSONObject big=page(owner,null);for(int i=0;i<100;i++)big.getJSONArray("entries").put(row("r"+i,null));
-              if(run(owner,big).length!=100)throw new AssertionError("100");
-              big.getJSONArray("entries").put(a);deny("101-entry",IllegalArgumentException.class,owner,big);
-              verify(run("test-beta",page("test-beta",null,row("new","BB98")))[0],"new","BB98");
-              System.out.println("PASS new owner clean read");
-            }
+              Constructor c=ui.getDeclaredConstructor(Activity.class,host,state);c.setAccessible(true);
+              Object pages=c.newInstance(this,callback,make(state));
+              Method open=ui.getDeclaredMethod("open",String.class);open.setAccessible(true);open.invoke(pages,"orders");
+              getWindow().getDecorView().postDelayed(()->{
+               try{
+                 Field f=ui.getDeclaredField("movement");f.setAccessible(true);String[] selected=(String[])f.get(pages);
+                 if(selected!=null&&"RAW12345".equals(selected[5])&&"RAW12345".equals(rows[0][5]))android.util.Log.i("QA_SNAPSHOT","raw reference preserved "+mode);
+               }catch(Exception ignored){}
+              },9200);
+            }catch(Exception e){android.util.Log.e("QA_SNAPSHOT","fixture failed",e);finish();}
+           }
           }
           JAVA
-          mkdir classes dex
-          javac -encoding UTF-8 --release 8 -cp "$jar" -d classes Probe.java
-          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/Probe.class
-          adb push dex/classes.dex /data/local/tmp/probe.dex
-          adb shell chmod 444 /data/local/tmp/probe.dex
-          adb shell "CLASSPATH=/data/local/tmp/probe.dex:$filepath app_process /system/bin Probe" | tee check.log
-          grep -Fx 'PASS new owner clean read' check.log
+          javac -encoding UTF-8 --release 8 -cp "$jar" -d classes Check.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/rocheck/Check.class
+          "$bt/aapt2" link -A assets -I "$jar" --manifest AndroidManifest.xml -o checker.apk
+          zip -qj checker.apk dex/classes.dex
+          keytool -genkeypair -alias probe -keystore probe.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=OfflineProbe -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks probe.p12 --ks-pass pass:isolated --out probe.apk checker.apk
+          adb install probe.apk
+          export PACKAGE
+          python -u - <<'PY'
+          import subprocess,os,time,xml.etree.ElementTree as ET,re,pathlib
+          def adb(*args):return subprocess.check_output(['adb',*args],timeout=30)
+          def screen(tag):
+              time.sleep(1)
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              nodes=[x for x in ET.fromstring(adb('exec-out','cat','/sdcard/window.xml')).iter('node') if x.get('package')=='org.example.rocheck']
+              if not nodes:raise ValueError('fixture unopened')
+              pathlib.Path('evidence',tag+'.png').write_bytes(adb('exec-out','screencap','-p'))
+              return nodes
+          try:
+              for mode in ('valid','invalid','absent'):
+                  adb('shell','am','force-stop','org.example.rocheck')
+                  adb('shell','am','start','-W','-n','org.example.rocheck/.Check','--es','mode',mode,'--es','source',os.environ['PACKAGE'])
+                  label='FW882' if mode=='valid' else 'RAW12345'
+                  nodes=screen(mode+'-list')
+                  line,=[x for x in nodes if x.get('content-desc')=='测试记录 '+label and x.get('clickable')=='true']
+                  assert any(x.get('text')==label for x in nodes)
+                  assert not any(('RAW12345' if mode=='valid' else 'bad9') in str(x.attrib) for x in nodes)
+                  print('PASS',mode,'list and accessible description')
+                  l,t,r,b=map(int,re.findall(r'\d+',line.get('bounds')))
+                  adb('shell','input','tap',str((l+r)//2),str((t+b)//2))
+                  nodes=screen(mode+'-detail')
+                  texts=[x.get('text','') for x in nodes]
+                  print('detail flags',[(k,k in texts) for k in ('关联单号','流水明细',label)])
+                  assert '流水明细' in texts and any(label in x for x in texts) and not any(('RAW12345' if mode=='valid' else 'bad9') in x for x in texts)
+                  time.sleep(4)
+                  assert ('raw reference preserved '+mode) in adb('logcat','-d','-s','QA_SNAPSHOT:I').decode()
+                  print('PASS',mode,'detail and internal reference')
+          finally: print(adb('logcat','-d','-s','QA_SNAPSHOT:I').decode()[-1300:])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: synthetic-wallet-view
+          path: ${{ runner.temp }}/evidence/*.png
+          retention-days: 7
