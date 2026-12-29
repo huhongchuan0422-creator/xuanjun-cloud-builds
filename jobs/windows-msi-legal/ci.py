@@ -1,7 +1,7 @@
 import os, subprocess, sys, hashlib, json, zipfile
 from pathlib import Path
 pins={
-"general":("a5a8cccdcbe1dfdae32f7b51792e144df6cc2770",52624111479,18189111009,647188480,"11b0556c87444dbb8de06a5a8ff04410bf34e8549c02864efc48d9928917a277","XuanjunNativePreview/Xuanjun.exe","fd667ba1087132ce40b2c87f2bf9d0752614997fe142774d7b217158cfc42f64")}
+"general":("71184ebef4f9a02a1d99e234acda8da9ba40c358",52627168616,18189781752,647192576,"3f5a0b34e9cf245460c5349fc186c568a3616228d06ab87d6646791bdb7a09d3","XuanjunNativePreview/Xuanjun.exe","95288d0c60a595764a9dc57d32015a2ebdf6cee3e363c0eba1b60d9f6f41aabd")}
 revision,run,asset,length,pin,relative,exe_sha=pins[sys.argv[1]]
 assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
 def sha(p):
@@ -26,7 +26,7 @@ def install(op):
  subprocess.run(["msiexec.exe",op,str(msi),"/qn","/norestart"],check=True)
 install('/i')
 try:
- assert exe.stat().st_size==3651072 and sha(exe)==exe_sha
+ assert exe.stat().st_size==3651584 and sha(exe)==exe_sha
  print("PIN",length,pin,exe_sha,flush=True)
  subprocess.run(['powershell.exe','-NoProfile','-Command','Set-DisplayResolution -Width 1600 -Height 900 -Force'],check=True)
  Path("Roster.cs").write_text(r'''using System;
@@ -113,45 +113,68 @@ static async Task Tap(FrameworkElement el,string tag){
       Action<string> press=name=>{var b=button(name);if(!b.IsEnabled)throw new Exception("Disabled "+name);Hit(b,name);b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
       var thread=get("chatThread");
       var type=thread.GetType();
-      type.GetProperty("MemberLabels").SetValue(thread,new[]{"甲  已加入","乙  已加入","丙  已加入"},null);
-type.GetProperty("PendingMemberLabels").SetValue(thread,new[]{"丁  待加入"},null);
-type.GetProperty("PastMemberLabels").SetValue(thread,new[]{"戊  已离开","己  已离开"},null);
-var draft=(TextBox)get("draft");draft.Text="QA-Roster";
-t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(400);
-var combo=(ComboBox)get("languages");
+      var combo=(ComboBox)get("languages");
+Action<bool> accent=open=>{
+ var b=button("新建聊天");var left=b.BorderThickness.Left;
+ Console.WriteLine("ACCENT menu="+open+" left="+left+" bold="+(b.FontWeight==FontWeights.Bold)+" color="+b.Background);
+ if(open?(left!=0||b.FontWeight==FontWeights.Bold||b.Background.ToString()!="#00FFFFFF"):(left!=2||b.FontWeight!=FontWeights.Bold||b.Background.ToString()!="#FFDCEAFB"))throw new Exception("accent");
+};
 foreach(int width in new[]{1276,868}){
- w.Width=width;w.Height=width==1276?874:641;await Task.Delay(500);
- w.Activate();await Task.Delay(250);
- await Tap(combo,"menu-before-escape");
- var first=(ListBox)get("languageList");
- if(first==null||!first.IsKeyboardFocusWithin)throw new Exception("menu initial focus");
- keybd_event(27,0,0,UIntPtr.Zero);keybd_event(27,0,2,UIntPtr.Zero);await Task.Delay(500);
- if(get("languageList")!=null||!combo.IsKeyboardFocusWithin||combo.SelectedIndex!=0)throw new Exception("escape restore");
- Console.WriteLine("PASS Esc restored "+width);
- foreach(int locale in new[]{1,0}){
-  await Tap(combo,"menu");
-  var menu=(ListBox)get("languageList");
-  if(menu==null||!menu.IsKeyboardFocusWithin||menu.Items.Count!=21)throw new Exception("P9 menu");
-  var li=(ListBoxItem)menu.ItemContainerGenerator.ContainerFromIndex(locale);
-  await Tap(li,"language "+locale);
-  Console.WriteLine("FOCUS "+combo.IsKeyboardFocusWithin+" index "+combo.SelectedIndex);
-  if(!combo.IsKeyboardFocusWithin||get("languageList")!=null)throw new Exception("selection focus");
-  bool tw=locale==1;
-  if(combo.SelectedIndex!=locale||menu.IsVisible)throw new Exception("P9 selection");
-  Console.WriteLine("STATE "+(get("chatThread")==thread)+" "+(((TextBox)get("draft")).Text=="QA-Roster"));if(get("chatThread")!=thread||((TextBox)get("draft")).Text!="QA-Roster")throw new Exception("state lost");
-  var title=tw?"團隊協作 · 3 人":"团队协作 · 3 人";
-  if(!Tree(w).OfType<TextBlock>().Any(x=>x.IsVisible&&x.Text==title))throw new Exception("P2/P10 title");
-  var exit=button(tw?"退出討論":"退出讨论");Console.WriteLine("EXIT_ENABLED "+exit.IsEnabled);
-  var toggle=button("查看更多");
-  var grid=((StackPanel)toggle.Parent).Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single();
-  if(grid.Columns!=2||grid.Children.Count!=4)throw new Exception("initial members");
-  await Tap(toggle,"expand");await Task.Delay(200);
-  if(grid.Children.Count!=6)throw new Exception("two historical");
-  await Tap(button(tw?"收起名單":"收起名单"),"collapse");await Task.Delay(200);
-  if(grid.Children.Count!=4||((TextBox)get("draft")).Text!="QA-Roster")throw new Exception("return");
-  Console.WriteLine("PASS roster "+width+" locale "+locale+" rows 4-6-4 draft preserved");
- }
+ w.Width=width;w.Height=width==1276?874:641;w.Activate();await Task.Delay(520);accent(false);
+ await Tap(combo,"open");accent(true);
+ keybd_event(27,0,0,UIntPtr.Zero);keybd_event(27,0,2,UIntPtr.Zero);await Task.Delay(340);
+ if(get("languageList")!=null||!combo.IsKeyboardFocusWithin)throw new Exception("esc");accent(false);
+ await Tap(combo,"reopen");accent(true);
+ var menu=(ListBox)get("languageList");
+ await Tap((ListBoxItem)menu.ItemContainerGenerator.ContainerFromIndex(0),"select-current");
+ if(get("languageList")!=null)throw new Exception("close");
+ accent(false);Console.WriteLine("PASS accent "+width);
 }
+var activeRoom=Guid.NewGuid().ToString("N");
+var otherRoom=Guid.NewGuid().ToString("N");
+var apply=t.GetMethod("ApplyMemberLabels",flags);
+var json=new JavaScriptSerializer();
+Action<object,string,string> receive=(which,room,name)=>{
+ object payload=new {chat=room,groupChat=true,memberLabels=new[]{"甲  已加入",name+"  已加入"},pendingMemberLabels=new[]{"丁  待加入"},pastMemberLabels=new[]{"戊  已离开"}};
+ if(name=="")payload=new {chat=room};
+ apply.Invoke(w,new object[]{which,json.Deserialize(json.Serialize(payload),apply.GetParameters()[1].ParameterType)});
+};
+Action<string> seed=label=>{
+ ((TextBox)get("draft")).Text="draft-"+label;
+ foreach(string field in new[]{"conversation","displayed"})((List<string>)get(field)).AddRange(new[]{"first-"+label,"second-"+label,"third-"+label});
+ t.GetMethod("DrawMessages",flags).Invoke(w,null);
+};
+Action<string,string> check=(label,person)=>{
+ var hist=(StackPanel)get("history");
+ var text=Tree(hist).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
+ if(!hist.IsLoaded||((TextBox)get("draft")).Text!="draft-"+label||!new[]{"first-"+label,"second-"+label,"third-"+label}.All(x=>text.Count(y=>y==x)==1))throw new Exception("messages or draft "+label);
+ if(text.Contains("串号")||text.Contains("first-"+(label=="A"?"B":"A")))throw new Exception("crossed");
+ if(person!=""&&!text.Contains(person))throw new Exception("missing "+person);
+ if(person==""&&(text.Contains("甲")||text.Contains("乙")||text.Contains("丁")||Tree(hist).OfType<Button>().Any(x=>Equals(x.Content,"查看更多"))))throw new Exception("stale");
+};
+type.GetField("SharedRoom").SetValue(thread,activeRoom);
+seed("A");await Task.Delay(280);check("A","");
+receive(thread,activeRoom,"乙");await Task.Delay(300);
+foreach(int width in new[]{868,1276}){
+ w.Width=width;w.Height=width==1276?874:641;await Task.Delay(400);check("A","乙");
+ await Tap(button("查看更多"),"expand");check("A","戊");
+ await Tap(button("收起名单"),"collapse");check("A","乙");
+ Console.WriteLine("PASS history roster "+width);
+}
+receive(thread,otherRoom,"串号");await Task.Delay(280);check("A","乙");
+Console.WriteLine("PASS foreign receipt ignored");
+var second=t.GetMethod("CreateChat",flags).Invoke(w,new[]{get("chatScope"),get("chatProject")});
+type.GetField("SharedRoom").SetValue(second,otherRoom);
+Action<object> select=x=>t.GetMethod("SelectChat",flags).Invoke(w,new[]{x});
+select(second);seed("B");receive(second,otherRoom,"丙");await Task.Delay(300);check("B","丙");
+receive(thread,activeRoom,"");await Task.Delay(300);check("B","丙");
+Console.WriteLine("PASS background clear isolated");
+select(thread);t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(350);check("A","");
+receive(thread,activeRoom,"乙");await Task.Delay(300);check("A","乙");
+receive(thread,activeRoom,"");await Task.Delay(300);check("A","");
+Console.WriteLine("PASS foreground clear preserved messages and draft");
+select(second);t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(350);check("B","丙");
+Console.WriteLine("PASS B restored");
 Environment.Exit(0);
 }catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}
 }
