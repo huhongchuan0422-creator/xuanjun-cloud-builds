@@ -1,0 +1,57 @@
+name: Index synthetic installed Android PNG evidence
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-installed-evidence.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/installed-android-e461114c
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          routes={"general-android":{"login":"登录","register":"注册账号","forgot":"忘记密码","home":"主页","empty-home":"工作台 · 无业务","overview":"全平台总览","chat":"对话","meeting":"会议通话","meeting-invite":"邀请参会","chat-invite":"邀请成员","history":"聊天记录","projects":"我的项目","project":"我的项目 · 展开导航","editor":"编辑正文","review-notes":"审校记录","apps":"我的应用","empty-apps":"我的应用 · 无项目","search":"搜索","catalog":"SaaS 超市","saas-detail":"使用与费用","operations":"经营助手","tasks":"任务调度中心","mytasks":"我的任务","task-detail":"任务详情","collab":"任务协作","contact-chat":"联系人对话","trade":"协作报价","trade-confirm":"确认协作订单","execution":"执行与结算","wallet":"钱包","balance":"储值明细","income-detail":"收入明细","package-balance":"服务包余额","withdraw-income":"收入提现","deposit":"充值","withdraw":"提现","withdraw-confirm":"提现确认","withdraw-status":"提现记录","cashier":"收银台","payment-result":"支付结果","orders":"订单与流水","completed-order":"订单明细","order-detail":"订单详情","packages":"服务包","fund-movement":"流水明细","share":"共建共享","newcomer":"新人权益","benefits":"生态权益值","invite":"邀请好友","share-records":"明细","bug-reward":"找问题，领奖励","coupon-list":"抵扣券明细","coupon-hundred":"百元抵扣券详情","coupon":"抵扣券详情","settings":"设置","account":"账号与安全","change-password":"修改密码","sign-out":"退出登录","feedback":"意见直达","language":"语言","backup":"交付备份","appearance":"个性化服务","theme":"图标与配色","nav-settings":"导航设置","updates":"版本与更新"},"enterprise-android":{"login":"企业登录","first-password":"首次登录修改密码","reset":"忘记密码","reset-done":"重设完成","login-help":"紧急求助","project":"主页","chat":"对话","screen-assist":"看屏协助","invite":"邀请成员","meeting-invite":"邀请通话","meeting":"会议通话","management":"综合管理","management-finance":"财务管理","management-purchase":"采购管理","management-sales":"销售管理","optimization":"智能优化","optimization-system":"新增系统","optimization-feature":"新增工具","saas-quote":"系统报价","patent":"专利申请","copyright":"软著申请","trademark":"商标申请","geo":"GEO 优化","patent-submit":"专利申请","copyright-flow":"软著申请","trademark-flow":"商标申请","geo-flow":"GEO 优化","lookup":"知识产权查询","application-progress":"办理进度","maintenance":"企业版维护","checkout-seats":"增购席位","checkout-patent":"专利收银","checkout":"软著收银","checkout-trademark":"商标收银","checkout-geo":"GEO 收银","checkout-custom":"定制项目收银","checkout-maintenance":"维护收银","checkout-seat-payment":"席位收银","receipt":"支付确认预览","wallet":"钱包与账单","stored-balance":"储值余额","coupon-balance":"抵扣券明细","service-balance":"服务包余额","bill-detail":"账单明细","recharge":"储值充值","gift":"企业抵扣券","settings":"设置","profile":"个人资料","password":"账号安全","enterprise-info":"企业资料","feedback":"意见直达","urgent":"紧急求助","brand":"个性化服务","ai-name":"AI 昵称","staff":"员工权限","cert":"企业认证","cert-verified":"企业认证 · 已认证","reward":"找问题，领奖励","help":"紧急求助","languages":"语言选择","search":"搜索"}}
+          sources=[[18160435447,"bdb83ed235c87c5515286d95333234b15e81229e49a293a7d4b6bb9d035660e0"],[18157918587,"3baae5019b8e91480296f0f804ab1687941a94165ef47435dd4ecc8908e80e98"],[18159292651,"a75cfb95246da8b48f07311ef3bc50651f96956143e60569b5d22b5d18844c78"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/installed-android-e461114c')
+          zips=[]
+          for ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+str(ident)+'/zip'])
+              assert sha(blob)==digest
+              zips.append(zipfile.ZipFile(io.BytesIO(blob)))
+          index=[]
+          for product,entries in routes.items():
+              assert product in ('general-android','enterprise-android')
+              for key in entries:
+                  assert re.fullmatch('[a-z0-9-]+',key)
+                  number=0 if product=='enterprise-android' else 2 if key in ('login','register','forgot') else 1
+                  source='recovery' if number==2 and key=='forgot' else key
+                  frame=zips[number].read(source+'.png')
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if number!=2:
+                      assert sha(frame)==json.loads(zips[number].read('routes.json'))[key]['sha256']
+                  dest=root/product/(key+'.png')
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append(dict(product=product,key=key,width=w,height=h,sha256=sha(frame),bytes=len(frame),source=sources[number][0]))
+          assert len(index)==126
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row['bytes'] for row in index),set((x['width'],x['height']) for x in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/installed-android-e461114c
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index Android synthetic review and regular Chinese account captures'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
