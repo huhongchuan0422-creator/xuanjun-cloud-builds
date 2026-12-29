@@ -1,0 +1,72 @@
+name: Keep verified build in cloud
+on:
+  workflow_run:
+    workflows: ['Cloud build, extract and verify']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful cloud.yml run number (Actions run ID)
+        type: string
+        required: true
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: archive-${{ inputs.run || github.event.workflow_run.id }}
+  cancel-in-progress: false
+jobs:
+  retain:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify source, build and bytes before retaining a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.run || github.event.workflow_run.id }}
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib, re, subprocess, zipfile
+          assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+          repo=os.environ['GITHUB_REPOSITORY']
+          rid=os.environ['ID']
+          assert re.fullmatch('[0-9]+',rid)
+          def gh(*args,output=subprocess.PIPE):
+              return subprocess.run(['gh',*args],stdout=output,check=True).stdout
+          def get(path):
+              return json.loads(gh('api','repos/'+repo+'/'+path))
+          run='actions/runs/'+rid
+          data=get(run)
+          assert data['event'] in ('push','workflow_dispatch') and data['head_branch']=='main'
+          assert data['conclusion']=='success' and data['head_repository']['full_name']==repo
+          assert data['path']=='.github/workflows/cloud.yml'
+          revision=data['head_sha']
+          attempt=str(data['run_attempt'])
+          items=get(run+'/artifacts')['artifacts']
+          items=[x for x in items if x['name'].endswith('-'+revision+'-'+attempt) and not x['expired']]
+          assert len(items)==1
+          asset=items[0]
+          assert asset['name']=='project-router-'+revision+'-'+attempt
+          file=pathlib.Path(asset['name']+'.zip')
+          with file.open('xb') as output:
+              gh('api','repos/'+repo+'/actions/artifacts/'+str(asset['id'])+'/zip',output=output)
+          digest='sha256:'+hashlib.file_digest(file.open('rb'),'sha256').hexdigest()
+          assert file.stat().st_size==asset['size_in_bytes'] and digest==asset['digest']
+          with zipfile.ZipFile(file) as z:
+              name='project-router-'+revision[:12]+'.zip'
+              assert sorted(z.namelist())==[name,'receipt.json'] and all(i.file_size<1048576 for i in z.infolist())
+              row=json.loads(z.read('receipt.json'))
+              assert (row['product'],row['revision'],row['run'],row['attempt'])==('project-router',revision,rid,attempt)
+              blob=z.read(name)
+              assert row['items']==[dict(file=name,bytes=len(blob),sha256=hashlib.sha256(blob).hexdigest())]
+          tag='archive-'+rid+'-'+attempt
+          old=next((r for r in get('releases?per_page=100') if r['tag_name']==tag),None)
+          if not old:
+              gh('release','create',tag,'--repo',repo,'--target',revision,'--draft','--prerelease','--title',tag,'--notes',data['html_url']+' '+digest,str(file))
+          saved=next(r for r in get('releases?per_page=100') if r['tag_name']==tag)
+          assert saved['draft'] and saved['target_commitish']==revision and len(saved['assets'])==1
+          actual=saved['assets'][0]
+          assert actual['size']==file.stat().st_size and actual['digest']==digest and actual['state']=='uploaded'
+          print('CLOUD_ARCHIVE',json.dumps(dict(run=rid,commit=revision,draft=saved['id'],url=actual['url'],sha256=digest,bytes=actual['size'])))
