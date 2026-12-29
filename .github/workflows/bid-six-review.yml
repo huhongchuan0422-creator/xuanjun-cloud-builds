@@ -1,0 +1,75 @@
+name: Bid design six independent navigation and state review
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/bid-six-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e3f3ac7dadbd97c03f2ee65047c1d7cf456f1608
+          sparse-checkout: jobs/bid-review
+          persist-credentials: false
+      - run: |
+          test "$(git hash-object jobs/bid-review/review06.html)" = 0ad96bf11737e6f9d15c8080e06995021711a825
+          python -m pip install -q playwright
+          mkdir evidence
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import json
+          reports=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome',headless=True)
+              for width,height in [(320,720),(390,844),(1366,900)]:
+                  p=browser.new_page(viewport=dict(width=width,height=height))
+                  p.set_default_timeout(3500)
+                  p.goto(Path("jobs/bid-review/review06.html").resolve().as_uri())
+                  p.evaluate("""() => {Object.assign(d,{project:'甲项目',pack:'01',company:'示例公司',bidder:'示例公司',source:'示例公告',verified:'符合',qual:'资格后审',noRule:'公告未要求专项资质',doc:'文件V1',terms:'交付服务',evidence:'证明',draft:'正文',reviewed:'已核对',approve:'同意定稿',sign:'无需提供',deadline:'2027-01-01T12:00',lines:[{line:'服务',unit:'项',qty:'1',price:'100'}]});done=s=5;render()}""")
+                  def snap(name):
+                      p.screenshot(path=f'evidence/{width}-{name}.png')
+                  snap("quote")
+                  metrics=p.evaluate("""()=>({width:document.documentElement.scrollWidth,mainOverflow:document.querySelector('main').scrollWidth-document.querySelector('main').clientWidth,footer:document.querySelector('footer').getBoundingClientRect().bottom})""")
+                  p.locator('#qty').fill('0.001')
+                  p.locator('#price').fill('0.01')
+                  p.locator('footer .primary').click()
+                  zero=p.evaluate('({step:s+1,total:total()})')
+                  p.evaluate("""()=>{d.lines=[{line:'服务',unit:'项',qty:'1',price:'100'}];d.approve='同意定稿';done=s=7;render()}""")
+                  p.locator('[data-key="sent"][data-val="已取得凭证"]').click()
+                  p.locator('#receipt').fill('测试回执01')
+                  p.locator('#receiptTime').fill('2027-01-02T12:00')
+                  snap("late")
+                  p.locator('footer .primary').click()
+                  late=p.evaluate('({step:s+1,sealed:!!d.sealed})')
+                  versions=[]
+                  if late['sealed']:
+                      p.evaluate('()=>{openStep(5)}')
+                      snap("archive")
+                      p.locator('#revise').click()
+                      p.locator('#price').fill('110')
+                      p.evaluate('()=>{workList()}')
+                      snap("list")
+                      p.evaluate('()=>{switchTo(0);openStep(5)}')
+                      p.locator('#revise').click()
+                      p.locator('#price').fill('120')
+                      p.evaluate('()=>{workList()}')
+                      snap("duplicate")
+                      versions=p.evaluate('book.map(x=>[x.id,x.data.edition||1,!!x.data.sealed,x.data.lines[0].price])')
+                  p.reload()
+                  count=p.evaluate('book.length')
+                  report=dict(width=width,metrics=metrics,zero=zero,late=late,versions=versions,afterReload=count)
+                  print('REVIEW',json.dumps(report))
+                  reports.append(report)
+                  p.close()
+              browser.close()
+          Path('evidence/check.json').write_text(json.dumps(reports,indent=2))
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: bid-design-six-observations
+          path: evidence/
