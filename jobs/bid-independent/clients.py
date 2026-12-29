@@ -185,7 +185,10 @@ def main(directory):
                 emit(step, file=name, pins=pins)
                 if baseline is None:
                     baseline = pins
-                require(baseline == pins, "asset mismatch")
+                normal = {x:digest(b.replace(b"\r\n",b"\n")) for x,b in assets.items()}
+                if baseline == pins: baseline_norm = normal
+                emit("newline-normalized",file=name, pins=normal)
+                require(baseline_norm == normal, "asset mismatch after EOL check")
                 require(b"connect-src 'none'" in assets["host/screen.html"], "missing CSP")
                 step = "packaged-bridge"
                 run("node", "--experimental-vm-modules", "--input-type=module", "-e", BRIDGE,

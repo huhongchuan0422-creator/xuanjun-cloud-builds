@@ -20,7 +20,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 jobs/bid-independent/ci.py
       - name: Service
-        run: python3 jobs/bid-independent/service.py "$RUNNER_TEMP/bid-service"
+        run: |
+          python3 -m pip install -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
+          python3 -B jobs/bid-independent/service.py "$RUNNER_TEMP/bid-service"
       - name: Inspect Windows assemblies
         if: ${{ !cancelled() }}
         run: python3 -m pip install dnfile==0.17.0
