@@ -1,0 +1,14 @@
+name: Windows desktop screen assistance
+on:
+  push:
+    branches: ['codex/windows-assist-1229']
+    paths: ['jobs/windows-assist/**','.github/workflows/windows-assist.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      platform: windows-2022
+      product: windows-assist
