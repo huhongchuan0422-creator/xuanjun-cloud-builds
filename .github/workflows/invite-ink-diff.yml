@@ -21,7 +21,6 @@ jobs:
           import io, json, hashlib
           from pathlib import Path
           from PIL import Image,ImageChops
-          from playwright.sync_api import sync_playwright
           from collections import Counter
           sets=[]
           for key,asset,expected in [('da2b6ffc','18185542083','f68012a17700fe4ca63c06b2972319ece3801bdcd4b370371d9b5e1799fc40a8'),('d47fe21f','18191908049','b6858fdd8a65b5a1830e641d781528f66096323379782bc7f7ef9855e58ed1db')]:
