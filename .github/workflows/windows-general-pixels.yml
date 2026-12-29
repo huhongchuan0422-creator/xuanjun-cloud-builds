@@ -1,0 +1,41 @@
+name: Inspect general Windows popup and shop restoration
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-general-pixels.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: python -m pip install --quiet Pillow==11.3.0
+      - shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import io,subprocess,zipfile,hashlib,collections,json
+          from PIL import Image
+          raw=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18164698585/zip'])
+          assert hashlib.sha256(raw).hexdigest()=='1b3e12578762260b0c01eee443b01c1add0c6bb62b58819ae5b8b87e6a610c67'
+          z=zipfile.ZipFile(io.BytesIO(raw))
+          from PIL import ImageChops
+          results={}
+          def frame(key):
+              raw=z.read(key+'.png')
+              image=Image.open(io.BytesIO(raw)).convert('RGB')
+              results[key]=[hashlib.sha256(raw).hexdigest(),image.size]
+              return image
+          for first,second in [('languages-0','languages-1'),('chat-close-0','chat-close-1'),('shop','shop-returned'),('shop','shop-bottom'),('chat','languages-0')]:
+              a,b=frame(first),frame(second)
+              assert a.size==b.size
+              diff=ImageChops.difference(a,b)
+              print('PAIR',first,second,a.size,diff.getbbox(),'rail',diff.crop((0,65,206,a.height)).getbbox())
+          frame('settings')
+          open('pixels.json','w').write(json.dumps(results,indent=2))
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: general-return-pixels
+          path: pixels.json
