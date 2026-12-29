@@ -381,6 +381,101 @@ public final class HomeActivity extends Activity {
             expect("测试".equals(field.getText().toString()),"field unchanged");
         }
     }
+    final class QuoteTabs {
+        private final Activity host=HomeActivity.this;
+        private final LinearLayout panel=column();
+        private final float scale;
+        private final String section;
+        private final NavAction action=new NavAction();
+        private final class NavAction {String next;void invoke(String id){next=id;}}
+        QuoteTabs(int width,String key){
+            scale=Math.max(.9f,Math.min(1f,width/390f));
+            section=key;
+            panel.setPadding(dp(16),0,dp(16),0);optimizationTabs();
+        }
+    private static final String[] OPT_KEYS={"optimization","optimization-system","optimization-feature","saas-quote"};
+    private static final String[] OPT_NAMES={"智能优化","新增系统","新增工具","系统报价"};
+    private void optimizationTabs(){
+        LinearLayout bar=new LinearLayout(host);
+        HorizontalScrollView scroll=new HorizontalScrollView(host){
+            @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+                super.onLayout(changed,l,t,r,b);
+                // Reveal only the clipped edge on entry or resize. Keep manual scrolling intact.
+                if(!changed||getWidth()==0)return;
+                for(int i=0;i<bar.getChildCount();i++){
+                    View chosen=bar.getChildAt(i);
+                    if(!chosen.isSelected())continue;
+                    int start=bar.getLeft()+chosen.getLeft(),end=start+chosen.getWidth();
+                    if(start<getScrollX())scrollTo(start,0);
+                    else if(end>getScrollX()+getWidth())scrollTo(end-getWidth(),0);
+                    break;
+                }
+            }
+        };
+        scroll.setHorizontalScrollBarEnabled(false);scroll.addView(bar);
+        for(int i=0;i<OPT_KEYS.length;i++){
+            String id=OPT_KEYS[i];boolean chosen=id.equals(section);
+            TextView tab=action(OPT_NAMES[i],()->action.invoke(id));tab.setSelected(chosen);tab.setTextSize(16*scale);
+            tab.setTextColor(chosen?Color.WHITE:0xff0c294e);
+            GradientDrawable line=rounded(chosen?0xff1356b5:Color.WHITE,chosen?0:0xffd4e0ee);
+            line.setCornerRadius(dp(8));tab.setBackground(line);tab.setPadding(dp(13),0,dp(13),0);
+            LinearLayout.LayoutParams at=new LinearLayout.LayoutParams(-2,dp(44));
+            if(i>0)at.setMarginStart(dp(6));bar.addView(tab,at);
+        }
+        LinearLayout.LayoutParams pos=new LinearLayout.LayoutParams(-1,dp(44));pos.topMargin=dp(19);panel.addView(scroll,pos);
+        if(section.equals("saas-quote")){
+            LinearLayout note=new LinearLayout(host);note.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable frame=rounded(Color.WHITE,0xffe1e9f3);frame.setCornerRadius(dp(16));note.setBackground(frame);
+            TextView title=new TextView(host),copy=new TextView(host);ui.text(title,"暂无报价");ui.text(copy,"可以在下方说明需求。");
+            title.getPaint().setFakeBoldText(true);title.setTextColor(0xff122640);copy.setTextColor(0xff122640);
+            title.setTextSize(16*scale);copy.setTextSize(16*scale);title.setPadding(0,0,0,dp(9));
+            note.setPadding(dp(17),dp(17),dp(17),dp(17));note.addView(title);note.addView(copy);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(18);p.bottomMargin=dp(2);panel.addView(note,p);
+        }
+    }
+    private int dp(int n){return Math.round(n*host.getResources().getDisplayMetrics().density*scale);}
+    private GradientDrawable rounded(int fill,int stroke){
+        GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(18));
+        if(stroke!=0)g.setStroke(dp(1),stroke);return g;
+    }
+
+    private TextView action(String label,Runnable click){
+        TextView t=new TextView(host);ui.text(t,label);t.setTextColor(0xff184b91);
+        t.setGravity(Gravity.CENTER);t.setOnClickListener(v->click.run());return t;
+    }
+
+        void frame(int width,String phase) throws Exception{
+            panel.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            panel.layout(0,0,width,panel.getMeasuredHeight());
+            Bitmap img=Bitmap.createBitmap(width,panel.getMeasuredHeight(),Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(img);c.drawColor(Color.WHITE);panel.draw(c);
+            try(FileOutputStream o=openFileOutput("tabs-"+width+"-"+phase+".png",MODE_PRIVATE)){img.compress(Bitmap.CompressFormat.PNG,100,o);}
+            img.recycle();
+        }
+        boolean visible(HorizontalScrollView viewport,View tab){
+            return tab.getLeft()>=viewport.getScrollX()&&tab.getRight()<=viewport.getWidth()+viewport.getScrollX();
+        }
+        void inspectTabs(int width) throws Exception {
+            frame(width,"selected");
+            HorizontalScrollView v=(HorizontalScrollView)panel.getChildAt(0);
+            LinearLayout bar=(LinearLayout)v.getChildAt(0);
+            TextView first=(TextView)bar.getChildAt(0),last=(TextView)bar.getChildAt(3);
+            expect(bar.getChildCount()==4&&last.isSelected()&&visible(v,last),"quote completely in view");
+            expect(last.getLayout().getEllipsisCount(0)==0 && last.getLineCount()==1,"quote label readable");
+            int right=v.getScrollX();
+            expect(right>0&&right==bar.getWidth()-v.getWidth(),"minimum entry offset");
+            v.scrollTo(0,0);panel.requestLayout();frame(width,"left");
+            expect(v.getScrollX()==0&&visible(v,first),"left edge persists after layout");
+            expect(first.performClick()&&"optimization".equals(action.next),"first tab routes normally");
+            v.scrollTo(right,0);panel.requestLayout();frame(width,"right");
+            expect(visible(v,last)&&last.performClick()&&"saas-quote".equals(action.next),"last tab routes normally");
+            QuoteTabs start=new QuoteTabs(width,"optimization");start.frame(width,"initial");
+            HorizontalScrollView viewport=(HorizontalScrollView)start.panel.getChildAt(0);
+            expect(viewport.getScrollX()==0,"first tab initially shown");
+            QuoteTabs reopened=new QuoteTabs(width,"saas-quote");reopened.frame(width,"again");
+            expect(((HorizontalScrollView)reopened.panel.getChildAt(0)).getScrollX()==right,"same quote on reentry");
+        }
+    }
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try {
@@ -388,7 +483,7 @@ public final class HomeActivity extends Activity {
             data.rooms.put("sample","本机示例");data.sections.put("section:1","示例栏目");
             for(int i=0;i<5;i++)data.quotes.put(keys[i],"¥100/件\n≈ 15.00 USDT/件");
             for(int w:new int[]{320,390}){inspect(w);new SignInLinks(w).observe(w);new InviteDock().observe(w);}
-            controls();data.admin=false;body=column();home();
+            controls();for(int w:new int[]{320,390})new QuoteTabs(w,"saas-quote").inspectTabs(w);data.admin=false;body=column();home();
             for(int i=0;i<body.getChildCount();i++)
                 if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");
             writeTextFile("result.txt","PASS "+checks+" SDK "+android.os.Build.VERSION.SDK_INT+" density "+getResources().getDisplayMetrics().density);

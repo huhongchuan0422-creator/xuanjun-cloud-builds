@@ -102,6 +102,13 @@ elif sys.argv[1]=="test":
                 assert data[:4]==b"\x89PNG" and int.from_bytes(data[16:20],"big")==size
                 (out/name).write_bytes(data)
             for width in [320,390]:
+                for state in ["selected","left","right","initial","again"]:
+                    name=f"tabs-{width}-{state}.png"
+                    data=collect(name)
+                    assert data[:4]==b"\x89PNG" and int.from_bytes(data[16:20],"big")==width
+                    (out/name).write_bytes(data)
+                assert sha(out/f"tabs-{width}-selected.png")==sha(out/f"tabs-{width}-again.png")
+                assert sha(out/f"tabs-{width}-left.png")!=sha(out/f"tabs-{width}-right.png")
                 for mode in ["collapsed","expanded","returned","links","meeting","picker","back"]:
                     name=f"home-{width}-{mode}.png"
                     data=collect(name)
@@ -116,6 +123,6 @@ elif sys.argv[1]=="test":
             emu.terminate()
             try:emu.wait(25)
             except subprocess.TimeoutExpired:emu.kill()
-    result={"scope":"Native home, invite dock and general login link, invitation, date icon, picker and resize views. Isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
+    result={"scope":"Native home, invite dock and general login link, invitation, date icon, picker, resize and enterprise quote tab view edges. Isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
     (out/"result.json").write_text(json.dumps(result,indent=1))
 else:raise SystemExit("Unexpected phase")
