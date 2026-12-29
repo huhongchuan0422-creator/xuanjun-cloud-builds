@@ -1,5 +1,6 @@
 name: Shared Android native UI sources
 on:
+  workflow_dispatch:
   push:
     branches: [codex/ui-native-1229]
     paths:

@@ -1,5 +1,6 @@
 name: windows-client-pages source checks
 on:
+  workflow_dispatch:
   push:
     branches: [codex/ui-native-1229]
     paths:
