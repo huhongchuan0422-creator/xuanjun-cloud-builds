@@ -24,7 +24,7 @@ if sys.argv[1]=="build":
     for name in names:
         files=[*sorted((root/"windows-shared").glob("*.cs")),*sorted((root/(name+"-windows")).glob("*.cs")),here/"PageChecks.cs"]
         if name=="enterprise":
-            files.extend([here/"CheckoutViews.cs",here/"NavigationChecks.cs",here/"PeopleViews.cs"])
+            files.extend([here/"CheckoutViews.cs",here/"NavigationChecks.cs",here/"PeopleViews.cs",here/"LoginView.cs"])
             info=json.loads((root/"sources.json").read_text("utf-8"))
             for rel in ("enterprise-windows/EnterpriseClient.cs","enterprise-windows/EnterpriseSettings.cs"):
                 assert digest(root/rel)==info[rel]["sha256"],"View source differs from manifest"
@@ -105,5 +105,10 @@ elif sys.argv[1]=="test":
         for state in ("empty","one","two","clear"):
             assert len(view("invite",state)["circles"])==3
     report["people"]=people
+    fields={state:digest(out/("login-fields-"+state+".png")) for state in
+            ("empty","mail","filled","busy","mail-cleared","cleared")}
+    assert fields["empty"]==fields["cleared"]
+    assert len({fields[k] for k in ("empty","mail","filled","mail-cleared")})==4
+    report["loginFields"]=fields
     (out/"source-checks.json").write_text(json.dumps(report,indent=2))
 else:raise SystemExit(2)
