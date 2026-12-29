@@ -43,7 +43,7 @@ export function mountBid(view,scope,call,initial,bridge){
   if(job.state!=='draft')return
   if(!d.title?.trim())throw Error('请先填写项目名称')
   if(!job.rev)job.pack=(d.lot||'').trim()
-  if(d.approval&&!dirty)return
+  if(d.approval&&!dirty&&d.profileVersion===profile.rev)return
   d.step=step
   if(d.profileVersion!==profile.rev)d.approval=false
   d.profileVersion=profile.rev
@@ -103,10 +103,17 @@ export function mountBid(view,scope,call,initial,bridge){
    html=wide((job.events||[]).map(x=>'<p>'+esc(x.note)+'</p>').join('')||'暂无跟进记录')
    if(job.state==='frozen'&&roles('submit'))html+=opt(session,'kind','记录类型',step===8?'解密记录|开标记录|评标澄清':'候选人公示|中标通知|未中标|终止|合同跟进|保证金退还')+field(session,'note','依据、时间与后续安排','area')+wide(btn('event','记录本次跟进'))
   }
-  grid.innerHTML=documents()+(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html
+  grid.innerHTML=(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
   if(step===5)prices()
+  if(step===3&&job.state==='draft'&&roles('edit')){
+   grid.insertAdjacentHTML('afterbegin',wide('<label>追加补遗或澄清文件<input type="file" id="supplement" accept=".pdf,.docx,.txt"></label><small>保留原条款，变更后重新确认截止时间和受影响的材料。</small>'))
+  }
   if(job.rev&&$('#app [data-k=lot]'))$('[data-k=lot]').disabled=true
   if(locked()&&step<7)grid.querySelectorAll('input,textarea,button').forEach(b=>{if(!['export','check','assess'].includes(b.dataset.act)&&!b.dataset.act?.startsWith('step:'))b.disabled=true})
+  if(job.state==='draft'&&roles('edit')){
+   for(const el of grid.querySelectorAll('#file,#supplement,[data-k=deadline]'))el.disabled=false
+  }
+  if(!roles('edit')&&step<7)grid.querySelectorAll('input:not([data-k=query]),textarea,button:not([data-act^="step:"]):not([data-act=search]):not([data-act=assess]):not([data-act=check])').forEach(b=>b.disabled=true)
   $('footer').innerHTML=(step?btn('step:'+(step-1),'上一步'):'')+(!locked()&&roles('edit')?btn('save','保存草稿'):'')+(job.state==='frozen'&&roles('edit')?btn('revise','继续修订')+btn('fresh','另建修订'):'')+btn(act,next,true)
   msg('')
  }
@@ -154,14 +161,34 @@ export function mountBid(view,scope,call,initial,bridge){
   change();prices()
   $('header small').textContent='未保存 · 离开前请保存草稿'
  }
- async function upload(file){
+ async function upload(file, supplement=false){
   if(!file)return
-  if(dirty&&!confirm('读取文件会替换未保存的内容。确定继续？'))return
+  if(!supplement&&dirty&&!confirm('读取文件会替换未保存的内容。确定继续？'))return
   if(file.size>24*1024*1024)throw Error('文件过大，请分册读取')
   msg('正在读取文件，请稍候…')
   const bytes=new Uint8Array(await file.arrayBuffer());let bin=''
   for(let i=0;i<bytes.length;i+=24576)bin+=String.fromCharCode(...bytes.subarray(i,i+24576))
   const info=await api('readFile',{filename:file.name,base64:btoa(bin)})
+  if(supplement){
+   if(job.state!=='draft'||!d.title)throw Error('请先确认项目，已递交版本请另建修订。')
+   d.addenda??=[]
+   if(d.sha256===info.sha256||d.addenda.some(x=>x.sha256===info.sha256))throw Error('这份文件已读取，请核对文件版本。')
+   const update=info.findings.map(f=>({...f,label:file.name+' · '+f.label}))
+   const affected=k=>update.some(f=>f.kind===k)
+   d.findings=[...update,...(d.findings||[])]
+   d.warnings=[...info.warnings,...(d.warnings||[])]
+   d.addenda.push({name:file.name,sha256:info.sha256})
+   d.changes=(d.changes||'')+'\n'+file.name+' · 待逐条复核'
+   if(affected('deadline')||affected('date_terms')){delete d.deadline;delete d.opening;delete d.eligibility}
+   if(affected('opening'))delete d.opening
+   if(affected('qualification')){delete d.eligibility;delete d.pre;delete d.proof}
+   if(affected('attachment'))delete d.annex
+   if(affected('limit'))delete d.limit
+   if(affected('risk'))delete d.risk
+   if(affected('bond')||affected('bond_terms')){delete d.bondRule;delete d.bondProof}
+   d.checkedChanges=d.reviewed=d.priceChecked=false
+   change();draw();msg('已追加新文件。请按原文逐项核对变更，补齐日期与金额后再定稿。');return
+  }
   accept(fresh())
   const findings=info.findings||[]
   const only=k=>{const a=[...new Set(findings.filter(x=>x.kind===k).map(x=>x.value))];return a.length===1?a[0]:''}
@@ -206,6 +233,8 @@ export function mountBid(view,scope,call,initial,bridge){
    if(step===9){await run('jobs');return}
    if(!locked()&&step===1&&(!d.title?.trim()||!d.origin?.trim()))throw Error('请填写项目名称和公告来源')
    if(!locked()&&step===4&&(!d.reviewed||!d.response||d.response.includes('【待补')))throw Error('请逐条补齐响应措施并复核附件')
+   if(!locked()&&step===6&&!d.approval){await run('check');msg('请先查看缺项，由有权负责人确认定稿。');return}
+   if(!locked()&&step===7&&job.state!=='frozen')throw Error('先核实原平台递交结果。尚无回执请留在本步。')
    move(step+1);return
   }
   if(cmd==='add'||cmd==='del'){d.lines??=[];if(cmd==='add')d.lines.push({});else d.lines.splice(n,1);d.priceChecked=false;change()}
@@ -240,7 +269,7 @@ export function mountBid(view,scope,call,initial,bridge){
   draw()
  }
  root.addEventListener('input',ev=>input(ev.target))
- root.addEventListener('change',ev=>{if(ev.target.id==='file')guard(()=>upload(ev.target.files[0]))})
+ root.addEventListener('change',ev=>{if(['file','supplement'].includes(ev.target.id))guard(()=>upload(ev.target.files[0],ev.target.id==='supplement'))})
  root.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||busy)return
   if(b.dataset.val){input(b);if(dialog.open)dialog.redraw();else draw();return}

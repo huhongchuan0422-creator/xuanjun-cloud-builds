@@ -26,9 +26,9 @@ def inspect_bid(body, profile):
     for item in assess(body,profile):
         require(item['status']!='不符合',2,item['label']+'：'+item['reason'])
     require(profile.get('name'), 2, '先填写本企业资料')
-    require(get('eligibility') == '符合' and get('proof') and get('qualification'), 2, '核对资格条件并填写证明出处')
+    require(get('eligibility') == '符合' and str(get('proof') or '').strip() and str(get('qualification') or '').strip(), 2, '核对资格条件并填写证明出处')
     require(get('qual') == '资格后审' or (get('qual') == '资格预审' and get('pre') == '已通过'), 2, '核实审查方式与预审结果')
-    require(get('document') and get('terms') and get('checkedChanges'), 3, '核对正式文件、条款及最新补遗')
+    require(get('document') and get('terms') and get('checkedChanges') is True, 3, '核对正式文件、条款及最新补遗')
     try:
         limit_time = instant(get('deadline'))
         require(limit_time > datetime.now(CN), 3, '已截止，仅可复盘')
@@ -36,8 +36,8 @@ def inspect_bid(body, profile):
     except (ValueError, TypeError):
         require(False, 3, '补齐截止和开标时间')
     require(get('bondRule')=='无需提供' or (get('bondRule')=='需要提供' and get('bondProof')),3,'核实保证金要求和凭证')
-    require(get('channel') and get('sign') and get('unlock') and get('destination'),3,'确认递交地点、方式、签章与解密要求')
-    require(get('materials') and get('response') and '【待补' not in get('response','') and get('reviewed'),4,'补全响应措施、附件，核对原件')
+    require(get('channel') in ('电子递交','现场递交','邮寄递交') and get('sign') in ('需要签章','无需签章') and get('unlock') in ('需要解密','无需解密') and str(get('destination') or '').strip(),3,'确认递交地点、方式、签章与解密要求')
+    require(str(get('materials') or '').strip() and str(get('response') or '').strip() and '【待补' not in get('response','') and get('reviewed') is True,4,'补全响应措施、附件，核对原件')
     require(get('annex') in ('齐全','无另册'),4,'核对清单、图纸和其他另册附件')
     total = Decimal('0')
     lines = get('lines',[])
@@ -58,7 +58,7 @@ def inspect_bid(body, profile):
             require(cap.is_finite() and cap>0 and total<=cap,5,'总价超过限价或限价无效')
     except InvalidOperation:
         require(False,5,'限价无效')
-    require(get('priceChecked'),5,'请按原清单核实计价精度和金额')
+    require(get('priceChecked') is True,5,'请按原清单核实计价精度和金额')
     return dict(issues=issues,total=format(total,'.2f'))
 
 class BidService:

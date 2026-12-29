@@ -169,7 +169,8 @@ def stage(root, target, assets):
     for asset in ('bid.js','bid.css','host/screen.html','host/screen.js','host/entry.js'):
         out = Path(assets)/'bid'/asset
         out.parent.mkdir(parents=True,exist_ok=True)
-        copyfile(HOST.parent/asset,out)
+        # Canonical web resources across native runners and service archive.
+        out.write_bytes((HOST.parent/asset).read_bytes().replace(b'\r\n', b'\n'))
     for name,text in changes.items():
         (root/name).write_bytes(text.encode('utf-8'))
     return path
