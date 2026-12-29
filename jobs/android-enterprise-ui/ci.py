@@ -53,7 +53,18 @@ elif sys.argv[1]=="test":
     run(cmd/"sdkmanager","emulator","platform-tools",image,stdout=subprocess.DEVNULL)
     if not os.access("/dev/kvm",os.R_OK|os.W_OK):
         run("sudo","setfacl","-m","u:"+os.environ["USER"]+":rw","/dev/kvm")
-    run(cmd/"avdmanager","create","avd","--force","--name","xjclean","--package",image,input=b"no\n",stdout=subprocess.DEVNULL)
+    userdir=work/"android-user"
+    avddir=userdir/"avd"
+    avddir.mkdir(parents=True,exist_ok=True)
+    os.environ.update(ANDROID_AVD_HOME=str(avddir),ANDROID_USER_HOME=str(userdir),ANDROID_EMULATOR_HOME=str(userdir))
+    run(cmd/"avdmanager","create","avd","--force","--name","xjclean","--path",avddir/"xjclean.avd","--package",image,input=b"no\n")
+    run(cmd/"avdmanager","list","avd")
+    if not (avddir/"xjclean.ini").exists():
+        candidates=[item for base in (userdir,Path.home()/".android",Path.home()/".config"/".android",Path.home()/".config"/"android") if base.is_dir() for item in base.rglob("xjclean.ini")]
+        if len(candidates)!=1:raise RuntimeError("Missing unique AVD index")
+        os.environ["ANDROID_AVD_HOME"]=str(candidates[0].parent)
+    available=run(sdk/"emulator/emulator","-list-avds",stdout=subprocess.PIPE)
+    assert b"xjclean" in available.stdout, "AVD index not discovered"
     run(adb,"start-server")
     def device(*args,**kw):
         return run(adb,"-s","emulator-5554",*args,**kw)
@@ -62,7 +73,12 @@ elif sys.argv[1]=="test":
     with (work/"boot.log").open("wb") as log:
         emu=subprocess.Popen([sdk/"emulator/emulator","-avd","xjclean","-no-window","-no-snapshot","-no-audio","-no-boot-anim","-gpu","swiftshader_indirect","-port","5554","-accel","on","-memory","2048","-cores","2"],stdout=log,stderr=log)
         try:
-            device("wait-for-device",timeout=150)
+            for _ in range(150):
+                if emu.poll() is not None:raise RuntimeError("Emulator quit before ADB could connect")
+                devices=run(adb,"devices",stdout=subprocess.PIPE).stdout
+                if b"emulator-5554\tdevice" in devices:break
+                time.sleep(1)
+            else:raise TimeoutError("Emulator was not ready for ADB")
             for _ in range(120):
                 if device("shell","getprop","sys.boot_completed",stdout=subprocess.PIPE,timeout=10).stdout.strip()==b"1":break
                 time.sleep(2)
@@ -88,7 +104,7 @@ elif sys.argv[1]=="test":
                     (out/name).write_bytes(data)
                 assert sha(out/f"home-{width}-collapsed.png")==sha(out/f"home-{width}-returned.png")!=sha(out/f"home-{width}-expanded.png")
         except BaseException:
-            if emu.poll() is not None:print((work/"boot.log").read_text(errors="replace")[-420:])
+            print((work/"boot.log").read_text(errors="replace")[-1100:])
             raise
         finally:
             emu.terminate()
