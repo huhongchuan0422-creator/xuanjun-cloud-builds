@@ -22,7 +22,12 @@ jobs:
         shell: pwsh
         run: |
           $ui = 'work/acp-integration/family/shared-modules/xj3/windows'
-          Get-FileHash "$ui/NativeChat.cs","$ui/AccountAccess.cs","$ui/Language.cs" -Algorithm SHA256 | ForEach-Object { Write-Host "UI_SOURCE $([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }
+          $sources=Get-FileHash "$ui/NativeChat.cs","$ui/AccountAccess.cs","$ui/Language.cs" -Algorithm SHA256 | ForEach-Object {
+            $file=[IO.Path]::GetFileName($_.Path)
+            Write-Host "UI_SOURCE $file $($_.Hash)"
+            [pscustomobject]@{name=$file; sha256=$_.Hash.ToLowerInvariant()}
+          }
+          $sources | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'native-ui-inputs.json') -Encoding utf8
       - name: Build and verify the original General MSI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,7 +52,8 @@ jobs:
           Write-Host "CANDIDATE $($file.VersionInfo.ProductVersion) $((Get-Item -LiteralPath $msi).Length) $((Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash) $($file.Length) $digest"
           $uninstalled = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList @('/x', ('"' + $msi + '"'), '/qn', '/norestart', '/l*v', ('"' + $uninstallLog + '"'))
           if ($uninstalled.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw "General uninstall failed: $($uninstalled.ExitCode)" }
-          @{productVersion='0.1.157'; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
+          $inputs=Get-Content (Join-Path $env:RUNNER_TEMP 'native-ui-inputs.json') -Raw | ConvertFrom-Json
+          @{productVersion='0.1.157'; sourceRevision=$env:GITHUB_SHA; uiInputs=$inputs; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
           Get-FileHash -LiteralPath $msi -Algorithm SHA256
       - name: Keep the scoped MSI candidate and receipts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
