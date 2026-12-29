@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -39,10 +40,19 @@ def main(stage):
         for package in ("SIPSorcery/10.0.24", "SIPSorceryMedia.Windows/10.0.24"):
             if package not in packages:
                 raise ValueError("Pinned media package not restored: " + package)
+        notice = source / "THIRD-PARTY-NOTICES.txt"
+        notice_lines = notice.read_text("utf-8-sig").splitlines()
+        covered = {line.split(maxsplit=1)[0] for line in notice_lines if line.strip()}
+        missing = set(packages) - covered
+        if missing:
+            raise ValueError("Original notices do not cover: " + ", ".join(sorted(missing)))
+        output = Path(os.environ["XJ_OUT"])
+        for file in (helper, notice):
+            shutil.copyfile(file, output / file.name)
         result = {"revision": os.environ["GITHUB_SHA"], "file": helper.name, "sha256": checksum,
                   "bytes": helper.stat().st_size, "packages": packages,
-                  "scope": "Compile receipt only. Media runtime and redistribution notices pending."}
-        (Path(os.environ["XJ_OUT"]) / "enterprise-windows-media.json").write_text(
+                  "scope": "Build candidate with notices. Media runtime and MSI integration require verification."}
+        (output / "enterprise-windows-media.json").write_text(
             json.dumps(result, indent=2) + "\n", encoding="utf8"
         )
     else:
