@@ -23,7 +23,7 @@ jobs:
       - name: Require wide virtual screen on ephemeral hosted VM
         shell: powershell
         run: |
-          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction Stop
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
           Get-DisplayResolution
       - name: Verify and install the archived MSI
         env:
