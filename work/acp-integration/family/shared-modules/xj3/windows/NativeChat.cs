@@ -405,8 +405,8 @@ partial class Workspace {
     if(!current())return;
     Guid roomId;
     if(result!=null&&!result.unavailable&&Guid.TryParseExact(result.chat,"N",out roomId)&&roomId.ToString("N")==result.chat&&(thread.SharedRoom==null||result.chat==thread.SharedRoom)){
-     thread.SharedRoom=result.chat;thread.GroupChat=result.groupChat;thread.MemberLabels=result.memberLabels;
-     thread.PendingMemberLabels=result.pendingMemberLabels;thread.PastMemberLabels=result.pastMemberLabels;
+     thread.SharedRoom=result.chat;
+     ApplyMemberLabels(thread,result);
      List<string> previous;
      if(!threadInvites.TryGetValue(thread.Id,out previous))threadInvites[thread.Id]=previous=new List<string>();
      foreach(var address in list)if(!previous.Contains(address))previous.Add(address);
@@ -512,6 +512,14 @@ partial class Workspace {
   System.Windows.Automation.AutomationProperties.SetName(mark,"玄钧AI新");
   return mark;
  }
+ void ApplyMemberLabels(ChatThread thread,ReceivedRoom result){
+  if(thread==null||result==null||String.IsNullOrEmpty(thread.SharedRoom)||thread.SharedRoom!=result.chat)return;
+  thread.GroupChat=result.groupChat;
+  thread.MemberLabels=result.memberLabels;
+  thread.PendingMemberLabels=result.pendingMemberLabels;
+  thread.PastMemberLabels=result.pastMemberLabels;
+  if(thread==chatThread&&history!=null&&history.IsLoaded&&currentView==labels["assistant"])DrawMessages();
+ }
  void DrawMessages(){
   history.Children.Clear();
   for(int i=0;i<conversation.Count;i++){
@@ -522,9 +530,9 @@ partial class Workspace {
     HorizontalAlignment=mine?HorizontalAlignment.Right:HorizontalAlignment.Left,Child=Text(displayed[i])};
    history.Children.Add(bubble);
   }
-  if(conversation.Count==0){
-   var header=new DockPanel();
-   var details=chatThread==null?null:chatThread.MemberLabels;
+  var details=chatThread==null?null:chatThread.MemberLabels;
+  if(conversation.Count==0||(details!=null&&details.Length>0)){
+   var header=new DockPanel{LastChildFill=conversation.Count==0};
    if(details!=null&&details.Length>0){
     bool traditional=words[0]=="zh-hant";
     var people=new StackPanel();
@@ -564,10 +572,12 @@ partial class Workspace {
      CornerRadius=new CornerRadius(10),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,-6,-1,0),Width=Math.Max(270,Math.Min(491,ActualWidth*.39))};
     Add(header,group,Dock.Right);
    }
+   history.Children.Insert(0,header);
+   if(conversation.Count!=0)return;
    var intro=new StackPanel();
    var greet=Text(words[0]=="zh-hant"?"今天想做什麼？":"今天想做什么？",28,true);greet.FontSize=18.3;greet.Margin=new Thickness(4,6,4,7);intro.Children.Add(greet);
    intro.Children.Add(Text(words[0]=="zh-hant"?"說說你的目標，或者發一段文字，一起整理需求。":"说说你的目标，或者发一段文字，一起整理需求。"));
-   header.Children.Add(intro);history.Children.Add(header);
+   header.Children.Add(intro);
   }
  }
  async Task ChatSend(){
