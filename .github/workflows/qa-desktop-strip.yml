@@ -1,0 +1,44 @@
+name: Check workspace heading changes
+on:
+  push:
+    branches: [qa/desktop-strip-157]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            evidence/general-directory-157
+            evidence/native-batch-da2b6ffc
+      - run: |
+          python -m pip install -q pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-sim
+          python - <<'PY'
+          from PIL import Image,ImageChops
+          from pathlib import Path
+          from hashlib import sha256
+          import json,subprocess
+          compare=[]
+          for pg in ('p3.png','p18.png'):
+              pair=[]
+              for d in ('general-directory-157','native-batch-da2b6ffc'):
+                  root=Path('evidence',d)
+                  row,=[x for x in json.loads((root/'index.json').read_bytes()) if Path(x[2]).name==pg]
+                  f=root/row[1]/row[2]
+                  assert sha256(f.read_bytes()).hexdigest()==row[5]
+                  im=Image.open(f).convert('RGB')
+                  pair.append(im)
+                  crop=im.crop((380,98,1000,146))
+                  crop.resize((2480,192)).save('region.png')
+                  print('LABEL',pg,d,subprocess.check_output(['tesseract','region.png','stdout','-l','chi_sim+eng','--psm','7']).decode().strip()[:100])
+              a,b=pair
+              diff=ImageChops.difference(a,b)
+              print('AREA',pg,diff.getbbox(),sum(bool(max(c)) for c in diff.getdata()),diff.getextrema())
+              compare.append(diff.tobytes())
+          print('SAME DIFF',compare[0]==compare[1])
+          PY
