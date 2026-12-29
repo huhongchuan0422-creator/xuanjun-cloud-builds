@@ -26,6 +26,7 @@ jobs:
               d=Path('evidence')/root
               result={}
               for run,asset,file,w,h,digest,size in json.loads((d/'index.json').read_text()):
+                  if run not in ('52561098357','52602855855'): continue
                   if (w,h)!=(822,592) or not file.startswith(prefix): continue
                   path=d/asset/file
                   assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
