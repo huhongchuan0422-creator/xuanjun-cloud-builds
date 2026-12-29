@@ -1,0 +1,134 @@
+{
+  "scope": "isolated native Android account controls only, no sign in or code request",
+  "commit": "5b4a8c88f7b21a47fe5875d592e9612d579a993c",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52478579545",
+  "archive_sha256": "c1b323748aa4ba2f3d702c4479465a445b6aef0d42fe6109d9e1a69021d30dd2",
+  "frames": [
+    {
+      "file": "enterprise-account-reset-390-start.png",
+      "bytes": 17162,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "05e9c69b48f245bf8f5d40b555c59e93a24bd8c273499b4ce4802dfac13d2c19",
+      "entry": [
+        36,
+        649,
+        124,
+        693
+      ],
+      "returned": [
+        36,
+        649,
+        124,
+        693
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-390-form.png",
+      "bytes": 25004,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "85a6f0540b094483c0db8d9242114a2573995a8050c49968100361f09ac77a68",
+      "entry": [
+        36,
+        649,
+        124,
+        693
+      ],
+      "returned": [
+        36,
+        649,
+        124,
+        693
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-390-returned.png",
+      "bytes": 17162,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "05e9c69b48f245bf8f5d40b555c59e93a24bd8c273499b4ce4802dfac13d2c19",
+      "entry": [
+        36,
+        649,
+        124,
+        693
+      ],
+      "returned": [
+        36,
+        649,
+        124,
+        693
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-start.png",
+      "bytes": 16042,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "f00a79669aa8f543ec0233c1752d4a2e6c42366400a9749b990aea04402a2840",
+      "entry": [
+        27,
+        645,
+        115,
+        689
+      ],
+      "returned": [
+        27,
+        645,
+        115,
+        689
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-form.png",
+      "bytes": 22709,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "e5eb5b55db4a63d17a7591e9fb2571184cf9d2d85cea7dc885b7184e90201d67",
+      "entry": [
+        27,
+        645,
+        115,
+        689
+      ],
+      "returned": [
+        27,
+        645,
+        115,
+        689
+      ]
+    },
+    {
+      "file": "enterprise-account-reset-320-returned.png",
+      "bytes": 16042,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "f00a79669aa8f543ec0233c1752d4a2e6c42366400a9749b990aea04402a2840",
+      "entry": [
+        27,
+        645,
+        115,
+        689
+      ],
+      "returned": [
+        27,
+        645,
+        115,
+        689
+      ]
+    }
+  ]
+}
