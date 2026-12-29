@@ -17,8 +17,8 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18159425642
-            digest: 0e70aa923a1ed6ae88315304fb24ffed68ea8bf88258950278f14ffc2441f8dc
+            artifact: 18169060846
+            digest: 108bd7c80a69a2ac288268c8446bdfd2dd19702185ef52c09abaf3c9dbbb5963
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-ui-review-unsigned.apk
     defaults:
@@ -37,6 +37,9 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
+          for key in invite meeting-invite; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/evidence/installed-android-e461114c/enterprise-android/$key.png?ref=de558b3e42e6591b408f68286e0cbdd6345d052f" > "$key.png"
+          done
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
           echo "$DIGEST  candidate.zip" | sha256sum -c
           python - <<'PY'
@@ -44,7 +47,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52553920068' and receipt['revision'] == 'e461114c343ac4d90238c9bea93207e74879be1e'
+              assert receipt['run'] == '52577141472' and receipt['revision'] == '03734b1015d85e921f181a662c1b9e9d47296ecc'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
@@ -144,6 +147,16 @@ jobs:
                   assert first.get('checked')=='false'
                   rec['bounds']=b
                   rec['before']=frame(key+'-before',b)
+                  if width==390:
+                      from PIL import ImageChops
+                      old=Image.open(route+'.png').convert('RGB')
+                      new=Image.open(out/(key+'-before.png')).convert('RGB')
+                      diff=ImageChops.difference(old,new)
+                      print("DIFF",key,diff.getbbox(),"body",diff.crop((0,48,780,1640)).getbbox())
+                      for tag,im in [('before',old),('after',new)]:
+                          pixels=im.crop((290,764,490,835)).getdata()
+                          print("INK",key,tag,sum(max(0,r-113) for r,g,b0 in pixels))
+                      print("NAV",key,ImageChops.difference(old.crop((0,1508,780,1640)),new.crop((0,1508,780,1640))).getbbox())
                   tap=['shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)]
                   adb(*tap)
                   rec['immediate']=frame(key+'-immediate',b)
