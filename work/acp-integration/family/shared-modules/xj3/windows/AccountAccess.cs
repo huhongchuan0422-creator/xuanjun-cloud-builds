@@ -15,7 +15,7 @@ partial class Workspace {
    var open=Btn(doc[0],()=>OpenNotice(doc));
    open.Background=System.Windows.Media.Brushes.Transparent;open.BorderThickness=new Thickness(0);
    open.Margin=new Thickness(4,0,4,0);open.Padding=new Thickness(5,2,5,2);
-   open.Content=new TextBlock{Text=doc[0],TextDecorations=TextDecorations.Underline};
+   open.Content=new TextBlock{Text=doc[0],TextDecorations=TextDecorations.Underline,Foreground=Ink("#1452A5")};
    System.Windows.Automation.AutomationProperties.SetName(open,doc[0]);linksRow.Children.Add(open);
   }
   return linksRow;

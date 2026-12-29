@@ -936,7 +936,7 @@ partial class Workspace {
             });
             link.BorderThickness=new Thickness(0);link.Background=Brushes.Transparent;link.MinWidth=0;
             link.Padding=path=="terms"?new Thickness(6,2,5,2):new Thickness(5,2,6,2);link.MinHeight=24;
-            link.Content=BindDesktopCopy(new TextBlock{TextDecorations=TextDecorations.Underline},
+            link.Content=BindDesktopCopy(new TextBlock{TextDecorations=TextDecorations.Underline,Foreground=Ink("#1452A5")},
                 TextBlock.TextProperty,()=>EnterpriseAccountText(page=="terms"?"用户协议":"隐私政策"));
             legal.Children.Add(link);
         }

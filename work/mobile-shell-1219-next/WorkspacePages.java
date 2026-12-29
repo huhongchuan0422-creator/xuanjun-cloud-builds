@@ -477,7 +477,7 @@ final class WorkspacePages {
         LinearLayout footer=line();footer.setGravity(Gravity.CENTER);
         for(int i=0;i<2;i++){
             final int key=i;String name=i==0?"用户协议":"隐私政策";
-            TextView b=text(name,13,BLUE,false);b.setPadding(dp(9),0,dp(9),0);
+            TextView b=text(name,13,0xff1452a5,false);b.setPadding(dp(9),0,dp(9),0);
             b.setPaintFlags(b.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
             tap(b,name,()->host.legal(key));footer.addView(b,lp(-2,dp(40),0));
         }
