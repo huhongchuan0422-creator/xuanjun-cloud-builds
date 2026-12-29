@@ -20,6 +20,7 @@ partial class Workspace {
             Margin=new Thickness(4),Foreground=Ink("#18324F")};
     }
     // Render the window visual, not its margin-offset StackPanel.
+    static readonly List<string> gaps=new List<string>();
     static void CaptureGiftFrame(Window window,string name){
         window.UpdateLayout();
         var root=window.Content as StackPanel;
@@ -43,12 +44,43 @@ partial class Workspace {
                 action.IsCancel?"later":"proceed",corner.X,corner.Y,action.ActualWidth,action.ActualHeight,
                 size.Width,size.Height,root.ActualWidth,root.ActualHeight);
         }
-        var frame=new RenderTargetBitmap((int)Math.Ceiling(size.Width),(int)Math.Ceiling(size.Height),96,96,PixelFormats.Pbgra32);
-        frame.Render(visual);
-        var image=new PngBitmapEncoder();image.Frames.Add(BitmapFrame.Create(frame));
-        using(var stream=File.Create(name+"-gift-whole.png"))image.Save(stream);
+        var a=controls[0];var b=controls[1];
+        var left=a.TranslatePoint(new Point(0,0),visual);
+        var right=b.TranslatePoint(new Point(0,0),visual);
+        double insetLeft=left.X,insetRight=size.Width-right.X-b.ActualWidth;
+        double groupCenter=(left.X+right.X+b.ActualWidth)/2,midpoint=size.Width/2;
+        var sourceDpi=PresentationSource.FromVisual(window).CompositionTarget.TransformToDevice;
+        var geometry=new {group=Path.GetFileName(name),width=size.Width,height=size.Height,center=groupCenter,midpoint=midpoint,
+            insetLeft=insetLeft,insetRight=insetRight,gap=right.X-left.X-a.ActualWidth,
+            scaleX=sourceDpi.M11,scaleY=sourceDpi.M22,
+            buttons=controls.Select(x=>{
+                var at=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),visual);
+                return new {centerX=at.X,centerY=at.Y,width=x.ActualWidth,height=x.ActualHeight};
+            }).ToArray()};
+        File.AppendAllText("gift-geometry.jsonl",new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(geometry)+"\n");
+        if(Math.Abs(insetLeft-insetRight)>1||Math.Abs(groupCenter-midpoint)>.5||
+           Math.Abs(a.ActualWidth-b.ActualWidth)>1||Math.Abs(a.ActualHeight-b.ActualHeight)>1||
+           Math.Abs(left.Y-right.Y)>1||geometry.gap<0){
+            gaps.Add(name+"-geometry");
+            Console.WriteLine("UI_ERROR "+name+" GiftGeometryMismatch");
+        }
+        Console.WriteLine("GIFT title={0} actualScale={1:F2}x{2:F2}",window.Title,sourceDpi.M11,sourceDpi.M22);
+        // Extra raster sizes never count as a system scaling or monitor change.
+        foreach(int dpi in new[]{96,120,144}){
+            var factor=dpi/96d;
+            var frame=new RenderTargetBitmap((int)Math.Ceiling(size.Width*factor),(int)Math.Ceiling(size.Height*factor),dpi,dpi,PixelFormats.Pbgra32);
+            frame.Render(visual);
+            var image=new PngBitmapEncoder();image.Frames.Add(BitmapFrame.Create(frame));
+            var suffix=dpi==96?"":"-raster-"+dpi;
+            using(var stream=File.Create(name+"-gift-whole"+suffix+".png"))image.Save(stream);
+        }
     }
     void GiftChecks(){
+        GiftChecks(true);
+        GiftChecks(false);
+        Check(gaps.Count==0,"gift buttons centered, aligned and evenly sized");
+    }
+    void GiftChecks(bool laterOnly){
        Width=1154;Height=806;
        object plan=null;
         var popup=new Window{FontFamily=NativeTypeface,FontSize=NativeBody,Owner=this,Title=SettingText("企业大礼包"),Width=460,SizeToContent=SizeToContent.Height,
@@ -95,6 +127,13 @@ partial class Workspace {
        popup.ContentRendered+=(s,e)=>{
            if(stage!=0)return;
            try{
+               if(laterOnly){
+                   CaptureGiftFrame(popup,Path.Combine(folder,"defer"));
+                   Check(File.Exists(Path.Combine(folder,"defer-gift-whole.png")),"first view before defer");
+                   stage=2;
+                   later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                   return;
+               }
                CaptureGiftFrame(popup,Path.Combine(folder,"first"));
                Check(File.Exists(Path.Combine(folder,"first-gift-whole.png")),"both actions visible");
                var lower=claim.TranslatePoint(new Point(0,claim.ActualHeight),popup).Y;

@@ -12,7 +12,7 @@ if sys.argv[1]=="build":
     fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
     refs=["WindowsBase","PresentationFramework","PresentationCore","UIAutomationClient","UIAutomationTypes","UIAutomationProvider"]
     exe=work/"Presentation.exe"
-    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs","ExtraViews.cs"],cwd=source,check=True)
+    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll","/r:System.Web.Extensions.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs","ExtraViews.cs"],cwd=source,check=True)
     with zipfile.ZipFile(stage,"w") as package:
         package.write(exe,exe.name)
     (work/"sha256").write_text(digest(exe),"ascii")
@@ -35,7 +35,17 @@ elif sys.argv[1]=="test":
     assert "WPF_CHECKS " in text
     for w in [1058,650]:
         assert digest(out/f"catalogue-top-{w}.png")==digest(out/f"catalogue-return-{w}.png")
-    report={"scope":"Isolated production WPF status/button methods, gift modal, disclosure, header, language selection and catalogue viewport. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
+    from check_geometry import check
+    count=check()
+    print("SCROLL_GEOMETRY_RULES",count)
+    groups=[json.loads(line) for line in (extract/"gift-geometry.jsonl").read_text(encoding="utf-8-sig").splitlines()]
+    assert [g["group"] for g in groups]==["defer","first","requirements"]
+    for g in groups:
+        assert len(g["buttons"])==2 and abs(g["insetLeft"]-g["insetRight"])<=1
+        assert abs(g["center"]-g["midpoint"])<=.5
+        assert all((out/(g["group"]+"-gift-whole"+extra+".png")).is_file() for extra in ("","-raster-120","-raster-144"))
+    print("GIFT_GROUPS",json.dumps(groups))
+    report={"geometryChecks":count,"geometrySource":digest(source/"scroll_metrics.py"),"gift":groups,"scope":"Isolated production WPF status/button methods, gift modal, disclosure, header, language selection and catalogue viewport. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
     (out/"checks.json").write_text(json.dumps(report,ensure_ascii=False,indent=1),"utf8")
 else:
     raise SystemExit("Unknown stage")
