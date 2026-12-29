@@ -1,0 +1,85 @@
+name: Verify candidate navigation and every archived image from both indexes
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/check-ui-indexes.yml','jobs/check-ui-indexes/*']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            jobs/check-ui-indexes
+            evidence/enterprise-services-196
+            evidence/general-directory-157
+            evidence/backup-panel-157
+            evidence/isolated-backup-157
+            evidence/general-empty-157
+            evidence/three-states-197
+            evidence/invite-upgrade-197
+            evidence/invite-client-197
+            evidence/windows-login-help-197
+            evidence/windows-197-continuity
+            evidence/windows-hover-197
+            evidence/installed-windows-196-157
+            evidence/android-client-390
+            evidence/installed-android-e461114c
+            evidence/android-content-1d2bc9fe
+            evidence/chat-states-03734b10
+            evidence/share-scroll-082
+            evidence/wallet-actions-c672aa4b
+            evidence/orbit-states-1d2bc9fe
+          persist-credentials: false
+      - run: python -m pip install -q playwright
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import re,hashlib,json
+          failures=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for name,total in [('windows',71),('android',126)]:
+                  page=browser.new_page(viewport=dict(width=1366,height=900))
+                  page.on('pageerror',lambda e: failures.append(str(e)))
+                  def route(r):
+                      match=re.fullmatch(r'https://raw.githubusercontent.com/huhongchuan0422-creator/xuanjun-cloud-builds/[0-9a-f]{40}/(evidence/[a-zA-Z0-9._/-]+[.]png)',r.request.url)
+                      if match and '..' not in match[1] and Path(match[1]).is_file():
+                          r.fulfill(path=match[1])
+                      else:
+                          failures.append('unavailable '+r.request.url[-110:])
+                          r.abort()
+                  page.route('https://**/*',route)
+                  page.goto(Path('jobs/check-ui-indexes',name+'.html').resolve().as_uri())
+                  assert page.locator('nav a').count()==total
+                  frames=0
+                  for i in range(total):
+                      item=page.locator('nav a').nth(i)
+                      item.scroll_into_view_if_needed()
+                      pos=page.locator('nav').evaluate('n=>n.scrollTop')
+                      item.click()
+                      page.wait_for_function("i=>document.querySelectorAll('nav a')[i].getAttribute('aria-current')==='page'",arg=i,timeout=3000)
+                      assert page.locator('nav .active').count()==1
+                      if page.locator('nav').evaluate('n=>n.scrollTop')!=pos: failures.append('scroll '+name+str(i))
+                      buttons=page.locator('#states button,#more button')
+                      if not buttons.count(): failures.append('missing '+name+str(i))
+                      for j in range(buttons.count()):
+                          buttons.nth(j).evaluate('b=>b.click()')
+                          img=page.locator('figure').nth(1).locator('img')
+                          try:
+                              img.evaluate('im=>im.decode()',timeout=3000)
+                              href=img.get_attribute('src')
+                              digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/')[1]).read_bytes()).hexdigest()
+                              assert digest in page.locator('#digest,footer').first.inner_text()
+                              frames+=1
+                          except Exception:
+                              failures.append('image '+name+' '+str(i)+' '+str(j))
+                  print('CHECKED',name,total,frames)
+                  page.close()
+              browser.close()
+          print('FAILURES',len(failures),failures[:12])
+          assert not failures
