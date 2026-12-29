@@ -17,8 +17,8 @@ jobs:
         include:
           - product: general-android
             version: 0.1.82
-            artifact: 18180946515
-            digest: 36a7483e40157494a99931440ea9ef45901ef30408d680706d7026da23cdb15d
+            artifact: 18191188709
+            digest: ddf9491f8553413fef1a85cb2a7ed5064a2541b8a442d4bfa1d6b23ba690a2d9
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
     defaults:
@@ -44,7 +44,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52606074270' and receipt['revision'] == 'da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce'
+              assert receipt['run'] == '52633796105' and receipt['revision'] == 'd47fe21f80817c97c9c7c2cb2c268f029ecc89eb'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
@@ -194,9 +194,28 @@ jobs:
               return find('发送邀请').get('enabled')=='true'
           def first():
               return next(x for x in nodes if x.get('checkable')=='true')
+          def ink(frame):
+              im=frame.convert('RGB')
+              w,h=im.size
+              points=[(x,y) for y in range(12,h-12) for x in range(12,w-12) if im.getpixel((x,y))[0]<205 and im.getpixel((x,y))[2]-im.getpixel((x,y))[0]>20]
+              assert points
+              xs,ys=zip(*points)
+              return [(max(v)-min(v)+1)/2 for v in (xs,ys)]+[(max(v)+min(v)+1-size)/4 for v,size in [(xs,w),(ys,h)]]+[len(points)]
           def shot(key):
               png=adb('exec-out','screencap','-p')
-              Image.open(io.BytesIO(png)).crop((0,48,780,1736)).save(out/(route+'-'+key+'.png'))
+              raw=Image.open(io.BytesIO(png))
+              raw.crop((0,48,780,1736)).save(out/(route+'-'+key+'.png'))
+              if key in ('empty','two'):
+                  for label in ('添加邮箱','移除邮箱'):
+                      target=find(label)
+                      a,b,c,d=map(int,re.findall(r'\d+',target.get('bounds')))
+                      metrics=ink(raw.crop((a,b,c,d)))
+                      print('GLYPH',route,key,label,metrics)
+                      assert (c-a,d-b)==(88,88 if route=='chat' else 94)
+                      assert abs(metrics[2])<2 and abs(metrics[3])<3
+                      if route!='chat':
+                          assert 9.5<=metrics[0]<=11.0
+                          assert metrics[1]<=2 if label=='移除邮箱' else 10<=metrics[1]<=11
           adb('shell','settings','put','secure','show_ime_with_hard_keyboard','0')
           adb('shell','wm','size','780x1784')
           time.sleep(1)
