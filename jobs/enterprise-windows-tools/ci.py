@@ -69,6 +69,9 @@ def main(stage):
             shutil.copyfile(archive, output)
             if tools.digest(output) != tools.digest(archive):
                 raise ValueError("Tool bundle archive copy differs")
+            (output.parent / "desktop-tool-versions.json").write_text(
+                json.dumps(lock, indent=2) + "\n", encoding="utf8"
+            )
     else:
         raise ValueError("Unknown stage: " + stage)
 

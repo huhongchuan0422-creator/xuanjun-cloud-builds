@@ -4,8 +4,11 @@ import { createInterface } from 'node:readline'
 const [command, ...args] = process.argv.slice(2)
 if (!command) throw Error('CONTEXT_MODE_STDIO_COMMAND_REQUIRED')
 
-const server = spawn(command, args, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true })
+const server = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
 const lines = createInterface({ input: server.stdout })
+let diagnostics = ''
+server.stderr.setEncoding('utf8')
+server.stderr.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-1200) })
 const pending = new Map()
 function fail(error) {
   for (const { reject } of pending.values()) reject(error)
@@ -55,6 +58,9 @@ try {
   }
   console.log(JSON.stringify({ server: init.serverInfo.name, version: init.serverInfo.version,
     contextTools: count, modelCalls: 0 }))
+} catch (error) {
+  if (diagnostics) console.error(diagnostics)
+  throw error
 } finally {
   clearTimeout(timer)
   lines.close()

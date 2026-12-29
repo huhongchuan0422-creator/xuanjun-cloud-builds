@@ -90,6 +90,7 @@ def unpack(path, prefix):
 
 def probe(folder):
     with tempfile.TemporaryDirectory() as tmp:
+        tmp = str(Path(tmp).resolve())
         env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec")}
         env.update({k: tmp for k in ("TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")})
         env.update(PATH=str(Path(env["WINDIR"]) / "System32"), XJ_CONTEXT_ROUNDTRIP="1", DO_NOT_TRACK="1")
@@ -98,7 +99,9 @@ def probe(folder):
                               node, "--no-addons", "--permission", "--allow-worker",
                               "--allow-fs-read=" + str(folder), "--allow-fs-read=" + tmp, "--allow-fs-write=" + tmp,
                               folder / "server.mjs", "--agent", "codex"], cwd=tmp, env=env,
-                             check=True, capture_output=True, text=True, timeout=25)
+                             capture_output=True, text=True, timeout=25)
+        if run.returncode:
+            raise RuntimeError("Context Mode isolated probe failed: " + run.stderr[-1600:].strip())
         report = json.loads(run.stdout)
         require(report["contextTools"] > 0 and report["modelCalls"] == 0, "probe failed")
         return dict(report, indexSearch=True)
