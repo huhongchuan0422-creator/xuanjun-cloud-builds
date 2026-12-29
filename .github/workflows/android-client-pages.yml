@@ -1,0 +1,17 @@
+name: android-client-pages source checks
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/android-client-pages.yml'
+      - 'jobs/android-client-pages/**'
+      - 'clients/*-android/**'
+      - 'clients/android-shared/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      platform: ubuntu-24.04
+      product: android-client-pages
