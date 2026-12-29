@@ -7,59 +7,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.event.before != 'b2e080751d083d9666710e599cbf4d3236ee4dc9'
     uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
     with:
       platform: windows-2022
       product: windows-native-ui
-
-  keep-reviewed-gift-images:
-    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == 'b2e080751d083d9666710e599cbf4d3236ee4dc9' && github.ref == 'refs/heads/codex/ui-native-1229'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Keep five synthetic windows from one pinned successful run, no installer or user input
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -I - <<'PY'
-          import base64,hashlib,io,json,os,struct,subprocess,zipfile
-          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
-          def api(path,data=None,verb='POST'):
-              args=['gh','api',repo+path]
-              if data is not None:args+=['--method',verb,'--input','-']
-              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
-          def obj(*args):return json.loads(api(*args))
-          job=obj("actions/runs/52455963508")
-          assert job["head_sha"]=="b2e080751d083d9666710e599cbf4d3236ee4dc9" and job["conclusion"]=="success"
-          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/windows-native-ui.yml"
-          data=api("actions/artifacts/18116138795/zip")
-          assert len(data)==724567 and hashlib.sha256(data).hexdigest()=="e50e3724e8b2a7b519082d82ed2b610cd4ef905e1303afecbcbdb7a63e33d0e2"
-          folder="evidence/windows-native-ui/52455963508/"
-          records=[]
-          tree=[]
-          with zipfile.ZipFile(io.BytesIO(data)) as z:
-              for item,height in (("defer",320),("first",320),("first-met",320),("unmet",353),("met",353)):
-                  key=item+"-gift-window.png"
-                  assert z.namelist().count(key)==1 and z.getinfo(key).file_size<150000
-                  png=z.read(key)
-                  assert png[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack(">II",png[16:24])==(460,height)
-                  sha=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
-                  info=dict(path=key,bytes=len(png),sha256=hashlib.sha256(png).hexdigest(),size=[460,height])
-                  print("CLOUD_FRAME",json.dumps(info))
-                  records.append(info)
-                  tree.append(dict(path=folder+key,type="blob",mode="100644",sha=sha))
-          manifest=dict(scope="isolated WPF controls only, not an installed client",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
-          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
-          head=os.environ["GITHUB_SHA"]
-          branch="heads/codex/ui-native-1229"
-          assert obj("git/ref/"+branch)["object"]["sha"]==head
-          base=obj("git/commits/"+head)["tree"]["sha"]
-          update=obj("git/trees",dict(base_tree=base,tree=tree))
-          commit=obj("git/commits",dict(message="Keep five verified synthetic gift views from 52455963508 [skip ci]",tree=update["sha"],parents=[head]))
-          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
-          print("CLOUD_ARCHIVE",result["object"]["sha"])
-          PY
