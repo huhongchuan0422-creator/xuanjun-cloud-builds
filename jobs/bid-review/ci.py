@@ -4,16 +4,16 @@ from pathlib import Path
 assert os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-src = Path(__file__).with_name('review08.html')
+src = Path(__file__).with_name('review09.html')
 archive = out / 'review.zip'
 if sys.argv[1] == 'build':
     with zipfile.ZipFile(archive, 'w') as z:
-        z.write(src, 'review08.html')
+        z.write(src, 'review09.html')
 elif sys.argv[1] == 'unpack':
     with zipfile.ZipFile(archive) as z:
-        z.extract('review08.html', dest)
+        z.extract('review09.html', dest)
 elif sys.argv[1] == 'test':
-    pagefile = dest / 'review08.html'
+    pagefile = dest / 'review09.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
     deps = Path(os.environ['XJ_WORK'])/'deps'
@@ -26,19 +26,28 @@ elif sys.argv[1] == 'test':
             page = browser.new_page(viewport=dict(width=width,height=height))
             page.goto(pagefile.as_uri())
             page.set_default_timeout(5000)
-            page.get_by_text('已有公告或文件',exact=True).click()
-            page.fill('#announcement','https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf')
-            page.click('.primary')
-            assert not page.input_value('#project')
-            page.fill('#project','国网浙江嘉兴供电公司滨海乍浦供电所公用基础设施配套项目')
-            page.fill('#source','嘉兴港区公共资源交易中心')
-            page.click('.primary')
-            assert page.evaluate('s===1')
-            assert not page.input_value('#bidder')
-            assert '截止' not in page.inner_text('article')
-            for j in range(2,10):
-                page.locator('nav button').nth(j).click()
-                assert page.evaluate('done===1')
-                assert '265176' not in page.inner_text('article')
+            for n in range(10):
+                assert page.evaluate('step')==n
+                assert page.locator('nav .active').count()==1
+                assert page.locator('article .entry a').count()>=3
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth && document.querySelector("main").scrollWidth<=document.querySelector("main").clientWidth'),n
+                assert '已截止' in page.inner_text('header')
+                assert not page.locator('input:checked').count()
+                if n==2:
+                    page.locator('.task input').first.check()
+                    page.fill('textarea','核对动态证明')
+                if n==5:
+                    assert page.input_value('#amount')==''
+                    for val,t in [('265176.01','超过文件限价'),('265176','未超限价'),('225399.99','低于文件列出'),('225400','未超限价')]:
+                        page.fill('#amount',val)
+                        assert t in page.inner_text('#hint')
+                    page.fill('#amount','')
+                page.screenshot(path=out/f'{width}-{n+1:02}.png')
+                page.click('article footer .primary')
+            assert '10 / 10' in page.inner_text('dialog')
+            assert '未实际投标' in page.inner_text('dialog')
+            page.locator('dialog .list').nth(2).click()
+            assert page.input_value('textarea')=='核对动态证明'
+            assert page.locator('input:checked').count()==1
             page.close()
         browser.close()
