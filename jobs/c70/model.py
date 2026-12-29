@@ -52,7 +52,7 @@ for j in [-1,1]:
  for i in range(7):box(g,'Louvre',250,1413*j,1692+i*36,430,16,14,steel)
 # column, slide and suspended beam
 g='03_Lift'
-box(g,'Plinth',-300,0,2102.5,530,870,133,grey)
+box(g,'Plinth',-383,0,2102.5,490,870,133,grey)
 for q in [-1,1]:
  box(g,'Mast',-327.5,q*270,3534.5,195,142,2731,navy)
  box(g,'Wear_track',-220,q*270,3520,20,88,2680,steel)
@@ -62,17 +62,18 @@ for q in [-1,1]:
  cyl(g,'Pin',-328,q*156,4790,21,86,steel,Y)
 box(g,'Crown',-327.5,0,4923,195,693,46,blue)
 cyl(g,'Vertical_lower',0,0,2468,118,864,grey,bore=109)
-cyl(g,'Vertical_upper',0,0,3942,106,2414,steel,bore=98)
+up=cq.Solid.makeCylinder(106,2388,(0,0,2735)).cut(cq.Solid.makeCylinder(98,2390,(0,0,2734))).cut(cq.Solid.makeCylinder(90,130,(0,0,3462),X))
+add(g,'Vertical_upper',up,steel)
 cyl(g,'Seal',0,0,2875,134,50,gold,bore=118)
-cyl(g,'Top_plug',0,0,5162,109,26,navy)
-for z in [3120,3420]:
+cyl(g,'Top_plug',0,0,5136,109,26,navy)
+for z in [3120,3290]:
  cyl(g,'Lift_bearing',0,0,z,138,78,gold,bore=107)
  for q in (-1,1):box(g,'Bridge',0,q*166,z,106,56,68,navy)
 g='04_Arm'
 for q in [-1,1]:
- box(g,'Web',1580,128*q,3264,2960,48,130,navy)
- box(g,'Stripe',1580,155*q,3264,2960,6,24,gold)
-for x in (445,1045,1645,2245,2845):box(g,'Spacer',x,0,3240,52,208,70,blue)
+ box(g,'Web',1580,134*q,3264,2960,40,130,navy)
+ box(g,'Stripe',1580,157*q,3264,2960,6,24,gold)
+for x in (445,1045,1645,2245,2845):box(g,'Spacer',x,0,3240,52,228,70,blue)
 cyl(g,'Horizontal',1525,0,3462,110,2460,steel,X,101)
 for x in (365,1505,2685):cyl(g,'Band',x,0,3462,128,40,blue,X,110)
 for q in [-1,1]:
@@ -91,7 +92,7 @@ for q in [-1,1]:
   box(g,'Longitudinal',3050,q*273,z,2640,36,36,navy)
  for k in range(8):
   xa=1750+k*325
-  bar(g,'Diagonal',(xa,q*273,1134 if k%2==0 else 1306),(xa+325,q*273,1306 if k%2==0 else 1134),21,teal)
+  bar(g,'Diagonal',(xa+9,q*273,1134 if k%2==0 else 1306),(xa+316,q*273,1306 if k%2==0 else 1134),21,teal)
  box(g,'End_cheek',3050+q*1300,0,1220,36,510,255,steel)
  for x in (1870,4240):
   box(g,'Crossrail',x,0,1338,45,510,36,blue) if q==1 else None
@@ -107,7 +108,7 @@ for q in [-1,1]:
  cyl(g,'Side_spindle',x+q*39,0,1191,15,62,steel)
  cyl(g,'Side_disk',x+q*39,0,1149,58,22,navy)
  add(g,'Tuft_envelope',cq.Solid.makeCone(70,51,88,(x+q*39,0,1050)),teal)
-box(g,'Head_plate',3050,0,1376,2410,336,40,blue)
+add(g,'Head_plate',cq.Solid.makeBox(2410,336,40,(1845,-168,1356)).cut(cq.Solid.makeCylinder(101,50,(3050,0,1350))),blue)
 cyl(g,'Flange',3050,0,1418,158,44,grey,bore=101)
 for j in range(8):
  a=math.pi*j/4
@@ -119,8 +120,8 @@ for q in [-1,1]:
  box(g,'C70_side',3050+q*1500,0,2096,100,13000,2092,slate if False else '547478')
  for j in range(-6,7):
   box(g,'Rib',3050+q*1585,j*1000,2096,70,90,2092,navy)
- box(g,'Rail',q*460,0,-75,90,150,15000,steel)
- box(g,'Train_rail',3050+q*717.5,0,-227,90,150,15000,grey)
+ box(g,'Rail',q*460,0,-75,90,15000,150,steel)
+ box(g,'Train_rail',3050+q*717.5,0,-227,90,15000,150,grey)
  box(g,'Post',2300+q*3250,0,1900,400,300,6200,steel)
 box(g,'Girder',2300,0,5300,6900,300,600,steel)
 def assy(name,subset):
@@ -145,9 +146,15 @@ def check():
  print('intersections',len(bad),sorted(set(bad))[:20],flush=True)
  (out/'check.txt').write_text('Nominal working pose only / threshold 0.1 mm3 / collisions '+str(len(bad))+'\n'+str(bad))
  return bad
+assy('C70_reference',parts)
+reference=check()
+for i,(group,n,s,col) in enumerate(parts):
+ if n=='Vertical_upper':parts[i]=(group,n,s.cut(cq.Solid.makeBox(500,500,600,(-250,-250,4874))),col)
+ if n=='Top_plug':parts[i]=(group,n,s.translate((0,0,-249)),col)
 bad=check()
 assy('C70_machine',[p for p in parts if p[0]!='06_Site'])
 assy('C70_section',parts)
+(out/'reference-conflicts.txt').write_text(str(reference))
 with open(out/'parts.csv','w',encoding='utf-8-sig') as f:
  w=csv.writer(f);w.writerow(['Group','ID','Name','X mm','Y mm','Z mm'])
  for i,(g,n,s,c) in enumerate(parts):
