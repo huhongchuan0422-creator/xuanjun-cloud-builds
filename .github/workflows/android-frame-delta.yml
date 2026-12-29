@@ -1,0 +1,53 @@
+name: Reconcile installed Android UI evidence against previous frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-frame-delta.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 91a2045926635a1f75071e0e9c3f7164e0a70d15
+          persist-credentials: false
+          sparse-checkout: |
+            evidence/android-client-390
+            evidence/android-content-1d2bc9fe
+            evidence/wallet-actions-c672aa4b
+      - run: python -m pip install -q pillow
+      - shell: python
+        run: |
+          import hashlib,json
+          from pathlib import Path
+          from PIL import Image, ImageChops
+          def frames(folder,enterprise):
+              root=Path('evidence')/folder
+              result={}
+              for run,asset,file,w,h,digest,size in json.loads((root/'index.json').read_text()):
+                  path=root/asset/file
+                  assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
+                  with Image.open(path) as im:
+                      assert im.size==(w,h)==(780,1688)
+                      im.load()
+                  key=(asset in enterprise,file)
+                  if asset in ('18178492306','18177248476','18176264543'): continue
+                  assert key not in result
+                  result[key]=(digest,path)
+              return result
+          before=frames('android-client-390',{'18170886439'})
+          after=frames('android-content-1d2bc9fe',{'18176959016'})
+          wallet=frames('wallet-actions-c672aa4b',set())
+          assert before.keys()==after.keys() and len(after)==118
+          for k,(digest,path) in after.items():
+              if digest==before[k][0]: continue
+              diff=ImageChops.difference(Image.open(path).convert('RGB'),Image.open(before[k][1]).convert('RGB'))
+              mask=diff.convert('L').point(lambda x:255 if x else 0)
+              bands=[(y,mask.crop((0,y,780,min(y+100,1688))).histogram()[255]) for y in range(0,1688,100)]
+              print('DELTA',k[1],diff.getbbox(),[(y,n) for y,n in bands if n])
+          for k,(digest,path) in wallet.items():
+              print('WALLET',k[1],digest==after[k][0])
+              assert digest==after[k][0]
+          print('VERIFIED',len(before),len(after),len(wallet))
