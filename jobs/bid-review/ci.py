@@ -16,7 +16,9 @@ elif sys.argv[1] == 'test':
     pagefile = dest / 'review.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
-    subprocess.run([sys.executable,'-m','pip','install','playwright==1.52.0'],check=True)
+    deps = Path(os.environ['XJ_WORK'])/'deps'
+    subprocess.run([sys.executable,'-m','pip','install','--target',str(deps),'playwright==1.52.0'],check=True)
+    sys.path.insert(0,str(deps))
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which('google-chrome'))
