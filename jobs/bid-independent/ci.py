@@ -11,7 +11,7 @@ for name,run,aid,size,digest in [["bid-0.1.0-rc2.zip","52591389091","18172959003
         assert len(candidates)==1 and candidates[0].file_size==int(size), (name,z.namelist()[:6])
         data=z.read(candidates[0])
     assert hashlib.sha256(data).hexdigest()==digest,name
-    print("VERIFIED",run,aid,name,len(data),digest,flush=True)
+    print("RC2_VERIFIED",run,aid,name,len(data),digest,flush=True)
     if name.startswith('bid-'):
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             assert all(not Path(p).is_absolute() and '..' not in Path(p).parts for p in z.namelist())
