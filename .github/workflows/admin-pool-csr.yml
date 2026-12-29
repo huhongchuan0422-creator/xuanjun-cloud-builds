@@ -1,0 +1,30 @@
+name: Model pool client certificate request
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b0f308c2ce8309bce394a2a3fc728631ed53baaa
+          persist-credentials: false
+          sparse-checkout: jobs/admin-pool
+      - name: Verify client request and safe retry on ephemeral runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=jobs/admin-pool/issue-client-request.sh
+          echo "d6a99fe19db7f22ad0490b428cf3086d4fcedd2f54cc9e68394ecc60aaee3ec5  $file" | sha256sum -c
+          tmp=$(sudo mktemp -d)
+          trap 'sudo rm -rf -- "$tmp"' EXIT
+          sudo bash "$file" "$tmp/request"
+          csr="$tmp/request/scope-client-v1/client.csr"
+          sudo openssl req -in "$csr" -noout -verify
+          sudo openssl req -in "$csr" -text -noout | grep -F 'TLS Web Client Authentication'
+          first=$(sudo sha256sum "$csr")
+          sudo bash "$file" "$tmp/request"
+          test "$first" = "$(sudo sha256sum "$csr")"
+          echo "CSR verified, retry preserved the same request. No deployment."
