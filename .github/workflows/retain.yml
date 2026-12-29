@@ -65,7 +65,13 @@ jobs:
           old=next((r for r in get('releases?per_page=100') if r['tag_name']==tag),None)
           if not old:
               gh('release','create',tag,'--repo',repo,'--target',revision,'--draft','--prerelease','--title',tag,'--notes',data['html_url']+' '+digest,str(file))
-          saved=next(r for r in get('releases?per_page=100') if r['tag_name']==tag)
+          import time
+          for delay in (0,2,4,8,16):
+              if delay: time.sleep(delay)
+              listing=get('releases?per_page='+str(99-delay))
+              saved=next((v for v in listing if v['tag_name']==tag),None)
+              if saved and saved['assets']: break
+          assert saved, 'Draft not visible, check existing archive before retry'
           assert saved['draft'] and saved['target_commitish']==revision and len(saved['assets'])==1
           actual=saved['assets'][0]
           assert actual['size']==file.stat().st_size and actual['digest']==digest and actual['state']=='uploaded'
