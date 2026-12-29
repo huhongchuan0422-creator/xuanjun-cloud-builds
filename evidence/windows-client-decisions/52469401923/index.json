@@ -1,0 +1,30 @@
+{
+  "scope": "Log index for isolated WPF events and pure decisions, synthetic metadata responses only. No installed product, account, real chat, microphone or actual desktop control.",
+  "product": "windows-client-decisions",
+  "revision": "6b0a56cfe140a79acca67ecc9b0922b107f3eea8",
+  "run": "52469401923",
+  "attempt": "1",
+  "runner": "Windows",
+  "items": [
+    {
+      "file": "decision-receipt.json",
+      "bytes": 2366,
+      "sha256": "49503ec5b7bc5aaf8eaaf053a474a3e36e13d461ae6cbb9c77c7045bbd3d6d08"
+    }
+  ],
+  "url": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52469401923/job/162317190353",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/blob/6b0a56cfe140a79acca67ecc9b0922b107f3eea8/jobs/windows-client-decisions/ComposerChecks.cs",
+  "artifact": {
+    "id": 18122144573,
+    "bytes": 2992,
+    "sha256": "a729e5e28c3cc14cff47830a4ed45d15e220d5475d039f4b9c4081a6e62bc2db",
+    "expires_utc": "2027-01-05T07:03:29Z"
+  },
+  "log_lines": [
+    "TYPE_CHECK_ONLY 5e7599229fdadc433aa6ee82170eb1eac1d56bd17ad644c756c4654734210c74",
+    "13 decision cases, 0 mismatches; no user confirmation or action attempted",
+    "COMMAND_CHECKS 52",
+    "CALLBACK_CHECKS 7",
+    "COMPOSER_CHECKS 56"
+  ]
+}

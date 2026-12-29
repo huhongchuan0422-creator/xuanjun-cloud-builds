@@ -37,3 +37,5 @@
 [Android 首次完整记录和复核范围](../evidence/native-ui/52459788112/)含原始失败、取证修正及验收边界。打开 [Windows 脚本](../jobs/windows-client-pages/) 或 [Android 脚本](../jobs/android-client-pages/) 可查看执行方法。
 
 [安卓钱包、账单和两种抵扣券的同宽实图](../evidence/native-ui/wallet/)含两档屏幕宽度和两种显示密度，逐项列出详情和返回状态。
+
+[企业窗口发送状态](../jobs/windows-client-decisions/ComposerChecks.cs)在独立 WPF 控件中检查返回窗口、输入框重新获得焦点、撤权、旧回调、超时及草稿保留。[首轮 44 项](../evidence/windows-client-decisions/52469067806/index.json)和[补充切窗后的 56 项](../evidence/windows-client-decisions/52469401923/index.json)有重合，按最后一轮计。测试使用离线响应，没有使用客户会话或发送聊天。
