@@ -126,13 +126,10 @@ jobs:
                 var lang=(ComboBox)get("languages");
                 for(int i=0;i<2;i++){
                   lang.IsDropDownOpen=true;await Task.Delay(450);
-                  var item=lang.ItemContainerGenerator.ContainerFromIndex(0) as ComboBoxItem;
-                  if(item==null||!item.IsVisible)throw new Exception("languages missing");
-                  Save(w,"chat-open-"+i);
-                  var root=(FrameworkElement)PresentationSource.FromVisual(item).RootVisual;
-                  var bmp=new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth),(int)Math.Ceiling(root.ActualHeight),96,96,PixelFormats.Pbgra32);
-                  bmp.Render(root);var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
-                  using(var file=File.Create("evidence/languages-"+i+".png"))enc.Save(file);
+                  var list=get("languageList") as ListBox;
+                  if(list==null||!list.IsVisible)throw new Exception("languages missing");
+                  Console.WriteLine("LANG "+i+" "+list.Items.Count+" "+list.ActualWidth+" "+list.ActualHeight);
+                  Save(w,"languages-"+i);
                   lang.IsDropDownOpen=false;await Task.Delay(400);Save(w,"chat-close-"+i);
                 }
                 go("\u529f\u80fd\u8d85\u5e02");await Task.Delay(1500);Save(w,"shop");
