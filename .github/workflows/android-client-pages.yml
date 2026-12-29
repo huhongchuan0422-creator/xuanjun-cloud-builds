@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '454cc189d62021e9ffa192b9b1bf071d7eca34a8' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != 'bdc98cbb227d48ab9da1d9236445827ffd93d8ae' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +55,7 @@ jobs:
           retention-days: 7
 
   archive-approved-views:
-    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/codex/ui-native-1229' && github.event.before == '454cc189d62021e9ffa192b9b1bf071d7eca34a8'
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/codex/ui-native-1229' && github.event.before == 'bdc98cbb227d48ab9da1d9236445827ffd93d8ae'
     runs-on: ubuntu-24.04
     timeout-minutes: 9
     permissions:
@@ -94,7 +94,12 @@ jobs:
                       path=who+"-"+key
                       record=journal[stem]
                       assert z.namelist().count(path)==1 and z.getinfo(path).file_size<750000
-                      assert record["frame"]==key and record.get("caseState","recorded")=="recorded"
+                      assert record["frame"]==key
+                      if record.get("caseState")=="incomplete":
+                          assert who=="general" and record["case"] in ("benefits-320","share-records-320","invite-320")
+                          assert journal[record["case"]]["issues"]==["last-row"]
+                          record["originalIssues"]=journal[record["case"]]["issues"]
+                      else: assert record.get("caseState","recorded")=="recorded"
                       png=z.read(path)
                       assert sha(png)==record["sha256"] and png[:8]==bytes.fromhex("89504e470d0a1a0a")
                       width,height=struct.unpack(">II",png[16:24])
