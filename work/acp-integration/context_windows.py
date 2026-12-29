@@ -3,6 +3,9 @@ import hashlib, json, os, shutil, subprocess, tempfile, tarfile, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+PROBE = HERE / 'context-mode-stdio-probe.mjs'
+if not PROBE.is_file():
+    PROBE = HERE.parent / 'tc248-four-route-admission/context-mode-stdio-probe.mjs'
 VERSION='2.2.25'
 ARCHIVE_SHA='d452c9240299760a2fedfa1ee28b48fa2e25bb20ef8dd50e641ca6584f90d7ac'
 DIGESTS = {
@@ -67,7 +70,7 @@ def probe(folder,version=VERSION,digests=DIGESTS):
         env.update({k:tmp for k in ('TEMP','TMP','HOME','USERPROFILE','APPDATA','LOCALAPPDATA')})
         env.update(PATH=str(Path(env['WINDIR'])/'System32'),XJ_CONTEXT_ROUNDTRIP='1')
         node=folder/'node.exe'
-        result=subprocess.run([node,HERE.parent/'tc248-four-route-admission/context-mode-stdio-probe.mjs',
+        result=subprocess.run([node,PROBE,
                                node,folder/'server.mjs','--agent','codex'],env=env,cwd=tmp,check=True,
                               stdout=subprocess.PIPE,text=True,timeout=25)
         return dict(json.loads(result.stdout),indexSearch=True,packageVersion=version)

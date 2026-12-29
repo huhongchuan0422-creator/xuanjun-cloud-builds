@@ -25,6 +25,8 @@ def main(stage):
     work = Path(os.environ["XJ_WORK"])
     archive = work / "desktop-tools.zip"
     if stage == "build":
+        if not context_windows.PROBE.is_file():
+            raise FileNotFoundError("Original Context Mode probe is missing")
         node = work / "node.exe"
         url = "https://nodejs.org/dist/v24.19.0/win-x64/node.exe"
         with urlopen(url, timeout=90) as response, node.open("xb") as output:

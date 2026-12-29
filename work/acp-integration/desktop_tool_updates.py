@@ -94,7 +94,7 @@ def probe(folder):
         env.update({k: tmp for k in ("TEMP", "TMP", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")})
         env.update(PATH=str(Path(env["WINDIR"]) / "System32"), XJ_CONTEXT_ROUNDTRIP="1", DO_NOT_TRACK="1")
         node = folder / "node.exe"
-        run = subprocess.run([node, ctx.HERE.parent / "tc248-four-route-admission/context-mode-stdio-probe.mjs",
+        run = subprocess.run([node, ctx.PROBE,
                               node, "--no-addons", "--permission", "--allow-worker",
                               "--allow-fs-read=" + str(folder), "--allow-fs-read=" + tmp, "--allow-fs-write=" + tmp,
                               folder / "server.mjs", "--agent", "codex"], cwd=tmp, env=env,
