@@ -275,6 +275,7 @@ partial class Workspace {
     }
     static void UiSession(string side){
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
         var w=new Workspace{Width=650,Height=460,Title="QA assistant"};
         var origin=new Button{Content="看屏协助"};w.Content=origin;
         Process a=null,b=null;
