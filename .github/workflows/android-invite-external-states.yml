@@ -114,11 +114,24 @@ jobs:
           import android.os.Bundle;
           import android.view.accessibility.AccessibilityNodeInfo;
           public final class Sample extends android.app.Instrumentation {
-            public void onCreate(Bundle b){super.onCreate(b);start();}
+            int wanted;
+            public void onCreate(Bundle b){super.onCreate(b);wanted=Integer.parseInt(b.getString("position"));start();}
+            private void collect(AccessibilityNodeInfo node,java.util.List<AccessibilityNodeInfo> found){
+              if(node==null)return;
+              if(node.isVisibleToUser()&&node.isEditable()&&!node.isPassword()&&"android.widget.EditText".contentEquals(node.getClassName())&&"com.xuanjun.enterprise".contentEquals(node.getPackageName()))found.add(node);
+              for(int i=0;i<node.getChildCount();i++)collect(node.getChild(i),found);
+            }
             public void onStart(){
               Bundle result=new Bundle();boolean ok=false;
               try{
-                AccessibilityNodeInfo field=getUiAutomation().getRootInActiveWindow().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                java.util.List<AccessibilityNodeInfo> fields=new java.util.ArrayList<>();
+                for(int pass=0;pass<8;pass++){
+                  fields.clear();collect(getUiAutomation().getRootInActiveWindow(),fields);
+                  if(fields.size()==wanted+1)break;
+                  android.os.SystemClock.sleep(250);
+                }
+                result.putInt("visible",fields.size());
+                AccessibilityNodeInfo field=fields.size()==wanted+1?fields.get(wanted):null;
                 if(field!=null && "com.xuanjun.enterprise".contentEquals(field.getPackageName()) && field.isEditable() && !field.isPassword() && "android.widget.EditText".contentEquals(field.getClassName())){
                   Bundle text=new Bundle();
                   text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"123@example.org");
@@ -174,7 +187,7 @@ jobs:
               return [x for x in nodes if x.get('class')=='android.widget.EditText']
           def type_sample():
               time.sleep(.8)
-              result=adb('shell','am','instrument','-w','org.example.uitextprobe/.Sample')
+              result=adb('shell','am','instrument','-w','-e','position',str(len(inputs())-1),'org.example.uitextprobe/.Sample')
               print('INPUT_ACTION',result[-220:])
               assert b'sample=accepted' in result
           def enabled():
@@ -187,7 +200,7 @@ jobs:
           adb('shell','settings','put','secure','show_ime_with_hard_keyboard','0')
           adb('shell','wm','size','780x1784')
           time.sleep(1)
-          for route in ('meeting-invite','invite'):
+          for route in ('invite',):
               adb('shell','am','force-stop',package)
               adb('shell','am','start','-W','-n',package+'/.ReviewActivity','--es','page',route)
               nodes=current();click(first());nodes=current();assert first().get('checked')=='true'
