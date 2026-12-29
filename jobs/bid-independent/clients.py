@@ -1,4 +1,4 @@
-"""D6 RC5. Ubuntu hosted runner only. No network, device, existing key or installation."""
+"""D6 RC6. Ubuntu hosted runner only. No network, device, existing key or installation."""
 import hashlib
 import json
 import os
@@ -12,10 +12,10 @@ import tempfile
 import zipfile
 
 PACKAGES = [
-    ("enterprise-windows-0.1.197-bid-x64.zip", 4285895, "8532d6ddf1dc2feab949d2e485d339dd8b613f0eecaa1c8cecbe4138699bf2e1"),
-    ("general-windows-0.1.157-bid-x64.zip", 2696496, "50b2eef95f93986bfb17c2bd251a0b1ba424aa1cf0039c1c8db11f6cab661641"),
-    ("Enterprise-0.1.157-unsigned.apk", 90648062, "f2877279c138fd3275f406d47fc65c055eda4fdd0a4ed635302ab3392aba150c"),
-    ("Xuanjun-AI-0.1.82-native-candidate-unsigned.apk", 7856056, "07a1bb2a3444b9e99821cee7f2060a2a9565afc779df360a12994942176bb0e2"),
+    ("enterprise-windows-0.1.197-bid-x64.zip", 4286426, "012f4ce67dcda12d6cb14eabac9692d6dba5ba4e4d7099d6c001a69d34fb5acd"),
+    ("general-windows-0.1.157-bid-x64.zip", 2697025, "605ee24c16216f6b189972383f067022bbb25874d5bec9e3cc31bfad28e79d3d"),
+    ("Enterprise-0.1.157-unsigned.apk", 90649866, "0f51bf8865ec648138f5f5b152fa691a9c7ec71197a7f6228328c68cd68ac140"),
+    ("Xuanjun-AI-0.1.82-native-candidate-unsigned.apk", 7857860, "71dead80096f53205305edc27554b414f3f03da7aeb9acfad8a0e6131420bbed"),
 ]
 ASSETS = ["bid.js", "bid.css", "host/entry.js", "host/screen.js", "host/screen.html"]
 

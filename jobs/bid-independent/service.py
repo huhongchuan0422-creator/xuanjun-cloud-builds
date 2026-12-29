@@ -22,8 +22,8 @@ root = Path(sys.argv.pop(1)).resolve()
 if root.name == "bid" and (root.parent / "manifest.json").exists():
     root = root.parent
 manifest = json.loads((root / "manifest.json").read_bytes())
-if manifest["commit"] != "f95ff4072ddc1cceb30109c720292db8ca232683":
-    raise SystemExit("wrong RC5 commit")
+if manifest["commit"] != "fd03d3c10bcc4cf307afb349b493c495c7b0f164":
+    raise SystemExit("wrong RC6 commit")
 package = root / "bid"
 files = {p.relative_to(package).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
          for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
