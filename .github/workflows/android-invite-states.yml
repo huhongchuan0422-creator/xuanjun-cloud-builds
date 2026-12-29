@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP"
           for key in invite meeting-invite; do
-            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/evidence/installed-android-e461114c/enterprise-android/$key.png?ref=de558b3e42e6591b408f68286e0cbdd6345d052f" > "$key.png"
+            gh api --jq '.content' "repos/$GITHUB_REPOSITORY/contents/evidence/installed-android-e461114c/enterprise-android/$key.png?ref=de558b3e42e6591b408f68286e0cbdd6345d052f" | base64 -d > "$key.png"
           done
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
           echo "$DIGEST  candidate.zip" | sha256sum -c
