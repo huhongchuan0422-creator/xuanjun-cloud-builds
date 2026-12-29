@@ -50,6 +50,9 @@ partial class Workspace {
             window.CheckRailViews();
             window.CheckPersonViews();
             window.CheckLoginFields();
+            window.RecoveryFields();
+            window.HelpView(1140,761);
+            window.HelpView(806,525);
             Console.WriteLine("ENTERPRISE_METHODS "+checkedCount);
 #else
             var label=new TextBlock{Text="设置"};
