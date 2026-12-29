@@ -1,0 +1,1136 @@
+[
+  {
+    "product": "general-android",
+    "key": "login",
+    "width": 780,
+    "height": 1688,
+    "sha256": "84b88caef036066bea4f6c24bfdf0113b4fa5ad62c511b3056ba008074b46739",
+    "bytes": 188228,
+    "source": 18159292651
+  },
+  {
+    "product": "general-android",
+    "key": "register",
+    "width": 780,
+    "height": 1688,
+    "sha256": "fb0e4e4656615e82d3888839c07825ffe372e743f92bf3653dc6a26ce9921620",
+    "bytes": 168062,
+    "source": 18159292651
+  },
+  {
+    "product": "general-android",
+    "key": "forgot",
+    "width": 780,
+    "height": 1688,
+    "sha256": "75ab65408a56209e65968f62507624fcfd6b72a3db9d802408942313aae87cec",
+    "bytes": 168864,
+    "source": 18159292651
+  },
+  {
+    "product": "general-android",
+    "key": "home",
+    "width": 780,
+    "height": 1688,
+    "sha256": "2a43852a75da0c4054c3091056727b67ba7a58d40466402b6fd6ef06c5f8e4d8",
+    "bytes": 119010,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "empty-home",
+    "width": 780,
+    "height": 1688,
+    "sha256": "28e4667338c1b546fa507b509fbaab9e2e2f9554f17d138594988fbece113515",
+    "bytes": 407602,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "overview",
+    "width": 780,
+    "height": 1688,
+    "sha256": "3e814cc4743a25ce51ba457024d6b143efc76ec558b40400d059941bb793a8c3",
+    "bytes": 366036,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "chat",
+    "width": 780,
+    "height": 1688,
+    "sha256": "86d27ddf3476c7025aa537a1dabe1568209c03b841a92fbf1951e1aa52eb63c7",
+    "bytes": 75004,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "meeting",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1ef1f0c1747c331693b1fa4ecf9d4ab94f57f9e0f7ad133e5b46f9c759dd41ef",
+    "bytes": 69582,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "meeting-invite",
+    "width": 780,
+    "height": 1688,
+    "sha256": "6a35a7f238a3dd9a9d503daaafb9ec4ba8c9ea735a37d5b369a72c814110538c",
+    "bytes": 59708,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "chat-invite",
+    "width": 780,
+    "height": 1688,
+    "sha256": "17cd8d3fc9a6d8e6fb3a45a5a9af3c70c9c0cb8a47a11fddab8690e4333f0572",
+    "bytes": 58048,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "history",
+    "width": 780,
+    "height": 1688,
+    "sha256": "216c910f23bf0e77168ff1d11d8680f189c8fbc689087d203f165e012ad62001",
+    "bytes": 53350,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "projects",
+    "width": 780,
+    "height": 1688,
+    "sha256": "8f8fc6b1b4ee23e83825b370a215c12880848c28723ae311487ac85e7f3bdfd0",
+    "bytes": 38388,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "project",
+    "width": 780,
+    "height": 1688,
+    "sha256": "bfc32110c84f943dc7383280e40ac8402fadad36186dd08b013fcf873f58b375",
+    "bytes": 87044,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "editor",
+    "width": 780,
+    "height": 1688,
+    "sha256": "226a60198a1afc6f3c3750b7031a8613d06a1951b6b86b350e740ac2e38911c8",
+    "bytes": 49745,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "review-notes",
+    "width": 780,
+    "height": 1688,
+    "sha256": "792af693b7d10a310fff79ae85f519a5d106f80c0f13b61d47515981913606a1",
+    "bytes": 48660,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "apps",
+    "width": 780,
+    "height": 1688,
+    "sha256": "7555245f3b798a4f7958a401f07caa236da6115fdd0bac94a6e734b42040f2b2",
+    "bytes": 50637,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "empty-apps",
+    "width": 780,
+    "height": 1688,
+    "sha256": "f26ef2dcd54c4d6f9427566604179f6d6fb5ba2e492bff7ca2e023cd58d06e3d",
+    "bytes": 51495,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "search",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1e7c5f564d2ea8735c458635eef2e42676205879477a646361d83e9e9259d604",
+    "bytes": 87454,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "catalog",
+    "width": 780,
+    "height": 1688,
+    "sha256": "79adb1a34cc83fd4a13b9538ea2f39e3d0360f31894202bdba0a3bd204de4bf0",
+    "bytes": 139319,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "saas-detail",
+    "width": 780,
+    "height": 1688,
+    "sha256": "09bd1200dbdea53cd5be9464458b27042797dcf10327b5c6917096e5fae93406",
+    "bytes": 101422,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "operations",
+    "width": 780,
+    "height": 1688,
+    "sha256": "83e821a744237b77b25820cd58eb770dc6017ab58a4c75c9d924d971ca36a584",
+    "bytes": 105960,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "tasks",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e7e49b9b11504a6759624cd890c6a7e8e56a67b80be61035358ea86bda02544d",
+    "bytes": 62672,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "mytasks",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5d0d3b184a2c983a1df753d798ab95e12d0dfaece999f6891df85f21843e2982",
+    "bytes": 44659,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "task-detail",
+    "width": 780,
+    "height": 1688,
+    "sha256": "3a3aec7c37e631d657bedd447df00b643ed82047643cfe266a2943e1634129ea",
+    "bytes": 66532,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "collab",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5a7f27557e703e2d86d97f16cce9b583653115e15b28b0ecdbd82c606e62a1fa",
+    "bytes": 104028,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "contact-chat",
+    "width": 780,
+    "height": 1688,
+    "sha256": "3a92ae4381b949d59f69982abc4f58c544f53861e85f6787753949fd3a7c310f",
+    "bytes": 54397,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "trade",
+    "width": 780,
+    "height": 1688,
+    "sha256": "db60d5afbe56e5699725bd40f04662c80979a8cb3deb6db800e42391b7988b77",
+    "bytes": 69360,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "trade-confirm",
+    "width": 780,
+    "height": 1688,
+    "sha256": "aa415f9087ec10f1f483cc19a024cb02cd3884d710b16d8406b1a8050617087b",
+    "bytes": 70959,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "execution",
+    "width": 780,
+    "height": 1688,
+    "sha256": "003a9441eb63d120046f54069316acc38562fedcadc948c0a6f9ab60a22deec0",
+    "bytes": 72073,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "wallet",
+    "width": 780,
+    "height": 1688,
+    "sha256": "676460d421bdf7f20b3d4c077f4a6208205b8c711c51ea4ddf40cc61abc100bb",
+    "bytes": 177268,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "balance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "7aa092216889558402f621065af22be42d1099973c51d8ee978462a5258befb4",
+    "bytes": 85700,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "income-detail",
+    "width": 780,
+    "height": 1688,
+    "sha256": "0fe882a5abada2fb41d505d78b9779e9d5a888e3dbd66886b814594742e01fc1",
+    "bytes": 102410,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "package-balance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "011e4dba13b43a51d2428f58180e2e1b52cf11e96cd9f7252e3247e7fd84685c",
+    "bytes": 108012,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "withdraw-income",
+    "width": 780,
+    "height": 1688,
+    "sha256": "4815c05580503f1eed8cd3796568b62031d0dad8799f5ff82ee71560bd458281",
+    "bytes": 117423,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "deposit",
+    "width": 780,
+    "height": 1688,
+    "sha256": "0aeaf50837059b0dd0e36350e9fa0b77b9950748ea686cc3b8bd0e997ada5565",
+    "bytes": 57168,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "withdraw",
+    "width": 780,
+    "height": 1688,
+    "sha256": "2a47f7ac2d4e50e391cadb0d348115733a3730cd92a853248beaab41d076aa68",
+    "bytes": 116743,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "withdraw-confirm",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ec30be27383a8486c326b2b0afd7f56cbea9b9fb604b8c95a867b14743fd2583",
+    "bytes": 38218,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "withdraw-status",
+    "width": 780,
+    "height": 1688,
+    "sha256": "6f79ae27331a9ad139248a3a9722ccbbb39da503bc59943d5e9e3fa3f97af7f5",
+    "bytes": 37909,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "cashier",
+    "width": 780,
+    "height": 1688,
+    "sha256": "96346f1c1c001941b983c236b704e417cd0b9f29f5c808e43e359579707e21bb",
+    "bytes": 47184,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "payment-result",
+    "width": 780,
+    "height": 1688,
+    "sha256": "4537fc8bf129d4b6d60feaf27ea39ee65a1cdac17c7da70c2dad4176b0ada8f8",
+    "bytes": 47024,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "orders",
+    "width": 780,
+    "height": 1688,
+    "sha256": "846db01abe6fc505dfdc6ac11bc9143fa3ae3c309b1e02a9456243012f06b977",
+    "bytes": 123333,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "completed-order",
+    "width": 780,
+    "height": 1688,
+    "sha256": "9cb26f0aa280723ec4a5c3b0e19072462206291d7eb78470809ad0098bf12fb0",
+    "bytes": 101603,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "order-detail",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e48ec806ab41426c3478aea14afa6c14dc071f6ca990d388c52d02d275958dd0",
+    "bytes": 55053,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "packages",
+    "width": 780,
+    "height": 1688,
+    "sha256": "25feecea7fd0f69fdfdf6e78bbbddd5ac61b18750cad95b45c384edaa27f351c",
+    "bytes": 101588,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "fund-movement",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5649b257a425c7d2fa0f7b8c3cd74a8d777a610afc5d1487f2c85abe2c2f3102",
+    "bytes": 84862,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "share",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ba31158a2a2c68922784d5c442774a89f2658d624eb213a6f7b9d81a682e9aba",
+    "bytes": 123760,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "newcomer",
+    "width": 780,
+    "height": 1688,
+    "sha256": "309e9e4bd90afbdecb154cf5de12cc262b4ea3184dadb83fb4242dfcd6417f48",
+    "bytes": 179053,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "benefits",
+    "width": 780,
+    "height": 1688,
+    "sha256": "58f91ff0cd1b46a69c864904acef676acf9cc15b3cd8574d7e86dbed6ed4e5a1",
+    "bytes": 163547,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "invite",
+    "width": 780,
+    "height": 1688,
+    "sha256": "feecec5dd66cf347568562deacda17e6328a6ce83d283a0c14e42c1e033a8e43",
+    "bytes": 130636,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "share-records",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5d13d0eb347442c31dfaa133cdcbf9f9f1e299c54817c082614bf668b02cb4ac",
+    "bytes": 141494,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "bug-reward",
+    "width": 780,
+    "height": 1688,
+    "sha256": "58a246fc1a5a00588711d7825a618505a43a1605d2a699bc4696ce5420303f12",
+    "bytes": 98873,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "coupon-list",
+    "width": 780,
+    "height": 1688,
+    "sha256": "4ad85cb1a80075f6693afa192f183b0ba1d7e19b0727d064c7f36f0178f94fca",
+    "bytes": 132447,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "coupon-hundred",
+    "width": 780,
+    "height": 1688,
+    "sha256": "cc6d047430cc8ed65adb739362c7ad2bb0e9b7643285ca0f5d19fa59be8f04d9",
+    "bytes": 99164,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "coupon",
+    "width": 780,
+    "height": 1688,
+    "sha256": "fd46c4916da886edba37b306f95e9d810375d68bb1ff7c549692abb93e85911f",
+    "bytes": 172194,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "settings",
+    "width": 780,
+    "height": 1688,
+    "sha256": "41d762b1fcd3d30d9260ceb8edae8e2e7c89838445f91192026a3b886a73e9aa",
+    "bytes": 79922,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "account",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ffee792a56ecff556696bc9ecee1ec2e27af588cde9c4f6878185d22435dd06f",
+    "bytes": 48907,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "change-password",
+    "width": 780,
+    "height": 1688,
+    "sha256": "26542f10b9e7ef9078d11139c76cc3158a04c0f4b9576fb1133ad8c0a23392ad",
+    "bytes": 60295,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "sign-out",
+    "width": 780,
+    "height": 1688,
+    "sha256": "88ae262bd4ff595410dc13fb3c07bde8bc5dbc81ec51531731f5d964094b8833",
+    "bytes": 52656,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "feedback",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ce1794fe9757ce6c0014bb67a886e5d53c2280f349f9889ac4796dbbb70b81a8",
+    "bytes": 81015,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "language",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1424015d74c9fe2946e0028702e46638aa2c762a33555503f4d5c24cac3e0d1c",
+    "bytes": 46589,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "backup",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1fcc2b990790033833cf74f2e2ea93e14e7c2bd5317934127b705d9440069c2c",
+    "bytes": 53449,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "appearance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "42f47c8d8d36a3145a48e6589ccbc718ab60857593feba32e579dfa0028eb4ca",
+    "bytes": 50431,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "theme",
+    "width": 780,
+    "height": 1688,
+    "sha256": "34df162d7376a09357089870ad0424e8723a0d4a8c8925a7082bc7690598e55d",
+    "bytes": 49171,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "nav-settings",
+    "width": 780,
+    "height": 1688,
+    "sha256": "bc5c464118d2deed5c5a876514a8e11a51739abdd6fcf177c64c301ff803d882",
+    "bytes": 47561,
+    "source": 18157918587
+  },
+  {
+    "product": "general-android",
+    "key": "updates",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1949f3e46e6e2662e623588de6d20d7cc60ffc6e623c8680e9a6a5eddf7d273b",
+    "bytes": 55125,
+    "source": 18157918587
+  },
+  {
+    "product": "enterprise-android",
+    "key": "login",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e3da1c03ecfaf2f3954d9e859fba187da8aab6c3af513a62f693dcc167a262ba",
+    "bytes": 59948,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "first-password",
+    "width": 780,
+    "height": 1688,
+    "sha256": "b308bd1e1c148911b013fc7bf6cdf4774b6eb3e196a876ff6d8de014b63bdbce",
+    "bytes": 59000,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "reset",
+    "width": 780,
+    "height": 1688,
+    "sha256": "49fabae6443f978d0d2626d76042ecdd6e0f49f7142d4d2f33709903a305b8f8",
+    "bytes": 55676,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "reset-done",
+    "width": 780,
+    "height": 1688,
+    "sha256": "38488b6b8e49ebc15d30252c0501c1ca55af057c9099f1bd324975b4c50fb79a",
+    "bytes": 26439,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "login-help",
+    "width": 780,
+    "height": 1688,
+    "sha256": "58d903205f02ab396effb8c5fb0ca4691b59e215b34a5c477203facbec0559b5",
+    "bytes": 44458,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "project",
+    "width": 780,
+    "height": 1688,
+    "sha256": "dfec37fd52fd475298e28653e48ad3453eb41106e847c59b0cf74d0cf5aaf8ed",
+    "bytes": 124005,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "chat",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e6e238eb96db4a52dcaa875782942e904772250aadf99dbd48218e6643431720",
+    "bytes": 75694,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "screen-assist",
+    "width": 780,
+    "height": 1688,
+    "sha256": "52fd688e51cb97f3466313f10c6e657237f19631cc3bdcadcf5f40264f59c78c",
+    "bytes": 60847,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "invite",
+    "width": 780,
+    "height": 1688,
+    "sha256": "d689fb0ab1ad9fadff28d5a40e9be8719c3f74c50b0c26fe8511e5257dc44bf8",
+    "bytes": 81473,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "meeting-invite",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e00d114bd777eb518da19ff9977bc791ce906786c1da164ef2bd11455c32cfc7",
+    "bytes": 82483,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "meeting",
+    "width": 780,
+    "height": 1688,
+    "sha256": "bb23b252aa8b39b9db754c5c2c5c1789234623f1baef4b61fd1ccf09da0f61a4",
+    "bytes": 61325,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "management",
+    "width": 780,
+    "height": 1688,
+    "sha256": "610df8497d27c112b756629025c747541b1128798546ab67209731702810232f",
+    "bytes": 66781,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "management-finance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "7f19ec52cec32a6c3ae6efe4a6090e181331105465427f1914edd96603c4906c",
+    "bytes": 55834,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "management-purchase",
+    "width": 780,
+    "height": 1688,
+    "sha256": "0f03a34c75020c9436361903a8a452ab58c20827142d390bf9e816debba9b61e",
+    "bytes": 65762,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "management-sales",
+    "width": 780,
+    "height": 1688,
+    "sha256": "9dd9c06d0e799fe704677f33ebcda25721b6212e8057344502476fde527658e9",
+    "bytes": 61265,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "optimization",
+    "width": 780,
+    "height": 1688,
+    "sha256": "f2ff230c23447df7d0f0bbde49520508e5fe22037db91c94e315901d5efe3d5f",
+    "bytes": 78750,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "optimization-system",
+    "width": 780,
+    "height": 1688,
+    "sha256": "6f965ec980fe091506e00dd138e6d08a873309b9b8122a859ee0e9c8b287c3a2",
+    "bytes": 80816,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "optimization-feature",
+    "width": 780,
+    "height": 1688,
+    "sha256": "a5fb6891cd1f9f20bfea3426718d8ea2d78f606014aec3f5519c409a7cec40b7",
+    "bytes": 77582,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "saas-quote",
+    "width": 780,
+    "height": 1688,
+    "sha256": "eed901c230dc9b7130686ba4f67aafbeadc4b9b0d777d080783392db618b42bd",
+    "bytes": 91724,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "patent",
+    "width": 780,
+    "height": 1688,
+    "sha256": "218929b95c96f11ddc12d7a50f955653e6d003dd60c18530cdf5475fd8e52a9b",
+    "bytes": 75391,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "copyright",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5a48e9eafd308b7c6f12bcaa8fc687aaee2fb2a6a467115ed24e60e203ae6db5",
+    "bytes": 74332,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "trademark",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ac47431807875b26bb51ae56dc8450ff5f2d91903a296351798f3518138b43cd",
+    "bytes": 70867,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "geo",
+    "width": 780,
+    "height": 1688,
+    "sha256": "8fe3f09ee03aadd7a0ba6189a2dc8ffbc5b976e2de8931df5c0ce55a3b4d7627",
+    "bytes": 72117,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "patent-submit",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1684f799918d7dfb313e4a7cc917804fc7f11bc54c5fe45d857d54a0ec537ad8",
+    "bytes": 39596,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "copyright-flow",
+    "width": 780,
+    "height": 1688,
+    "sha256": "62ad1a75a68483498991c00a548af36f274d71278a5942762383dabe4d79e89f",
+    "bytes": 125380,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "trademark-flow",
+    "width": 780,
+    "height": 1688,
+    "sha256": "03941709acaa65c93a660458bec525f1212dd184bd6bfce05358ecf80933d2fa",
+    "bytes": 179470,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "geo-flow",
+    "width": 780,
+    "height": 1688,
+    "sha256": "2e398cf9be35e88bffecbcaab28d53dea1db3659e09936e04801d28218f6411f",
+    "bytes": 45124,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "lookup",
+    "width": 780,
+    "height": 1688,
+    "sha256": "2d974cf7cb5392fdd293ab175faf341127aa2e9e856eb3a402ff95b901432372",
+    "bytes": 49606,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "application-progress",
+    "width": 780,
+    "height": 1688,
+    "sha256": "dc1660a7469a26af2f9b8818447a6d86cfdd3994fdad3a45fd8918df50d70edb",
+    "bytes": 39286,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "maintenance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "21d084387a08856a2d6d0d199817ddfaa4fa56ad61fb846e401bd0db129e335d",
+    "bytes": 95985,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-seats",
+    "width": 780,
+    "height": 1688,
+    "sha256": "de773d69a9648caebcf2053c983e842f97278f1b8490931203dce2e423b76f38",
+    "bytes": 76158,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-patent",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5f3ec62bfc8c53bc7bddeaa765be28a6ebc5440b6d872e131c0bdd64d6dfde28",
+    "bytes": 54678,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout",
+    "width": 780,
+    "height": 1688,
+    "sha256": "fa3c0d01b0d89c061438657a18027b1b4b1cef174d44d339da64ba4dbc4de239",
+    "bytes": 55281,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-trademark",
+    "width": 780,
+    "height": 1688,
+    "sha256": "aeaf6737c30fef9d6e5ecf829110e1ae58461eb2250555f6c2fbc26d42f30246",
+    "bytes": 54609,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-geo",
+    "width": 780,
+    "height": 1688,
+    "sha256": "cebd64190121748a47e1f936ec1866b574153199b27d557e6b16eb2609ffc735",
+    "bytes": 54132,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-custom",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ba0b53977ad4f01bb3a2e347360ca1df537a3337d861dda5a53430fbec7e2b06",
+    "bytes": 49117,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-maintenance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ac3b8b52e56a2b123c4fcf4cb663c3faa896c887181ecb2cfececdeb9f98765a",
+    "bytes": 54901,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "checkout-seat-payment",
+    "width": 780,
+    "height": 1688,
+    "sha256": "43ea5c12e14d0c9bf54161ed5a2c64e13401d2501939b98777ebbe7985ff1136",
+    "bytes": 53612,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "receipt",
+    "width": 780,
+    "height": 1688,
+    "sha256": "fa262a78ec734d6343995110fb04f5862d21969672d7134aa17e361ea2c31dc1",
+    "bytes": 52794,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "wallet",
+    "width": 780,
+    "height": 1688,
+    "sha256": "be936e792bd2bf677280ef968e2797056ff88c57604951c6d8e85d0c1fe9626b",
+    "bytes": 116161,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "stored-balance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1a0729bb86e5f54ac6877b42595b8d33d1f8e8cd897d9ffaea92419039858e44",
+    "bytes": 50841,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "coupon-balance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "0a6d27c88c35e582a5b7c5d6818134c3f2dcb104dbc1e1eb27f89d6333f61023",
+    "bytes": 98206,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "service-balance",
+    "width": 780,
+    "height": 1688,
+    "sha256": "45bcbcd545e64e12e0cc71fdad62e66553e56a42c295241e2d345039f9d00053",
+    "bytes": 49973,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "bill-detail",
+    "width": 780,
+    "height": 1688,
+    "sha256": "a4e9b370296cabcdbb0120b31b7a3f8179a707a79c9e4fa49c97fd241d9e70d2",
+    "bytes": 90082,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "recharge",
+    "width": 780,
+    "height": 1688,
+    "sha256": "de3848b6b08062b2ba1d76b93b48e2ca2738f89e220e918a7ebae8c4392d89f8",
+    "bytes": 49563,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "gift",
+    "width": 780,
+    "height": 1688,
+    "sha256": "5a4d5de56b52a7ece39d605718d5aa145f228c660db86272e1336cb3a4a157eb",
+    "bytes": 144333,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "settings",
+    "width": 780,
+    "height": 1688,
+    "sha256": "c6f8f028e156b10f6a9aceed21289e408e6ccbf30d5967a4d5547c545da1eef4",
+    "bytes": 71856,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "profile",
+    "width": 780,
+    "height": 1688,
+    "sha256": "6eb7c425a0bad8f343a98bc425e28c355eb650f54abfce18285208041fd0d9f7",
+    "bytes": 45631,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "password",
+    "width": 780,
+    "height": 1688,
+    "sha256": "3f9343075e228cceb761c2cee35b108694329ed050531c8aeb5cf7cef0b8aa71",
+    "bytes": 42150,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "enterprise-info",
+    "width": 780,
+    "height": 1688,
+    "sha256": "761cedc741dbe9b48f78e967df0a1c5ca0db08bdaf717d22549a5ab786b20e64",
+    "bytes": 46932,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "feedback",
+    "width": 780,
+    "height": 1688,
+    "sha256": "d5166838604d239573e27bdefa8ab69ffa3d8af7b968ac4458beefd685c99189",
+    "bytes": 60892,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "urgent",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1b39a362bf82ee16b8ad93e2a865627d0c327ea3b33316c54014c4ea792812e6",
+    "bytes": 44026,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "brand",
+    "width": 780,
+    "height": 1688,
+    "sha256": "eae3a70db91f7b1c853c329038b6ffeb918261603dd9a74b2ba29e2600af9b41",
+    "bytes": 121900,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "ai-name",
+    "width": 780,
+    "height": 1688,
+    "sha256": "f2719bebbc8d952f8aaf49182e45dd7a4a09029072d865013ff648762626aa1b",
+    "bytes": 42532,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "staff",
+    "width": 780,
+    "height": 1688,
+    "sha256": "002b11fe07b067738aff1ac5f8e6b15564f731603fee3d3b8f472080a3eea55e",
+    "bytes": 50724,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "cert",
+    "width": 780,
+    "height": 1688,
+    "sha256": "c01851ac994ff50c00f2f0488a76d2c25b04ef2ba4330c8c5b861257e08f0c99",
+    "bytes": 66800,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "cert-verified",
+    "width": 780,
+    "height": 1688,
+    "sha256": "e41a45de47ef94426f81ede70447f773ea7629983ea5949d81159422b0923799",
+    "bytes": 46851,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "reward",
+    "width": 780,
+    "height": 1688,
+    "sha256": "36a56e22a3ce8b145900f1d0e7b74812afc5119c84884256056ed19e13cde502",
+    "bytes": 96316,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "help",
+    "width": 780,
+    "height": 1688,
+    "sha256": "1604f4779d1e2a6f3f9d041310e6aaf5194329edaecae1446b766f2a01e20f79",
+    "bytes": 46292,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "languages",
+    "width": 780,
+    "height": 1688,
+    "sha256": "d9c19ee28df66417d19eb7b1d2a3f44c4eead1e8f789d2bd4b82796cb2c7e35b",
+    "bytes": 66657,
+    "source": 18160435447
+  },
+  {
+    "product": "enterprise-android",
+    "key": "search",
+    "width": 780,
+    "height": 1688,
+    "sha256": "ad60c96c452c36d85b57572fb0a1f656ddd186d50c166dd44b82ac80c9e4170c",
+    "bytes": 73851,
+    "source": 18160435447
+  }
+]
