@@ -25,14 +25,19 @@ try{
  $hash=(Get-FileHash $exe).Hash
  if($hash -ne (Get-Content verified.json -Raw|ConvertFrom-Json).files.NativeExe -or (Get-Item $exe).VersionInfo.ProductVersion -ne '0.1.197'){throw 'identity'}
  Write-Output "EXE $hash"
+ $image=[IO.File]::ReadAllBytes($exe)
+}finally{
+ $remove=Start-Process msiexec -WindowStyle Hidden -PassThru -Wait -ArgumentList "/x $($msi.Name) /qn /norestart"
+ if($remove.ExitCode -or (Test-Path $exe)){throw 'cleanup'}
+}
  Add-Type -AssemblyName PresentationFramework
- $assembly=[Reflection.Assembly]::LoadFrom($exe)
+ $assembly=[Reflection.Assembly]::Load($image)
  $w=$assembly.GetType('Workspace',$true)
  $w.GetMethods('Instance,Static,NonPublic,Public')|Where-Object Name -match 'Skydive|Freefall|Codex.*Audio|MeetingAi|ScreenField' | ForEach-Object Name
  $method=$w.GetMethod('ScreenFieldStep','Static,NonPublic,Public')
  foreach($n in 0,1,2){
-   $fields=(@('1. 输入：搜索','2. 输入：搜索框')|Select-Object -First $n) -join [Environment]::NewLine
-   $result=$method.Invoke($null,@(([string]$fields).Replace([string][char]13,''),'在搜索框输入 春季'))
+   $fields=@('','1. 输入：搜索',("1. 输入：搜索"+[char]10+"2. 输入：搜索框"))[$n]
+   $result=$method.Invoke($null,[object[]]@([string]$fields,'在搜索框输入 春季'))
    if(!$result -or ([bool]$result.Action -ne ($n -eq 1))){throw "field $n"}
    Write-Output "PASS proposal matches=$n"
  }
@@ -57,10 +62,7 @@ try{
    Set-Guard $k $ok[$k]
    Write-Output "PASS $k"
  }
-}finally{
- $remove=Start-Process msiexec -WindowStyle Hidden -PassThru -Wait -ArgumentList "/x $($msi.Name) /qn /norestart"
- if($remove.ExitCode -or (Test-Path $exe)){throw 'cleanup'}
-}
+
 '''
 (p/'qa.ps1').write_text(ps,encoding='utf-8-sig')
 subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File','qa.ps1'],cwd=p,check=True)
