@@ -17,14 +17,14 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18149024599
-            digest: db0564938d166e200b12dd70b4baf95d909089a01375b4d54ab7b9ec85af9452
+            artifact: 18158041552
+            digest: 6eda1b555a57fa5b658fec992937f68833bd9dccc1d2319cd9d10735961c8b3c
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18151331803
-            digest: 852599e0f6d7295237892098c40b6d7b346d930e10dfba52914153a053e119d7
+            artifact: 18158855639
+            digest: 11d2eb3489416d2ed96fde266997165de5e044d697b94b77462cf2ca0268faee
             package: com.xuanjun.customer.review
             apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
@@ -50,7 +50,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52535684088' and receipt['revision'] == 'f3e294f95432865291c4390478493de9026ebee9'
+              assert receipt['run'] == '52553033534' and receipt['revision'] == '7075258bb8639b3a0b12fc89044e521776643dd1'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
@@ -153,8 +153,20 @@ jobs:
           forgot = ('忘记密码','忘记密码？','Forgot password?','Forgot password')
           back = ('返回','返回登录','Back','Back to login','Back to sign in')
           home = capture('login')
+          def require_copy(nodes, label):
+              if not any(label in (n.get('text'), n.get('content-desc')) for n in nodes):
+                  raise RuntimeError('Missing English label: ' + label)
+          if package == 'com.xuanjun.enterprise':
+              require_copy(home, 'Account')
+          else:
+              require_copy(home, 'Show password')
+              click(home, ('Show password',))
+              visible = capture('password-visible-empty')
+              require_copy(visible, 'Hide password')
+              click(visible, ('Hide password',))
           click(home,forgot)
           recovery = capture('recovery')
+          require_copy(recovery, 'Email verification code')
           click(recovery,back)
           returned = capture('after-recovery')
           find(returned,forgot)
@@ -166,6 +178,7 @@ jobs:
           elif package == 'com.xuanjun.enterprise':
               click(returned,('登录','Log in','Sign in'))
               validation = capture('login-validation')
+              require_copy(validation, 'Enter your account and password.')
               errors = [n for n in validation if n.get('clickable') == 'true' and n.get('text') and n.get('text') not in {item.get('text') for item in returned}]
               if len(errors) != 1:
                   raise RuntimeError('No unique new validation link')
