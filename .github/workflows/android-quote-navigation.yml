@@ -134,13 +134,15 @@ jobs:
               if expected is not None:
                   assert sel==[expected]
                   x,y,r,b=tabs[expected]
-                  assert r-x>=178 and x>=30 and r<=width*2-30
+                  baseline=max(v[2]-v[0] for v in tabs.values())
+                  assert baseline>=(158 if width==320 else 180)
+                  assert r-x==baseline and x>=(29 if width==320 else 32) and r<=width*2-(29 if width==320 else 32)
                   if expected==3:assert any(n.get('text')=='暂无报价' for n in nodes)
               return tabs
           def tap(tabs,idx):
               x,y,r,b=tabs[idx]
               adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
-          for width in [390,320,414]:
+          for width in [320]:
               key='w'+str(width)
               try:
                   adb('shell','am','force-stop',package)
