@@ -1,0 +1,33 @@
+name: Compile general Android wallet integration without release
+on:
+  push:
+    branches: [codex/admin-statement-f5bf9d9b6d65]
+    paths: [.github/workflows/statement-android.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test ledger contract with synthetic records
+        working-directory: jobs/statement-android
+        run: |
+          set -eu
+          base=https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl --proto '=https' -fsS --retry 2 "$base" -o json.jar
+          echo "$(curl --proto '=https' -fsS --retry 2 "$base.sha1")  json.jar" | sha1sum --check -
+          javac --release 8 -encoding UTF-8 -cp json.jar -d . WalletStatement.java WalletStatementTest.java
+          java -ea -cp .:json.jar com.xuanjun.customer.review.WalletStatementTest
+      - name: Build original Android candidate
+        run: python3 -B jobs/statement-android/android_statement_ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: statement-android-unsigned
+          path: ${{ runner.temp }}/statement-output/*.apk
+          if-no-files-found: error
+          retention-days: 7
