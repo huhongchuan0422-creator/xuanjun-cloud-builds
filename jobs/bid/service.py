@@ -18,6 +18,22 @@ def instant(v):
     t = datetime.fromisoformat(v)
     return t if t.tzinfo else t.replace(tzinfo=CN)
 
+def valid_deadline(body):
+    raw=body.get('deadline')
+    if not isinstance(raw,str) or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?',raw):
+        return False
+    try:
+        target=instant(raw)
+        dates={instant(x['value']) for x in body.get('findings',[]) if x.get('kind')=='deadline'}
+    except (ValueError,TypeError,KeyError,OverflowError):
+        return False
+    if target<=datetime.now(CN):
+        return False
+    if dates or body.get('sha256') or body.get('dateUncertain'):
+        if dates!={target} or body.get('dateUncertain'):
+            return evidence_text(body.get('deadlineEvidence')) and body.get('checkedChanges') is True
+    return True
+
 def evidence_text(value):
     if not isinstance(value,str):
         return False
@@ -61,7 +77,7 @@ def inspect_bid(body, profile):
     require(get('document') and get('terms') and get('checkedChanges') is True, 3, '核对正式文件、条款及最新补遗')
     try:
         limit_time = instant(get('deadline'))
-        require(limit_time > datetime.now(CN), 3, '已截止，仅可复盘')
+        require(valid_deadline(body), 3, '已截止或日期待核，请查阅最新公告和补遗')
         require(instant(get('opening')) >= limit_time, 3, '开标早于截止，请核对原文')
     except (ValueError, TypeError):
         require(False, 3, '补齐截止和开标时间')
@@ -196,6 +212,8 @@ class BidService:
                     raise ValueError('资料已变化或审标未完成，请重新核对')
             if action=='receipt':
                 b=saved()['body']
+                if not valid_deadline(b):
+                    raise ValueError('截止时间未核实或已过期，不能确认递交')
                 if b.get('profileVersion')!=profile()['rev']:
                     raise StoreError('profile_changed',409)
                 if b.get('deadline')!=data['receipt'].get('deadline'):

@@ -28,6 +28,12 @@ export function mountBid(view,scope,call,initial,bridge){
  let job=fresh(),d=job.body,profile={body:{},rev:0},ctx,step=0,hits=[],list=[],panel={},dirty=false,busy=false,check=null,session={},request=null,offer=''
  const roles=r=>ctx.roles.includes('admin')||ctx.roles.includes(r)
  const expired=()=>!!d.deadline&&Date.parse(d.deadline)<=Date.now()
+ const deadlineSources=()=>[...new Set((d.findings||[]).filter(x=>x.kind==='deadline').map(x=>x.value))]
+ function deadlineUnclear(){
+  const times=deadlineSources()
+  return !!(d.sha256||times.length)&&(times.length!==1||times[0]!==d.deadline?.slice(0,16)||d.dateUncertain)
+ }
+ const dateReady=()=>Number.isFinite(Date.parse(d.deadline))&&!expired()&&(!deadlineUnclear()||!!d.deadlineEvidence?.trim()&&d.checkedChanges===true)
  const locked=()=>job.state!=='draft'||expired()
  const identify=()=>({pack:job.pack,edition:job.edition,rev:job.rev})
  function accept(j){job=j;d=j.body;dirty=false;request=null;check=null;offer='';session={}}
@@ -95,7 +101,7 @@ export function mountBid(view,scope,call,initial,bridge){
   if(step===7){
    html=wide('递交到　'+esc(d.destination)+'　截止　'+esc(d.deadline||'待核实')+'<p>本页仅登记凭证，不替你递交。</p>')
    if(job.receipt)html+=wide('已登记 '+esc(job.receipt.number)+' · '+esc(job.receipt.acceptedAt))
-   if(job.state!=='frozen'&&roles('submit')&&d.approval){
+   if(job.state!=='frozen'&&roles('submit')&&d.approval&&dateReady()){
     html+=field(session,'number','回执号')+field(session,'submittedAt','实际提交（北京时间）','datetime-local')+field(session,'acceptedAt','受理时间（北京时间）','datetime-local')+field(session,'evidence','平台记录及回查依据','area')+wide(btn('pending','登记待回查')+btn('receipt','已核实，登记回执')+(job.state==='pending'?btn('return','登记退回原因并复审'):''))
    }else if(!d.approval)html+=wide(btn('step:6','返回审标定稿'))
   }
@@ -105,7 +111,15 @@ export function mountBid(view,scope,call,initial,bridge){
   }
   const team=ctx.tasks&&job.rev&&[2,3,4,5,6].includes(step)?wide(btn('tasks','分工与待办')):''
   const news=step===0&&ctx.sources.length?wide(btn('inbox','公告变更')+(profile.body.keywords?btn('watch','刷新关注项目'):'')):''
-  grid.innerHTML=team+news+(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
+  const dueNote=step===3&&deadlineUnclear()?wide('请核对最新公告和补遗。原文时间：'+esc(deadlineSources().join('、')||'未读出完整时间')+f('deadlineEvidence','采用的文件、页码及时间依据','area')):''
+  grid.innerHTML=team+news+dueNote+(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
+  if(!dateReady()&&job.state!=='frozen'){
+   if(!expired())$('header small').textContent='截止时间待核 · 仅可备稿'
+   if(step>=6){
+    for(const b of grid.querySelectorAll('[data-act=approve],[data-act=receipt],[data-act=pending]'))b.remove()
+    grid.insertAdjacentHTML('afterbegin',wide(expired()?'已截止，仅供复盘。':btn('step:3','请先核对截止时间')))
+   }
+  }
   if(step===5)prices()
   if(step===3&&job.state==='draft'&&roles('edit')){
    grid.insertAdjacentHTML('afterbegin',wide('<label>追加补遗或澄清文件<input type="file" id="supplement" accept=".pdf,.docx,.txt"></label><small>保留原条款，变更后重新确认截止时间和受影响的材料。</small>'))
@@ -113,7 +127,8 @@ export function mountBid(view,scope,call,initial,bridge){
   if(job.rev&&$('#app [data-k=lot]'))$('[data-k=lot]').disabled=true
   if(locked()&&step<7)grid.querySelectorAll('input,textarea,button').forEach(b=>{if(!['export','check','assess'].includes(b.dataset.act)&&!b.dataset.act?.startsWith('step:'))b.disabled=true})
   if(job.state==='draft'&&roles('edit')){
-   for(const el of grid.querySelectorAll('#file,#supplement,[data-k=deadline]'))el.disabled=false
+   for(const el of grid.querySelectorAll('#file,#supplement'))el.disabled=false
+   if(!expired()||!d.sha256||d.dateUncertain)for(const el of grid.querySelectorAll('[data-k=deadline],[data-k=deadlineEvidence]'))el.disabled=false
   }
   if(!roles('edit')&&step<7)grid.querySelectorAll('input:not([data-k=query]),textarea,button:not([data-act^="step:"]):not([data-act=search]):not([data-act=assess]):not([data-act=check]):not([data-act=inbox]):not([data-act=tasks])').forEach(b=>b.disabled=true)
   $('footer').innerHTML=(step?btn('step:'+(step-1),'上一步'):'')+(!locked()&&roles('edit')?btn('save','保存草稿'):'')+(job.state==='frozen'&&roles('edit')?btn('revise','继续修订')+btn('fresh','另建修订'):'')+btn(act,next,true)
@@ -137,9 +152,13 @@ export function mountBid(view,scope,call,initial,bridge){
   else msg(message)
  }
  async function guard(fn){
-  if(busy)return
-  busy=true;$('#app').inert=true;dialog.inert=true
-  try{await fn()}catch(e){report(e)}finally{busy=false;$('#app').inert=false;dialog.inert=false}
+  const app=$('#app')
+  if(busy||ctl.signal.aborted||!app)return
+  busy=true;app.inert=true;dialog.inert=true
+  try{await fn()}catch(e){report(e)}finally{
+   busy=false
+   if(!ctl.signal.aborted&&app.isConnected&&root.contains(app)){app.inert=false;dialog.inert=false}
+  }
  }
  const move=i=>{step=i;draw();$('main').scrollTop=0}
  function freshStart(){if(dirty&&!confirm('尚有修改未保存，放弃这些修改？'))return false;accept(fresh());return true}
@@ -154,7 +173,8 @@ export function mountBid(view,scope,call,initial,bridge){
     if(k==='acceptedAt'&&d.deadline&&Date.parse(val)>Date.parse(d.deadline))msg('受理晚于截止，请回查实际提交时间和平台记录。')
     return
   }
-  if(locked()&&!(job.state==='draft'&&k==='deadline'))return
+  if(locked()&&!(job.state==='draft'&&['deadline','deadlineEvidence'].includes(k)))return
+  if(k==='deadline'){delete d.deadlineEvidence;delete d.eligibility;if($('[data-k=deadlineEvidence]'))$('[data-k=deadlineEvidence]').value=''}
   const row=a.closest('[data-rule]')
   if(row){
    d.reviews??={}
@@ -189,7 +209,7 @@ export function mountBid(view,scope,call,initial,bridge){
    d.warnings=[...info.warnings,...(d.warnings||[])]
    d.addenda.push({name:file.name,sha256:info.sha256})
    d.changes=(d.changes||'')+'\n'+file.name+' · 待逐条复核'
-   if(affected('deadline')||affected('date_terms')){delete d.deadline;delete d.opening;delete d.eligibility}
+   if(affected('deadline')||affected('date_terms')){delete d.deadline;delete d.opening;delete d.eligibility;delete d.deadlineEvidence;d.dateUncertain=true}
    if(affected('opening'))delete d.opening
    if(affected('qualification')){delete d.eligibility;delete d.pre;delete d.proof}
    if(affected('attachment'))delete d.annex
@@ -204,6 +224,8 @@ export function mountBid(view,scope,call,initial,bridge){
   const only=k=>{const a=[...new Set(findings.filter(x=>x.kind===k).map(x=>x.value))];return a.length===1?a[0]:''}
   const lines=k=>[...new Set(findings.filter(x=>x.kind===k).map(x=>'第 '+x.page+' 页 · '+x.value))].join('\n')
   Object.assign(d,{document:file.name,sha256:info.sha256,pages:info.pages,findings,warnings:info.warnings,title:info.title||'',origin:file.name,deadline:date(only('deadline')),opening:date(only('opening')),limit:roles('quote')?only('limit'):undefined,risk:roles('quote')?only('risk'):undefined,qualification:lines('qualification'),scoring:lines('score'),changes:lines('clarification')})
+  d.dateUncertain=findings.some(x=>x.kind==='date_terms'&&x.label.includes('递交截止'))
+  if(d.dateUncertain)d.deadline=''
   change();draw();msg(expired()?'文件显示已截止，请核对版本，当前仅供复盘。':'已读取，多个候选值请对照原文确认。')
  }
  let tasks=[],notices=[]
@@ -228,6 +250,7 @@ export function mountBid(view,scope,call,initial,bridge){
  }
  async function run(a){
   const [cmd,arg]=a.split(':'),n=Number(arg)
+  if(['approve','receipt','pending'].includes(cmd)&&!dateReady()){draw();throw Error('截止时间未核实或已过期，请回查原文。')}
   if(cmd==='inbox'){await inbox();return}
   if(cmd==='ack'){await api('ack',{id:notices[n].id});await inbox();return}
   if(cmd==='tasks'){await showTasks();return}

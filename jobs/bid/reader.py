@@ -107,6 +107,10 @@ _PRICE = re.compile(
 _MULT = {"元": 1, "万元": 10000, "亿元": 100000000}
 _HEADER = re.compile("|".join(f"(?P<{k}>{v[1]})" for k, v in {**_DATES, **_MONEY}.items()))
 _TITLE = re.compile(r"(?:招标|采购)?项目名称[：:]?(.{3,100})")
+_CLOSING_ALIAS = re.compile(
+    r"(?:递交投标文件|投标文件(?:的)?(?:递交|提交|送达)?)(?:的)?截止(?:时间|日期|时刻)"
+    r"[（(](?:即|以下简称)?(?:投标|递交|响应)截止(?:时间|日期|时刻)(?:[，,]下同)?[）)]"
+)
 
 
 def _time(match):
@@ -130,6 +134,18 @@ def _scan(page, raw, add, warn):
     lines = [s.strip() for s in raw.splitlines() if s.strip()]
     title = None
     for i, line in enumerate(lines):
+        # Handle a parenthetical name for the same instant, including a
+        # line break within the label. Never infer a missing year or day.
+        window="\n".join(v[:220] for v in lines[i:i+3])
+        flat=re.sub(r"\s+","",window)
+        for alias in _CLOSING_ALIAS.finditer(flat):
+            if alias.start()>=len(re.sub(r"\s+","",line)):
+                break
+            tail=re.sub(r"^(?:为|是|定于|[:：]|[（(]北京时间[）)]|北京时间){0,5}","",flat[alias.end():])
+            candidate=_DATE.match(tail)
+            stamp=_time(candidate) if candidate else None
+            if stamp:
+                add("deadline",_DATES["deadline"][0],stamp,page,window)
         for off in range(0, len(line), 400):
             fragment = line[off:off+400]
             text = re.sub(r"\s+", "", fragment)
@@ -162,7 +178,7 @@ def _scan(page, raw, add, warn):
                     continue
                 label = _DATES[kind][0]
                 # A relative time or publication date is not a closing instant.
-                prefix = re.match(r"(?:即|为|是|至|于|定于|北京时间|延期至|调整为|变更为|[:：，,()（）=]){0,12}", tail)
+                prefix = re.match(r"(?:即|为|是|至|于|定于|北京时间|下同[）)]|延期至|调整为|变更为|[:：，,()（）=]){0,12}", tail)
                 date = _DATE.match(tail, prefix.end())
                 value = _time(date) if date else None
                 if value:
