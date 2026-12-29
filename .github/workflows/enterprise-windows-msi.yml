@@ -28,7 +28,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $build = Join-Path $env:RUNNER_TEMP 'enterprise-msi-candidate'
-          $msi = Join-Path $build 'Enterprise-0.1.196-x64.msi'
+          $msi = Join-Path $build 'Enterprise-0.1.197-x64.msi'
           $exe = Join-Path $env:LOCALAPPDATA 'EnterpriseWorkspace/Enterprise.exe'
           if (Test-Path -LiteralPath $exe) { throw 'Runner already contains Enterprise Windows' }
           $verify = Get-Content -LiteralPath (Join-Path $build 'verified.json') -Raw | ConvertFrom-Json
@@ -38,10 +38,10 @@ jobs:
           if ($installed.ExitCode -ne 0) { throw "Enterprise installation failed: $($installed.ExitCode)" }
           $file = Get-Item -LiteralPath $exe
           $digest = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($digest -cne $verify.files.NativeExe -or $file.VersionInfo.ProductVersion -cne '0.1.196') { throw 'Installed binary differs from the built manifest' }
+          if ($digest -cne $verify.files.NativeExe -or $file.VersionInfo.ProductVersion -cne '0.1.197') { throw 'Installed binary differs from the built manifest' }
           $uninstalled = Start-Process msiexec.exe -WindowStyle Hidden -Wait -PassThru -ArgumentList @('/x', ('"' + $msi + '"'), '/qn', '/norestart', '/l*v', ('"' + $uninstallLog + '"'))
           if ($uninstalled.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw "Enterprise uninstall failed: $($uninstalled.ExitCode)" }
-          @{productVersion='0.1.196'; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
+          @{productVersion='0.1.197'; nativeExeSha256=$digest; installExit=$installed.ExitCode; uninstallExit=$uninstalled.ExitCode; scope='Unsigned cloud MSI candidate; clean install/uninstall; original signed upgrade and independent QA not verified'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $build 'fresh-install.json') -Encoding utf8
           Get-FileHash -LiteralPath $msi -Algorithm SHA256
       - name: Keep the scoped MSI candidate and receipts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
