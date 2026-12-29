@@ -156,6 +156,8 @@ jobs:
                 var result=json.Deserialize(json.Serialize(new{chat=room,groupChat=true,memberLabels=new[]{"\u6211  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:00","\u6797\u6653  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:01","\u5468\u5b81  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:02"},pendingMemberLabels=new[]{"\u9648\u6668  \u5f85\u52a0\u5165 \u00b7 12\u670823\u65e5 14:01 \u5df2\u9080\u8bf7"},pastMemberLabels=new[]{"\u8bb8\u8a00  \u5df2\u79bb\u5f00 \u00b7 12\u670822\u65e5 16:15"}}),receiptType);
                 var history=(StackPanel)get("history");
                 Action checkText=()=>{
+                  history=(StackPanel)get("history");
+                  if(!history.IsLoaded)throw new Exception("Detached panel");
                   var text=Tree(history).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
                   if(!text.Contains("First message")||!text.Contains("Second message")||draft.Text!="Draft 157")throw new Exception("Message loss");
                 };
