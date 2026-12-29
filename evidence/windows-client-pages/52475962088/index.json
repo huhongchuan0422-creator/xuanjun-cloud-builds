@@ -1,0 +1,68 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "d0d91eb7c0fff66750b59047af26f1dc2eac6c5d",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52475962088",
+  "archive_sha256": "2f0a50759b20080ee809a083a7475bf9d08d12e00ead6b2adcdc21bed29a359f",
+  "frames": [
+    {
+      "file": "login-fields-busy.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "busy",
+      "sha256": "a5505e83cb0747f829a889fa49e9d65aea5cae840bcc7bf59b5c9088b7c6a973",
+      "bytes": 3839
+    },
+    {
+      "file": "login-fields-cleared.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "cleared",
+      "sha256": "d6f729e53f48023999c7515c6f25da56eeb1f22b53b93776dc35eb64c4e1f28c",
+      "bytes": 4395
+    },
+    {
+      "file": "login-fields-empty.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "empty",
+      "sha256": "d6f729e53f48023999c7515c6f25da56eeb1f22b53b93776dc35eb64c4e1f28c",
+      "bytes": 4395
+    },
+    {
+      "file": "login-fields-filled.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "filled",
+      "sha256": "3829a28b15b8417d92323b4bb5c6dd3ee24791816b3b5d7faddabc1c9be0e506",
+      "bytes": 3566
+    },
+    {
+      "file": "login-fields-mail.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "mail",
+      "sha256": "7c76dc301e25135abd6e92239054d0cc0b1fe2d084577cebf83ee53c08c4a28d",
+      "bytes": 4289
+    },
+    {
+      "file": "login-fields-mail-cleared.png",
+      "size": [
+        300,
+        138
+      ],
+      "name": "mail-cleared",
+      "sha256": "a804709022256928058c53c289a67302b0f4360e13f7c872e40df20b97817066",
+      "bytes": 3702
+    }
+  ]
+}

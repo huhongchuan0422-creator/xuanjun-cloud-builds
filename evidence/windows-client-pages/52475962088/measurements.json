@@ -1,0 +1,21 @@
+{
+  "commit": "d0d91eb7c0fff66750b59047af26f1dc2eac6c5d",
+  "enterprise": {
+    "sha256": "eb4f0de7dc7e914d4e347c657159bc0f137137bd08944606be54ab054eb18ee1",
+    "size": 1538048,
+    "checks": 859
+  },
+  "general": {
+    "sha256": "ea02ed66fd403a9a93913c6bb149b47610312b130eac5f02574d14fbec4f75ec",
+    "size": 47104,
+    "checks": 6
+  },
+  "fields": {
+    "empty": "d6f729e53f48023999c7515c6f25da56eeb1f22b53b93776dc35eb64c4e1f28c",
+    "mail": "7c76dc301e25135abd6e92239054d0cc0b1fe2d084577cebf83ee53c08c4a28d",
+    "filled": "3829a28b15b8417d92323b4bb5c6dd3ee24791816b3b5d7faddabc1c9be0e506",
+    "busy": "a5505e83cb0747f829a889fa49e9d65aea5cae840bcc7bf59b5c9088b7c6a973",
+    "mail-cleared": "a804709022256928058c53c289a67302b0f4360e13f7c872e40df20b97817066",
+    "cleared": "d6f729e53f48023999c7515c6f25da56eeb1f22b53b93776dc35eb64c4e1f28c"
+  }
+}
