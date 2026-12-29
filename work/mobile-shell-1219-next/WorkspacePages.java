@@ -1640,7 +1640,7 @@ final class WorkspacePages {
             presentPayment(dialog,null);
         });
         walletPrimaryStyle(submit);
-        form.addView(submit,lp(-2,dp(45),10));
+        form.addView(submit,lp(-2,dp(45),12));
         Runnable update=()->{
             int count=WalletPresentation.quantity(amount.getText().toString());
             total.setText(sample==null?data.selection:count==0?"":packageTotal(sample,count,"USDT".contentEquals(currency.getText())));
@@ -1719,7 +1719,7 @@ final class WorkspacePages {
             }
         });
         walletPrimaryStyle(submit);
-        form.addView(submit,lp(-2,dp(45),deposit?11:12));
+        form.addView(submit,lp(-2,dp(45),deposit?11:14));
         Runnable sync=()->{
             boolean token="USDT".contentEquals(method.getText());
             network.setVisibility(token?View.VISIBLE:View.GONE);
