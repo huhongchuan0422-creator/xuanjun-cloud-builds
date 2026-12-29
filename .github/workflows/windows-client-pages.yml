@@ -11,7 +11,65 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event.before != '0591212b350c53e8751bae8fdee9b0c5c5970ba6'
     uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
     with:
       platform: windows-2022
       product: windows-client-pages
+
+  keep-reviewed-view-captures:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == '0591212b350c53e8751bae8fdee9b0c5c5970ba6' && github.ref == 'refs/heads/codex/ui-native-1229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Keep isolated checkout frames from one pinned successful run, no installer or user input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import base64,hashlib,io,json,os,struct,subprocess,zipfile
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,data=None,verb='POST'):
+              args=['gh','api',repo+path]
+              if data is not None:args+=['--method',verb,'--input','-']
+              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
+          def obj(*args):return json.loads(api(*args))
+          job=obj("actions/runs/52462408814")
+          assert job["head_sha"]=="0591212b350c53e8751bae8fdee9b0c5c5970ba6" and job["conclusion"]=="success"
+          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/windows-client-pages.yml"
+          data=api("actions/artifacts/18120400988/zip")
+          assert len(data)==946233 and hashlib.sha256(data).hexdigest()=="5fde1109fce838bd49149b762d868e17ada0fd2b11ec1c0161f0a17a8a846eb9"
+          folder="evidence/windows-client-pages/52462408814/"
+          records=[]
+          tree=[]
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              details=json.loads(z.read("source-checks.json"))
+              assert details["commit"]==job["head_sha"] and len(details["offlineCheckout"])==12
+              for screen in details["offlineCheckout"]:
+                  assert screen["name"] in [s+"-"+w for s in ("patent","copyright","trademark","geo","maintenance","seat_add") for w in ("806","1140")]
+                  assert screen["mode"]=="owned"
+                  for state in ("open","bottom","coupon"):
+                      key=screen["name"]+"-"+state+".png"
+                      assert z.namelist().count(key)==1 and z.getinfo(key).file_size<250000
+                      png=z.read(key)
+                      assert png[:8]==bytes.fromhex("89504e470d0a1a0a") and screen[state+"Sha256"]==hashlib.sha256(png).hexdigest()
+                      width,height=struct.unpack(">II",png[16:24])
+                      assert width==500 and 100<=height<=642
+                      oid=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
+                      tree.append(dict(type="blob",mode="100644",path=folder+key,sha=oid))
+                      records.append(dict(file=key,bytes=len(png),sha256=screen[state+"Sha256"],size=[width,height]))
+          tree.append(dict(path=folder+"measurements.json",type="blob",mode="100644",content=json.dumps(details,indent=2,ensure_ascii=False)))
+          manifest=dict(scope="isolated WPF controls only, not an installed client",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
+          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/ui-native-1229"
+          assert obj("git/ref/"+branch)["object"]["sha"]==head
+          base=obj("git/commits/"+head)["tree"]["sha"]
+          update=obj("git/trees",dict(base_tree=base,tree=tree))
+          commit=obj("git/commits",dict(message="Keep verified synthetic WPF checkout views from 52462408814 [skip ci]",tree=update["sha"],parents=[head]))
+          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
