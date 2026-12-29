@@ -162,7 +162,7 @@ sealed class InspectInstalled : IWebRequestCreate {
     }
     static CheckBox SampleMember(){
         return All(app).OfType<CheckBox>().Where(c=>c.IsVisible&&c.IsEnabled&&
-            All(c).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text=="林示例")).SingleOrDefault();
+            All(c).OfType<TextBlock>().Any(t=>t.IsVisible&&(t.Text=="姓名 林示例"||t.Text=="林示例"))).SingleOrDefault();
     }
     static async Task MemberState(bool selected,string frame){
         await Ready(()=>{
