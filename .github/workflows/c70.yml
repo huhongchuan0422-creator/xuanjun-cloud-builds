@@ -1,0 +1,40 @@
+name: C70 geometry review
+on:
+  push:
+    branches: [codex/c70-dwg-24215]
+permissions:
+  contents: write
+jobs:
+  cad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          cd jobs/c70
+          python -m pip install -q cadquery==2.6.1 vtk==9.3.1 pillow numpy
+          xvfb-run -a python ci.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C70
+          path: jobs/c70/out/
+          if-no-files-found: error
+      - name: Keep exact review snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd jobs/c70/out
+          sha256sum * > SHA256SUMS
+          git init -q -b review
+          git config user.name c70-review
+          git config user.email c70@users.noreply.github.com
+          git add .
+          git commit -qm "CAD review from $GITHUB_SHA"
+          gh auth setup-git
+          git push -q "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/codex/c70-review-$GITHUB_RUN_ID"
+          echo "Review $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
