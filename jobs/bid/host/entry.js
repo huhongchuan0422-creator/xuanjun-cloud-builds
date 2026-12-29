@@ -39,6 +39,7 @@ export function withBid({mount, authorize, request = post, onDenied}) {
     function deny() {
       if (closed) return
       dispose()
+      ;(view.shadowRoot || view).textContent='授权已变化，请从工作区重新打开项目。'
       onDenied?.(scope)
     }
     function check() {

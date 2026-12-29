@@ -100,7 +100,7 @@ def make_app(service, resolve_context):
     def handle(env):
         # Support both an intact PATH_INFO and a standard WSGI prefix mount.
         path = env.get("SCRIPT_NAME", "") + env.get("PATH_INFO", "")
-        match = re.fullmatch(r"/api/bid/([A-Za-z][A-Za-z0-9_.-]{0,63})", path)
+        match = re.fullmatch(r"(?:/customer/center)?/api/bid/([A-Za-z][A-Za-z0-9_.-]{0,63})", path)
         if not match or env.get("QUERY_STRING"):
             raise Problem(404, "未找到投标入口。")
         if env.get("REQUEST_METHOD") != "POST":

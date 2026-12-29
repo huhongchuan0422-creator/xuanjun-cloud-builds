@@ -10,8 +10,14 @@ const deliver=({data})=>{
   if(typeof data==='string') data=JSON.parse(data)
   pending.get(data.id)?.(data)
 }
+let port
 if(windows) windows.addEventListener('message',deliver)
-else window.addEventListener('bidreply',e=>deliver({data:e.detail}))
+else window.addEventListener('message',e=>{
+  if(!active||port||e.data!=='bid-ready'||!e.ports?.[0]||window.top!==window)return
+  port=e.ports[0]
+  port.onmessage=deliver
+  start()
+})
 function request(path,data,{signal}={}){
   return new Promise((resolve,reject)=>{
     const key=++id
@@ -30,17 +36,19 @@ function request(path,data,{signal}={}){
     try{
       const message=JSON.stringify({id:key,path,data})
       if(windows)windows.postMessage(message)
-      else window.BidTransport.send(message)
+      else port.postMessage(message)
     }catch(err){clear();reject(err)}
   })
 }
 function close(){
   active=false
+  port?.close()
   screen?.dispose()
   pending.clear()
-  view.textContent='请从当前工作区重新打开有权办理的项目。'
+  ;(view.shadowRoot||view).textContent='请从当前工作区重新打开有权办理的项目。'
 }
 window.addEventListener('pagehide',close,{once:true})
+async function start(){
 try{
   const ctx=await request('/api/bid/context',{})
   if(!active||!ctx?.project||ctx.version==null)throw Error()
@@ -49,3 +57,6 @@ try{
   view.textContent=''
   screen=mount(view,scope,()=>false)
 }catch{close()}
+}
+if(windows)start()
+else setTimeout(()=>{if(active&&!port)close()},15000)

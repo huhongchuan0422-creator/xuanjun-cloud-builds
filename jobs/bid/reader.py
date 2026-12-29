@@ -212,8 +212,19 @@ def analyze(filename: str, content: bytes) -> dict:
 
     if ext != "pdf":
         warn("页码按正文显式分页符划分，可能与打印页不同。请按引文定位，图片及页眉页脚需另查。")
+    ocr = None
     try:
         for pages, raw in enumerate(read(content), 1):
+            if ext == "pdf" and len(re.findall(r"[\u3400-\u9fffA-Za-z]", raw[:2000])) < 12:
+                if ocr is None:
+                    if __package__:
+                        from .ocr import OfflineOCR
+                    else:
+                        from ocr import OfflineOCR
+                    ocr = OfflineOCR()
+                recognized = ocr.extract(content, pages)
+                if recognized:
+                    raw = raw + "\n" + recognized
             chars += len(raw)
             if chars > MAX_CHARS or pages > MAX_PAGES:
                 raise ValueError("文件文字量或页数超过上限，请拆分后读取。")
@@ -226,6 +237,9 @@ def analyze(filename: str, content: bytes) -> dict:
         raise RuntimeError("文件解析组件未安装。") from None
     except Exception:
         raise ValueError("无法读取，请检查文件格式、密码保护、文件损坏或分册大小。") from None
+    if ocr:
+        for message in ocr.warnings():
+            warn(message)
     if blank:
         warn("第 " + "、".join(map(str, blank[:12])) + f" 等共 {len(blank)} 页未识别有效文字，可能是扫描件，请先做 OCR 或人工核对。")
     for kind, (label, _) in {**_DATES, **_MONEY}.items():

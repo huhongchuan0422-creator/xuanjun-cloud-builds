@@ -14,7 +14,7 @@ internal static class BidPane {
     const string Start="https://bid.invalid/host/screen.html";
     const string Origin="https://xuanjunai.xin";
     static readonly Regex PathRule=new Regex(@"\A/api/bid/[A-Za-z][A-Za-z0-9_.-]{0,63}\z");
-    internal static WebView2 Create(Func<bool> valid,Action<HttpWebRequest> bind){
+    internal static WebView2 Create(Func<bool> valid,Action<HttpWebRequest> bind,string prefix=""){
         var view=new WebView2{Height=650};
         var live=true;
         var pending=new HashSet<HttpWebRequest>();
@@ -52,7 +52,7 @@ internal static class BidPane {
                         id=(int)input["id"];
                         var path=(string)input["path"];
                         if(!PathRule.IsMatch(path)||id<1)return;
-                        req=(HttpWebRequest)WebRequest.Create(Origin+path);
+                        req=(HttpWebRequest)WebRequest.Create(Origin+prefix+path);
                         req.Method="POST";req.AllowAutoRedirect=false;
                         req.ContentType="application/json";
                         req.Headers["Origin"]=Origin;

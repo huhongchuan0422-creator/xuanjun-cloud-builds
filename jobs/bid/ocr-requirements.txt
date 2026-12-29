@@ -1,0 +1,6 @@
+# Optional server-side OCR. No extra pip packages beyond the PDF reader.
+-r reader-requirements.txt
+# Operator image packages: tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng.
+# Apache-2.0 https://github.com/tesseract-ocr/tesseract
+# https://github.com/tesseract-ocr/tessdata_fast
+# Enable only on the isolated server with BID_OCR=1 and /usr/bin/tesseract.
