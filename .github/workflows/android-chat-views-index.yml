@@ -13,38 +13,55 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          sparse-checkout: evidence/wallet-actions-c672aa4b
+          sparse-checkout: |
+            evidence/android-content-1d2bc9fe
+            evidence/android-client-390
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52596834574","18177192510","45bf82d5036f733f75123a6e876770ece0cff68eb1e7bb5dd16edc69993bdafd"]]
+          sources=[["52599377517","18177968775","7aa226f45be80a2e6991bf2758a6da9aaa7d62f476dcea61bc5394beed9dc6ca","client-viewport-general-android"],["52599377517","18176959016","b6678e65123f3ec30e9f62020279594a2a95c48b009d922921ca33e0f09ea06d","client-viewport-enterprise-android"],["52599787151","18178492306","5f2bfb97160ebd68bed80601c338f8d1edfd622765987ec9519a46527788d5b7","zh-install-general-android"],["52599787151","18177248476","32009d761d8c04aa353bd60dd755659419757b4a4a7fa7c3beba2698fe0f2543","zh-install-enterprise-android"],["52599787151","18176264543","d6344cb6dc318e3055f757ce4e20cc2d6826d6a48a7396180a8020e4668553aa","account-review-enterprise-android"]]
+          previous=json.loads(pathlib.Path('evidence/android-client-390/index.json').read_text())
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/wallet-actions-c672aa4b')
+          root=pathlib.Path('evidence/android-content-1d2bc9fe')
           index=[]
-          for run,ident,digest in sources:
+          for run,ident,digest,product in sources:
+              old={row[2]:row[5] for row in previous if (row[1]=='18170886439')==(product=='client-viewport-enterprise-android')}
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
               assert sha(blob)==digest
               z=zipfile.ZipFile(io.BytesIO(blob))
               names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
-              assert set(names)=={'deposit.png','withdraw.png','withdraw-income.png','packages.png'}
+              core=product.startswith('client-viewport-')
+              if core:
+                  assert set(names)==set(old), sorted(set(names)^set(old))
+              else:
+                  allowed={'account-review-enterprise-android':{'login','first-password','reset','reset-done','login-help'},'zh-install-enterprise-android':{'login','recovery','after-recovery','login-validation','login-help','after-help','password-visible-empty'},'zh-install-general-android':{'login','recovery','after-recovery','register','after-registration'}}[product]
+                  names=[name for name in names if name[:-4] in allowed]
+                  assert names
+              report=json.loads(z.read('routes.json')) if core else None
+              changed=[]
               for name in sorted(names):
                   frame=z.read(name)
                   assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
                   w,h=struct.unpack('>II',frame[16:24])
+                  assert (w,h)==(780,1688)
+                  if core:
+                      assert report[name[:-4]]['sha256']==sha(frame)
+                      if sha(frame)!=old[name]: changed.append(name)
                   dest=root/ident/name
                   dest.parent.mkdir(exist_ok=True,parents=True)
                   dest.write_bytes(frame)
                   index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('CHANGED',product,len(changed),','.join(changed))
               print('VIEWS',run,ident,len(names))
           manifest=root/'index.json'
           manifest.write_text(json.dumps(index,indent=2))
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/wallet-actions-c672aa4b
+          git add -f -- evidence/android-content-1d2bc9fe
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Android views from pinned synthetic and offline screenshots'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
