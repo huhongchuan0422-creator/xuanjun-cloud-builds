@@ -69,7 +69,7 @@ jobs:
               Start-Sleep -Seconds 1
               $p.Refresh()
               if($p.HasExited){throw "Early exit $($p.ExitCode)"}
-              if(!$p.MainWindowHandle){continue}
+              if($p.MainWindowHandle -eq [IntPtr]::Zero){continue}
               $window=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
               $nodes=$window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
               $hits=@();$edits=0;$secret=0;$buttons=0
@@ -81,7 +81,7 @@ jobs:
                 if($c.IsPassword){$secret++;continue}
                 if($c.Name -match '^(\u767b\u5f55|\u767b \u5f55|\u6ce8\u518c\u8d26\u53f7|\u5fd8\u8bb0\u5bc6\u7801[\uff1f?]?|\u4f01\u4e1a\u5de5\u4f5c\u53f0|\u90ae\u7bb1|\u8d26\u53f7|\u667a\u80fd\u6295\u6807|Sign in|Login|\u5bc6\u7801)$'){$hits+=$c.Name}
               }
-              if(($edits -ge 2 -and $buttons -gt 0) -or $n -eq 39){
+              if(($edits -ge 2 -and $buttons -gt 0 -and $n -ge 4) -or $n -eq 39){
                 Write-Output "native controls=$($nodes.Count) fields=$edits masked=$secret buttons=$buttons markers=$($hits -join ',')"
                 if($edits -lt 2 -or $buttons -lt 1 -or !($hits -match '\u767b\u5f55|\u767b \u5f55|Sign in|Login')){throw 'Login marker not confirmed'}
                 Start-Sleep -Seconds 3
@@ -91,7 +91,7 @@ jobs:
                 break
               }
             }
-            if(!$p.MainWindowHandle){throw 'No main window'}
+            if($p.MainWindowHandle -eq [IntPtr]::Zero){throw 'No main window'}
           }finally{
             if(!$p.HasExited){[void]$p.CloseMainWindow();if(!$p.WaitForExit(4000)){Stop-Process -Id $p.Id -Force}}
           }
