@@ -17,10 +17,12 @@ jobs:
       fail-fast: false
       matrix:
         client: [enterprise, general]
+        scope: [pages, amounts]
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     env:
       XJ_CLOUD_ONLY: '1'
+      UI_SCOPE: ${{ matrix.scope }}
       CLIENT: ${{ matrix.client }}
       PYTHONUTF8: '1'
     steps:
@@ -49,7 +51,7 @@ jobs:
         if: success() || failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: native-pages-${{ matrix.client }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: native-${{ matrix.scope }}-${{ matrix.client }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ui-out/
           if-no-files-found: warn
           compression-level: 0
