@@ -1,0 +1,190 @@
+name: Inspect feedback expander in installed general settings
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-settings-feedback.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: general
+            asset: 18155543905
+            archive: 634abed91463a9cef6033ed903cc3dc4fa65c275fcee208ce7a99b38dac9d9c2
+            msi: d876bcf63c66433e2605dc2902745d2409b8bba74a12c6c8c89a0821ae5ed49a
+            exe: XuanjunNativePreview/Xuanjun.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;static int reads;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/customer/center/api/feedback")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var req=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd());
+                if(req["action"].ToString()!="feedback_list"){Environment.Exit(4);return;}
+                reads++;
+                var sample=new{created=1798416000,status="resolved",message="\u793a\u4f8b\u754c\u9762\u95ee\u9898",reply="\u5df2\u6838\u5bf9\u793a\u4f8b\u8bb0\u5f55"};
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{items=reads%2==1?new object[0]:new object[]{sample}}));
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var flags=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public;
+                Func<string,object> get=k=>t.GetField(k,flags).GetValue(w);
+                var sf=t.GetField("session",flags);
+                var st=sf.FieldType;
+                var session=Activator.CreateInstance(st,true);
+                st.GetProperty("Label",flags).SetValue(session,"\u793a\u4f8b\u8d26\u53f7",null);
+                var ap=st.GetProperty("Applications",flags);
+                ap.SetValue(session,new JavaScriptSerializer().Deserialize("{\"projects\":[],\"sources\":{\"projects\":\"ready\"}}",ap.PropertyType),null);
+                sf.SetValue(w,session);
+                var labels=(System.Collections.IDictionary)get("labels");
+                var links=(System.Collections.IDictionary)get("links");
+                var scroll=(ScrollViewer)get("scroll");
+                Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                st.GetProperty("Id",flags).SetValue(session,"isolated-qa",null);
+                st.GetField("marketProof",flags).SetValue(session,Guid.NewGuid().ToString("N"));
+                go((string)labels["settings"]);await Task.Delay(750);
+                var pane=(Expander)get("feedbackPane");
+                var toggle=Tree(pane).OfType<System.Windows.Controls.Primitives.ToggleButton>().First(x=>x.Name=="Toggle");
+                var peer=new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(toggle);
+                var provider=(System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle);
+                foreach(int size in new[]{1276,868}){
+                  w.Width=size;w.Height=size==1276?874:641;await Task.Delay(450);
+                  toggle.BringIntoView();await Task.Delay(350);Save(w,size+"-before");
+                  for(int j=0;j<2;j++){
+                    Hit(toggle,"expander");provider.Toggle();await Task.Delay(1000);
+                    if(!pane.IsExpanded)throw new Exception("expander did not open");
+                    var field=Tree(pane).OfType<TextBox>().Single(x=>x.IsVisible&&x.AcceptsReturn);
+                    if(j==0)field.Text="\u4ec5\u4fdd\u7559\u672c\u673a\u8349\u7a3f";
+                    if(field.Text!="\u4ec5\u4fdd\u7559\u672c\u673a\u8349\u7a3f")throw new Exception("draft lost");
+                    scroll.ScrollToEnd();await Task.Delay(400);
+                    Save(w,size+"-expanded-"+j);
+                    var labelsHere=Tree(pane).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
+                    Console.WriteLine("STATE "+size+" "+reads+" "+string.Join("|",labelsHere));
+                    if(!labelsHere.Contains(j==0?"\u6682\u65e0\u53cd\u9988\u8bb0\u5f55":"\u5ba2\u670d\u56de\u590d\u3000\u5df2\u6838\u5bf9\u793a\u4f8b\u8bb0\u5f55"))throw new Exception("history missing");
+                    toggle.BringIntoView();await Task.Delay(350);Hit(toggle,"close");provider.Toggle();await Task.Delay(350);
+                    if(pane.IsExpanded||!pane.IsVisible||field.IsVisible)throw new Exception("return");
+                    Save(w,size+"-returned-"+j);
+                  }
+                }
+                if(reads!=4)throw new Exception("read count");
+                File.WriteAllText("evidence/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              w=(Window)Activator.CreateInstance(t,true);
+              w.MaxWidth=1276;w.MaxHeight=874;w.Width=1276;w.Height=874;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
+          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          foreach($key in @('1276-expanded-0','868-returned-1')){
+            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: settings-feedback-${{ matrix.app }}
+          path: evidence/
+          retention-days: 7
