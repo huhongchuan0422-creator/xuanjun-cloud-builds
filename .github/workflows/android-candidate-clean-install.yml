@@ -117,8 +117,52 @@ jobs:
           done
           grep -Fq "package=\"$PACKAGE\"" evidence/window.xml
           adb exec-out screencap -p > evidence/launcher.png
+          python - <<'PY'
+          import os, re, subprocess, time
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          package = os.environ['PACKAGE']
+          def adb(*args):
+              return subprocess.check_output(['adb', *args], timeout=35)
+          def capture(name):
+              time.sleep(1)
+              adb('shell', 'uiautomator', 'dump', '/sdcard/xj.xml')
+              xml = adb('exec-out', 'cat', '/sdcard/xj.xml')
+              tree = ET.fromstring(xml)
+              nodes = [n for n in tree.iter('node') if n.get('package') == package]
+              if not nodes:
+                  raise RuntimeError('Expected app window: ' + name)
+              Path('evidence', name + '.xml').write_bytes(xml)
+              Path('evidence', name + '.png').write_bytes(adb('exec-out','screencap','-p'))
+              print(name, [n.get('content-desc') or n.get('text') for n in nodes if n.get('clickable') == 'true'])
+              return nodes
+          def find(nodes, labels):
+              matches = [n for n in nodes if n.get('enabled') == 'true' and
+                         (n.get('text') in labels or n.get('content-desc') in labels)]
+              if len(matches) != 1:
+                  raise RuntimeError('No unique action: ' + str(labels))
+              return matches[0]
+          def click(nodes, labels):
+              node = find(nodes, labels)
+              x,y,r,b = map(int, re.findall(r'\d+',node.get('bounds')))
+              adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+          forgot = ('忘记密码','忘记密码？','Forgot password?','Forgot password')
+          back = ('返回','返回登录','Back','Back to login')
+          home = capture('login')
+          click(home,forgot)
+          recovery = capture('recovery')
+          click(recovery,back)
+          returned = capture('after-recovery')
+          find(returned,forgot)
+          if package == 'com.xuanjun.customer.review':
+              click(returned,('注册账号','Register','Sign up'))
+              register = capture('register')
+              click(register,back)
+              find(capture('after-registration'),forgot)
+          PY
           printf '%s\n' 'Fresh offline emulator install with temporary test signing; no same-sign upgrade or independent acceptance.' > evidence/scope.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
         with:
           name: offline-install-${{ matrix.product }}
           path: ${{ runner.temp }}/evidence/
