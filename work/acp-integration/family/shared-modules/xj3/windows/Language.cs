@@ -31,6 +31,9 @@ partial class Workspace {
  }
  void ToggleLanguages(){
   if(!languages.IsDropDownOpen){CloseLanguages();return;}
+  ShowLanguageChoices();
+ }
+ void ShowLanguageChoices(){
   if(languageLayer!=null)return;
   languageLayer=new Grid{Background=System.Windows.Media.Brushes.Transparent};
   var list=languageList=new ListBox{Name="LanguageChoices",ItemsSource=languages.Items,
@@ -133,21 +136,24 @@ partial class Workspace {
 </ControlTemplate>");
   System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ComboBox.IsDropDownOpenProperty,typeof(ComboBox))
    .AddValueChanged(languages,(s,e)=>ToggleLanguages());
-  // Our list is a sibling overlay. Release combo focus before opening it, or
-  // WPF closes the combo as soon as the list takes focus after Esc/selection.
-  Action prepareOpen=()=>{
-   if(!languages.IsDropDownOpen&&languages.IsKeyboardFocusWithin)
-    System.Windows.Input.Keyboard.ClearFocus();
+  // The choices live in a sibling layer. Opening the native ComboBox popup
+  // here captures input away from that layer when focus moves to the list.
+  Action toggleOverlay=()=>{
+   if(languageLayer!=null){CloseLanguages();return;}
+   if(languages.IsKeyboardFocusWithin)System.Windows.Input.Keyboard.ClearFocus();
+   ShowLanguageChoices();
   };
-  languages.PreviewMouseLeftButtonDown+=(s,e)=>prepareOpen();
+  languages.PreviewMouseLeftButtonDown+=(s,e)=>{
+   e.Handled=true;
+   toggleOverlay();
+  };
   languages.PreviewKeyDown+=(s,e)=>{
    var key=e.Key==System.Windows.Input.Key.System?e.SystemKey:e.Key;
    var modifiers=System.Windows.Input.Keyboard.Modifiers;
    if((key==System.Windows.Input.Key.F4&&modifiers==System.Windows.Input.ModifierKeys.None)||
       (key==System.Windows.Input.Key.Down&&modifiers==System.Windows.Input.ModifierKeys.Alt)){
     e.Handled=true;
-    prepareOpen();
-    languages.IsDropDownOpen=!languages.IsDropDownOpen;
+    toggleOverlay();
    }
   };
   SizeChanged+=(s,e)=>PlaceLanguages();
