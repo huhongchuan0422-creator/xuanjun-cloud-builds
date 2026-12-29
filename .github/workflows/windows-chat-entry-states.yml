@@ -1,0 +1,222 @@
+name: Enterprise installed composer screen chooser and meeting invitation
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-chat-entry-states.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            asset: 18178959972
+            archive: c26e1d7ad3702b1e18dc2a2fddd115e112858645c7543f7b5dab6e1fbbad6c5d
+            msi: bf91c158a9681d0c65af74bb23b306d8b9dccefa086b06676b5c4fc6b5e6b908
+            exe: EnterpriseWorkspace/Enterprise.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item invite-check-output -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA 'EnterpriseWorkspace/Enterprise.exe'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/customer/center/api/enterprise")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var a=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd())["action"].ToString();
+                Console.WriteLine("READ "+a);
+                if(a!="enterprise_plan" && a!="services" && a!="directory" && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
+                var roster=new[]{new{id="m1",nickname="\u5c0f\u6797",fullname="\u6797\u793a\u4f8b",maskedEmail="li\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"},new{id="m2",nickname="\u5c0f\u5468",fullname="\u5468\u793a\u4f8b",maskedEmail="zh\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"},new{id="m3",nickname="\u2014",fullname="\u9648\u793a\u4f8b",maskedEmail="ch\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"}};
+                var areas=new[]{"\u7efc\u5408\u7ba1\u7406","\u8d22\u52a1\u7ba1\u7406","\u91c7\u8d2d\u7ba1\u7406","\u9500\u552e\u7ba1\u7406"}.Select((title,i)=>new{title,id="s"+i,chat="c"+i}).ToArray();
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{faceUsdtQuote="740.74",prices=new{patent=69900,copyright=19900,trademark=9900,geo=99900},unitUsdtQuotes=new{patent="103.56",copyright="29.48",trademark="14.67",geo="148.00"},standardCycleRates=new{maintenance=9900,seat_add=1000},standardCycleUsdt=new{maintenance="14.67"},chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=areas,chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],memberIds=new string[0],members=roster,items=new string[0]}));
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var client=(FrameworkElement)win.Content;
+              if(client.ActualWidth!=1140||client.ActualHeight!=806)throw new Exception("wrong client size");
+              var inner=new RenderTargetBitmap(1140,806,96,96,PixelFormats.Pbgra32);
+              inner.Render(client);
+              var output=new PngBitmapEncoder();output.Frames.Add(BitmapFrame.Create(inner));
+              using(var f=File.Create("invite-check-output/"+key+"-client.png"))output.Save(f);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("invite-check-output/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("invite-check-output/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async Task InspectChooser(){
+              await Task.Delay(500);
+              var win=w.OwnedWindows.Cast<Window>().Single(x=>x.IsVisible&&x.Title=="\u770b\u5c4f\u534f\u52a9");
+              var buttons=Tree(win).OfType<Button>().Where(b=>b.IsVisible&&b.IsEnabled).ToArray();
+              foreach(string name in new[]{"\u6253\u5f00 Skydive","\u6253\u5f00 Freefall","\u00d7"}){
+                var b=buttons.Single(x=>Equals(x.Content,name));
+                var hit=win.InputHitTest(b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),win)) as DependencyObject;
+                while(hit!=null&&hit!=b)hit=VisualTreeHelper.GetParent(hit);
+                if(hit!=b)throw new Exception("Covered choice");
+                Console.WriteLine("CHOICE "+name+" "+b.ActualWidth+"x"+b.ActualHeight);
+              }
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("invite-check-output/chooser.png"))encoder.Save(f);
+              buttons.Single(x=>Equals(x.Content,"\u00d7")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var field=t.GetField("account",BindingFlags.Instance|BindingFlags.NonPublic);
+                var account=new JavaScriptSerializer().Deserialize("{\"role\":\"admin\",\"id\":\"sample\",\"canReadBills\":true,\"company\":\"\u793a\u4f8b\u79d1\u6280\",\"name\":\"\u793a\u4f8b\u8d26\u53f7\",\"localContent\":true}",field.FieldType);
+                field.SetValue(w,account);
+                await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
+                await Task.Delay(700);
+                var entry=Tree(w).OfType<TextBox>().First(x=>x.IsVisible&&x.AcceptsReturn);
+                if(!Tree(w).OfType<Button>().Any(x=>x.IsVisible&&Equals(x.Tag,"conversation:c0")))Click("\u4f01\u4e1a\u7ba1\u7406");
+                await Task.Delay(500);
+                foreach(int size in new[]{1156}){
+                  w.Width=size;w.Height=845;
+                  await Task.Delay(500);
+                  string prefix=size+"-";
+                  Save(w,prefix+"before");
+                  var screen=Find("\u770b\u5c4f\u534f\u52a9");Hit(screen,"screen");
+                  var checkChooser=InspectChooser();
+                  screen.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                  await checkChooser;await Task.Delay(500);
+                  if(w.OwnedWindows.Cast<Window>().Any(x=>x.IsVisible))throw new Exception("Not closed");
+                  Save(w,"screen-return");
+                  string action="\u4f1a\u8bae\u901a\u8bdd";
+                  Hit(Find(action),prefix+action);
+                  Click(action);await Task.Delay(900);
+                  var panel=Tree(w).OfType<Border>().Single(x=>Equals(x.Tag,"invite"));
+                  Save(w,prefix+"staff");
+                  if(!Tree(w).OfType<TextBlock>().Any(x=>x.IsVisible&&x.Text.Contains("148.00 USDT")))throw new Exception("missing valid estimate");
+                  var check=Tree(panel).OfType<CheckBox>().First(x=>x.IsVisible&&x.Content is StackPanel);
+                  Hit(check,prefix+"member");
+                  var peer=new System.Windows.Automation.Peers.CheckBoxAutomationPeer(check);
+                  ((System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle)).Toggle();
+                  await Task.Delay(400);
+                  if(check.IsChecked!=true)throw new Exception("selection missing");
+                  Save(w,prefix+"selected");
+                  var history=Tree(panel).OfType<CheckBox>().Single(x=>x.IsVisible&&x.Content is string&&x.Content.ToString().Contains("\u5171\u4eab\u5386\u53f2"));
+                  history.IsChecked=true;
+                  Hit(Find("\u5916\u90e8\u4e13\u5bb6"),prefix+"outside");Click("\u5916\u90e8\u4e13\u5bb6");
+                  await Task.Delay(400);Save(w,prefix+"external");
+                  if(!Tree(panel).OfType<TextBox>().Any(x=>x.IsVisible))throw new Exception("external field missing");
+                  Hit(Find("\u672c\u4f01\u4e1a\u6210\u5458"),prefix+"inside");Click("\u672c\u4f01\u4e1a\u6210\u5458");
+                  await Task.Delay(400);Save(w,prefix+"inside");
+                  if(check.IsChecked!=true||history.IsChecked!=false)throw new Exception("selection or history consent");
+                  Console.WriteLine("SELECTION "+prefix+check.IsChecked);
+                  Hit(Find("\u00d7"),prefix+"close");Click("\u00d7");
+                  await Task.Delay(450);Save(w,prefix+"returned");
+                  if(panel.IsVisible||!entry.IsVisible||entry.Text!="")throw new Exception("draft or closure");
+                  foreach(string label in new[]{"\u770b\u5c4f\u534f\u52a9","\u4f1a\u8bae\u901a\u8bdd","\u8bed\u97f3\u8f6c\u6587\u5b57"})Hit(Find(label),prefix+label);
+                  Console.WriteLine("DRAFT_OK "+prefix);
+                }
+                File.WriteAllText("invite-check-output/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              var client=Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true);
+              w=(Window)Activator.CreateInstance(t,new object[]{client});
+              w.MaxWidth=1156;w.MaxHeight=845;w.Width=1156;w.Height=845;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne '0.1.197'){throw 'Version mismatch'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput invite-check-output/log.txt -RedirectStandardError invite-check-output/error.txt
+          if(!$p.WaitForExit(45000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 invite-check-output/log.txt,invite-check-output/error.txt
+          if(!(Test-Path invite-check-output/completed)){throw 'Incomplete states'}
+          foreach($key in @('1156-staff','1156-returned')){
+            if(!(Test-Path "invite-check-output/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: installed-chat-entries
+          path: invite-check-output/*.png
+          retention-days: 7
