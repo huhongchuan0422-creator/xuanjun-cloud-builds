@@ -1,0 +1,67 @@
+name: Preserve enterprise Windows page groups
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-197-continuity-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/windows-197-continuity
+            evidence/installed-windows-196-157/index.json
+            evidence/enterprise-services-196/index.json
+          sparse-checkout-cone-mode: false
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52602855855","18179506672","5a914ee200af787f7cdd4dded727f2ea55359fb5328ee39b75181eab5566a0e2"],["52603150797","18177734939","9dd05919dadd853449ba0485870d11bae162ba64aba593181c05b7f984c9614d"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/windows-197-continuity')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              groups={"windows-settings-nine":"52561098357","windows-settings-wide":"52561432553","windows-management-states":"52562142793","windows-optimization-views":"52562754462","windows-wallet-six":"52566493882","windows-seat-retry":"52567516571","windows-custom-scope":"52563077762","windows-gift-views":"52567946819","windows-service-entries":"52573531419"}
+              names={}
+              for d in ['installed-windows-196-157','enterprise-services-196']:
+                  for prev,aid,file,w,h,old,size in json.loads(pathlib.Path('evidence',d,'index.json').read_text()):
+                      for group,origin in groups.items():
+                          if prev==origin:
+                              names[group+'/evidence/'+file]=old
+              if run=='52603150797':
+                  names={row[2]:row[5] for row in json.loads(pathlib.Path('evidence/enterprise-services-196/index.json').read_text()) if row[0]=='52573593913'}
+                  names.update({'reset-client.png':'','reset.png':''})
+              print('SAMPLE',z.namelist()[:2])
+              assert set(names)==set(z.namelist()),sorted(set(names)^set(z.namelist()))[:12]
+              diff=[]
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if sha(frame)!=names[name]: diff.append(name)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('CHANGED',len(diff),diff[:4])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/windows-197-continuity
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
