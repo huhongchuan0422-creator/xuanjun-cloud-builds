@@ -43,3 +43,5 @@
 [企业桌面侧栏 13 张图](../evidence/windows-client-pages/52471338446/)包含四个管理页、服务、设置、两种高度、窄窗和长列表返回。每帧记录了实际客户区大小，仅核对原生控件。
 
 [两端窗口尺寸读回](../evidence/windows-client-pages/52472815399/size-log-index.json)记录 11 次 WPF 测试窗口的目标尺寸、实际客户区和工作区限制，使用两端的原窗口尺寸方法。[云端结果](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52472815399)显示，只有 806×525、852×602 两种窗口完全位于本次工作区内。较大窗口只验证界面取图尺寸。此项未安装客户程序。
+
+[企业桌面邀请成员和 AI 昵称](../evidence/windows-client-pages/52474963528/)含两档客户区下的 18 张实际控件图，覆盖成员多选、切换、取消和长昵称预览。均为隔离检查。
