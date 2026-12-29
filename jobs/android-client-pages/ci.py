@@ -34,12 +34,14 @@ def compile_ui(name,spec):
     pkg=spec["pkg"]
     enterprise=name=="enterprise"
     output=folder/"classes";output.mkdir()
+    account='<activity android:name="com.xuanjun.enterprise.AccountViewsProbe" android:exported="true" />' if enterprise else ""
     manifest=folder/"AndroidManifest.xml"
     label="玄钧AI新企业版" if enterprise else "玄钧AI新"
     manifest.write_text(f"""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{pkg}" android:versionName="ui-source" android:versionCode="1">
       <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
       <application android:label="{label}" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="{main}" android:exported="true" />
+        {account}
       </application></manifest>""",encoding="utf8")
     raw=folder/"raw.apk"
     res=folder/"assets.zip"
@@ -50,7 +52,7 @@ def compile_ui(name,spec):
     for filename in ("general-android/WorkspacePages.java","enterprise-android/EnterprisePages.java"):
         if sha(clients/filename)!=listing[filename]["sha256"]:raise RuntimeError("Source manifest mismatch "+filename)
     sources=sorted(src.glob("*.java"))+sorted(common.glob("*.java"))+list(folder.rglob("R.java"))
-    if enterprise:sources.append(source/"IsolatedViews.java")
+    if enterprise:sources.extend([source/"IsolatedViews.java",source/"AccountViewsProbe.java"])
     run("javac","-encoding","UTF-8","--release","8","-classpath",jar,"-d",output,*sources)
     run(build/"d8","--lib",jar,"--min-api","28","--output",folder,*sorted(output.rglob("*.class")))
     font=shared/"enterprise-icons.ttf" if enterprise else src/"review-icons.ttf"

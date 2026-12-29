@@ -367,6 +367,45 @@ def capture(device,spec,out,apk):
         if not any(n.get("text")=="企业专属抵扣券 · 抵扣规则" for n in screen_nodes()):
             raise RuntimeError("Wrong destination after leaving gift rules")
     errors=[]
+    def account_path(cls,route,width,source):
+        require_geometry(device,width)
+        open_app(cls)
+        name="account-"+route+"-"+str(width)
+        entry={"register":"注册账号","forgot":"忘记密码？","reset":"忘记密码"}[route]
+        back="返回" if route=="reset" else "返回登录"
+        def read_nav(label,required):
+            focused(cls)
+            nodes=[n for n in dump().iter("node") if n.get("package")==app]
+            labels={n.get(k,"") for n in nodes for k in ("text","content-desc")}
+            if not set(required)<=labels:
+                raise RuntimeError("Wrong account page or missing controls")
+            matches=[n for n in nodes if label in (n.get("text"),n.get("content-desc"))
+                     and n.get("enabled")=="true" and n.get("clickable")=="true"]
+            if len(matches)!=1:raise RuntimeError("Expected exactly one account navigation link")
+            b=list(map(int,re.findall(r"-?\d+",matches[0].get("bounds",""))))
+            if len(b)!=4 or not(0<=b[0]<b[2]<=width and 0<=b[1]<b[3]<=844):
+                raise RuntimeError("Account link not fully visible")
+            return b
+        def tap_link(box):
+            x,y,r,b=box
+            focused(cls)
+            shell("input","tap",(r+x)//2,(b+y)//2)
+            time.sleep(.7)
+        initial=["注册账号","忘记密码？"] if general else ["企业工作台","使用企业账号登录","登录"]
+        link=read_nav(entry,initial)
+        photo(name+"-start",cls,source+" login",width)
+        tap_link(link)
+        title="注册账号" if route=="register" else "忘记密码"
+        submit="注册并登录" if route=="register" else "重设密码"
+        close=read_nav(back,[title,"发送验证码",submit])
+        photo(name+"-form",cls,source+" empty "+route,width)
+        tap_link(close)
+        again=read_nav(entry,initial)
+        photo(name+"-returned",cls,source+" return to login",width)
+        stable=again==link
+        journal[name+"-returned"].update(sameEntryBounds=stable,initialBounds=link,returnBounds=again)
+        print("ACCOUNT_RETURN",route,width,"stable",stable)
+        if not stable:raise RuntimeError("Account link moved on return")
     def record_case(name,step,*args):
         nonlocal active_case
         active_case=name
@@ -380,6 +419,9 @@ def capture(device,spec,out,apk):
     def visit(key):
         open_app(review,key)
         photo(key,review,"isolated native UI source only")
+    if not general:
+        for width in (390,320):
+            record_case("account-reset-"+str(width),account_path,"com.xuanjun.enterprise.AccountViewsProbe","reset",width,"isolated enterprise form")
     # The offline wallet routes never enter a purchase, a payment or the order service.
     from wallet_views import check_wallet
     for logical_width,factor in [(390,1),(320,1),(390,3)]:
