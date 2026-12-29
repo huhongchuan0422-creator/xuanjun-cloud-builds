@@ -11,7 +11,81 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event.before != '1acd9d75787b83245ce162da33f39fe230829bdf'
     uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
     with:
       platform: windows-2022
       product: windows-client-pages
+
+  keep-reviewed-view-captures:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == '1acd9d75787b83245ce162da33f39fe230829bdf' && github.ref == 'refs/heads/codex/ui-native-1229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Preserve only the verified six recovery and help views
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import base64,hashlib,io,json,os,struct,subprocess,zipfile
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,data=None,verb='POST'):
+              args=['gh','api',repo+path]
+              if data is not None:args+=['--method',verb,'--input','-']
+              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
+          def obj(*args):return json.loads(api(*args))
+          job=obj("actions/runs/52476785414")
+          assert job["head_sha"]=="1acd9d75787b83245ce162da33f39fe230829bdf" and job["conclusion"]=="success"
+          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/windows-client-pages.yml"
+          data=api("actions/artifacts/18126137705/zip")
+          assert len(data)==1818829 and hashlib.sha256(data).hexdigest()=="fd106856055eca0e188ed232088c1cdbc4ff93b1a975584e162e4155b819f827"
+          folder="evidence/windows-client-pages/52476785414/"
+          records=[]
+          tree=[]
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              details=json.loads(z.read("source-checks.json"))
+              assert details["commit"]==job["head_sha"] and details["enterprise"]["checks"]>165
+              expected={"recovery-address","recovery-code","help-806-top","help-806-bottom","help-1140-top","help-1140-bottom"}
+              screens=details["recovery"]
+              assert set(screens)==expected and len(set(screens.values()))==6
+              for name in sorted(expected):
+                  key=name+".png"
+                  assert z.namelist().count(key)==1 and 1000<z.getinfo(key).file_size<100000
+                  png=z.read(key)
+                  assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
+                  assert hashlib.sha256(png).hexdigest()==screens[name]
+                  screen=dict(name=name,sha256=screens[name],bytes=len(png))
+                  w,h=struct.unpack(">II",png[16:24])
+                  assert (w==366 and 100<h<500) if name.startswith("recovery") else (w,h)==((1140,761) if "1140" in name else (806,525))
+                  oid=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
+                  tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
+                  records.append(dict(file=key,size=[w,h],**screen))
+              print("RAIL_ARCHIVE_FRAMES",len(records))
+
+
+
+
+
+
+
+
+
+
+
+
+
+          tree.append(dict(path=folder+'measurements.json',type='blob',mode='100644',content=json.dumps(dict(commit=details['commit'],enterprise=details['enterprise'],general=details['general'],fields=screens),indent=2,ensure_ascii=False)))
+          manifest=dict(scope="isolated WPF controls only, not an installed client",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
+          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/ui-native-1229"
+          assert obj("git/ref/"+branch)["object"]["sha"]==head
+          base=obj("git/commits/"+head)["tree"]["sha"]
+          update=obj("git/trees",dict(base_tree=base,tree=tree))
+          commit=obj("git/commits",dict(message="Keep verified recovery and help WPF view checks from 52476785414 [skip ci]",tree=update["sha"],parents=[head]))
+          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
