@@ -1,4 +1,4 @@
-name: Bid RC2 independent checks
+name: Bid RC4 independent checks
 on:
   push:
     branches: ['qa/bid-d6-rc2-independent']

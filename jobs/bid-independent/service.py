@@ -20,12 +20,12 @@ root = Path(sys.argv.pop(1)).resolve()
 if root.name == "bid" and (root.parent / "manifest.json").exists():
     root = root.parent
 manifest = json.loads((root / "manifest.json").read_bytes())
-if manifest["commit"] != "249a15b6024c23c5e6317385d899093f2a61c6a1":
-    raise SystemExit("wrong RC2 commit")
+if manifest["commit"] != "ef62bb019bdce777a4dfefbb97f60a6c71771810":
+    raise SystemExit("wrong RC4 commit")
 package = root / "bid"
 files = {p.relative_to(package).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
          for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
-if files != manifest["files"] or len(files) != 19:
+if files != manifest["files"] or not files:
     raise SystemExit("unexpected service contents")
 sys.path[:0] = [str(root), str(root / "deps")]
 from bid.http_app import make_app

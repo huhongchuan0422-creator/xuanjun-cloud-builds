@@ -1,4 +1,4 @@
-"""D6 RC2. Ubuntu hosted runner only. No network, device, existing key or installation."""
+"""D6 RC4. Ubuntu hosted runner only. No network, device, existing key or installation."""
 import hashlib
 import json
 import os
@@ -12,10 +12,10 @@ import tempfile
 import zipfile
 
 PACKAGES = [
-    ("enterprise-windows-0.1.197-bid-x64.zip", 4284112, "b767e7eeed9fba75bd90d95e8e08d5f25b1cb9a9fdd19b16cbe22f2a7b78ebe7"),
-    ("general-windows-0.1.157-bid-x64.zip", 2694689, "4926499e705e58dbe45cd4c41001f2cb6d196bb4e2e3df332c62b566c8fee253"),
-    ("Enterprise-0.1.157-unsigned.apk", 90641978, "0820ad41991734841cda6d3bacb8d996dba5bbe1514188b7433a902b36c59194"),
-    ("Xuanjun-AI-0.1.82-native-candidate-unsigned.apk", 7850020, "4759b84c662af07b3f4e60de308a59bb03a8ab28f461e2d3230d866a82707d9c"),
+    ("enterprise-windows-0.1.197-bid-x64.zip", 4284951, "2d1a590568b1e4746951e89c065c146c055097adbc40a176dac24925cc95395d"),
+    ("general-windows-0.1.157-bid-x64.zip", 2695530, "93369fc98ea71bca3c7cc8087a12710e770bbf9f8221f5c6a0e59083c642df6a"),
+    ("Enterprise-0.1.157-unsigned.apk", 90644934, "6b919e9a3735abacf6869231aa55e9c508563837e3a3e8c2a479a5ffaa314e31"),
+    ("Xuanjun-AI-0.1.82-native-candidate-unsigned.apk", 7852976, "1fbc90a5af6e9d12b9a46475668b6933053031750aafc367837301055be5f619"),
 ]
 ASSETS = ["bid.js", "bid.css", "host/entry.js", "host/screen.js", "host/screen.html"]
 
@@ -185,10 +185,7 @@ def main(directory):
                 emit(step, file=name, pins=pins)
                 if baseline is None:
                     baseline = pins
-                normal = {x:digest(b.replace(b"\r\n",b"\n")) for x,b in assets.items()}
-                if baseline == pins: baseline_norm = normal
-                emit("newline-normalized",file=name, pins=normal)
-                require(baseline_norm == normal, "asset mismatch after EOL check")
+                require(baseline == pins, "asset mismatch")
                 require(b"connect-src 'none'" in assets["host/screen.html"], "missing CSP")
                 step = "packaged-bridge"
                 run("node", "--experimental-vm-modules", "--input-type=module", "-e", BRIDGE,
