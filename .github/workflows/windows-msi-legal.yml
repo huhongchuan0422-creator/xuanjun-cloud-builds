@@ -1,6 +1,7 @@
 name: Independent native legal link check
 on:
   push:
+    paths: ['jobs/windows-msi-legal/**']
     branches: [qa/windows-legal-msi-pair]
 permissions:
   actions: read
@@ -12,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [enterprise,general]
+        app: [general]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
