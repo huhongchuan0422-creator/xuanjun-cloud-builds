@@ -42,7 +42,20 @@ elif sys.argv[1]=='test':
         r=subprocess.run([helper]+args,capture_output=True,timeout=20)
         assert r.returncode==2 and not r.stdout
     print('PASS Freefall refused missing or invalid bindings')
-    run([extract/'Checks.exe','synthetic',helper],extract)
-    record=dict(chooser='WPF cancel, revoke, stop handoff, direct choice',skydive='manifest fixtures and simulated dispatch only',freefall='native capture, click, field, visual change, stop, rebind',desktop='in-memory Windows virtual display capture in clean job',component='windows-assist',scope='Isolated desktop in memory. Two synthetic targets, no frame upload. No ChatGPT sign-in or live Skydive, no billing, no customer account.',commit=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],members=json.loads((work/'payload.json').read_text('utf8')),inputs=json.loads((temp/'assist-receipt/sources.json').read_text('utf-8-sig')))
+    (extract/'freefall').mkdir()
+    import shutil
+    shutil.copyfile(helper,extract/'freefall/freefall-view.exe')
+    assert digest(helper)==digest(extract/'freefall/freefall-view.exe')
+    failed=[]
+    for stage in ('synthetic','enterprise','general'):
+        os.environ['ASSIST_FIXTURE']=stage
+        try:
+            print('NATIVE_FIXTURE',stage,flush=True)
+            run([extract/'Checks.exe',stage]+([helper] if stage=='synthetic' else []),extract)
+        except subprocess.CalledProcessError:
+            failed.append(stage)
+    if failed:
+        raise RuntimeError('Native failures: '+','.join(failed))
+    record=dict(consent='isolated Windows enterprise and general WPF preview controls, synthetic host dependencies, desktop dimensions, switch, revoke',chooser='WPF cancel, revoke, stop handoff, direct choice',skydive='manifest fixtures and simulated dispatch only',freefall='native capture, click, field, visual change, stop, rebind',desktop='in-memory Windows virtual display capture in clean job',component='windows-assist',scope='Isolated desktop in memory. Two synthetic targets, no frame upload. No ChatGPT sign-in or live Skydive, no billing, no customer account.',commit=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],members=json.loads((work/'payload.json').read_text('utf8')),inputs=json.loads((temp/'assist-receipt/sources.json').read_text('utf-8-sig')))
     (out/'windows-assist.json').write_text(json.dumps(record,indent=2),'utf-8')
 else:raise SystemExit('unknown step')

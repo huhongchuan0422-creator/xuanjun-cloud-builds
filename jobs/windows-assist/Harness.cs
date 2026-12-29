@@ -53,7 +53,7 @@ partial class Workspace {
     }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
-    static string MyFolder {get{return Path.Combine(Path.GetTempPath(),"xj-ui-"+Environment.GetEnvironmentVariable("GITHUB_RUN_ID"));}}
+    static string MyFolder {get{return Path.Combine(Path.GetTempPath(),"xj-ui-"+Environment.GetEnvironmentVariable("GITHUB_RUN_ID")+"-"+Environment.GetEnvironmentVariable("ASSIST_FIXTURE"));}}
     static void Marker(string name){File.WriteAllText(Path.Combine(MyFolder,name),"1");}
     static bool Marked(string name){return File.Exists(Path.Combine(MyFolder,name));}
     static void ShowTarget(string label){
@@ -238,10 +238,85 @@ partial class Workspace {
             }
         }finally{owner.Close();app.Shutdown();}
     }
+    static void Push(Button button){
+        Demand(button!=null&&button.IsVisible&&button.IsEnabled,"native control enabled");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+    static void WaitFrame(Func<bool> state,string stage){
+        var sw=Stopwatch.StartNew();
+        while(!state()&&sw.ElapsedMilliseconds<18000){
+            var f=new System.Windows.Threading.DispatcherFrame();
+            var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(65)};
+            tick.Tick+=(s,e)=>{tick.Stop();f.Continue=false;};
+            tick.Start();System.Windows.Threading.Dispatcher.PushFrame(f);
+        }
+        Demand(state(),stage);
+    }
+    static void Spin(int ms){
+        var w=Stopwatch.StartNew();WaitFrame(()=>w.ElapsedMilliseconds>ms,"settled");
+    }
+    static bool Full(Image image){
+        EnterpriseWindowCapture.ScreenBounds b;
+        var frame=image.Source as BitmapSource;
+        return frame!=null&&EnterpriseWindowCapture.DesktopBounds(out b)&&frame.PixelWidth==b.Width&&frame.PixelHeight==b.Height;
+    }
+    static void UiSession(string side){
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        var w=new Workspace{Width=650,Height=460,Title="QA assistant"};
+        var origin=new Button{Content="看屏协助"};w.Content=origin;
+        Process a=null,b=null;
+        Directory.CreateDirectory(MyFolder);
+        bool granted=true;
+        try{
+            w.Show();Spin(300);
+            if(side=="enterprise"){
+                w.ShowBackupScreen("synthetic");Spin(350);
+                var page=(StackPanel)w.Content;
+                var row=page.Children.OfType<WrapPanel>().Single();
+                var buttons=row.Children.OfType<Button>().ToArray();
+                var preview=w.enterprisePreview;
+                Demand(preview.Source==null&&!w.screenConsent.ViewGranted,"enterprise starts without a frame");
+                Push(buttons[0]);a=Start("C");Foreground(a);
+                WaitFrame(()=>preview.Source!=null,"enterprise first frame");
+                Demand(!w.screenConsent.ControlGranted&&w.screenConsent.ViewGranted,"enterprise read only");
+                Demand(Full(preview),"enterprise full screen");
+                Push(buttons[1]);
+                WaitFrame(()=>preview.Source!=null&&w.screenConsent.ControlGranted,"enterprise control grant");
+                b=Start("D");Foreground(b);
+                WaitFrame(()=>w.screenConsent.Allows("synthetic",b.MainWindowHandle,b.Id,b.StartTime.ToUniversalTime().Ticks,true)&&preview.Source!=null,"enterprise binds new process");
+                Demand(!w.screenConsent.Allows("synthetic",a.MainWindowHandle,a.Id,a.StartTime.ToUniversalTime().Ticks,true),"enterprise previous process rejected");
+                Push(buttons[2]);Spin(1100);
+                Demand(preview.Source==null&&!w.screenConsent.ViewGranted&&!w.screenConsent.ControlGranted,"enterprise stop cleared frame and consent");
+            }else{
+                w.ShowFreefallScreenView(origin,false,()=>granted);Spin(350);
+                var old=w.screenDialog;
+                var page=(DockPanel)old.Content;
+                var line=page.Children.OfType<WrapPanel>().First();
+                var checkbox=line.Children.OfType<CheckBox>().Single();
+                var preview=page.Children.OfType<Image>().Single();
+                var view=line.Children.OfType<Button>().First();
+                Demand(preview.Source==null&&!checkbox.IsEnabled,"general no frame before grant");
+                Push(view);a=Start("C");Foreground(a);
+                WaitFrame(()=>preview.Source!=null&&checkbox.IsEnabled,"general first frame");
+                Demand(Full(preview),"general full screen");
+                checkbox.IsChecked=true;Demand(checkbox.IsChecked==true,"general control grant");
+                b=Start("D");Foreground(b);
+                WaitFrame(()=>checkbox.IsChecked!=true&&preview.Source!=null&&checkbox.IsEnabled,"general old grant invalid on switch");
+                granted=false;
+                WaitFrame(()=>w.screenDialog==null,"general authority revoked");
+                Spin(600);Demand(!old.IsVisible&&preview.Source==null,"general stopped frame cannot return");
+            }
+        }finally{
+            w.StopEnterpriseScreen();w.StopScreenView();w.Close();
+            foreach(var proc in new[]{a,b})if(proc!=null){if(!proc.HasExited){proc.CloseMainWindow();if(!proc.WaitForExit(4000))proc.Kill();}proc.Dispose();}
+            app.Shutdown();
+        }
+    }
     [STAThread] static int Main(string[] args){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 4;
-        if(args.Length==1&&(args[0]=="A"||args[0]=="B")){ShowTarget(args[0]);return 0;}
+        if(args.Length==1&&(args[0]=="A"||args[0]=="B"||args[0]=="C"||args[0]=="D")){ShowTarget(args[0]);return 0;}
         if(args.Length==2&&args[0]=="synthetic"){OwnConsole(()=>Targets(args[1]));return 0;}
+        if(args.Length==1&&(args[0]=="enterprise"||args[0]=="general")){OwnConsole(()=>UiSession(args[0]));return 0;}
         if(args.Length==1&&args[0]=="chooser"){Choose();return 0;}
         CheckStoreBinding();DispatchChecks();return 0;
     }
