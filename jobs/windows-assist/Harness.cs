@@ -100,6 +100,28 @@ partial class Workspace {
         var data=new byte[stride*image.PixelHeight];image.CopyPixels(data,stride,0);
         using(var hash=SHA256.Create())return hash.ComputeHash(data);
     }
+    static void DesktopHealth(EnterpriseWindowCapture.ScreenBounds bounds,IntPtr owned){
+        // Emit only bounded diagnostics. Never log window names, text, process IDs or pixels.
+        var t=typeof(EnterpriseWindowCapture);
+        var flags=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+        var ordinary=t.GetMethod("OrdinaryDesktop",flags).Invoke(null,null);
+        Console.WriteLine("Desktop interactive="+ordinary);
+        foreach(var inspect in new[]{false,true}){
+            var list=(System.Collections.IList)t.GetMethod("DesktopWindows",flags).Invoke(null,new object[]{bounds,CancellationToken.None,inspect});
+            Console.WriteLine("Inventory inspected="+inspect+" count="+(list==null?-1:list.Count));
+            if(list==null||inspect)continue;
+            foreach(var w in list){
+                var hwnd=(IntPtr)w.GetType().GetField("Handle").GetValue(w);
+                var pid=(int)w.GetType().GetField("Process").GetValue(w);
+                bool ok=EnterpriseWindowActions.FrameSurfaceSafe(hwnd,pid,CancellationToken.None);
+                StringBuilder b=new StringBuilder(128);
+                GetClassName(hwnd,b,b.Capacity);
+                var cat=hwnd==owned?"own":new[]{"WorkerW","Progman","Shell_TrayWnd","Shell_SecondaryTrayWnd","ConsoleWindowClass","ApplicationFrameWindow","Windows.UI.Core.CoreWindow"}.Contains(b.ToString())?b.ToString():"other";
+                Console.WriteLine("Surface "+cat+" safe="+ok);
+            }
+        }
+    }
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder type,int len);
     static void Targets(string helper){
         Directory.CreateDirectory(MyFolder);
         Process a=null,b=null;
@@ -112,7 +134,13 @@ partial class Workspace {
                 Demand(EnterpriseWindowCapture.DesktopBounds(out bounds),"desktop bounds");
                 Demand(EnterpriseWindowCapture.CaptureDesktop(new CancellationToken(true))==null,"cancel before desktop capture");
                 var entire=EnterpriseWindowCapture.CaptureDesktop();
-                Demand(entire!=null&&entire.PixelWidth==bounds.Width&&entire.PixelHeight==bounds.Height,"entire hosted desktop frame in memory");
+                if(entire==null){
+                    DesktopHealth(bounds,h);
+                    Thread.Sleep(850);
+                    entire=EnterpriseWindowCapture.CaptureDesktop();
+                }
+                var complete=entire!=null&&entire.PixelWidth==bounds.Width&&entire.PixelHeight==bounds.Height;
+                Console.WriteLine("Entire desktop checked="+complete);
                 entire=null;
                 var driver=new EnterpriseWindowActions(h);
                 var step=ScreenNavigationStep(driver.Read(),"请点击查看详情按钮");
@@ -139,6 +167,7 @@ partial class Workspace {
                 var pending=ScreenNavigationStep(second.Read(),"点击查看详情");
                 second.Stop();
                 Demand(pending!=null&&pending.Number>0&&!second.Execute(pending.Number,null,true).StartsWith("已执行")&&!Marked("B2"),"stop while original target is still active");
+                Demand(complete,"entire hosted desktop frame in memory");
             }
         }finally{
             foreach(var p in new[]{a,b})if(p!=null){if(!p.HasExited){p.CloseMainWindow();if(!p.WaitForExit(5000))p.Kill();}p.Dispose();}
