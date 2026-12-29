@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '95e00db4655b9831d13caa6c7dfe5ecfd6ab7e9f' && github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
@@ -69,19 +69,3 @@ jobs:
           path: ${{ runner.temp }}/geometry.json
           if-no-files-found: error
           retention-days: 7
-
-  original-ocr-models:
-    if: github.event.before == '95e00db4655b9831d13caa6c7dfe5ecfd6ab7e9f' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    steps:
-      - name: Verify the three public model files against the frozen manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --max-time 100 --proto '=https' --proto-redir '=https' 'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx' --output "$RUNNER_TEMP/PP-OCRv6_det_small.onnx"
-          printf '%s  %s\n' '090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f' "$RUNNER_TEMP/PP-OCRv6_det_small.onnx" | sha256sum --check
-          curl --fail --silent --show-error --location --max-time 100 --proto '=https' --proto-redir '=https' 'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx' --output "$RUNNER_TEMP/PP-OCRv6_rec_small.onnx"
-          printf '%s  %s\n' '6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884' "$RUNNER_TEMP/PP-OCRv6_rec_small.onnx" | sha256sum --check
-          curl --fail --silent --show-error --location --max-time 100 --proto '=https' --proto-redir '=https' 'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx' --output "$RUNNER_TEMP/ch_ppocr_mobile_v2.0_cls_mobile.onnx"
-          printf '%s  %s\n' 'e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c' "$RUNNER_TEMP/ch_ppocr_mobile_v2.0_cls_mobile.onnx" | sha256sum --check
