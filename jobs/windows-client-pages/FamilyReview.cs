@@ -53,7 +53,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
   bmp.Render(backdrop);bmp.Render(element);var png=new PngBitmapEncoder();
   png.Frames.Add(BitmapFrame.Create(bmp));using(var stream=File.Create("native-"+name+".png"))png.Save(stream);
  }
- static void Snap(string name){w.UpdateLayout();Save((FrameworkElement)w.Content,name);}
+ static void Snap(string name){w.UpdateLayout();ReviewViewport.Check(w,"native-"+name);Save((FrameworkElement)w.Content,name);}
  static void View(string page,string name){stage="view-"+name;controlKey="none";Call("ShowView",page);Snap(name);}
  static object Fact(string label,long value,long previous){return new{label,value,previous,delta=((value-previous)*1d/previous).ToString("+0.0%;-0.0%;0.0%")};}
  static object Project(bool first,long now){
@@ -94,24 +94,24 @@ class ArtifactReview : System.Net.IWebRequestCreate {
    foreach(string prefix in new[]{"http","https"})if(!System.Net.WebRequest.RegisterPrefix(prefix+"://",new ArtifactReview()))return 10;
    var app=new Application();kind=Assembly.LoadFrom(Path.GetFullPath(args[0])).GetType("Workspace",true);
    w=(Window)Activator.CreateInstance(kind,true);w.WindowStartupLocation=WindowStartupLocation.Manual;w.Left=-6000;w.Top=-5000;
-   w.ShowInTaskbar=false;w.ShowActivated=false;w.Width=1275.2;w.Height=798;Set("useStandaloneLogin",true);
-   Call("ShowLogin");w.Show();Snap("01");w.Width=866;w.Height=640;Snap("01-small");w.Width=1275.2;w.Height=798;
+   w.ShowInTaskbar=false;w.ShowActivated=false;Set("useStandaloneLogin",true);
+   Call("ShowLogin");w.Show();ReviewViewport.Set(w,1260,760);Snap("01");ReviewViewport.Set(w,852,602);Snap("01-small");ReviewViewport.Set(w,1260,760);
    Press("用户协议");Snap("01-terms");Press("×");Press("隐私政策");Snap("01-privacy");Press("×");
    Press("LoginSubmit");Snap("01-error");Press("Join");Snap("01-register");Press("返回登录");Press("Forgot");Snap("01-forgot");Press("返回登录");
    Set("useStandaloneLogin",false);
    var source=Activator.CreateInstance(kind.GetNestedType("CenterSession",BindingFlags.NonPublic),true);
    Property(source,"Label","示例账号");Set("session",source);
-   w.Height=873;var rows=Projects(source,false);
+   ReviewViewport.Set(w,1260,835);var rows=Projects(source,false);
    var general=Tuple.Create("","");
    var discussion=Call("CreateChat",general,"示例项目");
    discussion.GetType().GetField("Title",Flags).SetValue(discussion,"项目讨论（示例）");
    discussion.GetType().GetField("GroupChat",Flags).SetValue(discussion,true);
-   Call("SelectChat",Call("CreateChat",general,""));Snap("03");w.Height=882;Snap("03-tall");w.Width=866;w.Height=640;Snap("03-small");
+   Call("SelectChat",Call("CreateChat",general,""));Snap("03");ReviewViewport.Set(w,1260,844);Snap("03-tall");ReviewViewport.Set(w,852,602);Snap("03-small");
    var reward=Tree(w).OfType<Button>().Single(x=>x.IsVisible&&x.Name=="FindReward");
    var compactRules=Tree(reward).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
    if(!compactRules.Contains("2 点生态权益值 · 50 元券")||!compactRules.Contains("最多抵 50% · 上限 ¥50")||!compactRules.Contains("30 天有效 · 限用 1 次"))throw new Exception("Missing narrow reward terms");
    Press("FindReward");Snap("03-small-feedback");
-   w.Width=1275.2;w.Height=873;
+   ReviewViewport.Set(w,1260,835);
    Snap("03-reward-wide");Press("RewardClose");w.UpdateLayout();rows=Projects(source,false,true);
    var labels=(Dictionary<string,string>)Field("labels");
    var links=(Dictionary<string,Button>)Field("links");
@@ -120,7 +120,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
    Property(thread,"MemberLabels",new[]{"我  已加入 · 12月23日 14:00","林晓  已加入 · 12月23日 14:01","周宁  已加入 · 12月23日 14:02"});
    Property(thread,"PendingMemberLabels",new[]{"陈晨  待加入 · 12月23日 14:01 已邀请"});
    Property(thread,"PastMemberLabels",new[]{"许言  已离开 · 12月22日 16:15"});
-   Call("DrawMessages");Snap("02");w.Height=882;Snap("02-tall");w.Height=873;Press("查看更多");Snap("02-more");Press("收起");
+   Call("DrawMessages");Snap("02");ReviewViewport.Set(w,1260,844);Snap("02-tall");ReviewViewport.Set(w,1260,835);Press("查看更多");Snap("02-more");Press("收起");
    Property(thread,"MemberLabels",null);Call("DrawMessages");
    var language=(ComboBox)Field("languages");language.IsDropDownOpen=true;w.UpdateLayout();Snap("09");
    var popup=(ListBox)Field("languageList");
@@ -134,7 +134,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
    }
    Call("DrawMessages");Snap("02-reply");Call("ClearChatView");
    View("工作台","03-chat");rows=Projects(source,false,true);Snap("18-workbench");Call("ShowView","我的应用");var section=((Dictionary<string,Expander>)Field("sections"))["p1"];section.IsExpanded=true;
-   ((Expander)((StackPanel)section.Content).Children[0]).IsExpanded=true;Snap("18");w.Height=882;Snap("18-tall");w.Height=873;Call("OpenFeature",rows.GetValue(0));Snap("19");
+   ((Expander)((StackPanel)section.Content).Children[0]).IsExpanded=true;Snap("18");ReviewViewport.Set(w,1260,844);Snap("18-tall");ReviewViewport.Set(w,1260,835);Call("OpenFeature",rows.GetValue(0));Snap("19");
    long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
    var statement=new{couponReceivedFen=600000,couponSpentFen=0,couponExpiredFen=0,cnyPerUsdt=6.75m,quoteExpires=now+1800,storedUsdt=0,earningsFen=0,earningsUsdt=0,entries=new[]{
     new{at=now-100,kind="流水",title="退款退回",reference="SR-1002",amount="+¥30.00",status="已冲回"},
@@ -161,7 +161,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
    }
    Snap("06-date-selected");Press("清除");
    if(dates.Any(x=>x.SelectedDate.HasValue))throw new Exception("Wallet date clear");
-   Snap("06-date-cleared");w.Height=882;Snap("06-tall");w.Height=873;((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("06-records");Set("balance",null);View(labels["eco"],"07");View(labels["settings"],"21");Snap("11-settings-context");w.Width=867;w.Height=640;Snap("21-narrow");var compact=Tree(w).OfType<ComboBox>().First(x=>x!=language&&x.IsVisible);compact.SelectedIndex=1;Snap("21-narrow-selected");compact.SelectedIndex=0;Snap("21-narrow-returned");w.Width=1275;w.Height=873;
+   Snap("06-date-cleared");ReviewViewport.Set(w,1260,844);Snap("06-tall");ReviewViewport.Set(w,1260,835);((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("06-records");Set("balance",null);View(labels["eco"],"07");View(labels["settings"],"21");Snap("11-settings-context");ReviewViewport.Set(w,852,602);Snap("21-narrow");var compact=Tree(w).OfType<ComboBox>().First(x=>x!=language&&x.IsVisible);compact.SelectedIndex=1;Snap("21-narrow-selected");compact.SelectedIndex=0;Snap("21-narrow-returned");ReviewViewport.Set(w,1260,835);
    // The opinions panel belongs to Settings. The workbench reward dialog is a separate route.
    w.UpdateLayout();
    var feedbackSection=(Expander)Field("feedbackPane");
@@ -208,13 +208,12 @@ class ArtifactReview : System.Net.IWebRequestCreate {
    }else File.WriteAllText("missing-target-picker.txt","No visible extra picker in this fixture");
    View("任务调度中心","04");
    var area=(FrameworkElement)w.Content;
-   double oldHeight=w.Height;
-   w.Height=oldHeight+910-area.ActualHeight;w.UpdateLayout();
+   ReviewViewport.Set(w,1260,910);
    if(Math.Abs(area.ActualHeight-910)<1)Snap("04-910");
    else File.WriteAllText("height-limit.txt",area.ActualHeight.ToString());
-   w.Height=882;Snap("04-tall");w.Height=873;
+   ReviewViewport.Set(w,1260,844);Snap("04-tall");ReviewViewport.Set(w,1260,835);
    Press("＋");Snap("04-zoom");Press("⟳");Snap("04-reset");
-   Press("Ⅱ 暂停");Snap("04-pause");Press("继续");w.Height=874;Set("session",source);Call("DispatchTabs",true);Snap("05");w.Height=873;
+   Press("Ⅱ 暂停");Snap("04-pause");Press("继续");ReviewViewport.Set(w,1260,836);Set("session",source);Call("DispatchTabs",true);Snap("05");ReviewViewport.Set(w,1260,835);
    View("经营助手","14");View(labels["benefits"],"20");Set("session",source);Set("balance",state);View("个性化服务","22");
    var money=Tree(w).OfType<RadioButton>().First(x=>x.IsVisible&&x.Content.ToString().Contains("USDT"));
    money.IsChecked=true;Snap("22-usdt");
@@ -254,7 +253,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
       w.UpdateLayout();
      }
      if(project.IsExpanded!=expanded)throw new Exception("P23 project state restoration");
-     assertSelection(0);fields[0].IsChecked=true;Snap("23-selected");assertSelection(1);w.Width=866;w.Height=640;Snap("23-narrow");assertSelection(1);((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("23-end");((ScrollViewer)Field("scroll")).ScrollToTop();w.Width=1275.2;w.Height=873;Snap("23-restored");assertSelection(1);
+     assertSelection(0);fields[0].IsChecked=true;Snap("23-selected");assertSelection(1);ReviewViewport.Set(w,852,602);Snap("23-narrow");assertSelection(1);((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("23-end");((ScrollViewer)Field("scroll")).ScrollToTop();ReviewViewport.Set(w,1260,835);Snap("23-restored");assertSelection(1);
      foreach(var option in fields)option.IsChecked=true;Snap("23-all");assertSelection(6);
      foreach(var option in fields)option.IsChecked=false;Snap("23-clear");assertSelection(0);
     }else if(tab.Contains("颜色")){
@@ -278,7 +277,7 @@ class ArtifactReview : System.Net.IWebRequestCreate {
     }
    }
    Set("balance",state);View("玄钧AI新服务包","08");Press("USDT");Snap("08-usdt");Press("人民币");Press("1 份");Snap("24");Press("10 份");Snap("24-ten");Set("balance",null);
-   Projects(source,true);View("工作台","12");w.Height=882;Snap("12-tall");w.Height=873;((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("12-bottom");View("我的应用","17");View("桌面工具","16");
+   Projects(source,true);View("工作台","12");ReviewViewport.Set(w,1260,844);Snap("12-tall");ReviewViewport.Set(w,1260,835);((ScrollViewer)Field("scroll")).ScrollToEnd();Snap("12-bottom");View("我的应用","17");View("桌面工具","16");
    var listing=Fixture("MarketResponse",new{listings=new[]{new{id="local-a",provider="阿里云",model="Qwen2.5",currency="CNY",amount=1200,displayName="云秀算力"},new{id="local-b",provider="DeepSeek",model="DeepSeek-V3",currency="CNY",amount=2800,displayName="星河算力"}}});
    Call("RenderView","任务协作",null,listing);Snap("13");Call("RenderView","任务协作",null,Fixture("MarketResponse",new{listings=new object[0]}));Snap("13-empty");Call("RenderView","任务协作",null,listing);Snap("13-returned");
    Press("＋ 发布 Token");Snap("13-token");Call("RenderView","任务协作",null,listing);Press("＋ 发布任务");Snap("13-task");

@@ -75,6 +75,7 @@ sealed class InspectInstalled : IWebRequestCreate {
     static Window Modal(){return app.OwnedWindows.Cast<Window>().FirstOrDefault(w=>w.IsVisible);}
     static void Capture(Window window,string key){
         window.UpdateLayout();
+        if(window==app)ReviewViewport.Check(app,prefix+key);
         var root=(FrameworkElement)window.Content;
         var visual=window==app?root:PresentationSource.FromVisual(window).RootVisual as FrameworkElement;
         int width=(int)Math.Ceiling(visual.ActualWidth),height=(int)Math.Ceiling(visual.ActualHeight);
@@ -85,12 +86,7 @@ sealed class InspectInstalled : IWebRequestCreate {
         using(var stream=File.Create(prefix+key+".png"))image.Save(stream);
         Console.WriteLine("CASE "+prefix+key+" "+width+" "+height);
     }
-    static void Resize(int width,int height){
-        var root=(FrameworkElement)app.Content;
-        app.Width+=width-root.ActualWidth;app.Height+=height-root.ActualHeight;
-        app.UpdateLayout();
-        if(Math.Abs(root.ActualWidth-width)>1||Math.Abs(root.ActualHeight-height)>1)throw new InvalidOperationException("Viewport constraint");
-    }
+    static void Resize(int width,int height){ReviewViewport.Set(app,width,height);}
     static async Task Management(string key,string name,bool canSpeak){
         stage=key;
         var nav=ButtonAt(app,name);

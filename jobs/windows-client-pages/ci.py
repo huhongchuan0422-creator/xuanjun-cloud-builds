@@ -26,13 +26,14 @@ if sys.argv[1]=="build":
             assert digest(root/rel)==info[rel]["sha256"],"Navigation source differs from manifest"
         if compile_cs(work/(name+".exe"),files,name.upper()):failed.append(name)
     for check in ("FamilyReview","InspectInstalled"):
-        if compile_cs(work/(check+".exe"),[here/(check+".cs")],"UI_ONLY"):failed.append(check)
+        if compile_cs(work/(check+".exe"),[here/(check+".cs"),here/"ReviewViewport.cs"],"UI_ONLY"):failed.append(check)
+    if compile_cs(work/"Viewport.exe",[root/"windows-shared/Workspace.cs",here/"ReviewViewport.cs",here/"ViewportChecks.cs"],"UI_ONLY"):failed.append("Viewport")
     if failed:raise SystemExit("Compile failed: "+",".join(failed))
     with zipfile.ZipFile(work/"views.zip","w") as package:
-        for name in names:package.write(work/(name+".exe"),name+".exe")
+        for name in (*names,"Viewport"):package.write(work/(name+".exe"),name+".exe")
 elif sys.argv[1]=="unpack":
     with zipfile.ZipFile(work/"views.zip") as package:
-        for name in names:
+        for name in (*names,"Viewport"):
             path=ex/(name+".exe")
             path.write_bytes(package.read(path.name))
             assert digest(path)==digest(work/path.name)
@@ -49,6 +50,16 @@ elif sys.argv[1]=="test":
         result=result.splitlines()[-1]
         assert result.startswith(name.upper()+"_METHODS ")
         report[name]=dict(sha256=digest(file),size=file.stat().st_size,checks=int(result.split()[-1]))
+    viewport=ex/"Viewport.exe"
+    assert digest(viewport)==digest(work/viewport.name)
+    subprocess.run([viewport],cwd=work,timeout=65,check=True)
+    records=[json.loads(row) for row in (work/"review-viewports.jsonl").read_text(encoding="utf8").splitlines()]
+    assert all(row["matches"] for row in records)
+    reads=[row for row in records if row["key"]!="resize"]
+    assert len(reads)==11 and {tuple(row["requested"]) for row in reads}=={(1140,761),(1140,767),(1140,806),(806,525),(1260,760),(852,602),(1260,835),(1260,910),(1260,836)}
+    for row in reads:print("READER_VIEWPORT",json.dumps(row))
+    (out/"reader-sizes.json").write_text(json.dumps(reads,indent=2))
+    report["readerSizes"]=dict(count=len(reads),scope="empty native test window only",source=digest(here/"ReviewViewport.cs"))
     captures=json.loads((out/"purchase-frames.json").read_text(encoding="utf-8-sig"))
     assert len(captures)==12 and len({row["name"] for row in captures})==12
     for row in captures:
