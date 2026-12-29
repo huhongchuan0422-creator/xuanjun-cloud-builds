@@ -19,7 +19,7 @@ jobs:
               f.writestr("owner_trial_service.py",b"pass")
               f.writestr("pins.json",json.dumps({"owner_trial_service.py":hashlib.sha256(b"pass").hexdigest()}))
           PY
-          parent=$(sudo mktemp -d /opt/intake-XXXXXXXX)
+          parent=$(sudo mktemp -d /var/lib/intake-XXXXXXXX)
           trap 'sudo rm -rf -- "$parent"' EXIT
           sudo chgrp "$(id -g)" "$parent"
           sudo chmod 750 "$parent"
