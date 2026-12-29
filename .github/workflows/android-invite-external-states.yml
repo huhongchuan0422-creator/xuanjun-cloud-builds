@@ -135,6 +135,10 @@ jobs:
               adb('shell','input','tap',str((l+r)//2),str((t+b)//2))
           def inputs():
               return [x for x in nodes if x.get('class')=='android.widget.EditText']
+          def type_sample():
+              adb('shell','input','text','alpha')
+              adb('shell','input','keyevent','KEYCODE_AT')
+              adb('shell','input','text','example.org')
           def enabled():
               return find('发送邀请').get('enabled')=='true'
           def first():
@@ -151,11 +155,13 @@ jobs:
               click(find('外部专家'));nodes=current();shot('external')
               assert len(inputs())==1 and not enabled() and find('移除邮箱输入框').get('enabled')=='false'
               click(inputs()[0]);time.sleep(.7)
-              adb('shell','input','text','alpha@example.invalid')
-              nodes=current();shot('one');assert enabled()
+              type_sample()
+              nodes=current();shot('one')
+              print('INPUT',route,[(x.get('focused'),x.get('text')=='alpha@example.org',len(x.get('text',''))) for x in inputs()],enabled())
+              assert inputs()[0].get('text')=='alpha@example.org' and enabled()
               click(find('添加邮箱输入框'));nodes=current();shot('two')
               assert len(inputs())==2 and not enabled()
-              click(inputs()[1]);adb('shell','input','text','alpha@example.invalid')
+              click(inputs()[1]);type_sample()
               nodes=current();shot('duplicate')
               assert not enabled() and any('邮箱重复' in x.get('text','') for x in nodes)
               click(find('移除邮箱输入框'));nodes=current();shot('removed')
@@ -163,7 +169,7 @@ jobs:
               click(find('本企业成员'));nodes=current();shot('inside')
               assert first().get('checked')=='true'
               click(find('外部专家'));nodes=current();shot('restored')
-              assert len(inputs())==1 and inputs()[0].get('text')=='alpha@example.invalid' and enabled()
+              assert len(inputs())==1 and inputs()[0].get('text')=='alpha@example.org' and enabled()
               print('RESTORED',route)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
