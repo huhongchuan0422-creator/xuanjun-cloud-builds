@@ -8,10 +8,8 @@ here=Path(__file__).resolve().parent
 lib='PeerVoice.dll'
 archive=out/'peer-voice.zip'
 fx=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319'
-speech=Path(os.environ['ProgramFiles(x86)'])/'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8/System.Speech.dll'
 def build(name, source, *refs):
-    assert speech.is_file()
-    subprocess.run([str(fx/'csc.exe'),'/nologo','/utf8output','/optimize+','/target:' + ('library' if name.endswith('dll') else 'exe'),'/out:'+str(work/name),'/r:'+str(speech),*refs,str(here/source)],check=True,timeout=50)
+    subprocess.run([str(fx/'csc.exe'),'/nologo','/utf8output','/optimize+','/target:' + ('library' if name.endswith('dll') else 'exe'),'/out:'+str(work/name),'/r:System.Web.Extensions.dll',*refs,str(here/source)],check=True,timeout=50)
 
 if sys.argv[1]=='build':
     build(lib,'PeerVoice.cs')
@@ -31,7 +29,7 @@ elif sys.argv[1]=='unpack':
 elif sys.argv[1]=='test':
     res=subprocess.run([str(extract/'Probe.exe')],cwd=extract,timeout=80,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     print(res.stdout.decode('utf8','replace'),flush=True)
-    assert res.returncode==0 and res.stdout.count(b'CHECK ')==17
+    assert res.returncode==0 and res.stdout.count(b'CHECK ')==26
     (out/'probe.log').write_bytes(res.stdout)
 else:
     raise ValueError('unknown stage')
