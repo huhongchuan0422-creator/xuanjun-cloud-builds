@@ -17,8 +17,8 @@ jobs:
         include:
           - product: general-android
             version: 0.1.82
-            artifact: 18194432547
-            digest: 05e6530e64ae485f30b5889b1ac1734c4b375a488a96bba54479355f131954f3
+            artifact: 18195340240
+            digest: a00db5a72f4198dec0d6f094b7d6fe0c2be43436d5aeaa8b80a19098fbd6689d
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
     defaults:
@@ -44,7 +44,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52638176510' and receipt['revision'] == '35a86547a682aad078539a558ab6c5595e3e4443'
+              assert receipt['run'] == '52639017177' and receipt['revision'] == '215a4a047c2705cee6148a257ef3aba961c09b2d'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               print('APK',wanted['sha256'],wanted['bytes'])
               path = Path('unsigned.apk')
@@ -109,7 +109,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.ledgerprobe">
             <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
             <application android:testOnly="true"/>
-            <instrumentation android:name=".Sample" android:targetPackage="com.xuanjun.customer.nativeqa"/>
+            <instrumentation android:name=".Sample" android:targetPackage="com.xuanjun.customer.nativeqa" android:targetProcesses="com.xuanjun.customer.nativeqa:ui_review"/>
           </manifest>
           EOF
           cat > Sample.java <<'EOF'
@@ -136,13 +136,20 @@ jobs:
              JSONArray entries=new JSONArray();
              for(int i=start;i<start+2;i++)entries.put(new JSONObject().put("at",1798169400-i*60).put("title","测试充值").put("status","已入账").put("kind","充值").put("amount","+¥49.50").put("reference","REF-"+i).put("displayNo",new String[]{"F1042","FW1042","fw101","AB12X"}[i]));
              JSONObject p=new JSONObject().put("user_id","fixture").put("entries",entries);
-             if(start==0)p.put("nextCursor","1798169340:5");
+             if(start==0)p.put("nextCursor","1798169340:5");else p.put("nextCursor",JSONObject.NULL);
              return p;
            }
            void setup()throws Exception{
              ClassLoader loader=a.getClassLoader();String prefix="com.xuanjun.customer.review.";
              Class<?> host=loader.loadClass(prefix+"WorkspacePages$Host"),fetch=loader.loadClass(prefix+"WalletStatement$Fetch");
              Object more=Proxy.newProxyInstance(loader,new Class[]{fetch},(p,m,args)->{check("1798169340:5".equals(args[0])&&calls++==0,"cursor");return page(2);});
+             Class<?> reader=loader.loadClass(prefix+"WalletStatement");
+             JSONObject empty=new JSONObject().put("entries",new JSONArray()).put("nextCursor",JSONObject.NULL);
+             check(((String[][])call(reader,"read","fixture",new JSONObject().put("statement",empty),more)).length==0,"empty");
+             for(JSONObject bad:new JSONObject[]{new JSONObject(),new JSONObject().put("statement",JSONObject.NULL),new JSONObject().put("statement",new JSONObject().put("entries",new JSONArray())),new JSONObject().put("statement",page(2).put("user_id","other"))}){
+              try {call(reader,"read","fixture",bad,more);throw new AssertionError("invalid statement accepted");}
+              catch(InvocationTargetException ex){check(ex.getCause() instanceof SecurityException||ex.getCause() instanceof IllegalArgumentException,"invalid rejection");}
+             }
              rows=(String[][])call(loader.loadClass(prefix+"WalletStatement"),"read","fixture",new JSONObject().put("statement",page(0)),more);
              check(rows.length==4&&calls==1,"pages");
              model=call(a,"walletData");
