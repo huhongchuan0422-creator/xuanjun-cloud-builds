@@ -1,3 +1,8 @@
 # 企业 Windows 界面指令与状态检查
 
-只执行合成字符串的解析、待确认目标绑定和旧回调身份判断。compile-only 内的视图绑定只编译为库，未启动窗口、采屏、语音、会议、模型或输入控制。原 DesktopAssistIntent 和 CheckControlIntent 来自本仓 68d4fb759c9b44372b2b75fcc8c35bf123e08950 的 jobs/windows-assist。原组件的隔离类型与许可随附。声明目标窗口、显示操作建议、执行一次点击和连续跨应用是不同的验收项。
+检查合成字符串解析、待确认目标绑定和旧回调身份判断。compile-only 内的视图绑定只编译为库，未启动窗口、采屏、语音、会议、模型或输入控制。原 DesktopAssistIntent 和 CheckControlIntent 来自本仓 68d4fb759c9b44372b2b75fcc8c35bf123e08950 的 jobs/windows-assist。原组件的隔离类型与许可随附。声明目标窗口、显示操作建议、执行一次点击和连续跨应用是不同的验收项。
+
+
+## 单聊发送状态
+
+[ComposerChecks.cs](ComposerChecks.cs) 提取企业窗口的 BindWaitingComposer 和调用条件，绑定到独立 WPF 输入框和发送按钮。宿主引用改为测试窗口，前台状态、输入忙闲和返回内容由测试代码提供。激活和焦点事件由控件测试触发。没有登录、请求真实服务、发送聊天、请求键盘控制或启用麦克风。测试覆盖同会话等待恢复、权限未开、重复焦点、断线、旧回复、离开、撤权、输入占用及草稿保留。此项不能确认任何真实企业已经获权。
