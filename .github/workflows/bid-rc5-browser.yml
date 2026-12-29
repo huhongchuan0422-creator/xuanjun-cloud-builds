@@ -1,4 +1,4 @@
-name: RC5 browser acceptance on delivered package
+name: RC6 browser acceptance on delivered package
 on:
   push:
     branches: ['qa/bid-rc5-browser-1230']
@@ -27,14 +27,14 @@ jobs:
           export RUNNER_TEMP="$(cygpath -w "$RUNNER_TEMP")"
           python - <<'PY'
           import os,subprocess,hashlib,io,zipfile,pathlib
-          blob=subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18175359608/zip"])
+          blob=subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18176954095/zip"])
           with zipfile.ZipFile(io.BytesIO(blob)) as z:
-              item,=[f for f in z.namelist() if f.split('/')[-1]=="bid-0.1.0-rc5.zip"]
+              item,=[f for f in z.namelist() if f.split('/')[-1]=="bid-0.1.0-rc6.zip"]
               data=z.read(item)
-          assert len(data)==61194 and hashlib.sha256(data).hexdigest()=="4e80337012247071dad8c3e8ecafaa1c15493a31b5f1b2772e33a7287dd9830d"
+          assert len(data)==64468 and hashlib.sha256(data).hexdigest()=="025624a6488412b54385d29ccb4c6386c8b4ef7aebd0d3fe6b34a21a61b20110"
           with zipfile.ZipFile(io.BytesIO(data)) as z:
               z.extractall(pathlib.Path(os.environ["RUNNER_TEMP"])/"bid-service")
-          print("RC5 61194 bytes digest verified")
+          print("RC6 64468 bytes digest verified")
           PY
       - name: Public tender original only
         run: |
@@ -43,7 +43,7 @@ jobs:
       - name: Browser prerequisites
         run: |
           python -m pip install -q playwright -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
-          sed -i 's/\[("two-devices",reopen)\]+\[/[/' jobs/bid-independent/browser.py
+
       - name: Independent browser scenarios
         run: |
           export RUNNER_TEMP="$(cygpath -w "$RUNNER_TEMP")"
@@ -51,6 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: d6-rc5-browser-proof
+          name: d6-rc6-browser-proof
           retention-days: 7
           path: proof/

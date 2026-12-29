@@ -1,4 +1,4 @@
-"""D6 RC5 browser-only acceptance with a synthetic authenticated host."""
+"""D6 RC6 browser-only acceptance with a synthetic authenticated host."""
 import hashlib, json, os, sys, threading, tempfile, traceback
 from pathlib import Path
 from wsgiref.simple_server import make_server, WSGIRequestHandler
@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 assert os.environ["RUNNER_ENVIRONMENT"] == "github-hosted"
 root=Path(os.environ["RUNNER_TEMP"])/"bid-service"
 manifest=json.loads((root/"manifest.json").read_text())
-assert manifest["commit"]=="f95ff4072ddc1cceb30109c720292db8ca232683"
+assert manifest["commit"]=="fd03d3c10bcc4cf307afb349b493c495c7b0f164"
 sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
 assert manifest["files"]=={p.relative_to(root/"bid").as_posix():sha(p) for p in (root/"bid").rglob("*") if p.is_file()}
 sys.path.insert(0,str(root))
@@ -102,7 +102,9 @@ def history(width):
                for k in ["deadline","limit","qualification","attachment","decryption"]}
         note("real-PDF",width=width,sha256=data["sha256"],pages=data["pages"],evidencePages=ranks,
              warnings=len(data["warnings"]),message=p.locator("#msg").inner_text())
-        guards=[]
+        vals=[str(x.get("value")) for x in data["findings"] if x["kind"]=="deadline" and x["page"]==6]
+        note("deadline-page-six",values=vals)
+        guards=[any('2024-10-30T14:00' in x.replace(" ","T") for x in vals)]
         for i in range(10):
             step(p,i)
             snap(p,f"history-{width}-{i+1:02d}")
@@ -114,6 +116,23 @@ def history(width):
         assert all(guards) and "仅供复盘" in p.locator("header").inner_text(),"historical review is not locked"
     finally:
         p.close()
+
+def ambiguous(conflict):
+    p=open_page(390)
+    try:
+        raw="水务项目招标文件\\n招标人：独测公司\\n投标人须知\\n项目编号：TEST2026\\n"+"拟采购设备与维护。"*60
+        if conflict: raw+="\\n投标截止时间：2094年04月11日14时00分\\n投标截止时间：2094年05月11日14时00分"
+        with p.expect_response(lambda r:r.url.endswith("/readFile")) as req:
+            p.locator("#file").set_input_files({"name":"dates.txt","mimeType":"text/plain","buffer":raw.replace("\\n","\n").encode()})
+        assert req.value.status==200
+        expect(p.locator("header")).to_contain_text("截止时间待核")
+        step(p,3)
+        assert not field(p,"deadline").input_value()
+        for i in [6,7]:
+            step(p,i)
+            assert not p.locator('[data-act="approve"]:enabled,[data-act="receipt"]:enabled,[data-act="pending"]:enabled').count()
+        note("ambiguous",conflict=conflict,success=True)
+    finally:p.close()
 
 def reopen():
     a=open_page(1366)
@@ -162,7 +181,7 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
     thread=threading.Thread(target=server.serve_forever,daemon=True)
     thread.start()
     browser=pw.chromium.launch(channel="chrome",headless=True)
-    for label,fn in [("two-devices",reopen)]+[(str(w),lambda w=w:history(w)) for w in (1366,390,320)]:
+    for label,fn in [("two-devices",reopen),("missing",lambda:ambiguous(False)),("conflict",lambda:ambiguous(True))]+[(str(w),lambda w=w:history(w)) for w in (1366,390,320)]:
         try:
             fn()
         except Exception as e:
