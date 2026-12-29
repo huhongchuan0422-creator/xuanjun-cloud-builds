@@ -59,6 +59,44 @@ function firstIndex(group,route){
 const offsets=[],active=[];let last=-1;
 function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
 function mark(parent,index){[...parent.children].forEach((el,k)=>el.setAttribute('aria-current',String(k===index)))}
+function showSources(group,row){
+ const extra=window.reviewEvidence;
+ const scope=group.id+'/'+row.page;
+ const notes={
+  'general-win/p11':'从设置进入交付备份。单独画板用于核对组件，产品没有新增导航。',
+  'general-win/p16':'从已登录账号菜单打开桌面工具。冻结脚本移除了对应顶栏行，实际菜单入口待复验。',
+  'general-win/p19':'我的应用 → 展开项目 → 内容创作 → 编辑正文。当前为开发程序打开功能，正常操作待复验。',
+  'general-win/p20':'顶部我的权益，或从欢迎页查看我的权益。当前为开发程序切页。',
+  'general-win/p23':'个性化服务 → 隐藏左侧导航。定稿中项目树收起，现有 0 项图为展开状态，仍需同态复拍。',
+  'enterprise-win/gift':'已发券明细与首次打开的礼包弹窗分开核。下方两张弹窗只留存失败位置，不能确认完整按钮。',
+  'enterprise-android/meeting-invite':'邀请按钮的启用状态已记录。勾选标记仍需核对动画结束时的真机画面。'
+ };
+ let images=row.images;
+ const modal=images.find(img=>img.title==='定稿 · 业务页点击弹窗');
+ const copy=detail.querySelector('p');
+ if(modal){
+   copy.textContent='业务入口和直达画板分列。定稿业务入口打开钱包弹窗，当前企业版回读为工作区内嵌，仍有差异。直达画板单列参考，未取得对应成品状态。未付款。';
+   images=[modal,images[1],images[0],...images.slice(2).filter(img=>img!==modal)];
+ }else if(notes[scope])copy.append(' '+notes[scope]);
+ const previous=document.getElementById('sourceLinks');if(previous)previous.remove();
+ if(!extra||extra.packages[group.id]!==group.sha256)return images;
+ const rows=extra.items.filter(t=>t[0]===group.id&&t[1]===row.page);
+ if(rows.length){
+   const region=document.createElement('div');region.id='sourceLinks';
+   const byLabel=new Map();
+   for(const [id,key,name,url,hash,label] of rows){
+    if(!/^[a-f0-9]{64}$/.test(hash)||!/^file:\/\/\/[CD]:\//i.test(url))continue;
+    if(!byLabel.has(label)){
+     const block=document.createElement('div'),caption=document.createElement('strong');
+     caption.textContent=label;block.append(caption);region.append(block);byLabel.set(label,block);
+    }
+    const a=document.createElement('a');a.target='_blank';a.rel='noopener';a.href=url;a.textContent=name;a.title=hash;
+    byLabel.get(label).append(a);
+   }
+   shots.after(region);
+ }
+ return images;
+}
 function choose(i,j){
  const group=groups[i];if(last>=0)offsets[last]=nav.scrollTop;
  if(i!==last){
@@ -71,7 +109,7 @@ function choose(i,j){
  detail.querySelector('h2').textContent=r.title;
  detail.querySelector('small').textContent=group.name+' '+group.version+' · '+(n+1)+' / '+group.pages.length+' · 开发核对，待实装独验';
  detail.querySelector('p').textContent=[r.note,...stateIssues].filter(Boolean).join(' · ');
- shots.replaceChildren(...r.images.map(img=>{
+ shots.replaceChildren(...showSources(group,r).map(img=>{
   const f=document.createElement('figure'),a=document.createElement('a'),pic=new Image(),t=document.createElement('figcaption');
   function describe(width,height){
    t.textContent=img.title+' · '+width+'×'+height;pic.alt=t.textContent;pic.style.maxWidth=width+'px';
@@ -88,3 +126,4 @@ groups.forEach((g,i)=>head.append(button(g.name,()=>choose(i))));
 const [id,route]=location.hash.slice(1).split('/'),i=Math.max(0,groups.findIndex(g=>g.id===id));
 choose(i,firstIndex(groups[i],decodeURIComponent(route||'')));
 </script>
+<style>#sourceLinks{margin:16px 0;overflow-wrap:anywhere}#sourceLinks div{margin:10px 0}#sourceLinks strong{display:block;font-size:14px}#sourceLinks a{display:inline-block;padding:6px 14px 5px 0;color:#125bc5;font-size:14px;max-width:100%}#sourceLinks a:focus-visible{outline:2px solid #125bc5}</style>
