@@ -1,0 +1,170 @@
+name: Inspect native shared page scroll and tab return
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-share-scroll.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18157889128
+            digest: 31502ecd45439165686b01186893324d54a1a98a60ebe72859fb6135b891695d
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              expected=('52577141472','03734b1015d85e921f181a662c1b9e9d47296ecc') if os.environ['PACKAGE']=='com.xuanjun.enterprise' else ('52553920068','e461114c343ac4d90238c9bea93207e74879be1e')
+              assert (receipt['run'],receipt['revision'])==expected
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          rm -f isolated.p12
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          adb install signed-test.apk
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          python -m pip install -q Pillow==11.3.0
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          python -u - <<'PY'
+          import hashlib, json, os, subprocess, time
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          package = os.environ['PACKAGE']
+          import io,re
+          from PIL import Image,ImageChops
+          out=Path('evidence')
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=40)
+          def frame():
+              time.sleep(1.1)
+              return Image.open(io.BytesIO(adb('exec-out','screencap','-p'))).convert('RGB').crop((0,48,780,1736))
+          def nodes(key):
+              adb('shell','rm','-f','/sdcard/share.xml')
+              adb('shell','uiautomator','dump','/sdcard/share.xml')
+              xml=adb('exec-out','cat','/sdcard/share.xml')
+              (out/(key+'.xml')).write_bytes(xml)
+              return [n for n in ET.fromstring(xml).iter('node') if n.get('package')==package]
+          def rect(n):return list(map(int,re.findall(r'\d+',n.get('bounds'))))
+          def tap(items,name):
+              n=next(n for n in items if n.get('text')==name and rect(n)[1]<380)
+              x,y,r,b=rect(n)
+              adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+          gaps=[]
+          for route,tab,last in [('invite','邀请好友','未获券'),('share-records','明细','示例推荐 01'),('benefits','生态权益值','')]:
+              try:
+                  adb('shell','am','force-stop',package)
+                  adb('shell','am','start','-W','-n',package+'/com.xuanjun.customer.review.ReviewActivity','--es','page',route)
+                  time.sleep(1)
+                  top=prev=frame();top.save(out/(route+'-top.png'))
+                  for i in range(6):
+                      adb('shell','input','swipe','385','1390','385','515','550')
+                      bottom=frame()
+                      if not ImageChops.difference(prev,bottom).getbbox():break
+                      prev=bottom
+                  else:raise ValueError("scroll did not settle")
+                  bottom.save(out/(route+'-bottom.png'))
+                  items=nodes(route+'-bottom')
+                  tail=[(n.get('text')[:30],rect(n)) for n in items if n.get('text') and 380<rect(n)[1]<1602]
+                  print('TAIL',route,tail[-4:])
+                  diff=ImageChops.difference(top,bottom)
+                  print('SCROLL',route,i,diff.getbbox(),'header',diff.crop((0,0,780,320)).getbbox())
+                  tap(items,'推荐收益')
+                  frame().save(out/(route+'-other.png'))
+                  tap(nodes(route+'-other'),tab)
+                  returned=frame();returned.save(out/(route+'-returned.png'))
+                  print('RETURN',route,'top diff',ImageChops.difference(top,returned).getbbox(),'bottom diff',ImageChops.difference(bottom,returned).getbbox())
+                  assert not diff.crop((0,0,780,320)).getbbox()
+                  if last:assert any(last in text and b[3]<=1602 for text,b in tail)
+              except Exception as e:
+                  gaps.append(route)
+                  print('GAP',route,type(e).__name__,str(e)[:90])
+          if gaps:raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: share-scroll-${{ matrix.product }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 7
