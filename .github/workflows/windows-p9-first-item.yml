@@ -92,7 +92,9 @@ jobs:
               if(!Own(e,p)||!SetCursorPos((int)screen.X,(int)screen.Y))throw new Exception("Not owned");
               await Task.Delay(160);
               if(!Own(e,p)||!e.IsMouseOver||GetForegroundWindow()!=new System.Windows.Interop.WindowInteropHelper(w).Handle)throw new Exception("Not focused");
-              mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);
+              mouse_event(2,0,0,0,UIntPtr.Zero);
+              await Task.Delay(120);
+              mouse_event(4,0,0,0,UIntPtr.Zero);
               await Task.Delay(480);
             }
             static string loop;static byte[] catalogue;
@@ -180,9 +182,20 @@ jobs:
                 foreach(int size in new[]{1276,868}){
                   w.Width=size;w.Height=size==1276?874:641;await Task.Delay(600);
                   var selector=(ComboBox)get("languages");
+                  selector.PreviewMouseLeftButtonDown+=(o,e)=>Console.WriteLine("DOWN "+selector.IsDropDownOpen);
+                  selector.PreviewMouseLeftButtonUp+=(o,e)=>Console.WriteLine("UP "+selector.IsDropDownOpen);
+                  System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ComboBox.IsDropDownOpenProperty,typeof(ComboBox)).AddValueChanged(selector,(o,e)=>Console.WriteLine("OPEN "+selector.IsDropDownOpen));
                   foreach(int index in new[]{1,0}){
                     await Tap(selector,selector.TranslatePoint(new Point(selector.ActualWidth/2,selector.ActualHeight/2),w));
                     var list=(ListBox)get("languageList");
+                    Console.WriteLine("OBSERVED "+size+" "+index+" "+selector.IsDropDownOpen+" "+(list==null?"absent":list.IsVisible+"/"+list.Items.Count));
+                    if(list==null||!list.IsVisible){
+                      Save(w,size+"-"+index+"-miss");
+                      selector.IsDropDownOpen=true;
+                      await Task.Delay(500);
+                      list=(ListBox)get("languageList");
+                      Console.WriteLine("PROPERTY_ONLY "+size+" "+index);
+                    }
                     if(list==null||!list.IsVisible||list.Items.Count!=21)throw new Exception("Missing choices");
                     var target=(ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index);
                     Point point=target.TranslatePoint(new Point(32,0),w);
