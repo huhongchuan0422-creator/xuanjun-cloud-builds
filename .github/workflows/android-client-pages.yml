@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '5b4a8c88f7b21a47fe5875d592e9612d579a993c' && github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
@@ -69,65 +69,3 @@ jobs:
           path: ${{ runner.temp }}/geometry.json
           if-no-files-found: error
           retention-days: 7
-
-  keep-reviewed-view-captures:
-    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == '5b4a8c88f7b21a47fe5875d592e9612d579a993c' && github.ref == 'refs/heads/codex/ui-native-1229'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Preserve only the verified six empty account navigation views
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -I - <<'PY'
-          import base64,hashlib,io,json,os,struct,subprocess,zipfile
-          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
-          def api(path,data=None,verb='POST'):
-              args=['gh','api',repo+path]
-              if data is not None:args+=['--method',verb,'--input','-']
-              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
-          def obj(*args):return json.loads(api(*args))
-          job=obj("actions/runs/52478579545")
-          assert job["head_sha"]=="5b4a8c88f7b21a47fe5875d592e9612d579a993c" and job["conclusion"]=="success"
-          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/android-client-pages.yml"
-          data=api("actions/artifacts/18127790630/zip")
-          assert len(data)==4091849 and hashlib.sha256(data).hexdigest()=="c1b323748aa4ba2f3d702c4479465a445b6aef0d42fe6109d9e1a69021d30dd2"
-          folder="evidence/android-client-pages/52478579545/"
-          records=[]
-          tree=[]
-          with zipfile.ZipFile(io.BytesIO(data)) as z:
-              report=json.loads(z.read("native-views.json"))
-              assert report["commit"]==job["head_sha"] and report["cases"]["enterprise"]["gaps"]==[]
-              log=json.loads(z.read("enterprise-routes.json"))
-              for width in (390,320):
-                  group="account-reset-"+str(width)
-                  assert log[group]["state"]=="recorded" and log[group+"-returned"]["sameEntryBounds"]
-                  assert log[group+"-form"]["sha256"]!=log[group+"-start"]["sha256"]
-                  for state in ("start","form","returned"):
-                      name=group+"-"+state
-                      meta=log[name]
-                      assert meta["case"]==group and meta["caseState"]=="recorded"
-                      assert meta["activity"]=="com.xuanjun.enterprise.AccountViewsProbe"
-                      key="enterprise-"+name+".png"
-                      assert z.namelist().count(key)==1 and 1000<z.getinfo(key).file_size<500000
-                      png=z.read(key)
-                      assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
-                      assert hashlib.sha256(png).hexdigest()==meta["sha256"]
-                      assert struct.unpack(">II",png[16:24])==(width,844)
-                      oid=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
-                      tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
-                      records.append(dict(file=key,bytes=len(png),size=[width,844],sha256=meta["sha256"],entry=log[group+"-returned"]["initialBounds"],returned=log[group+"-returned"]["returnBounds"]))
-          manifest=dict(scope="isolated native Android account controls only, no sign in or code request",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
-          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
-          head=os.environ["GITHUB_SHA"]
-          branch="heads/codex/ui-native-1229"
-          assert obj("git/ref/"+branch)["object"]["sha"]==head
-          base=obj("git/commits/"+head)["tree"]["sha"]
-          update=obj("git/trees",dict(base_tree=base,tree=tree))
-          commit=obj("git/commits",dict(message="Keep verified empty Android form and back views from 52478579545 [skip ci]",tree=update["sha"],parents=[head]))
-          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
-          print("CLOUD_ARCHIVE",result["object"]["sha"])
-          PY
