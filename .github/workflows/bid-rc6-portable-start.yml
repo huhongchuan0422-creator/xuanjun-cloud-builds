@@ -1,0 +1,96 @@
+name: Independent RC6 Windows portable cold start
+on:
+  push:
+    branches: [qa/bid-rc6-portable-start]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            run: 52600484737
+            artifact: 18178841008
+            archive: enterprise-windows-0.1.197-bid-x64.zip
+            size: 4286426
+            sha: 012f4ce67dcda12d6cb14eabac9692d6dba5ba4e4d7099d6c001a69d34fb5acd
+          - app: general
+            run: 52600491590
+            artifact: 18178572710
+            archive: general-windows-0.1.157-bid-x64.zip
+            size: 2697025
+            sha: 605ee24c16216f6b189972383f067022bbb25874d5bec9e3cc31bfad28e79d3d
+    name: ${{ matrix.app }} cold start
+    runs-on: windows-2022
+    timeout-minutes: 6
+    steps:
+      - name: Resolve original archive
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import os,subprocess,json,hashlib,zipfile,io
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+          base='repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.artifact }}'
+          get=lambda path:subprocess.check_output(['gh','api',path])
+          d=json.loads(get(base))
+          assert d['workflow_run']['head_sha']=='fd03d3c10bcc4cf307afb349b493c495c7b0f164' and d['workflow_run']['id']==${{ matrix.run }}
+          data=get(base+'/zip')
+          assert 'sha256:'+hashlib.sha256(data).hexdigest()==d['digest']
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              n,=[n for n in z.namelist() if Path(n).name=='${{ matrix.archive }}']
+              v=z.read(n)
+          assert len(v)==${{ matrix.size }} and hashlib.sha256(v).hexdigest()=='${{ matrix.sha }}'
+          print('PIN',len(v),hashlib.sha256(v).hexdigest())
+          with zipfile.ZipFile(io.BytesIO(v)) as z:
+              assert all('..' not in Path(n).parts and not Path(n).drive and not Path(n).is_absolute() for n in z.namelist())
+              z.extractall('original')
+          root=Path('original')
+          for x in root.rglob('*.exe'):print('EXE',x.name,hashlib.sha256(x.read_bytes()).hexdigest())
+          assert list(root.rglob('bid/host/entry.js'))
+      - name: Read native controls before authentication
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-DisplayResolution -Width 1600 -Height 900 -Force
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          $files=@(Get-ChildItem original -Recurse -Filter '*.exe')
+          $bin=@($files | Where-Object {$_.Name -in @('Enterprise.exe','Xuanjun.exe')})
+          if($bin.Count -ne 1 -and $files.Count -eq 1){$bin=$files}
+          if($bin.Count -ne 1){throw 'Ambiguous native application'}
+          $p=Start-Process -FilePath $bin[0].FullName -WorkingDirectory $bin[0].DirectoryName -PassThru
+          try{
+            for($n=0;$n -lt 40;$n++){
+              Start-Sleep -Seconds 1
+              $p.Refresh()
+              if($p.HasExited){throw "Early exit $($p.ExitCode)"}
+              if(!$p.MainWindowHandle){continue}
+              $window=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+              $nodes=$window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+              $hits=@();$edits=0;$secret=0;$buttons=0
+              foreach($node in $nodes){
+                $c=$node.Current
+                if($c.IsOffscreen){continue}
+                if($c.ControlType.ProgrammaticName -eq 'ControlType.Edit'){$edits++}
+                if($c.ControlType.ProgrammaticName -eq 'ControlType.Button'){$buttons++}
+                if($c.IsPassword){$secret++;continue}
+                if($c.Name -match '^(登录|登 录|注册账号|忘记密码[？?]?|企业工作台|邮箱|账号|智能投标|Sign in|Login|密码)$'){$hits+=$c.Name}
+              }
+              if(($edits -ge 2 -and $buttons -gt 0) -or $n -eq 39){
+                Write-Output "native controls=$($nodes.Count) fields=$edits password=$secret buttons=$buttons markers=$($hits -join ',')"
+                if($edits -lt 2 -or $buttons -lt 1 -or !($hits -match '登录|登 录|Sign in|Login')){throw 'Login marker not confirmed'}
+                Start-Sleep -Seconds 3
+                $p.Refresh()
+                if($p.HasExited -or !$p.Responding){throw 'Window unstable'}
+                Write-Output 'PASS Original portable reached login. No input or identity set.'
+                break
+              }
+            }
+            if(!$p.MainWindowHandle){throw 'No main window'}
+          }finally{
+            if(!$p.HasExited){[void]$p.CloseMainWindow();if(!$p.WaitForExit(4000)){Stop-Process -Id $p.Id -Force}}
+          }
