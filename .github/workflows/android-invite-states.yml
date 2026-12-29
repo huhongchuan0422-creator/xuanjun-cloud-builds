@@ -17,8 +17,8 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18169060846
-            digest: 108bd7c80a69a2ac288268c8446bdfd2dd19702185ef52c09abaf3c9dbbb5963
+            artifact: 18179623194
+            digest: c4e893e002ddb4978921f59563f57332ab450eb71f3bbd0ddfd673d78650036e
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-ui-review-unsigned.apk
     defaults:
@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP"
           for key in invite meeting-invite; do
-            gh api --jq '.content' "repos/$GITHUB_REPOSITORY/contents/evidence/installed-android-e461114c/enterprise-android/$key.png?ref=de558b3e42e6591b408f68286e0cbdd6345d052f" | base64 -d > "$key.png"
+            gh api --jq '.content' "repos/$GITHUB_REPOSITORY/contents/evidence/native-batch-da2b6ffc/18180763725/$key.png?ref=ef72743dd85f6e9e069e3e3b1c43c1992c01a810" | base64 -d > "$key.png"
           done
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
           echo "$DIGEST  candidate.zip" | sha256sum -c
@@ -47,7 +47,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52577141472' and receipt['revision'] == '03734b1015d85e921f181a662c1b9e9d47296ecc'
+              assert receipt['run'] == '52606074270' and receipt['revision'] == 'da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
@@ -127,18 +127,19 @@ jobs:
               return next(n for n in ET.fromstring(raw).iter('node') if n.get('package')==package and n.get('checkable')=='true' and n.get('enabled')=='true')
           def frame(name,b):
               data=adb('exec-out','screencap','-p')
-              (out/(name+'.png')).write_bytes(data)
+              assert Image.open(io.BytesIO(data)).size==(width*2,1784)
+              Image.open(io.BytesIO(data)).crop((0,48,width*2,1736)).save(out/(name+'.png'))
               img=Image.open(io.BytesIO(data)).convert('RGB')
               x,y,r,d=b
               mx,my=(x+r)//2,(y+d)//2
               pixels=list(img.crop((mx-12,my-12,mx+12,my+12)).getdata())
               return dict(sha=hashlib.sha256(data).hexdigest(),blue=sum(c-a>65 and c>140 for a,_,c in pixels),white=sum(min(p)>235 for p in pixels),size=img.size)
-          for route,width in [('meeting-invite',320),('meeting-invite',360),('meeting-invite',361),('meeting-invite',390),('invite',390)]:
+          for route,width in [('meeting-invite',320),('meeting-invite',360),('meeting-invite',361),('meeting-invite',390),('invite',320),('invite',360),('invite',361),('invite',390)]:
               key=route+str(width)
               rec=records[key]={}
               try:
                   adb('shell','am','force-stop',package)
-                  adb('shell','wm','size',str(width*2)+'x1688')
+                  adb('shell','wm','size',str(width*2)+'x1784')
                   time.sleep(1)
                   adb('shell','am','start','-W','-n',package+'/.ReviewActivity','--es','page',route)
                   time.sleep(1.5)
@@ -152,11 +153,9 @@ jobs:
                       old=Image.open(route+'.png').convert('RGB')
                       new=Image.open(out/(key+'-before.png')).convert('RGB')
                       diff=ImageChops.difference(old,new)
-                      print("DIFF",key,diff.getbbox(),"body",diff.crop((0,48,780,1640)).getbbox())
-                      for tag,im in [('before',old),('after',new)]:
-                          pixels=im.crop((290,764,490,835)).getdata()
-                          print("INK",key,tag,sum(max(0,r-113) for r,g,b0 in pixels))
-                      print("NAV",key,ImageChops.difference(old.crop((0,1508,780,1640)),new.crop((0,1508,780,1640))).getbbox())
+                      print("DIFF",key,diff.getbbox())
+                      assert not diff.getbbox()
+                  assert 0<=b[0]<b[2]<=width*2 and 48<=b[1]<b[3]<=1736
                   tap=['shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2)]
                   adb(*tap)
                   rec['immediate']=frame(key+'-immediate',b)
@@ -168,6 +167,11 @@ jobs:
                   time.sleep(1)
                   rec['reset']=frame(key+'-reset',b)
                   assert checkbox(key+'-reset').get('checked')=='false'
+                  from PIL import ImageChops
+                  base=Image.open(out/(key+'-before.png')).convert('RGB')
+                  end=Image.open(out/(key+'-reset.png')).convert('RGB')
+                  print('RESTORED',key,ImageChops.difference(base,end).getbbox())
+                  assert not ImageChops.difference(base,end).getbbox()
                   print('INVITE',key,b,[(k,rec[k]['blue'],rec[k]['white']) for k in ['before','immediate','settled','reset']])
                   assert rec['settled']['blue']>rec['before']['blue']+60 and rec['settled']['white']>10 and rec['reset']['blue']==rec['before']['blue']
               except Exception as e:
