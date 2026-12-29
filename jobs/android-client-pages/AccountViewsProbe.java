@@ -33,7 +33,9 @@ public final class AccountViewsProbe extends EnterpriseAccountViews {
             return insets;
         });
         setContentView(root);
-        login();
+        if("first-password".equals(getIntent().getStringExtra("page"))){
+            firstPassword(this::login,(old,fresh,repeat)->{throw new AssertionError("No password change");});
+        }else login();
     }
     @Override void clearAccount(){
         loginPage=false;applySafeArea();

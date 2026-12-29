@@ -49,7 +49,7 @@ def compile_ui(name,spec):
     run(build/"aapt2","link","-o",raw,"-I",jar,"--manifest",manifest,"--java",folder,
         "--custom-package",main.rsplit(".",1)[0],res)
     listing=json.loads((clients/"sources.json").read_text("utf8"))
-    for filename in ("general-android/WorkspacePages.java","enterprise-android/EnterprisePages.java"):
+    for filename in ("general-android/WorkspacePages.java","enterprise-android/EnterprisePages.java","enterprise-android/EnterpriseAccountViews.java"):
         if sha(clients/filename)!=listing[filename]["sha256"]:raise RuntimeError("Source manifest mismatch "+filename)
     sources=sorted(src.glob("*.java"))+sorted(common.glob("*.java"))+list(folder.rglob("R.java"))
     if enterprise:sources.extend([source/"IsolatedViews.java",source/"AccountViewsProbe.java"])
@@ -70,7 +70,7 @@ def compile_ui(name,spec):
     return dict(sha256=sha(apk),bytes=apk.stat().st_size,dex=sha(folder/"classes.dex"),
                 inputs={p.name:sha(p) for p in sources})
 if sys.argv[1]=="build":
-    run("javac","-encoding","UTF-8","-d",work,source/"WalletMetrics.java")
+    run("javac","-encoding","UTF-8","-d",work,source/"WalletMetrics.java",source/"AccountMetrics.java")
     from android_pages import validate_failure_reporting
     validate_failure_reporting()
     assert sha(icon)=="4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
@@ -161,6 +161,12 @@ elif sys.argv[1]=="test":
                 folder=work/("views-"+name);folder.mkdir()
                 try:
                     spec["gaps"]=capture(device,spec,folder,apk)
+                    if name=="enterprise" and os.environ.get("UI_SCOPE")!="amounts":
+                        for route in ("account-reset","first-password"):
+                            for width in (320,390):
+                                frame=folder/(route+"-"+str(width)+"-form.png")
+                                if frame.exists():
+                                    run("java","-cp",work,"AccountMetrics",frame,width)
                 except Exception as err:
                     import traceback
                     print("GAP_ORIGIN",[(Path(f.filename).name,f.lineno,f.name) for f in traceback.extract_tb(err.__traceback__)][-6:])

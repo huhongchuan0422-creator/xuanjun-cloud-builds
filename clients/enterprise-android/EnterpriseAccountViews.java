@@ -132,7 +132,25 @@ abstract class EnterpriseAccountViews extends Activity {
         }
         panel.addView(bar,new LinearLayout.LayoutParams(-1,formDp(65)));
         View divider=new View(this);divider.setBackgroundColor(EnterprisePages.HEADER_RULE);panel.addView(divider,-1,dp(1));
-        LinearLayout center=new LinearLayout(this);center.setGravity(Gravity.CENTER);
+        // Draw behind the card inside its existing margins. Keep the edit fields and hit areas unchanged.
+        LinearLayout center=new LinearLayout(this){
+            private final Paint shadow=new Paint(Paint.ANTI_ALIAS_FLAG);
+            {
+                if(card){
+                    shadow.setColor(Color.WHITE);
+                    shadow.setShadowLayer(dp(7),0,dp(2),0x08233c57);
+                    setWillNotDraw(false);
+                }
+            }
+            @Override protected void onDraw(Canvas canvas){
+                super.onDraw(canvas);
+                if(!card||getChildCount()==0)return;
+                View content=getChildAt(0);
+                canvas.drawRoundRect(content.getLeft(),content.getTop(),content.getRight(),content.getBottom(),
+                    dp(16),dp(16),shadow);
+            }
+        };
+        center.setGravity(Gravity.CENTER);
         int padding=recovery?dp(getResources().getConfiguration().screenWidthDp<=360?11:16):formDp(16);
         center.setPadding(padding,padding,padding,padding);
         panel.addView(center,new LinearLayout.LayoutParams(-1,-2,1));

@@ -416,6 +416,15 @@ def capture(device,spec,out,apk):
             print("ACCOUNT_FOOTER",width,links)
             if any(b[3]>820 or b[3]-b[1]<20 for b in links):
                 raise RuntimeError("Legal links not clear of gesture area")
+    def initial_password(width):
+        cls="com.xuanjun.enterprise.AccountViewsProbe"
+        require_geometry(device,width)
+        open_app(cls,"first-password")
+        focused(cls)
+        labels={n.get("text") for n in dump().iter("node") if n.get("package")==app}
+        if not {"首次登录修改密码","当前密码","新密码","确认新密码","保存并重新登录","退出登录"}<=labels:
+            raise RuntimeError("Incomplete initial password form")
+        photo("first-password-"+str(width)+"-form",cls,"isolated empty first-password form",width)
     def record_case(name,step,*args):
         nonlocal active_case
         active_case=name
@@ -432,6 +441,7 @@ def capture(device,spec,out,apk):
     if not general:
         for width in (390,320):
             record_case("account-reset-"+str(width),account_path,"com.xuanjun.enterprise.AccountViewsProbe","reset",width,"isolated enterprise form")
+            record_case("first-password-"+str(width),initial_password,width)
     if os.getenv("UI_SCOPE")=="account-views" and not general:
         print("ACCOUNT_VIEWS",app,len([v for v in journal.values() if "frame" in v]),"gaps",len(errors))
         return errors
