@@ -549,7 +549,14 @@ partial class Workspace {
       var name=SizedText(parts[0],13,true);name.Width=39;name.Margin=new Thickness(0,4,6,4);name.Foreground=Ink("#18324f");name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;
       Add(row,name,Dock.Left);
      }
-     var memberState=SizedText(parts[parts.Length-1],13,false);memberState.FontSize=12.6;memberState.Margin=new Thickness(0,4,0,4);memberState.Foreground=Ink("#18324f");row.Children.Add(memberState);
+     var status=parts[parts.Length-1];
+     if(parts.Length==2){
+      if(status.StartsWith("已离开 · ",StringComparison.Ordinal)||status.StartsWith("已離開 · ",StringComparison.Ordinal))
+       status=(traditional?"已離開":"已离开")+status.Substring(3);
+      if(status.StartsWith("待加入 · ",StringComparison.Ordinal)&&(status.EndsWith(" 已邀请",StringComparison.Ordinal)||status.EndsWith(" 已邀請",StringComparison.Ordinal)))
+       status=status.Substring(0,status.Length-3)+(traditional?"已邀請":"已邀请");
+     }
+     var memberState=SizedText(status,13,false);memberState.FontSize=12.6;memberState.Margin=new Thickness(0,4,0,4);memberState.Foreground=Ink("#18324f");row.Children.Add(memberState);
      return row;
     };
     foreach(string member in details.Concat(chatThread.PendingMemberLabels??new string[0]))members.Children.Add(memberRow(member));
