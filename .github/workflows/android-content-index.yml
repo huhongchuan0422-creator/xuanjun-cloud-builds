@@ -1,0 +1,67 @@
+name: Index synthetic installed Android content PNG evidence
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-content-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/android-client-390
+      - run: python -m pip install -q Pillow==11.3.0
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52581894767","18170886439","649b3ca8ebf52e0e38551a2009cbea70c157510327f37fb06cf8e54ab1c8eaf9"],["52581894767","18170777176","172cac3280395ce97adfb7fac556f210d5493dc89dfa1a233e79a7b677cb0587"],["52583015838","18171840425","d6fcce3104cb66b47c989cb1dd92c8c66e14bb4ba39c985ae6fd76263b824827"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/android-client-390')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              assert len(names) in (1,56,61)
+              metadata=json.loads(z.read('routes.json'))
+              assert {k for k,v in metadata.items() if 'sha256' in v}==set(n[:-4] for n in names)
+              if len(names)==61:assert metadata['empty-home']['error']=='ParseError'
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert w==780 and h==1688 and sha(frame)==metadata[name[:-4]]['sha256']
+                  from PIL import Image
+                  with Image.open(io.BytesIO(z.read('full/'+name))) as full:
+                      assert full.size==(780,1784)
+                      assert full.crop((0,48,780,1736)).tobytes()==Image.open(io.BytesIO(frame)).tobytes()
+                  if name in ('orders.png','balance.png','income-detail.png','package-balance.png'):
+                      im=Image.open(io.BytesIO(frame)).convert('RGB')
+                      marks=[]
+                      for x in (358,696):
+                          glyph=im.crop((x-12,396,x+12,420))
+                          marks.append((glyph.convert('L').getextrema(),sum(max(p)<90 for p in glyph.getdata())))
+                      print('GLYPH',name,marks)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          assert len(index)==118
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/android-client-390
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index hosted Android content from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
