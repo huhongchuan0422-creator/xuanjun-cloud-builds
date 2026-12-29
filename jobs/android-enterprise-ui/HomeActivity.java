@@ -83,13 +83,202 @@ public final class HomeActivity extends Activity {
         expect(history.performClick()&&body.getChildAt(5).getVisibility()==View.GONE,"return");
         capture(width,"returned");
     }
+
+    // Unmodified view methods below are supplied with isolated callbacks. No account request.
+    final class SignInLinks extends android.content.ContextWrapper {
+        boolean busy;
+        TextView email;
+        int routed;
+        SignInLinks(int width){
+            super(HomeActivity.this.createConfigurationContext(configuration(width)));
+            email=new TextView(this);
+        }
+        void accountForm(boolean create,String unused){routed=create?1:2;}
+    private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+    private LinearLayout column(){LinearLayout view=new LinearLayout(this);view.setOrientation(LinearLayout.VERTICAL);return view;}
+    private GradientDrawable rounded(int color,int radius){
+        GradientDrawable drawable=new GradientDrawable();drawable.setColor(color);drawable.setCornerRadius(dp(radius));return drawable;
+    }
+    private TextView label(String value,int size,boolean strong){
+        TextView label=new TextView(this);label.setText(value);label.setTextSize(size);label.setTextColor(INK);
+        if(strong)label.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        return label;
+    }
+    private TextView labelCopy(String key,int size,boolean strong){
+        TextView label=label(key,size,strong);ui.text(label,key);return label;
+    }
+    private Button actionCopy(String key,boolean primary,Runnable handler){
+        Button button=action(key,primary,handler);ui.text(button,key);return button;
+    }
+    private Button action(String value,boolean primary,Runnable handler){
+        Button button=new Button(this);button.setAllCaps(false);button.setMinHeight(dp(48));
+        button.setText(value);button.setTextColor(primary?Color.WHITE:BLUE);
+        button.setBackground(rounded(primary?BLUE:Color.TRANSPARENT,12));
+        button.setOnClickListener(v->{if(!busy)handler.run();});return button;
+    }
+    private float accountScale(){
+        return Math.max(.82f,Math.min(1.08f,getResources().getConfiguration().screenWidthDp/390f));
+    }
+    private int unit(int value){
+        return Math.round(value*accountScale()*getResources().getDisplayMetrics().density);
+    }
+    private TextView accountText(String key,int size,boolean bold){
+        TextView view=labelCopy(key,size,bold);view.setTextSize(size*accountScale());
+        view.setTextColor(recoveryOpen?0xff142640:0xff112747);
+        view.getPaint().setFakeBoldText(bold);
+        if(bold)emphasize(view);
+        return view;
+    }
+    private void emphasize(TextView v){
+        v.setTypeface(Typeface.DEFAULT_BOLD);
+        v.getPaint().setStyle(Paint.Style.FILL_AND_STROKE);
+        v.getPaint().setStrokeWidth(v.getTextSize()*.023f);
+    }
+    private void loginLink(Button link){
+        link.setTextColor(0xff1759d2);
+        link.setTypeface(android.os.Build.VERSION.SDK_INT>=28
+            ?Typeface.create(Typeface.DEFAULT,600,false):Typeface.create("sans-serif-medium",Typeface.NORMAL));
+    }
+    private boolean recoveryOpen;
+    private static final int AUTH_BLUE=0xff175bbf;
+    private LinearLayout.LayoutParams box(int width,int height,int top){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(width,height);
+        p.topMargin=unit(top);return p;
+    }
+    private Button authButton(String key,boolean primary,Runnable task){
+        Button b=actionCopy(key,primary,task);
+        b.setStateListAnimator(null);b.setElevation(0);b.setTranslationZ(0);b.setIncludeFontPadding(false);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
+        b.setPadding(unit(8),0,unit(8),0);b.setLetterSpacing(0);b.setTextSize((primary?16:14)*accountScale());
+        b.setTypeface(Typeface.DEFAULT,primary?Typeface.BOLD:Typeface.NORMAL);
+        if(primary)emphasize(b);
+        b.getPaint().setFakeBoldText(primary);
+        b.setTextColor(primary?Color.WHITE:AUTH_BLUE);
+        b.setBackground(rounded(primary?AUTH_BLUE:Color.TRANSPARENT,10));return b;
+    }
+
+        void observe(int width) throws Exception {
+            LinearLayout card=column();
+        Button forgot=authButton("忘记密码？",false,()->accountForm(false,email.getText().toString().trim()));
+        loginLink(forgot);forgot.setPadding(0,0,0,unit(7));
+        LinearLayout.LayoutParams right=box(-2,unit(45),0);right.gravity=Gravity.END;card.addView(forgot,right);
+
+        LinearLayout links=new LinearLayout(this);links.setGravity(Gravity.CENTER);
+        TextView hint=accountText("还没有账号？",14,false);hint.setTextColor(0xff53647e);links.addView(hint);
+        Button register=authButton("注册账号",false,()->accountForm(true,email.getText().toString().trim()));
+        loginLink(register);
+        register.setPaddingRelative(Math.round(hint.getPaint().measureText(" ")),0,0,0);
+        links.addView(register,box(-2,unit(36),0));
+        links.setTranslationY(unit(3));
+        card.addView(links,box(-1,-2,13));
+
+            body=card;
+            capture(width,"links");
+            expect(forgot.getTypeface().getWeight()==600&&register.getTypeface().getWeight()==600,"semibold");
+            expect(forgot.getPaint().getStyle()==Paint.Style.FILL&&register.getPaint().getStyle()==Paint.Style.FILL,"no overstrike");
+            expect(register.getPaddingStart()==Math.round(hint.getPaint().measureText(" "))&&register.getPaddingEnd()==0,"one inline space");
+            int x1=hint.getLeft(), x2=register.getRight();
+            expect(Math.abs(x1+x2-links.getWidth())<=1&&hint.getLineCount()==1&&register.getLineCount()==1,"hint centered");
+            expect(forgot.getHeight()==unit(45)&&register.getHeight()==unit(36),"link hit heights");
+            expect(forgot.performClick()&&routed==2&&register.performClick()&&routed==1,"targets preserved");
+        }
+    }
+    static android.content.res.Configuration configuration(int w){
+        android.content.res.Configuration config=new android.content.res.Configuration();
+        config.screenWidthDp=w; return config;
+    }
+    static class EnterprisePages {
+        static final int DOCK_RULE=HomeActivity.DOCK_RULE,DOCK_MUTED=HomeActivity.DOCK_MUTED;
+        static void selectedDockLabel(TextView t){homeWeight(t,700,.009f);}
+        static void emphasis(TextView t){HomeActivity.emphasis(t);}
+    }
+    final class InviteDock {
+        boolean picking,membership,sending;
+        Activity host=HomeActivity.this; float scale;
+        LinearLayout dock,header;View headerRule,dockRule;
+        Runnable home,settings;
+        void navigate(Runnable next){throw new AssertionError("unused");}
+    private boolean callPicker(){return picking&&!membership;}
+    private boolean compactCallPicker(){return callPicker()&&host.getResources().getConfiguration().screenWidthDp<=360;}
+    private int dp(int n){return Math.round(n*(callPicker()?1f:scale)*host.getResources().getDisplayMetrics().density);}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(host);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    private LinearLayout row(){LinearLayout l=new LinearLayout(host);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    private View divider(LinearLayout l,int color){View line=new View(host);line.setBackgroundColor(color);l.addView(line,-1,dp(1));return line;}
+    private void fitFrame(){
+        // The call picker uses the same unscaled frame units as its body; other states use the dialog scale.
+        resizeHeight(header,dp(65));
+        resizeHeight(headerRule,dp(1));
+        resizeHeight(dockRule,dp(1));
+        // The invitation picker may switch from scaled to full-size frame units.
+        // Keep the approved asymmetric insets instead of vertically centering the tab.
+        int height=dp(66),top=dp(5),bottom=dp(8);
+        resizeHeight(dock,height);
+        dock.setPadding(dp(10),top,dp(10),bottom);
+        for(int i=0;i<dock.getChildCount();i++){
+            View item=dock.getChildAt(i);
+            resizeHeight(item,height-top-bottom);
+            item.setBackground(bg(item.isSelected()?0xffedf5ff:Color.WHITE,0,18));
+        }
+    }
+    private void resizeHeight(View view,int height){
+        ViewGroup.LayoutParams params=view.getLayoutParams();
+        if(params.height!=height){
+            params.height=height;
+            view.setLayoutParams(params);
+        }
+    }
+    private GradientDrawable bg(int color,int stroke,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
+        if(stroke!=0)d.setStroke(dp(1),stroke);return d;
+    }
+    private TextView text(String key,int size,boolean bold){
+        TextView t=new TextView(host);if(!key.isEmpty())ui.text(t,key);
+        t.setTextColor(INK);t.setTextSize(size*scale);if(bold)EnterprisePages.emphasis(t);
+        return t;
+    }
+
+        void observe(int width) throws Exception {
+            scale=Math.max(.9f,Math.min(1f,width/390f));
+            LinearLayout root=column();TextView menu=new TextView(host);menu.setTypeface(icons);
+            header=column();root.addView(header,-1,dp(65));headerRule=divider(root,HEADER_RULE);
+        dockRule=divider(root,EnterprisePages.DOCK_RULE);
+        dock=row();
+        for(String label:new String[]{"主页","玄钧AI新","设置"}){
+            boolean active=label.equals("玄钧AI新");
+            LinearLayout item=column();item.setGravity(Gravity.CENTER);item.setSelected(active);
+            item.setOnClickListener(v->{if(!sending)navigate(active?null:label.equals("主页")?home:settings);});
+            TextView icon=text("",22,false),caption=text(label,13,false);
+            if(active)EnterprisePages.selectedDockLabel(caption);
+            icon.setTypeface(menu.getTypeface());icon.setText(active?"\uf24a":label.equals("主页")?"\uf3d9":"\uf3e5");
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            icon.setTextColor(active?0xff155bbb:EnterprisePages.DOCK_MUTED);caption.setTextColor(icon.getCurrentTextColor());
+            icon.setGravity(Gravity.CENTER);caption.setGravity(Gravity.CENTER);
+            item.addView(icon);item.addView(caption);
+            dock.addView(item,new LinearLayout.LayoutParams(0,dp(53),1));
+        }
+        root.addView(dock,-1,dp(66));
+
+            body=root;
+            for(int i=0;i<3;i++){
+                picking=i==1;fitFrame();
+                capture(width,i==1?"picker":i==0?"meeting":"back");
+                View selected=dock.getChildAt(1);
+                expect(selected.isSelected()&&selected.getTop()==dp(5),"dock top");
+                expect(dock.getHeight()-selected.getBottom()==dp(8),"dock bottom");
+                expect(((GradientDrawable)selected.getBackground()).getCornerRadius()==dp(18),"corner");
+                expect(dock.getChildAt(0).getHeight()==selected.getHeight()&&dock.getChildAt(2).getHeight()==selected.getHeight(),"equal height");
+                if(picking)expect(selected.getHeight()==53,"unscaled visible picker");
+            }
+        }
+    }
+
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try {
             icons=Typeface.createFromAsset(getAssets(),"enterprise-icons.ttf");
             data.rooms.put("sample","本机示例");data.sections.put("section:1","示例栏目");
             for(int i=0;i<5;i++)data.quotes.put(keys[i],"¥100/件\n≈ 15.00 USDT/件");
-            for(int w:new int[]{320,390})inspect(w);
+            for(int w:new int[]{320,390}){inspect(w);new SignInLinks(w).observe(w);new InviteDock().observe(w);}
             data.admin=false;body=column();home();
             for(int i=0;i<body.getChildCount();i++)
                 if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");

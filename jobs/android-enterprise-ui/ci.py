@@ -97,11 +97,12 @@ elif sys.argv[1]=="test":
                 print("\n".join(l[:200] for l in diagnostic.splitlines() if "Exception" in l or app in l)[:550])
                 raise RuntimeError("Home page did not pass")
             for width in [320,390]:
-                for mode in ["collapsed","expanded","returned"]:
+                for mode in ["collapsed","expanded","returned","links","meeting","picker","back"]:
                     name=f"home-{width}-{mode}.png"
                     data=collect(name)
                     assert data[:4]==b"\x89PNG" and int.from_bytes(data[16:20],"big")==width
                     (out/name).write_bytes(data)
+                assert sha(out/f"home-{width}-meeting.png")==sha(out/f"home-{width}-back.png")
                 assert sha(out/f"home-{width}-collapsed.png")==sha(out/f"home-{width}-returned.png")!=sha(out/f"home-{width}-expanded.png")
         except BaseException:
             print((work/"boot.log").read_text(errors="replace")[-1100:])
@@ -110,6 +111,6 @@ elif sys.argv[1]=="test":
             emu.terminate()
             try:emu.wait(25)
             except subprocess.TimeoutExpired:emu.kill()
-    result={"scope":"Native enterprise home content, isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
+    result={"scope":"Native home, invite dock and general login link views. Isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
     (out/"result.json").write_text(json.dumps(result,indent=1))
 else:raise SystemExit("Unexpected phase")
