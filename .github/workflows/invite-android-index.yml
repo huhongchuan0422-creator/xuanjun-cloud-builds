@@ -1,0 +1,55 @@
+name: Preserve enterprise Android invite interactions
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/invite-android-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/invite-android-da2b6ffc
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52611671930","18182664687","5eeb3d87bfbce9f6efb169f4e1f113b9d1fd52387918be0225a51958fdfbaada"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/invite-android-da2b6ffc')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              if ident=='18182664687':
+                  required={r+str(b)+'-'+s+'.png' for r in ('meeting-invite','invite') for b in (320,360,361,390) for s in ('before','immediate','settled','reset')}
+              else:
+                  required={r+'-'+s+'.png' for r in ('meeting-invite','invite') for s in ('external','one','two','duplicate','removed','inside','restored')}
+              assert set(names)==required,sorted(required^set(names))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert h==1688 and w==(2*int(re.search(r'([0-9]{3})-',name)[1]) if ident=='18182664687' else 780)
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/invite-android-da2b6ffc
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
