@@ -11,6 +11,8 @@ import java.util.Set;
 /** Offline-only host. No network, microphone, input service, real user, storage or purchase. */
 public final class IsolatedViews extends Activity implements MeetingInvite.Actions {
     private MeetingInvite sheet;
+    private String billRef="FW1042";
+    private int walletReturnScroll=-1;
     @Override public boolean isPreview(){return true;}
     @Override public void start(String room){throw new UnsupportedOperationException("No call in the view runner");}
     @Override public void invitePeople(MeetingInvite view,String room,String requestId,Set<String> selected,JSONArray candidates){
@@ -91,8 +93,32 @@ public final class IsolatedViews extends Activity implements MeetingInvite.Actio
         model.coupon="¥4,980.00 ≈ 737.78 USDT";
         model.coupons.add(new String[]{"抵扣券核销","−¥20.00 ≈ 2.96 USDT"});
         model.coupons.add(new String[]{"企业专属抵扣券发放","+¥5,000.00 ≈ 740.74 USDT"});
+        // Reuse the two synthetic orders and return-state contract of the Android review host.
+        model.billRef=billRef;
+        model.balance="¥150.00";model.packageBalance="¥100.00";model.usdt="0.00";model.packageUsdt="0.00";
+        model.balances.add(new String[]{"退款","+¥30.00"});model.balances.add(new String[]{"支出","−¥80.00"});
+        model.packageEntries.add(new String[]{"购入服务包","+¥100.00"});
+        String details="2026-12-24 · FW1042 · 人民币";
+        model.ledger.add(new String[]{"企业版维护费","¥50.00",details,"部分退款","FW1042"});
+        model.ledger.add(new String[]{"员工席位","¥30.00","2026-12-23 · FW1041 · 人民币","已付款","FW1041"});
+        model.movements.add(new String[]{"退款","+¥30.00",details,"余额 ¥150.00","FW1042"});
+        model.movements.add(new String[]{"支出","−¥80.00",details,"余额 ¥120.00","FW1042"});
         new EnterprisePages(this,ui,model,route->{
+            if("wallet".equals(target)&&"bill-detail".equals(route)){
+                walletReturnScroll=model.walletReturnScroll;
+                billRef=model.billRef;
+                display(route);return;
+            }
+            if("wallet".equals(route)){
+                if(!"bill-detail".equals(target))walletReturnScroll=-1;
+                display(route);return;
+            }
             if("coupon-balance".equals(route)||"gift".equals(route)||"chat".equals(route))display(route);
         },header,content,footer,target);
+        if("wallet".equals(target)&&walletReturnScroll>=0){
+            int offset=walletReturnScroll;
+            walletReturnScroll=-1;
+            scroll.post(()->{if(content.getParent()==scroll)scroll.scrollTo(0,offset);});
+        }
     }
 }

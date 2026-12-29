@@ -22,6 +22,7 @@ jobs:
       XJ_CLOUD_ONLY: '1'
       CLIENT: ${{ matrix.client }}
       PYTHONUTF8: '1'
+      UI_SCOPE: ${{ github.event.before == 'e65038e5986fd3c455113c76e946660610c931b1' && 'amounts' || 'all' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

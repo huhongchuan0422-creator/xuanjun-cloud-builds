@@ -380,6 +380,17 @@ def capture(device,spec,out,apk):
     def visit(key):
         open_app(review,key)
         photo(key,review,"isolated native UI source only")
+    # The offline wallet routes never enter a purchase, a payment or the order service.
+    from wallet_views import check_wallet
+    for logical_width,factor in [(390,1),(320,1),(390,3)]:
+        record_case("money-%d-%d"%(logical_width,factor),check_wallet,
+                    device,shell,lambda key:open_app(review,key),lambda:focused(review),screen_nodes,
+                    require_geometry,journal,report,out,general,logical_width,factor)
+    if os.getenv("UI_SCOPE")=="amounts":
+        print("AMOUNT_VIEWS",app,len([v for v in journal.values() if "frame" in v]),"gaps",len(errors))
+        return errors
+    shell("wm","density","160")
+    require_geometry(device,390)
     for key in spec["routes"]:
         try:
             visit(key)

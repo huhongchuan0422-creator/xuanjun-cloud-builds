@@ -1278,6 +1278,10 @@ final class WorkspacePages {
                 if(key.contains("@")||key.contains(" · "))fitRecordSpacing(label,.035f);
                 if(amount.contains(":")||amount.contains("¥"))fitRecordSpacing(value,.036f);
             }else if("coupon".equals(page)&&i==0)fitRecordSpacing(value,.034f);
+            else if("coupon-hundred".equals(page)&&(i==0||i==fields.length-2)
+                    &&fields[i+1]!=null&&fields[i+1].contains("\u00a5")&&fields[i+1].contains("USDT")){
+                fitRecordSpacing(value,i==0?.034f:.014f);
+            }
             else if(("completed-order".equals(page)||"fund-movement".equals(page))
                     &&fields[i+1]!=null&&fields[i+1].matches("(?=.*[0-9])[0-9A-Za-z:+¥., −-]+")){
                 fitRecordSpacing(value,.047f);

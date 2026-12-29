@@ -46,6 +46,9 @@ def compile_ui(name,spec):
     run(build/"aapt2","compile","--dir",common/"res","-o",res)
     run(build/"aapt2","link","-o",raw,"-I",jar,"--manifest",manifest,"--java",folder,
         "--custom-package",main.rsplit(".",1)[0],res)
+    listing=json.loads((clients/"sources.json").read_text("utf8"))
+    for filename in ("general-android/WorkspacePages.java","enterprise-android/EnterprisePages.java"):
+        if sha(clients/filename)!=listing[filename]["sha256"]:raise RuntimeError("Source manifest mismatch "+filename)
     sources=sorted(src.glob("*.java"))+sorted(common.glob("*.java"))+list(folder.rglob("R.java"))
     if enterprise:sources.append(source/"IsolatedViews.java")
     run("javac","-encoding","UTF-8","--release","8","-classpath",jar,"-d",output,*sources)
@@ -65,6 +68,7 @@ def compile_ui(name,spec):
     return dict(sha256=sha(apk),bytes=apk.stat().st_size,dex=sha(folder/"classes.dex"),
                 inputs={p.name:sha(p) for p in sources})
 if sys.argv[1]=="build":
+    run("javac","-encoding","UTF-8","-d",work,source/"WalletMetrics.java")
     from android_pages import validate_failure_reporting
     validate_failure_reporting()
     assert sha(icon)=="4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
@@ -144,6 +148,10 @@ elif sys.argv[1]=="test":
             shell("wm","dismiss-keyguard")
             for name,spec in cases.items():
                 app=spec["pkg"]
+                if os.environ.get("UI_SCOPE")=="amounts":
+                    spec["routes"]=(["wallet","bill-detail","coupon-balance"] if name=="enterprise"
+                                    else ["coupon-list","coupon-hundred","coupon"])
+                    spec["scope"]="Disconnected wallet views only, no customer install or service"
                 require_clean_emulator(shell,app)
                 apk=work/(name+".apk")
                 assert sha(apk)==spec["sha256"]
