@@ -37,8 +37,11 @@ elif sys.argv[1]=="test":
     for name in names:
         file=ex/(name+".exe")
         assert digest(file)==digest(work/file.name)
-        result=subprocess.run([file],check=True,stdout=subprocess.PIPE,timeout=80).stdout.decode().strip()
+        process=subprocess.run([file],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=80)
+        result=process.stdout.decode("utf-8","replace").strip()
+        sys.stdout.reconfigure(encoding="utf-8")
         print(result)
+        process.check_returncode()
         result=result.splitlines()[-1]
         assert result.startswith(name.upper()+"_METHODS ")
         report[name]=dict(sha256=digest(file),size=file.stat().st_size,checks=int(result.split()[-1]))

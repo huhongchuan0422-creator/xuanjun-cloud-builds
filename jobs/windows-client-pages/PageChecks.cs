@@ -12,6 +12,7 @@ partial class Workspace {
     }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 12;
+        Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         var window=new Workspace();
         window.ShowInTaskbar=false;
@@ -43,6 +44,8 @@ partial class Workspace {
             var sheet=new StackPanel();sheet.Children.Add(EnterpriseLabel("费用"));
             var dialog=window.CreateWalletWindow(area,sheet,"");
             Need(dialog.Owner==window&&dialog.Width==500&&dialog.Content is Border,"owner and width");
+            dialog.Close();
+            Need(window.OwnedWindows.Count==0,"unshown constructor probe still attached");
             window.CheckWalletViews();
             Console.WriteLine("ENTERPRISE_METHODS "+checkedCount);
 #else

@@ -116,7 +116,10 @@ partial class Workspace {
                 DrawIdle(this);
                 Need(Live(link,owner),"unable to reach isolated control");
                 link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Need(host.Content==surface&&owner.Children.Count==1&&OwnedWindows.Count==0,"owner not restored");
+                DrawIdle(this);
+                Need(ReferenceEquals(host.Content,surface),"host page was replaced");
+                Need(owner.Children.Count==1&&ReferenceEquals(owner.Children[0],host),"overlay was not removed");
+                Need(OwnedWindows.Count==0,"owned dialog remained after close");
                 surface.Children.Remove(link);
             }
         }
