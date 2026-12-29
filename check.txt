@@ -1,0 +1,2 @@
+Nominal working pose only / threshold 0.1 mm3 / collisions 0
+[]
