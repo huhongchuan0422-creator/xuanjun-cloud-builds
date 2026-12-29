@@ -137,7 +137,7 @@ jobs:
               return [x for x in nodes if x.get('class')=='android.widget.EditText']
           def type_sample():
               time.sleep(.8)
-              for ch in 'qa@example.org':
+              for ch in '123@example.org':
                   token={'@':'AT','.':'PERIOD'}.get(ch,ch.upper())
                   adb('shell','input','keyevent','KEYCODE_'+token)
                   time.sleep(.15)
@@ -160,8 +160,8 @@ jobs:
               click(inputs()[0]);time.sleep(.7)
               type_sample()
               nodes=current();shot('one')
-              print('INPUT',route, [re.sub('[^qa@exmpl.org]','?',x.get('text','')) for x in inputs()],[(x.get('focused'),x.get('text')=='qa@example.org',len(x.get('text',''))) for x in inputs()],enabled())
-              assert inputs()[0].get('text')=='qa@example.org' and enabled()
+              print('INPUT',route,[[ord(c) for c in x.get('text','')[:3]] for x in inputs()], [re.sub('[^123@exmpl.org]','?',x.get('text','')) for x in inputs()],[(x.get('focused'),x.get('text')=='123@example.org',len(x.get('text',''))) for x in inputs()],enabled())
+              assert inputs()[0].get('text')=='123@example.org' and enabled()
               click(find('添加邮箱输入框'));nodes=current();shot('two')
               assert len(inputs())==2 and not enabled()
               click(inputs()[1]);type_sample()
@@ -172,7 +172,7 @@ jobs:
               click(find('本企业成员'));nodes=current();shot('inside')
               assert first().get('checked')=='true'
               click(find('外部专家'));nodes=current();shot('restored')
-              assert len(inputs())==1 and inputs()[0].get('text')=='qa@example.org' and enabled()
+              assert len(inputs())==1 and inputs()[0].get('text')=='123@example.org' and enabled()
               print('RESTORED',route)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
