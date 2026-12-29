@@ -1,0 +1,532 @@
+{
+  "commit": "0591212b350c53e8751bae8fdee9b0c5c5970ba6",
+  "scope": "UI source methods only. Installer readers compiled but not invoked.",
+  "general": {
+    "sha256": "3d1124fc1f7d21a310e5b00747a0e79ec0b00351d83b2923420f286ff92d1855",
+    "size": 47104,
+    "checks": 6
+  },
+  "enterprise": {
+    "sha256": "c760a1ebf440fb2fabcf5c4ec9c5c57079f3546da16dd349fa2fb589f87328d0",
+    "size": 79360,
+    "checks": 165
+  },
+  "offlineCheckout": [
+    {
+      "name": "patent-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        491.19
+      ],
+      "referenceHeight": 492,
+      "delta": -0.8100000000000023,
+      "title": "专利申请",
+      "price": "¥699 ≈ 103.56 USDT · 每件",
+      "total": "¥699",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        416.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 515.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "5b3addac6f7665e1abfd5418618d13fecaaee3310549f5f84fb0244011a3f671",
+      "bottomSha256": "5b3addac6f7665e1abfd5418618d13fecaaee3310549f5f84fb0244011a3f671",
+      "couponSha256": "c372e703562fe283fd273230d9752d0894cd958bab9f3d32bd6cb6b4e6a2eb8e"
+    },
+    {
+      "name": "copyright-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        491.19
+      ],
+      "referenceHeight": 492,
+      "delta": -0.8100000000000023,
+      "title": "软著申请",
+      "price": "¥199 ≈ 29.48 USDT · 每件",
+      "total": "¥199",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        416.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 515.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "8129ce233f8918d7f54b0c47c60faae70cada0d7671f5ac017c95fdbb470bcbe",
+      "bottomSha256": "8129ce233f8918d7f54b0c47c60faae70cada0d7671f5ac017c95fdbb470bcbe",
+      "couponSha256": "d761b5e6eb5ffb49e458827ad286bff777ae1f7d07b8fa38829270e213f114f1"
+    },
+    {
+      "name": "trademark-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        491.19
+      ],
+      "referenceHeight": 492,
+      "delta": -0.8100000000000023,
+      "title": "商标申请",
+      "price": "¥99 ≈ 14.67 USDT · 每件",
+      "total": "¥99",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        416.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 515.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "5e99a42ddd9212ce30049a3f6262948d7c7b2b87edf14863661b7b60c2cf0ca0",
+      "bottomSha256": "5e99a42ddd9212ce30049a3f6262948d7c7b2b87edf14863661b7b60c2cf0ca0",
+      "couponSha256": "d7de48c4a48506beac7b99264aea792b2928ddb532c6f59c7a1ce72ceb0d88a3"
+    },
+    {
+      "name": "geo-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        491.19
+      ],
+      "referenceHeight": 492,
+      "delta": -0.8100000000000023,
+      "title": "GEO 优化 · 品牌甲",
+      "price": "¥999 ≈ 148.00 USDT · 每期",
+      "total": "¥999",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        416.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        440.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 515.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "eef90e75e36bad5ac75dd8c59614d6affbd1dd9b0e5f0a6e94db6c90cab0d60f",
+      "bottomSha256": "eef90e75e36bad5ac75dd8c59614d6affbd1dd9b0e5f0a6e94db6c90cab0d60f",
+      "couponSha256": "8a27bbb421c3d66ec59a1966f1148b33e3feb129bec97876dffb40a0284ccce8"
+    },
+    {
+      "name": "maintenance-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        553.19
+      ],
+      "referenceHeight": 554,
+      "delta": -0.8099999999999454,
+      "title": "企业版维护",
+      "price": "¥119 · 每期",
+      "total": "¥119",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        479.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        503.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        503.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 577.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "2caf22b3c5ed7cbb1933074b891308180e2c3d1faed1886fa39c2755ffc8b35b",
+      "bottomSha256": "2caf22b3c5ed7cbb1933074b891308180e2c3d1faed1886fa39c2755ffc8b35b",
+      "couponSha256": "8c80790acd5ac027205511c0e0887fc599aebb49eac4a073b3a1af88f086f253"
+    },
+    {
+      "name": "seat_add-1140",
+      "mode": "owned",
+      "size": [
+        500,
+        579.19
+      ],
+      "referenceHeight": 580,
+      "delta": -0.8099999999999454,
+      "title": "增购席位",
+      "price": "¥10 ≈ 1.48 USDT · 每席",
+      "total": "¥5",
+      "close": [
+        438,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        389,
+        504.19,
+        86,
+        35
+      ],
+      "reserved": [
+        389,
+        528.7,
+        86,
+        35
+      ],
+      "coupon": [
+        389,
+        528.7,
+        86,
+        35
+      ],
+      "checkoutHeight": 603.7,
+      "scrollRange": 0,
+      "closeAction": "cancel",
+      "openSha256": "bab200517e01a72af463d1fbcf565ddb14e08693392d531136970261500034bb",
+      "bottomSha256": "bab200517e01a72af463d1fbcf565ddb14e08693392d531136970261500034bb",
+      "couponSha256": "0dad7252af5fa040c864647ef6671253da7d9a40ff2b959db8ea3dcd50d25450"
+    },
+    {
+      "name": "patent-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 492,
+      "delta": -30,
+      "title": "专利申请",
+      "price": "¥699 ≈ 103.56 USDT · 每件",
+      "total": "¥699",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        387,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 53.700000000000045,
+      "closeAction": "close",
+      "openSha256": "8af5f8e96a9bacd17bf2859fc71ca384b2a516d33efa4a93ce67851b2cf4e393",
+      "bottomSha256": "eb2fd5f8f8027c3889d65418d85724e78be292a1f33682d382f2b1cdf88fa383",
+      "couponSha256": "7d7c08ea615fd941f8f99fd59d51cc3f2eb5d509cdaf17f426f0b132f10a4464"
+    },
+    {
+      "name": "copyright-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 492,
+      "delta": -30,
+      "title": "软著申请",
+      "price": "¥199 ≈ 29.48 USDT · 每件",
+      "total": "¥199",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        387,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 53.700000000000045,
+      "closeAction": "close",
+      "openSha256": "cec59165d66adcaae546495053c63e56bccfaa95da93b6120ebe5a35aca407a0",
+      "bottomSha256": "204b7f73d18f34613433989dd7a5636594d98c0b5799e0b95f47ea696aa566ca",
+      "couponSha256": "68ab06e50cef8a2f8fdac7ca2a3565ef0f24fe5c5cf963536b4806062d0b33a2"
+    },
+    {
+      "name": "trademark-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 492,
+      "delta": -30,
+      "title": "商标申请",
+      "price": "¥99 ≈ 14.67 USDT · 每件",
+      "total": "¥99",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        387,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 53.700000000000045,
+      "closeAction": "close",
+      "openSha256": "87b1b90d06606edc969ed6e9f4a69295538b6d8cde6ec97ec3c82718826a0b95",
+      "bottomSha256": "9ce706a68b94c2c5c3429bf5dc7de4622fde79e77ec4bad091cb8769d0f5c818",
+      "couponSha256": "92e366b663a91df7430f1db1980d0bfa8edeab803f6acd20e27f9fe41df33c51"
+    },
+    {
+      "name": "geo-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 492,
+      "delta": -30,
+      "title": "GEO 优化 · 品牌甲",
+      "price": "¥999 ≈ 148.00 USDT · 每期",
+      "total": "¥999",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        387,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 53.700000000000045,
+      "closeAction": "close",
+      "openSha256": "9d8bd4824d7fdf2c6af7dce035cc7e135a3c9afcfd6b48e6aefd8a54c7320166",
+      "bottomSha256": "fc599a6eff270bc727fd717faf23a91542b330330589fd9e9c868a353702fa3b",
+      "couponSha256": "56b1b8e73f047cc0b7e53716b9b8dc0c2ff8f04c02cff3edd83848d10d609f9d"
+    },
+    {
+      "name": "maintenance-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 554,
+      "delta": -92,
+      "title": "企业版维护",
+      "price": "¥119 · 每期",
+      "total": "¥119",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        387.99999999999994,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        387.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        387.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 115.70000000000005,
+      "closeAction": "close",
+      "openSha256": "543baebff8d412698d749e2c32ccab261070fd5d5ff2b398d8433876cdce4b77",
+      "bottomSha256": "10babc641fb0c3de49361b00c75403a10f85b6ad961693e6a0c8585bff0c9d9a",
+      "couponSha256": "277f4d1f373a66288cdcb3ef805ada676b723e7e807c575069b35bfd2b9a4c23"
+    },
+    {
+      "name": "seat_add-806",
+      "mode": "owned",
+      "size": [
+        500,
+        462
+      ],
+      "referenceHeight": 580,
+      "delta": -118,
+      "title": "增购席位",
+      "price": "¥10 ≈ 1.48 USDT · 每席",
+      "total": "¥5",
+      "close": [
+        421,
+        25,
+        37,
+        35
+      ],
+      "confirm": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "reserved": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "coupon": [
+        372,
+        386.99999999999994,
+        86,
+        35
+      ],
+      "checkoutHeight": 462,
+      "scrollRange": 141.70000000000005,
+      "closeAction": "close",
+      "openSha256": "0c92a24cf7168a855180d0f6a75fd6656054642a26b87a94271235d39517b546",
+      "bottomSha256": "3e9db7dca23ebec888c0ec5e4218a32c6c9e162b7dd25358786c074d029b5c1f",
+      "couponSha256": "e5534a9efec9fdeea2694220730bcc957b7a5c97affb65d1c155a9609917b804"
+    }
+  ]
+}

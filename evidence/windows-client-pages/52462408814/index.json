@@ -1,0 +1,332 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "0591212b350c53e8751bae8fdee9b0c5c5970ba6",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52462408814",
+  "archive_sha256": "5fde1109fce838bd49149b762d868e17ada0fd2b11ec1c0161f0a17a8a846eb9",
+  "frames": [
+    {
+      "file": "patent-1140-open.png",
+      "bytes": 25705,
+      "sha256": "5b3addac6f7665e1abfd5418618d13fecaaee3310549f5f84fb0244011a3f671",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "patent-1140-bottom.png",
+      "bytes": 25705,
+      "sha256": "5b3addac6f7665e1abfd5418618d13fecaaee3310549f5f84fb0244011a3f671",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "patent-1140-coupon.png",
+      "bytes": 26500,
+      "sha256": "c372e703562fe283fd273230d9752d0894cd958bab9f3d32bd6cb6b4e6a2eb8e",
+      "size": [
+        500,
+        516
+      ]
+    },
+    {
+      "file": "copyright-1140-open.png",
+      "bytes": 25351,
+      "sha256": "8129ce233f8918d7f54b0c47c60faae70cada0d7671f5ac017c95fdbb470bcbe",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "copyright-1140-bottom.png",
+      "bytes": 25351,
+      "sha256": "8129ce233f8918d7f54b0c47c60faae70cada0d7671f5ac017c95fdbb470bcbe",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "copyright-1140-coupon.png",
+      "bytes": 26360,
+      "sha256": "d761b5e6eb5ffb49e458827ad286bff777ae1f7d07b8fa38829270e213f114f1",
+      "size": [
+        500,
+        516
+      ]
+    },
+    {
+      "file": "trademark-1140-open.png",
+      "bytes": 24900,
+      "sha256": "5e99a42ddd9212ce30049a3f6262948d7c7b2b87edf14863661b7b60c2cf0ca0",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "trademark-1140-bottom.png",
+      "bytes": 24900,
+      "sha256": "5e99a42ddd9212ce30049a3f6262948d7c7b2b87edf14863661b7b60c2cf0ca0",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "trademark-1140-coupon.png",
+      "bytes": 25977,
+      "sha256": "d7de48c4a48506beac7b99264aea792b2928ddb532c6f59c7a1ce72ceb0d88a3",
+      "size": [
+        500,
+        516
+      ]
+    },
+    {
+      "file": "geo-1140-open.png",
+      "bytes": 26634,
+      "sha256": "eef90e75e36bad5ac75dd8c59614d6affbd1dd9b0e5f0a6e94db6c90cab0d60f",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "geo-1140-bottom.png",
+      "bytes": 26634,
+      "sha256": "eef90e75e36bad5ac75dd8c59614d6affbd1dd9b0e5f0a6e94db6c90cab0d60f",
+      "size": [
+        500,
+        492
+      ]
+    },
+    {
+      "file": "geo-1140-coupon.png",
+      "bytes": 27324,
+      "sha256": "8a27bbb421c3d66ec59a1966f1148b33e3feb129bec97876dffb40a0284ccce8",
+      "size": [
+        500,
+        516
+      ]
+    },
+    {
+      "file": "maintenance-1140-open.png",
+      "bytes": 27837,
+      "sha256": "2caf22b3c5ed7cbb1933074b891308180e2c3d1faed1886fa39c2755ffc8b35b",
+      "size": [
+        500,
+        554
+      ]
+    },
+    {
+      "file": "maintenance-1140-bottom.png",
+      "bytes": 27837,
+      "sha256": "2caf22b3c5ed7cbb1933074b891308180e2c3d1faed1886fa39c2755ffc8b35b",
+      "size": [
+        500,
+        554
+      ]
+    },
+    {
+      "file": "maintenance-1140-coupon.png",
+      "bytes": 28191,
+      "sha256": "8c80790acd5ac027205511c0e0887fc599aebb49eac4a073b3a1af88f086f253",
+      "size": [
+        500,
+        578
+      ]
+    },
+    {
+      "file": "seat_add-1140-open.png",
+      "bytes": 29686,
+      "sha256": "bab200517e01a72af463d1fbcf565ddb14e08693392d531136970261500034bb",
+      "size": [
+        500,
+        580
+      ]
+    },
+    {
+      "file": "seat_add-1140-bottom.png",
+      "bytes": 29686,
+      "sha256": "bab200517e01a72af463d1fbcf565ddb14e08693392d531136970261500034bb",
+      "size": [
+        500,
+        580
+      ]
+    },
+    {
+      "file": "seat_add-1140-coupon.png",
+      "bytes": 30606,
+      "sha256": "0dad7252af5fa040c864647ef6671253da7d9a40ff2b959db8ea3dcd50d25450",
+      "size": [
+        500,
+        604
+      ]
+    },
+    {
+      "file": "patent-806-open.png",
+      "bytes": 25473,
+      "sha256": "8af5f8e96a9bacd17bf2859fc71ca384b2a516d33efa4a93ce67851b2cf4e393",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "patent-806-bottom.png",
+      "bytes": 25181,
+      "sha256": "eb2fd5f8f8027c3889d65418d85724e78be292a1f33682d382f2b1cdf88fa383",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "patent-806-coupon.png",
+      "bytes": 22475,
+      "sha256": "7d7c08ea615fd941f8f99fd59d51cc3f2eb5d509cdaf17f426f0b132f10a4464",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "copyright-806-open.png",
+      "bytes": 25104,
+      "sha256": "cec59165d66adcaae546495053c63e56bccfaa95da93b6120ebe5a35aca407a0",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "copyright-806-bottom.png",
+      "bytes": 24821,
+      "sha256": "204b7f73d18f34613433989dd7a5636594d98c0b5799e0b95f47ea696aa566ca",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "copyright-806-coupon.png",
+      "bytes": 22337,
+      "sha256": "68ab06e50cef8a2f8fdac7ca2a3565ef0f24fe5c5cf963536b4806062d0b33a2",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "trademark-806-open.png",
+      "bytes": 24661,
+      "sha256": "87b1b90d06606edc969ed6e9f4a69295538b6d8cde6ec97ec3c82718826a0b95",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "trademark-806-bottom.png",
+      "bytes": 24367,
+      "sha256": "9ce706a68b94c2c5c3429bf5dc7de4622fde79e77ec4bad091cb8769d0f5c818",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "trademark-806-coupon.png",
+      "bytes": 21970,
+      "sha256": "92e366b663a91df7430f1db1980d0bfa8edeab803f6acd20e27f9fe41df33c51",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "geo-806-open.png",
+      "bytes": 26384,
+      "sha256": "9d8bd4824d7fdf2c6af7dce035cc7e135a3c9afcfd6b48e6aefd8a54c7320166",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "geo-806-bottom.png",
+      "bytes": 26087,
+      "sha256": "fc599a6eff270bc727fd717faf23a91542b330330589fd9e9c868a353702fa3b",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "geo-806-coupon.png",
+      "bytes": 23295,
+      "sha256": "56b1b8e73f047cc0b7e53716b9b8dc0c2ff8f04c02cff3edd83848d10d609f9d",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "maintenance-806-open.png",
+      "bytes": 25247,
+      "sha256": "543baebff8d412698d749e2c32ccab261070fd5d5ff2b398d8433876cdce4b77",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "maintenance-806-bottom.png",
+      "bytes": 22826,
+      "sha256": "10babc641fb0c3de49361b00c75403a10f85b6ad961693e6a0c8585bff0c9d9a",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "maintenance-806-coupon.png",
+      "bytes": 20663,
+      "sha256": "277f4d1f373a66288cdcb3ef805ada676b723e7e807c575069b35bfd2b9a4c23",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "seat_add-806-open.png",
+      "bytes": 25623,
+      "sha256": "0c92a24cf7168a855180d0f6a75fd6656054642a26b87a94271235d39517b546",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "seat_add-806-bottom.png",
+      "bytes": 22326,
+      "sha256": "3e9db7dca23ebec888c0ec5e4218a32c6c9e162b7dd25358786c074d029b5c1f",
+      "size": [
+        500,
+        462
+      ]
+    },
+    {
+      "file": "seat_add-806-coupon.png",
+      "bytes": 23073,
+      "sha256": "e5534a9efec9fdeea2694220730bcc957b7a5c97affb65d1c155a9609917b804",
+      "size": [
+        500,
+        462
+      ]
+    }
+  ]
+}
