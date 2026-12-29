@@ -1,9 +1,12 @@
 """Inspect the OpenAI Codex client protocol using only an empty runner profile."""
 from pathlib import Path
-import sys,json,hashlib,subprocess,select,time,shutil
+import sys,json,hashlib,subprocess,threading,time,shutil,queue,platform
 exe,out,rev=sys.argv[1:]
+run=[shutil.which('node'),exe]
 def cmd(*args):
-    return subprocess.run([exe,*args],capture_output=True,text=True,check=True,timeout=30).stdout.strip()
+    result=subprocess.run([*run,*args],capture_output=True,text=True,encoding='utf8',timeout=30)
+    if result.returncode: raise RuntimeError('codex native command failed '+str(result.returncode))
+    return result.stdout.strip()
 version=cmd('--version')
 print('CLIENT_VERSION',version,flush=True)
 assert '0.180.0' in version
@@ -31,7 +34,7 @@ def schema(name,extra):
     for f in files: walk(json.loads(f.read_bytes()))
     print("PROTOCOL",name,len(files),sorted(methods),flush=True)
     return dict(methods=sorted(methods),types=definitions)
-data=dict(revision=rev,binary=version,profile='fresh',scope='local protocol only, no login, model, audio or product session')
+data=dict(revision=rev,binary=version,host=platform.system(),profile='fresh',scope='local protocol only, no login, model, audio or product session')
 data['stable']=schema('stable',[])
 help_text=cmd('app-server','generate-json-schema','--help')
 data['experimental']=schema('experimental',['--experimental']) if '--experimental' in help_text else None
@@ -42,15 +45,20 @@ print('MISSING',data['missing'],flush=True)
 for k,d in (data['experimental'] or data['stable'])['types'].items():
     if k in ('ThreadRealtimeStartParams','ThreadRealtimeAppendAudioParams','ThreadRealtimeOutputAudioDeltaNotification','ThreadRealtimeAudioChunk','ThreadRealtimeStopParams'):
         print("SHAPE",k,d,flush=True)
-child=subprocess.Popen([exe,'app-server','--listen','stdio://'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
+child=subprocess.Popen([*run,'app-server','--listen','stdio://'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
 try:
     init={"id":1,"method":"initialize","params":{"clientInfo":{"name":"meeting_voice_contract","version":"1.0.0"},"capabilities":{"experimentalApi":True}}}
     child.stdin.write(json.dumps(init)+'\n')
     child.stdin.flush()
+    incoming=queue.Queue()
+    def readlines():
+        for line in child.stdout:incoming.put(line)
+        incoming.put('')
+    threading.Thread(target=readlines,daemon=True).start()
     deadline=time.monotonic()+22
     while time.monotonic()<deadline:
-        if not select.select([child.stdout],[],[],1)[0]:continue
-        line=child.stdout.readline()
+        try:line=incoming.get(timeout=1)
+        except queue.Empty:continue
         if not line:raise RuntimeError('native connection closed')
         response=json.loads(line)
         if response.get('id')==1:
