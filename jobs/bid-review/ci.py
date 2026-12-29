@@ -4,16 +4,16 @@ from pathlib import Path
 assert os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-src = Path(__file__).with_name('review06.html')
+src = Path(__file__).with_name('review07.html')
 archive = out / 'review.zip'
 if sys.argv[1] == 'build':
     with zipfile.ZipFile(archive, 'w') as z:
-        z.write(src, 'review06.html')
+        z.write(src, 'review07.html')
 elif sys.argv[1] == 'unpack':
     with zipfile.ZipFile(archive) as z:
-        z.extract('review06.html', dest)
+        z.extract('review07.html', dest)
 elif sys.argv[1] == 'test':
-    pagefile = dest / 'review06.html'
+    pagefile = dest / 'review07.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
     deps = Path(os.environ['XJ_WORK'])/'deps'
@@ -120,6 +120,11 @@ elif sys.argv[1] == 'test':
             advance(5)
             assert '超过最高限价' in page.locator('article').inner_text()
             page.locator('nav button').nth(5).click()
+            fill('qty','0.001')
+            fill('price','0.01')
+            page.click('.primary')
+            assert page.evaluate('s===5') and '舍入为零' in page.inner_text('#msg')
+            fill('qty','1')
             fill('price','92000')
             page.click('#add')
             fill('line1','培训')
@@ -146,6 +151,10 @@ elif sys.argv[1] == 'test':
             assert page.evaluate('s')==7
             opt('sent','已取得凭证')
             fill('receipt','示例签收 01')
+            fill('receiptTime','2027-03-02T10:00')
+            page.click('.primary')
+            assert page.evaluate('s===7 && !d.sealed && d.pending.length===1')
+            assert '1440' in page.inner_text('#timeNote')
             fill('receiptTime','2027-03-01T09:00')
             advance(7)
             opt('decrypted','已解密')
@@ -157,9 +166,23 @@ elif sys.argv[1] == 'test':
             fill('follow','合同核对')
             advance(9)
             assert '本包结果已登记' in page.locator('#msg').inner_text()
+            page.click('#company')
+            fill('cases','其他业绩')
+            page.click('#save')
+            assert page.evaluate('done===10 && d.receipt && d.opened && d.result==="中标"')
+            page.locator('dialog footer button').first.click()
             page.locator('nav button').nth(5).click()
             page.click('#revise')
             fill('price','93000')
+            page.click('#work')
+            page.locator('dialog .card').filter(has_text='已登记回执').first.click()
+            page.click('#revise')
+            assert page.input_value('#price')=='93000'
+            page.click('#work')
+            page.locator('dialog .card').filter(has_text='已登记回执').first.click()
+            page.click('#another')
+            assert page.evaluate('d.edition===3')
+            fill('price','94000')
             assert page.evaluate('!d.receipt && !d.approve && frozen[0].amount==="92000.00" && frozen[0].receipt==="示例签收 01"')
             page.locator('nav button').nth(1).click()
             fill('bidder','乙公司')
