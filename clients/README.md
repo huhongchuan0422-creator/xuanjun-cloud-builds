@@ -41,3 +41,5 @@
 [企业窗口发送状态](../jobs/windows-client-decisions/ComposerChecks.cs)在独立 WPF 控件中检查返回窗口、输入框重新获得焦点、撤权、旧回调、超时及草稿保留。[首轮 44 项](../evidence/windows-client-decisions/52469067806/index.json)和[补充切窗后的 56 项](../evidence/windows-client-decisions/52469401923/index.json)有重合，按最后一轮计。测试使用离线响应，没有使用客户会话或发送聊天。
 
 [企业桌面侧栏 13 张图](../evidence/windows-client-pages/52471338446/)包含四个管理页、服务、设置、两种高度、窄窗和长列表返回。每帧记录了实际客户区大小，仅核对原生控件。
+
+[两端窗口尺寸读回](../evidence/windows-client-pages/52472815399/size-log-index.json)记录 11 次 WPF 测试窗口的目标尺寸、实际客户区和工作区限制，使用两端的原窗口尺寸方法。[云端结果](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52472815399)显示，只有 806×525、852×602 两种窗口完全位于本次工作区内。较大窗口只验证界面取图尺寸。此项未安装客户程序。

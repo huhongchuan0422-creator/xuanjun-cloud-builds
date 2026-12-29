@@ -1,0 +1,305 @@
+{
+  "scope": "Measurements from disposable WPF windows using the native frame sizing function, no product install, no login. Only the two short-window measurements fit fully inside this runner's work area.",
+  "commit": "0b1727314ce501957150f299d704c495cd14a1ab",
+  "run": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52472815399",
+  "job": 162328357546,
+  "artifact": {
+    "id": 18124880661,
+    "size": 1164761,
+    "digest": "sha256:e87733780211c32f8517d9c41cfdb30b4a474cb61c6aeaae902d44138e613401",
+    "expires": "2027-01-05T07:27:16Z"
+  },
+  "item": {
+    "name": "reader-sizes.json",
+    "bytes": 4124,
+    "sha256": "3f29eb2699a2438aa06a5f51d3ea4620c2e99097027d5419a127b1e5a9197add"
+  },
+  "logMeasurements": [
+    {
+      "key": "enterprise-1140-761",
+      "requested": [
+        1140,
+        761
+      ],
+      "rootDip": [
+        1140,
+        761
+      ],
+      "hwndPixels": [
+        1140,
+        761
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "enterprise-1140-767",
+      "requested": [
+        1140,
+        767
+      ],
+      "rootDip": [
+        1140,
+        767
+      ],
+      "hwndPixels": [
+        1140,
+        767
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "enterprise-1140-806",
+      "requested": [
+        1140,
+        806
+      ],
+      "rootDip": [
+        1140,
+        806
+      ],
+      "hwndPixels": [
+        1140,
+        806
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "enterprise-806-525",
+      "requested": [
+        806,
+        525
+      ],
+      "rootDip": [
+        806,
+        525
+      ],
+      "hwndPixels": [
+        806,
+        525
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": false,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": true
+    },
+    {
+      "key": "enterprise-1140-806",
+      "requested": [
+        1140,
+        806
+      ],
+      "rootDip": [
+        1140,
+        806
+      ],
+      "hwndPixels": [
+        1140,
+        806
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "general-1260-760",
+      "requested": [
+        1260,
+        760
+      ],
+      "rootDip": [
+        1260,
+        760
+      ],
+      "hwndPixels": [
+        1260,
+        760
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "general-852-602",
+      "requested": [
+        852,
+        602
+      ],
+      "rootDip": [
+        852,
+        602
+      ],
+      "hwndPixels": [
+        852,
+        602
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": false,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": true
+    },
+    {
+      "key": "general-1260-835",
+      "requested": [
+        1260,
+        835
+      ],
+      "rootDip": [
+        1260,
+        835
+      ],
+      "hwndPixels": [
+        1260,
+        835
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "general-1260-910",
+      "requested": [
+        1260,
+        910
+      ],
+      "rootDip": [
+        1260,
+        910
+      ],
+      "hwndPixels": [
+        1260,
+        910
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "general-1260-836",
+      "requested": [
+        1260,
+        836
+      ],
+      "rootDip": [
+        1260,
+        836
+      ],
+      "hwndPixels": [
+        1260,
+        836
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    },
+    {
+      "key": "general-1260-835",
+      "requested": [
+        1260,
+        835
+      ],
+      "rootDip": [
+        1260,
+        835
+      ],
+      "hwndPixels": [
+        1260,
+        835
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "matches": true,
+      "minimumAdjusted": true,
+      "workAreaDip": [
+        1024,
+        728
+      ],
+      "fitsWorkArea": false
+    }
+  ]
+}
