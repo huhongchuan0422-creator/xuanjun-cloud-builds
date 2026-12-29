@@ -41,8 +41,8 @@ jobs:
                   w,h=struct.unpack('>II',frame[16:24])
                   if not pc: assert (w,h)==(780,1688)
                   elif name=='chooser.png': assert w==440 and h>60
-                  elif name.endswith('-client.png'): assert (w,h)==(1140,761)
-                  else: assert w>1140 and h>761
+                  elif name.endswith('-client.png'): assert (w,h)==(1140,806)
+                  else: assert w>1140 and h>806
                   dest=root/ident/name
                   dest.parent.mkdir(exist_ok=True,parents=True)
                   dest.write_bytes(frame)
