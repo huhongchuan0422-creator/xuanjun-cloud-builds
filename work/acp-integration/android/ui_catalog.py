@@ -55,6 +55,15 @@ def package_catalog(res):
         for key, value in zip(nav[0][2:], row[2:]):
             catalogs[row[0]].setdefault(key, value)
     for locale, catalog in catalogs.items():
+        if locale == "en":
+            for label, translation in {
+                "账号": "Account",
+                "邮箱验证码": "Email verification code",
+                "请输入账号和密码。": "Enter your account and password.",
+                "显示密码": "Show password",
+                "隐藏密码": "Hide password",
+            }.items():
+                catalog.setdefault(label, translation)
         for source, canonical in EQUIVALENT.items():
             catalog.setdefault(source, source if locale == "zh-cn" else catalog[canonical])
         estimate = catalog["本期维护费预估 · 基础费 {0} · 员工席位 {1} · 可抵 {2} · 预计应付 {3}"].split(" · ")
