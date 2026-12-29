@@ -1,0 +1,217 @@
+name: Verify Android wallet row labels and detail navigation with offline statement fixtures
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-native-statement-ui.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18194432547
+            digest: 05e6530e64ae485f30b5889b1ac1734c4b375a488a96bba54479355f131954f3
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52638176510' and receipt['revision'] == '35a86547a682aad078539a558ab6c5595e3e4443'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              print('APK',wanted['sha256'],wanted['bytes'])
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          adb install signed-test.apk
+          adb shell wm density 320
+          adb shell wm size 780x1784
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.ledgerprobe">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:testOnly="true"/>
+            <instrumentation android:name=".Sample" android:targetPackage="com.xuanjun.customer.nativeqa"/>
+          </manifest>
+          EOF
+          cat > Sample.java <<'EOF'
+          package org.example.ledgerprobe;
+          import android.app.*;
+          import android.os.*;
+          import android.view.*;
+          import android.widget.*;
+          import android.content.*;
+          import android.graphics.*;
+          import java.io.*;
+          import java.lang.reflect.*;
+          import org.json.*;
+          public class Sample extends Instrumentation{
+           Activity a; Object pages,model; String[][] rows; Throwable failure; int calls;
+           static void check(boolean ok,String name){if(!ok)throw new AssertionError(name);}
+           public void onCreate(Bundle b){super.onCreate(b);start();}
+           static Object call(Object owner,String name,Object...args)throws Exception{
+             Class<?> c=owner instanceof Class?(Class<?>)owner:owner.getClass();
+             for(Method m:c.getDeclaredMethods())if(m.getName().equals(name)&&m.getParameterCount()==args.length){m.setAccessible(true);return m.invoke(owner instanceof Class?null:owner,args);}
+             throw new NoSuchMethodException(name);
+           }
+           JSONObject page(int start)throws Exception{
+             JSONArray entries=new JSONArray();
+             for(int i=start;i<start+2;i++)entries.put(new JSONObject().put("at",1798169400-i*60).put("title","测试充值").put("status","已入账").put("kind","充值").put("amount","+¥49.50").put("reference","REF-"+i).put("displayNo",new String[]{"F1042","FW1042","fw101","AB12X"}[i]));
+             JSONObject p=new JSONObject().put("user_id","fixture").put("entries",entries);
+             if(start==0)p.put("nextCursor","1798169340:5");
+             return p;
+           }
+           void setup()throws Exception{
+             ClassLoader loader=a.getClassLoader();String prefix="com.xuanjun.customer.review.";
+             Class<?> host=loader.loadClass(prefix+"WorkspacePages$Host"),fetch=loader.loadClass(prefix+"WalletStatement$Fetch");
+             Object more=Proxy.newProxyInstance(loader,new Class[]{fetch},(p,m,args)->{check("1798169340:5".equals(args[0])&&calls++==0,"cursor");return page(2);});
+             rows=(String[][])call(loader.loadClass(prefix+"WalletStatement"),"read","fixture",new JSONObject().put("statement",page(0)),more);
+             check(rows.length==4&&calls==1,"pages");
+             model=call(a,"walletData");
+             Field f=model.getClass().getDeclaredField("movements");f.setAccessible(true);f.set(model,rows);
+             Object proxy=Proxy.newProxyInstance(loader,new Class[]{host},(p,m,args)->{if(m.getName().equals("walletData"))return model;m.setAccessible(true);return m.invoke(a,args);});
+             Class<?> cls=loader.loadClass(prefix+"WorkspacePages");
+             Constructor<?> ctor=cls.getDeclaredConstructor(Activity.class,host,loader.loadClass(prefix+"WorkspaceState"));ctor.setAccessible(true);
+             pages=ctor.newInstance(a,proxy,call(a.getClass(),"snapshot"));
+             Field field=a.getClass().getDeclaredField("pages");field.setAccessible(true);field.set(a,pages);
+           }
+           View find(View v,String label,boolean desc){
+             if(v.getVisibility()!=View.VISIBLE)return null;
+             String text=desc?String.valueOf(v.getContentDescription()):v instanceof TextView?((TextView)v).getText().toString():"";
+             if(text.equals(label))return v;
+             if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View r=find(g.getChildAt(i),label,desc);if(r!=null)return r;}}
+             return null;
+           }
+           void snap(String key)throws Exception{
+             waitForIdleSync();Thread.sleep(450);
+             Bitmap b=getUiAutomation().takeScreenshot();
+             try(FileOutputStream o=new FileOutputStream(new File(a.getExternalFilesDir(null),key+".png"))){check(b.compress(Bitmap.CompressFormat.PNG,100,o),"png");}
+             b.recycle();
+           }
+           public void onStart(){
+            Bundle out=new Bundle();
+            try{
+             a=startActivitySync(new Intent().setClassName(getTargetContext(),"com.xuanjun.customer.review.ReviewActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("page","balance"));
+             waitForIdleSync();
+             runOnMainSync(()->{try{setup();}catch(Throwable e){failure=e;}});
+             if(failure!=null)throw failure;
+             for(int i=0;i<4;i++){
+              final int k=i;final String name=new String[]{"F1042","FW1042","REF-2","REF-3"}[i];
+              runOnMainSync(()->{try{call(pages,"open","balance");}catch(Throwable e){failure=e;}});
+              if(failure!=null)throw failure;
+              snap("list"+k);
+              runOnMainSync(()->{try{
+               View root=a.getWindow().getDecorView();
+               View line=find(root,"测试充值 "+name,true);
+               check(line!=null&&find(line,name,false)!=null,"row "+name);
+               check(line.performClick(),"click");
+              }catch(Throwable e){failure=e;}});
+              if(failure!=null)throw failure;
+              snap("detail"+k);
+              check(find(a.getWindow().getDecorView(),name,false)!=null,"detail "+name);
+              check(rows[3-k][5].equals("REF-"+k),"reference");
+             }
+             out.putString("result","NATIVE_LEDGER_OK");
+            }catch(Throwable e){out.putString("error",android.util.Log.getStackTraceString(e));}
+            finish(Activity.RESULT_OK,out);
+           }
+          }
+          EOF
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          javac --release 8 -encoding UTF-8 -cp "$jar" -d classes Sample.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/ledgerprobe/*.class
+          "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
+          zip -qj probe.apk dex/classes.dex
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated probe.apk
+          rm -f isolated.p12
+          adb install -t probe.apk
+          adb shell am instrument -w org.example.ledgerprobe/.Sample | tee result.txt
+          adb pull "/sdcard/Android/data/$PACKAGE/files/." evidence/
+          grep -F NATIVE_LEDGER_OK result.txt
+          test "$(find evidence -name '*.png' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: statement-${{ matrix.product }}
+          path: ${{ runner.temp }}/evidence/*.png
+          retention-days: 7
