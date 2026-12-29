@@ -1,0 +1,44 @@
+"""Compile the two approved WPF source sets, without production session or release files."""
+import os,sys,hashlib,subprocess,json,zipfile
+from pathlib import Path
+if (os.getenv("RUNNER_ENVIRONMENT")!="github-hosted" or os.getenv("RUNNER_OS")!="Windows"
+    or os.getenv("XJ_CLOUD_ONLY")!="1"):raise SystemExit("Hosted Windows only")
+here=Path(__file__).resolve().parent
+root=here.parents[1]/"clients"
+work,out,ex=(Path(os.environ["XJ_"+k]) for k in ("WORK","OUT","EXTRACT"))
+fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
+refs=["PresentationFramework","PresentationCore","WindowsBase","UIAutomationClient","UIAutomationTypes","UIAutomationProvider"]
+names=("general","enterprise")
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def compile_cs(binary,files,define):
+    cmd=[fx/"csc.exe","/nologo","/target:exe","/codepage:65001","/define:"+define,"/out:"+str(binary),
+         *["/r:"+str(fx/"WPF"/(k+".dll")) for k in refs],
+         "/r:System.Xaml.dll","/r:System.Web.Extensions.dll","/r:System.Drawing.dll",*files]
+    return subprocess.run(cmd,timeout=120).returncode
+if sys.argv[1]=="build":
+    failed=[]
+    for name in names:
+        files=[*sorted((root/"windows-shared").glob("*.cs")),*sorted((root/(name+"-windows")).glob("*.cs")),here/"PageChecks.cs"]
+        if compile_cs(work/(name+".exe"),files,name.upper()):failed.append(name)
+    for check in ("FamilyReview","InspectInstalled"):
+        if compile_cs(work/(check+".exe"),[here/(check+".cs")],"UI_ONLY"):failed.append(check)
+    if failed:raise SystemExit("Compile failed: "+",".join(failed))
+    with zipfile.ZipFile(work/"views.zip","w") as package:
+        for name in names:package.write(work/(name+".exe"),name+".exe")
+elif sys.argv[1]=="unpack":
+    with zipfile.ZipFile(work/"views.zip") as package:
+        for name in names:
+            path=ex/(name+".exe")
+            path.write_bytes(package.read(path.name))
+            assert digest(path)==digest(work/path.name)
+elif sys.argv[1]=="test":
+    report={"commit":os.environ["GITHUB_SHA"],"scope":"UI source methods only. Installer readers compiled but not invoked."}
+    for name in names:
+        file=ex/(name+".exe")
+        assert digest(file)==digest(work/file.name)
+        result=subprocess.run([file],check=True,stdout=subprocess.PIPE,timeout=80).stdout.decode().strip()
+        print(result)
+        assert result.startswith(name.upper()+"_METHODS ")
+        report[name]=dict(sha256=digest(file),size=file.stat().st_size,checks=int(result.split()[-1]))
+    (out/"source-checks.json").write_text(json.dumps(report,indent=2))
+else:raise SystemExit(2)

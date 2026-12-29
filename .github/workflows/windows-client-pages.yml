@@ -1,0 +1,17 @@
+name: windows-client-pages source checks
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/windows-client-pages.yml'
+      - 'jobs/windows-client-pages/**'
+      - 'clients/*-windows/**'
+      - 'clients/windows-shared/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      platform: windows-2022
+      product: windows-client-pages
