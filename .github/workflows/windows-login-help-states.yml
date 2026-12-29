@@ -104,8 +104,8 @@ jobs:
               Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
               File.WriteAllLines("invite-check-output/"+key+".txt",labels);
             }
-            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
-            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static Button Find(string text){var items=Tree(w).OfType<Button>().Where(b=>b.IsVisible).ToArray();var b1=items.FirstOrDefault(b=>Convert.ToString(b.Content).Contains(text));if(b1==null)throw new Exception("Missing "+text+" in "+String.Join("|",items.Select(b=>Convert.ToString(b.Content))));return b1;}
+            static void Click(string text){if(!Find(text).IsEnabled)throw new Exception("Disabled "+text);Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
             static void Hit(FrameworkElement x,string key){
               var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
               var h=w.InputHitTest(center) as DependencyObject;
@@ -121,15 +121,16 @@ jobs:
                 w.Width=w.ActualWidth+1140-root.ActualWidth;
                 w.Height=w.ActualHeight+761-root.ActualHeight;
                 await Task.Delay(550);
-                Find("紧急求助");Save(w,"login");
-                Click("紧急求助");await Task.Delay(650);
-                Find("提交留言");Find("返回登录");Save(w,"login-help");
+                for(int i=0;i<40&&!Tree(w).OfType<Button>().Any(x=>x.IsVisible&&x.IsEnabled&&Convert.ToString(x.Content).Contains("\u7d27\u6025\u6c42\u52a9"));i++)await Task.Delay(150);
+                Save(w,"login");
+                Click("\u7d27\u6025\u6c42\u52a9");await Task.Delay(650);
+                Save(w,"login-help");Find("\u63d0\u4ea4\u7559\u8a00");Find("\u8fd4\u56de\u767b\u5f55");
                 var list=Tree(w).OfType<ComboBox>().FirstOrDefault(x=>x.IsVisible);
                 if(list!=null&&list.Items.Count>=3){
                   list.SelectedIndex=2;await Task.Delay(350);Save(w,"login-help-other");
                 }
-                Click("返回登录");await Task.Delay(650);
-                Find("紧急求助");Save(w,"login-return");
+                Click("\u8fd4\u56de\u767b\u5f55");await Task.Delay(650);
+                Find("\u7d27\u6025\u6c42\u52a9");Save(w,"login-return");
                 File.WriteAllText("invite-check-output/completed","ok");
                 Environment.Exit(0);
               }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
