@@ -167,7 +167,7 @@ partial class Workspace {
     foreach(var entry in entries.Where(x=>x!=null&&x.at>0&&x.at<=253402271999L).OrderByDescending(x=>x.at)){
      var date=DateTimeOffset.FromUnixTimeSeconds(entry.at).UtcDateTime.AddHours(8);
      if(date.Date<first||date.Date>last)continue;
-     line(false,new[]{date.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture),entry.kind,entry.title,entry.reference,entry.amount,entry.status});
+     line(false,new[]{date.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture),entry.kind,entry.title,entry.VisibleReference(),entry.amount,entry.status});
     }
     if(cursor==null&&results.Children.Count==1)results.Children.Add(Text("暂无符合条件的流水。"));
    };

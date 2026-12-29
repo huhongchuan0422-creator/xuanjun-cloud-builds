@@ -5,6 +5,8 @@ on:
     branches: [codex/ui-native-1229]
     paths:
       - 'jobs/general-windows-host/**'
+      - 'work/acp-integration/family/shared-modules/xj3/windows/CenterSession.cs'
+      - 'work/acp-integration/family/shared-modules/xj3/windows/Wallet.cs'
       - 'work/acp-integration/family/shared-modules/xj3/windows/Language.cs'
       - 'work/acp-integration/family/shared-modules/xj3/windows/NativeChat.cs'
       - 'work/acp-integration/family/shared-modules/xj3/windows/AccountAccess.cs'

@@ -97,6 +97,10 @@ partial class Workspace {
    public Entry[] entries{get;set;}public decimal? storedUsdt{get;set;}public decimal? earningsUsdt{get;set;}public long? earningsFen{get;set;}
   }
   public sealed class Entry {
+   public string displayNo{get;set;}
+   internal string VisibleReference(){
+    return displayNo!=null&&System.Text.RegularExpressions.Regex.IsMatch(displayNo,@"\A[A-Z]{1,2}[0-9]+\z")?displayNo:reference;
+   }
    public long at{get;set;}public string kind{get;set;}public string title{get;set;}public string reference{get;set;}public string amount{get;set;}public string status{get;set;}
   }
   public sealed class StatementPage {
