@@ -1,0 +1,1 @@
+[('Sheave_support', 'Pin', 29094.29), ('Yoke', 'Bridge', 14706.0), ('Web_mount', 'Bridge', 1456.0), ('Sheave_support', 'Pin', 29094.29), ('Yoke', 'Bridge', 14706.0), ('Web_mount', 'Bridge', 1456.0), ('Disk_support', 'End_cheek', 72360.0), ('Disk_support', 'End_cheek', 72360.0), ('Girder', 'Vertical_upper', 630630.74), ('Girder', 'Top_plug', 970456.82)]
