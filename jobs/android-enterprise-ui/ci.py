@@ -10,6 +10,16 @@ cmd=sdk/"cmdline-tools/latest/bin"
 adb=sdk/"platform-tools/adb"
 jar=sdk/"platforms/android-35/android.jar"
 build=sdk/"build-tools/35.0.0"
+def require_clean_emulator(shell,app):
+    user=shell("am","get-current-user").strip()
+    if user!="0":raise RuntimeError("Need disposable primary user")
+    lines=shell("pm","list","packages","--user","0").splitlines()
+    if not lines or any(not re.fullmatch(r"package:[A-Za-z0-9_.]+",row.strip()) for row in lines):
+        raise RuntimeError("Package list unavailable")
+    packages={row.strip()[8:] for row in lines}
+    if "android" not in packages:raise RuntimeError("Incomplete package inventory")
+    if app in packages:raise RuntimeError("Preexisting install")
+
 def run(*args,**kw):
     return subprocess.run(args,check=True,timeout=kw.pop("timeout",900),**kw)
 def sha(f):
@@ -63,6 +73,11 @@ elif sys.argv[1]=="test":
         candidates=[item for base in (userdir,Path.home()/".android",Path.home()/".config"/".android",Path.home()/".config"/"android") if base.is_dir() for item in base.rglob("xjclean.ini")]
         if len(candidates)!=1:raise RuntimeError("Missing unique AVD index")
         os.environ["ANDROID_AVD_HOME"]=str(candidates[0].parent)
+    ini=avddir/"xjclean.avd"/"config.ini"
+    original=ini.read_text(encoding="utf8").splitlines()
+    attributes={"hw.lcd.width":"390","hw.lcd.height":"844","hw.lcd.density":"160","showDeviceFrame":"no","hw.keyboard":"yes"}
+    kept=[l for l in original if l.split("=",1)[0].strip() not in attributes]
+    ini.write_text("\n".join(kept+[k+"="+v for k,v in attributes.items()])+"\n",encoding="utf8")
     available=run(sdk/"emulator/emulator","-list-avds",stdout=subprocess.PIPE)
     assert b"xjclean" in available.stdout, "AVD index not discovered"
     run(adb,"start-server")
@@ -85,7 +100,35 @@ elif sys.argv[1]=="test":
             else:raise RuntimeError("Emulator startup incomplete")
             device("shell","wm","density","160")
             time.sleep(2)
+            def shell(*args):
+                return device("shell",*args,stdout=subprocess.PIPE,timeout=20).stdout.decode("utf-8","replace").strip()
+            require_clean_emulator(shell,app)
+            def must_refuse(inventory,key,reason):
+                try:require_clean_emulator(inventory,key)
+                except (RuntimeError,subprocess.CalledProcessError) as error:
+                    if reason not in str(error):raise
+                else:raise RuntimeError("unexpected clean result")
+            def offline(*args):
+                if args[0]=="am":return "0"
+                raise subprocess.CalledProcessError(1,["adb","offline"])
+            must_refuse(offline,app,"non-zero")
+            must_refuse(lambda *args:"0" if args[0]=="am" else "",app,"unavailable")
+            must_refuse(lambda *args:"0" if args[0]=="am" else "package:android\nError: invalid",app,"unavailable")
+            must_refuse(lambda *args:"10",app,"primary user")
             device("install","-t",apk,timeout=120)
+            must_refuse(shell,app,"Preexisting")
+            require_clean_emulator(shell,app+".suffix")
+            sizes=[]
+            for width in (320,360,361,390):
+                shell("wm","size",f"{width}x844")
+                time.sleep(.9)
+                raw=device("exec-out","screencap","-p",stdout=subprocess.PIPE,timeout=20).stdout
+                if not raw.startswith(b"\x89PNG"):raise RuntimeError("No capture")
+                sizes.append([width,int.from_bytes(raw[16:20],"big"),int.from_bytes(raw[20:24],"big")])
+            print("EMU_GEOMETRY",sizes)
+            print("INVENTORY clean, installed, suffix, empty, malformed, wrong user, offline PASS")
+            (out/"emulator-geometry.json").write_text(json.dumps(dict(dimensions=sizes,inventory="checked; no package names collected")))
+            if sizes[-1]!=[390,390,844]:raise RuntimeError("Emulator primary capture geometry mismatch")
             device("shell","am","start","-W","-n",app+"/.HomeActivity")
             for _ in range(20):
                 summary=collect("result.txt").decode("utf8","replace")
