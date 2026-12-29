@@ -19,6 +19,15 @@ def decode():
     assert 3.6<len(voice)/8000<4.2
     return np.pad(voice,(3200,5600+(-len(voice))%160))
 async def wire():
+    import logging, aioice.ice, traceback
+    class Summary(logging.Handler):
+        def emit(self,record):
+            if record.exc_info:
+                print('MEDIA_ERROR',record.name,record.exc_info[0].__name__,[(Path(f.filename).name,f.name,f.lineno) for f in traceback.extract_tb(record.exc_info[-1])[-4:]],flush=True)
+            elif 'Traceback' in str(record.getMessage()):
+                print('MEDIA_ERROR',record.name,str(record.getMessage()).strip().splitlines()[-1][:150],flush=True)
+    logging.getLogger().addHandler(Summary())
+    aioice.ice.get_host_addresses=lambda *a,**k:['127.0.0.1']
     from aiortc import RTCPeerConnection,RTCConfiguration,RTCRtpSender,MediaStreamTrack
     voice=decode()
     class Speech(MediaStreamTrack):
@@ -42,7 +51,8 @@ async def wire():
     tracks=[]
     listener.on('track',lambda tr: tracks.append(tr))
     try:
-        tx=sender.addTransceiver(Speech(),direction='sendonly')
+        source=Speech()
+        tx=sender.addTransceiver(source,direction='sendonly')
         tx.setCodecPreferences([c for c in RTCRtpSender.getCapabilities('audio').codecs if c.mimeType.lower()=='audio/pcmu'])
         await sender.setLocalDescription(await sender.createOffer())
         await listener.setRemoteDescription(sender.localDescription)
@@ -51,7 +61,14 @@ async def wire():
         assert len(tracks)==1 and 'PCMU/8000' in listener.localDescription.sdp
         samples=[]
         for _ in range(len(voice)//160):
-            f=await tracks[0].recv()
+            try:
+                f=await asyncio.wait_for(tracks[0].recv(),6)
+            except asyncio.TimeoutError:
+                print('NO_MEDIA',len(samples),source.i,sender.connectionState,listener.connectionState,
+                    sender.iceConnectionState,listener.iceConnectionState,tx.currentDirection,flush=True)
+                for pc in (sender,listener):
+                    print('VOICE_COUNTS',[(v.type,getattr(v,'packetsSent',0),getattr(v,'packetsReceived',0)) for v in (await pc.getStats()).values()],flush=True)
+                raise
             assert f.sample_rate==8000 and f.layout.name=='mono' and f.format.name=='s16'
             samples.append(f.to_ndarray().reshape(-1))
         pcm=np.concatenate(samples)

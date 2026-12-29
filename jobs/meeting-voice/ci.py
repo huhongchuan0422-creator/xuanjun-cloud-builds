@@ -19,7 +19,7 @@ def source():
             with urllib.request.urlopen(req,timeout=35) as res:
                 assert urllib.parse.urlsplit(res.url).hostname=='upload.wikimedia.org'
                 content=res.read(70000)
-            assert 35000<len(content)<43000 and content[:4]==b'OggS' and b'OpusHead' in content[:120]
+            assert hashlib.sha256(content).hexdigest()=='d91bf3dd7def1c6ffda51400640574a51f2d79052729ca059c122363f78a80ef' and len(content)==39353 and content[:4]==b'OggS' and b'OpusHead' in content[:120]
             print("SOURCE",len(content),hashlib.sha256(content).hexdigest(),flush=True)
             return content
         except Exception as err:
