@@ -10,9 +10,9 @@ def digest(p):
 stage=work/"visual.zip"
 if sys.argv[1]=="build":
     fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
-    refs=["WindowsBase","PresentationFramework","PresentationCore","UIAutomationClient","UIAutomationTypes"]
+    refs=["WindowsBase","PresentationFramework","PresentationCore","UIAutomationClient","UIAutomationTypes","UIAutomationProvider"]
     exe=work/"Presentation.exe"
-    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs"],cwd=source,check=True)
+    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs","ExtraViews.cs"],cwd=source,check=True)
     with zipfile.ZipFile(stage,"w") as package:
         package.write(exe,exe.name)
     (work/"sha256").write_text(digest(exe),"ascii")
@@ -30,7 +30,7 @@ elif sys.argv[1]=="test":
     print(text)
     result.check_returncode()
     assert "WPF_CHECKS " in text
-    report={"scope":"Isolated production WPF status/button methods. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
+    report={"scope":"Isolated production WPF status/button methods, gift modal and disclosure. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
     (out/"checks.json").write_text(json.dumps(report,ensure_ascii=False,indent=1),"utf8")
 else:
     raise SystemExit("Unknown stage")

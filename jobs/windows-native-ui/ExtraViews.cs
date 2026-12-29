@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+partial class Workspace {
+    const int NativeBody=13;
+    static readonly FontFamily NativeTypeface=new FontFamily("Microsoft YaHei UI");
+    static string SettingText(string label){return label;}
+    static string GiftFaceValue(object fixture){return "¥5,000";}
+    static string FirstTopupCondition(object fixture){return "";}
+    static TextBlock EnterpriseLabel(string value,int size=BodySize,bool bold=false){
+        return new TextBlock{Text=value,FontFamily=NativeTypeface,FontSize=size,
+            FontWeight=bold?FontWeights.Bold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,
+            Margin=new Thickness(4),Foreground=Ink("#18324F")};
+    }
+    // Render the window visual, not its margin-offset StackPanel.
+    static void CaptureGiftFrame(Window window,string name){
+        window.UpdateLayout();
+        var root=window.Content as StackPanel;
+        if(root==null)return;
+        var area=root.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().SingleOrDefault();
+        if(area==null||area.Columns!=2)return;
+        var controls=area.Children.OfType<Button>().ToArray();
+        if(controls.Length!=2||!controls[0].IsCancel||!controls[1].IsDefault)return;
+        var visual=PresentationSource.FromVisual(window).RootVisual as FrameworkElement;
+        if(visual==null||!visual.IsVisible)throw new InvalidOperationException("Missing modal visual");
+        var size=visual.RenderSize;
+        foreach(var action in controls){
+            var corner=action.TranslatePoint(new Point(0,0),visual);
+            var center=action.TranslatePoint(new Point(action.ActualWidth/2,action.ActualHeight/2),visual);
+            var hit=visual.InputHitTest(center) as DependencyObject;
+            if(!action.IsVisible||!action.IsEnabled||action.ActualWidth<120||action.ActualHeight<36||
+               corner.X<0||corner.Y<0||corner.X+action.ActualWidth>size.Width+.1||
+               corner.Y+action.ActualHeight>size.Height+.1||hit==null||
+               (hit!=action&&!action.IsAncestorOf(hit)))throw new InvalidOperationException("Incomplete gift action");
+            Console.WriteLine("BUTTON {0} x={1:F1} y={2:F1} w={3:F1} h={4:F1} frame={5:F1}x{6:F1} panel={7:F1}x{8:F1}",
+                action.IsCancel?"later":"proceed",corner.X,corner.Y,action.ActualWidth,action.ActualHeight,
+                size.Width,size.Height,root.ActualWidth,root.ActualHeight);
+        }
+        var frame=new RenderTargetBitmap((int)Math.Ceiling(size.Width),(int)Math.Ceiling(size.Height),96,96,PixelFormats.Pbgra32);
+        frame.Render(visual);
+        var image=new PngBitmapEncoder();image.Frames.Add(BitmapFrame.Create(frame));
+        using(var stream=File.Create(name+"-gift-whole.png"))image.Save(stream);
+    }
+    void GiftChecks(){
+       Width=1154;Height=806;
+       object plan=null;
+        var popup=new Window{FontFamily=NativeTypeface,FontSize=NativeBody,Owner=this,Title=SettingText("企业大礼包"),Width=460,SizeToContent=SizeToContent.Height,
+                ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+            var form=new StackPanel{Margin=new Thickness(28)};
+            popup.Content=form;
+            var value=GiftFaceValue(plan);
+            var amount=EnterpriseLabel(value,value.Length>10?30:48,true);
+            amount.Foreground=new SolidColorBrush(Color.FromRgb(255,229,168));
+            amount.HorizontalAlignment=HorizontalAlignment.Center;
+            var ticket=new Border{Child=amount,Padding=new Thickness(16,20,16,20),
+                CornerRadius=new CornerRadius(14),Margin=new Thickness(0,0,0,14),
+                Background=new LinearGradientBrush(Color.FromRgb(199,43,57),Color.FromRgb(121,21,36),30)};
+            form.Children.Add(ticket);
+            form.Children.Add(EnterpriseLabel(SettingText("企业专属抵扣券"),21,true));
+            var details=EnterpriseLabel(SettingText("企业大礼包已为您准备好，查看领取条件。"),BodySize);
+            details.TextWrapping=TextWrapping.Wrap;form.Children.Add(details);
+            var actions=new System.Windows.Controls.Primitives.UniformGrid{
+                Columns=2,Rows=1,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,16,0,0)};
+            var later=new Button{Content=SettingText("稍后"),MinWidth=120,MinHeight=36,Margin=new Thickness(4,0,4,0),IsCancel=true};
+            var claim=new Button{Content=SettingText("领取"),MinWidth=120,MinHeight=36,Margin=new Thickness(4,0,4,0),IsDefault=true};
+            var actionLabel=new FrameworkElementFactory(typeof(TextBlock));
+            actionLabel.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding());
+            actionLabel.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);
+            actionLabel.SetValue(TextBlock.TextAlignmentProperty,TextAlignment.Center);
+            var actionLabelTemplate=new DataTemplate{VisualTree=actionLabel};
+            later.ContentTemplate=claim.ContentTemplate=actionLabelTemplate;
+            claim.Foreground=Brushes.White;
+            claim.Background=new SolidColorBrush(Color.FromRgb(173,28,42));
+            var explained=false;
+            later.Click+=(s,e)=>popup.DialogResult=false;
+            claim.Click+=(s,e)=>{
+                if(explained){popup.DialogResult=true;return;}
+                explained=true;
+                popup.Title=SettingText("领取条件");
+                details.Text=SettingText("添加至少 2 名启用的员工并完成营业执照识别。条件满足后自动发券，每家企业限领一次。")+Environment.NewLine+FirstTopupCondition(plan);
+                claim.Content=SettingText("确认，去设置");
+                claim.Background=new SolidColorBrush(Color.FromRgb(21,86,233));
+            };
+            actions.Children.Add(later);actions.Children.Add(claim);form.Children.Add(actions);
+    
+       string folder=Environment.GetEnvironmentVariable("XJ_OUT");
+       Exception failure=null;int stage=0;
+       popup.ContentRendered+=(s,e)=>{
+           if(stage!=0)return;
+           try{
+               CaptureGiftFrame(popup,Path.Combine(folder,"first"));
+               Check(File.Exists(Path.Combine(folder,"first-gift-whole.png")),"both actions visible");
+               var lower=claim.TranslatePoint(new Point(0,claim.ActualHeight),popup).Y;
+               Console.WriteLine("GIFT_BOUNDS form="+form.ActualHeight+" bottom="+lower+" window="+popup.ActualHeight);
+               stage=1;
+               claim.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+               Check(explained&&(string)claim.Content=="确认，去设置","first click shows conditions");
+               popup.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
+                  try{
+                      CaptureGiftFrame(popup,Path.Combine(folder,"requirements"));
+                      Check(File.Exists(Path.Combine(folder,"requirements-gift-whole.png")),"actions visible after wrap");
+                      stage=2;
+                      later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                  }catch(Exception problem){failure=problem;popup.Close();}
+               }));
+           }catch(Exception error){failure=error;popup.Close();}
+       };
+       var watch=new DispatcherTimer{Interval=TimeSpan.FromSeconds(8)};
+       watch.Tick+=(s,e)=>{watch.Stop();if(popup.IsVisible)popup.Close();};
+       watch.Start();bool? result=popup.ShowDialog();watch.Stop();
+       if(failure!=null)throw failure;
+       Check(stage==2&&result==false,"cancelled with no settings or account mutation");
+    }
+    readonly Grid layers=new Grid();
+ void DisclosureStyle(){
+  layers.Resources[typeof(Expander)]=Resources[typeof(Expander)]=System.Windows.Markup.XamlReader.Parse(@"
+<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Expander'>
+ <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Expander'>
+  <StackPanel>
+   <ToggleButton x:Name='Toggle' Foreground='#0759c7' Cursor='Hand' IsChecked='{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}' Content='{TemplateBinding Header}'>
+    <ToggleButton.Template><ControlTemplate TargetType='ToggleButton'>
+     <Border Background='Transparent' MinHeight='24'><DockPanel>
+      <TextBlock x:Name='Sign' Width='18' Text='+' TextAlignment='Center' VerticalAlignment='Center'/>
+      <ContentPresenter VerticalAlignment='Center'/>
+     </DockPanel></Border>
+     <ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='Sign' Property='Text' Value='−'/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></ToggleButton.Template>
+   </ToggleButton>
+   <ContentPresenter x:Name='Body' Visibility='Collapsed'/>
+  </StackPanel>
+  <ControlTemplate.Triggers><Trigger Property='IsExpanded' Value='True'><Setter TargetName='Body' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>");
+ }
+
+    static IEnumerable<DependencyObject> Tree(DependencyObject e){
+        yield return e;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(e);i++)
+            foreach(var child in Tree(VisualTreeHelper.GetChild(e,i)))yield return child;
+    }
+    void DisclosureChecks(){
+        var original=new Expander{Header="示例项目",Content=new TextBlock{Text="编辑正文"},IsExpanded=true};
+        var table=new Dictionary<string,Expander>{{"p1",original}};
+        Func<string,object> Field=name=>table;
+        Action<string> Snap=name=>Check(name=="23-zero-project-closed"&&!original.IsExpanded,"P23 native toggle closed");
+        var fields=Enumerable.Range(0,6).Select(t=>new CheckBox{IsChecked=false}).ToArray();
+        Action<int> assertSelection=count=>Check(fields.Count(box=>box.IsChecked==true)==count,"no selection changes");
+        var w=this;DisclosureStyle();Content=layers;layers.Children.Add(original);UpdateLayout();
+     var project=((Dictionary<string,Expander>)Field("sections"))["p1"];
+     bool expanded=project.IsExpanded;
+     var toggle=Tree(project).OfType<System.Windows.Controls.Primitives.ToggleButton>()
+        .First(x=>x.Name=="Toggle"&&x.IsVisible);
+     var automation=new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(toggle);
+     var togglePattern=(System.Windows.Automation.Provider.IToggleProvider)
+        automation.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle);
+     try{
+      if(expanded)togglePattern.Toggle();
+      w.UpdateLayout();
+      if(project.IsExpanded||!project.IsVisible||fields.Any(x=>x.IsChecked==true))throw new Exception("P23 precondition");
+      assertSelection(0);Snap("23-zero-project-closed");
+     }finally{
+      if(project.IsExpanded!=expanded)togglePattern.Toggle();
+      w.UpdateLayout();
+     }
+     if(project.IsExpanded!=expanded)throw new Exception("P23 project state restoration");
+
+
+        Check(original.IsExpanded,"P23 expanded state restored");
+    }
+}

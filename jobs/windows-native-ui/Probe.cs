@@ -170,7 +170,7 @@ partial class Workspace {
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
         try{
-            ui.MeetingChecks();ui.ButtonChecks();
+            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();
             Console.WriteLine("WPF_CHECKS "+ui.checks);return 0;
         }finally{ui.Close();app.Shutdown();}
     }
