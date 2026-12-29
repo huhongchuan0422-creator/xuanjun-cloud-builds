@@ -86,6 +86,10 @@ def check_wallet(device,shell,open_page,focused,nodes,geometry,journal,report,ou
             if journal[case+"-"+key+"-back"]["views"]!=journal[case+"-list"]["views"]:
                 raise RuntimeError("Coupon return position changed")
     else:
+        open_page("stored-balance")
+        capture("stored",["¥150.00","0.00","+¥30.00","−¥80.00"],["储值余额","人民币","USDT"])
+        open_page("service-balance")
+        capture("service",["¥100.00","0.00","+¥100.00"],["服务包余额","购入服务包"])
         open_page("coupon-balance")
         capture("allowance",["¥4,980.00 ≈ 737.78 USDT","−¥20.00 ≈ 2.96 USDT","+¥5,000.00 ≈ 740.74 USDT"],
                 ["可用额度","使用记录"])

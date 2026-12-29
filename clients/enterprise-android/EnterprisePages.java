@@ -499,7 +499,7 @@ final class EnterprisePages {
         if(detailAmount&&second!=null&&!second.isEmpty())homeWeight(right,700,0f);
         if(boldRight&&right.getText().toString().contains("¥"))right.setLetterSpacing(detailAmount?.012f:.05f);
         for(TextView t:new TextView[]{left,right}){t.setMinHeight(px(25));t.setGravity(Gravity.CENTER_VERTICAL);}
-        appendPair(p,left,right,gap);
+        appendPair(p,left,right,gap,detailAmount);
     }
     private void walletOrderHeader(LinearLayout panel,String title,String amount){
         TextView left=cardLine("",15,700,23.25f),right=cardLine("",16,700,24.8f);
@@ -507,17 +507,33 @@ final class EnterprisePages {
         right.setText(known(amount));
         homeWeight(right,700,0f);
         right.setLetterSpacing(0f);
-        LinearLayout line=appendPair(panel,left,right,0);
+        LinearLayout line=appendPair(panel,left,right,0,!walletPage);
         // Center the 15sp and 16sp boxes without shifting the amount below the row at narrow widths.
         line.setBaselineAligned(false);
         line.setGravity(Gravity.CENTER_VERTICAL);
     }
-    private LinearLayout appendPair(LinearLayout p,TextView left,TextView right,int gap){
+    private LinearLayout appendPair(LinearLayout p,TextView left,TextView right,int gap,boolean detail){
+        final boolean adjust=detail&&right.getText().toString().contains("¥");
+        final float original=right.getLetterSpacing();
+        final float expanded=right.getText().length()>12?.056f:.0625f;
+        final android.graphics.Paint measured=adjust?new android.graphics.Paint(right.getPaint()):null;
         LinearLayout line=new LinearLayout(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int w=View.MeasureSpec.getSize(widthSpec);
-                boolean wrap=w>0&&left.getPaint().measureText(left.getText().toString())+
-                    right.getPaint().measureText(right.getText().toString())+px(10)>w;
+                float label=left.getPaint().measureText(left.getText().toString());
+                String value=right.getText().toString();
+                if(adjust){
+                    // Respect the original row break and never widen a value past the card.
+                    measured.set(right.getPaint());
+                    measured.setLetterSpacing(original);
+                    float natural=measured.measureText(value);
+                    boolean stacked=label+natural+px(10)>w;
+                    measured.setLetterSpacing(expanded);
+                    float limit=stacked?w:w-label-px(10);
+                    float spacing=measured.measureText(value)+px(1)<=limit?expanded:original;
+                    if(right.getLetterSpacing()!=spacing)right.setLetterSpacing(spacing);
+                }
+                boolean wrap=w>0&&label+right.getPaint().measureText(value)+px(10)>w;
                 int direction=wrap?VERTICAL:HORIZONTAL;
                 if(getOrientation()!=direction){
                     setOrientation(direction);

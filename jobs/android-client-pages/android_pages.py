@@ -438,7 +438,7 @@ def capture(device,spec,out,apk):
     def visit(key):
         open_app(review,key)
         photo(key,review,"isolated native UI source only")
-    if not general:
+    if not general and os.getenv("UI_SCOPE")!="amounts":
         for width in (390,320):
             record_case("account-reset-"+str(width),account_path,"com.xuanjun.enterprise.AccountViewsProbe","reset",width,"isolated enterprise form")
             record_case("first-password-"+str(width),initial_password,width)

@@ -151,7 +151,7 @@ elif sys.argv[1]=="test":
             for name,spec in cases.items():
                 app=spec["pkg"]
                 if os.environ.get("UI_SCOPE")=="amounts":
-                    spec["routes"]=(["wallet","bill-detail","coupon-balance"] if name=="enterprise"
+                    spec["routes"]=(["wallet","bill-detail","coupon-balance","stored-balance","service-balance"] if name=="enterprise"
                                     else ["coupon-list","coupon-hundred","coupon"])
                     spec["scope"]="Disconnected wallet views only, no customer install or service"
                 require_clean_emulator(shell,app)
