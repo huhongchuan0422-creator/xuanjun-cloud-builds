@@ -308,13 +308,91 @@ partial class Workspace {
         }
         Console.WriteLine("PASS general open, close and reopen language selection and return to catalogue");
     }
+    enum WalletEntry { Purchase, DirectPage }
+    static bool UseCheckoutPage(WalletEntry entry,bool brand,bool ownsPage,string service,bool planPurchase){
+        return entry==WalletEntry.DirectPage&&!brand&&ownsPage&&
+            (service=="patent"||service=="copyright"||service=="trademark"||service=="geo"||planPurchase||service=="seat_add");
+    }
+    Window CreateWalletWindow(DockPanel ownerPanel,StackPanel sheet,string title){
+        return new Window{Owner=this,FontFamily=NativeTypeface,FontSize=BodySize,Language=Language,
+            FlowDirection=Language.IetfLanguageTag=="ar"?FlowDirection.RightToLeft:FlowDirection.LeftToRight,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,
+            WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,Width=500,
+            MaxHeight=Math.Min(640,Math.Min(SystemParameters.WorkArea.Height,ownerPanel.ActualHeight*.88)),SizeToContent=SizeToContent.Height,
+            AllowsTransparency=true,Background=Brushes.Transparent,Title=title,
+            Content=new Border{BorderBrush=Ink("#CCDBED"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(16),
+                Background=Brushes.White,Child=new ScrollViewer{Content=sheet,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}}};
+    }
+    static void ShowWalletOverPage(DockPanel ownerPanel,Window dialog){
+        var shade=new Border{Background=Ink("#66162E4E")};
+        shade.SetBinding(WidthProperty,new System.Windows.Data.Binding("ActualWidth"){Source=ownerPanel});
+        shade.SetBinding(HeightProperty,new System.Windows.Data.Binding("ActualHeight"){Source=ownerPanel});
+        var overlay=new Canvas{Height=0,ClipToBounds=false,Children={shade}};
+        DockPanel.SetDock(overlay,Dock.Top);
+        Panel.SetZIndex(overlay,1000);ownerPanel.Children.Insert(0,overlay);
+        try{dialog.ShowDialog();}
+        finally{ownerPanel.Children.Remove(overlay);}
+    }
+
+    void ModalChecks(){
+        // Presentation-only host. No product order, service request, customer or payment.
+        foreach(int width in new[]{1140,806}){
+            int height=width==1140?806:525;
+            Width=width+46;Height=height+48;
+            var owner=new DockPanel{Width=width,Height=height,Background=Brushes.White};
+            var original=new StackPanel();
+            original.Children.Add(new Border{Height=1460});
+            var page=new ScrollViewer{Content=original};
+            owner.Children.Add(page);Content=owner;Wait(100);
+            page.ScrollToVerticalOffset(91);Wait(50);
+            foreach(var service in new[]{"patent","copyright","trademark","geo","maintenance","seat_add"}){
+                bool plan=service=="maintenance";
+                Check(!UseCheckoutPage(WalletEntry.Purchase,false,true,service,plan),"purchase opens overlay "+service);
+                Check(UseCheckoutPage(WalletEntry.DirectPage,false,true,service,plan),"addressable page "+service);
+                Check(!UseCheckoutPage(WalletEntry.DirectPage,true,true,service,plan)&&!UseCheckoutPage(WalletEntry.DirectPage,false,false,service,plan),"no overlay bypass");
+                foreach(var back in new[]{"×","取消"}){
+                    var sheet=new StackPanel{Margin=new Thickness(24)};
+                    var dialog=CreateWalletWindow(owner,sheet,"钱包收银台");
+                    var close=Btn("×",()=>dialog.Close());
+                    var cancel=Btn("取消",()=>dialog.Close());
+                    var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
+                    var spacer=new Border{Height=plan?433:service=="seat_add"?456:370};
+                    close.HorizontalAlignment=HorizontalAlignment.Right;
+                    sheet.Children.Add(close);sheet.Children.Add(spacer);sheet.Children.Add(actions);
+                    actions.Children.Add(cancel);actions.Children.Add(Btn("确认付款",()=>{throw new Exception("unexpected action");}));
+                    var scroll=(ScrollViewer)((Border)dialog.Content).Child;
+                    Exception error=null;bool opened=false;
+                    dialog.ContentRendered+=(sender,eventArgs)=>{
+                       try{
+                         opened=true;
+                         Check(dialog.Owner==this&&Math.Abs(dialog.ActualWidth-500)<1&&dialog.ActualHeight<=owner.ActualHeight*.88+1,"size and owner");
+                         var screen=owner.Children[0] as Canvas;
+                         var shade=(Border)screen.Children[0];
+                         Check(Panel.GetZIndex(screen)>0&&shade.ActualWidth==owner.ActualWidth&&shade.ActualHeight==owner.ActualHeight,"shade covers host");
+                         Check(ReferenceEquals(page.Content,original)&&page.VerticalOffset==91,"original unchanged");
+                         var target=back=="×"?close:cancel;
+                         if(target==cancel){scroll.ScrollToEnd();dialog.UpdateLayout();}
+                         var hitAt=target.TranslatePoint(new Point(target.ActualWidth/2,target.ActualHeight/2),scroll);
+                         Check(hitAt.Y>0&&hitAt.Y<scroll.ActualHeight&&hitAt.X>0&&hitAt.X<scroll.ActualWidth,"reachable close action");
+                         target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                       }catch(Exception ex){error=ex;dialog.Close();}
+                    };
+                    var timeout=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
+                    timeout.Tick+=(sender,eventArgs)=>{timeout.Stop();if(dialog.IsVisible)dialog.Close();};
+                    timeout.Start();ShowWalletOverPage(owner,dialog);timeout.Stop();
+                    if(error!=null)throw error;
+                    Check(opened&&owner.Children.Count==1&&page.VerticalOffset==91&&page.Content==original,"restored "+service+" "+width+" "+back);
+                }
+            }
+        }
+        Console.WriteLine("PASS six WPF presentations, shade, two sizes, cancel and close, direct route unchanged");
+    }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 9;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
         try{
-            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();ui.LayerChecks();
+            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();ui.LayerChecks();ui.ModalChecks();
             Console.WriteLine("WPF_CHECKS "+ui.checks);return 0;
         }finally{ui.Close();app.Shutdown();}
     }
