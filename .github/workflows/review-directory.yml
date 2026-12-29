@@ -1,0 +1,13 @@
+name: Windows and Android comparison directory
+on:
+  push:
+    branches: ['codex/ui-native-1229']
+    paths: ['jobs/review-directory/**','.github/workflows/review-directory.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: review-directory
+      platform: ubuntu-24.04

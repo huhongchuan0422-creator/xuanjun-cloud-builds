@@ -1,0 +1,90 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>&#22235;&#31471;&#30028;&#38754;&#23545;&#29031;</title>
+<style>*{box-sizing:border-box}body{margin:0;color:#18324f;background:#f2f6fc;font:15px system-ui}header{background:white;padding:12px 18px;border-bottom:1px solid #dbe7fa;position:sticky;top:0;z-index:1}header button,nav button{padding:8px 12px;border:1px solid #cadcf7;background:white;color:inherit;border-radius:6px;cursor:pointer}button[aria-current=true]{background:#1356b5;color:white}main{display:grid;grid-template-columns:minmax(130px,17vw) minmax(0,1fr)}nav{padding:8px;position:sticky;top:70px;max-height:calc(100dvh - 70px);overflow:auto;align-self:start}nav button{display:block;width:100%;margin:3px 0;text-align:left;overflow-wrap:anywhere}article{padding:12px;min-width:0}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}figure{margin:0;background:white;padding:8px}img{width:100%}small{overflow-wrap:anywhere}@media(max-width:700px){section{grid-template-columns:1fr}header{position:static}nav{top:0;max-height:100dvh}}</style>
+<style>
+body{display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}header{display:flex;gap:6px;flex-wrap:wrap}
+header button{font-size:14px}main{min-height:0;grid-template-columns:clamp(172px,18vw,250px) minmax(0,1fr)}
+nav,article{position:static;overflow:auto;height:100%;max-height:none;min-width:0;scrollbar-gutter:stable}
+nav{padding:8px;background:white;border-right:1px solid #dbe7fa}nav button{border-color:transparent}article{padding:16px}
+section{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}figcaption{color:#244464;font-weight:600;padding:5px 0 10px}img{width:100%;height:auto;display:block;max-width:100%;margin:auto}a{color:#1356b5}h2{font-size:19px;margin:0 0 8px}p,small{font-size:13px;line-height:1.6;margin:4px 0 8px}figure{border-radius:8px}
+@media(max-width:700px){header{display:grid;grid-template-columns:1fr 1fr;padding:6px}header button{font-size:12px;padding:6px 4px}main{grid-template-columns:112px minmax(0,1fr)}nav{padding:4px;scrollbar-gutter:auto}article{padding:8px;scrollbar-gutter:auto}nav button{font-size:12px;line-height:1.5;padding:6px}section{grid-template-columns:1fr}figcaption{font-size:12px}h2{font-size:16px}}
+</style>
+<style>
+body{display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}header{display:flex;gap:6px;flex-wrap:wrap}
+header button{font-size:14px}main{min-height:0;grid-template-columns:clamp(172px,18vw,250px) minmax(0,1fr)}
+nav,article{position:static;overflow:auto;height:100%;max-height:none;min-width:0;scrollbar-gutter:stable}
+nav{padding:8px;background:white;border-right:1px solid #dbe7fa}nav button{border-color:transparent}article{padding:16px}
+section{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}figcaption{color:#244464;font-weight:600;padding:5px 0 10px}img{width:100%;height:auto;display:block;max-width:100%;margin:auto}a{color:#1356b5}h2{font-size:19px;margin:0 0 8px}p,small{font-size:13px;line-height:1.6;margin:4px 0 8px}figure{border-radius:8px}
+@media(max-width:700px){header{display:grid;grid-template-columns:1fr 1fr;padding:6px}header button{font-size:12px;padding:6px 4px}main{grid-template-columns:112px minmax(0,1fr)}nav{padding:4px;scrollbar-gutter:auto}article{padding:8px;scrollbar-gutter:auto}nav button{font-size:12px;line-height:1.5;padding:6px}section{grid-template-columns:1fr}figcaption{font-size:12px}h2{font-size:16px}}
+</style>
+<header id="clients"></header><main><nav id="pages" aria-label="页面目录"></nav><article><h2></h2><small></small><p></p><section></section></article></main>
+<script src="state-index.js"></script>
+<script>
+const groups=window.directoryGroups;
+const head=document.querySelector('header'),nav=document.querySelector('nav'),detail=document.querySelector('article'),shots=document.querySelector('section');
+function attachDeveloperStates(groups, manifests){
+ const issues=[];
+ for(const data of manifests){
+  const group=groups.find(g=>g.id===data.id);
+  if(!group||group.version!==data.version||group.sha256!==data.sha256){
+   issues.push(data.id+' 版本不匹配');continue;
+  }
+  for(const [page,title,file,size,sha256] of data.items){
+   const row=group.pages.find(r=>r.page===page);
+   if(!row||!/^[0-9a-f]{64}$/.test(sha256)){
+    issues.push(data.id+'/'+page+' 未匹配');continue;
+   }
+   const url=new URL(file,data.source).href;
+   if(row.images.some(img=>img.url===url&&img.sha256===sha256&&img.source===data.source))continue;
+   const kind=group.id.endsWith('-android')?'离线控件':'原包隔离回读';
+   row.images.push({url,title:kind+' · '+title,size,sha256,source:data.source});
+  }
+ }
+ return issues;
+}
+const stateIssues=window.developmentViews?attachDeveloperStates(groups,window.developmentViews):['补充状态索引缺失'];
+const starts={'enterprise-win':'optimization','general-win':'p3','enterprise-android':'meeting-invite','general-android':'register'};
+function applyReviewOrder(groups,byId){
+ for(const g of groups){
+  const rows=byId[g.id];if(!rows)continue;
+  const old=new Map(g.pages.map(p=>[p.page,p]));
+  if(rows.length!==old.size||new Set(rows.map(x=>x[0])).size!==rows.length||rows.some(([key])=>!old.has(key)))throw new Error('目录版本不匹配');
+  g.pages=rows.map(([key,title])=>Object.assign(old.get(key),{title}));
+ }
+}
+applyReviewOrder(groups,window.developmentRoutes||{});
+function firstIndex(group,route){
+ const key=group.id==='enterprise-win'&&route==='saas-options'?'optimization':(route||starts[group.id]);
+ return Math.max(0,group.pages.findIndex(r=>r.page===key));
+}
+const offsets=[],active=[];let last=-1;
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
+function mark(parent,index){[...parent.children].forEach((el,k)=>el.setAttribute('aria-current',String(k===index)))}
+function choose(i,j){
+ const group=groups[i];if(last>=0)offsets[last]=nav.scrollTop;
+ if(i!==last){
+  nav.replaceChildren(...group.pages.map((r,n)=>button(r.title,()=>choose(i,n))));
+  mark(head,i);last=i;nav.scrollTop=offsets[i]||0;
+ }
+ const n=j??active[i]??firstIndex(group),r=group.pages[n];active[i]=n;mark(nav,n);
+ const current=nav.children[n];
+ if(current.offsetTop-nav.offsetTop<nav.scrollTop||current.offsetTop-nav.offsetTop+current.offsetHeight>nav.scrollTop+nav.clientHeight)current.scrollIntoView({block:'nearest'});
+ detail.querySelector('h2').textContent=r.title;
+ detail.querySelector('small').textContent=group.name+' '+group.version+' · '+(n+1)+' / '+group.pages.length+' · 开发核对，待实装独验';
+ detail.querySelector('p').textContent=[r.note,...stateIssues].filter(Boolean).join(' · ');
+ shots.replaceChildren(...r.images.map(img=>{
+  const f=document.createElement('figure'),a=document.createElement('a'),pic=new Image(),t=document.createElement('figcaption');
+  function describe(width,height){
+   t.textContent=img.title+' · '+width+'×'+height;pic.alt=t.textContent;pic.style.maxWidth=width+'px';
+  }
+  pic.onload=()=>describe(pic.naturalWidth,pic.naturalHeight);
+  pic.onerror=()=>{t.textContent=img.title+' · 图片缺失，待补证';pic.alt=t.textContent;};
+  if(img.size)describe(img.size[0],img.size[1]);
+  t.title=img.sha256;pic.src=img.url;
+  a.href=img.url;a.target='_blank';a.rel='noopener';a.append(pic);f.append(t,a);return f
+ }));detail.scrollTop=0;
+ history.replaceState(null,'','#'+group.id+'/'+encodeURIComponent(r.page));
+}
+groups.forEach((g,i)=>head.append(button(g.name,()=>choose(i))));
+const [id,route]=location.hash.slice(1).split('/'),i=Math.max(0,groups.findIndex(g=>g.id===id));
+choose(i,firstIndex(groups[i],decodeURIComponent(route||'')));
+</script>
