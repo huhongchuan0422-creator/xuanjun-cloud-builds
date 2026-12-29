@@ -120,11 +120,11 @@ jobs:
                 field.SetValue(w,account);
                 await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
                 await Task.Delay(700);
-                if(!Tree(w).OfType<Button>().Any(x=>x.IsVisible&&Equals(x.Content,"\u7efc\u5408\u7ba1\u7406")))Click("\u4f01\u4e1a\u7ba1\u7406");
+                if(!Tree(w).OfType<Button>().Any(x=>x.IsVisible&&Equals(x.Tag,"conversation:c0")))Click("\u4f01\u4e1a\u7ba1\u7406");
                 await Task.Delay(500);
                 int i=0;
                 foreach(string title in new[]{"\u7efc\u5408\u7ba1\u7406","\u8d22\u52a1\u7ba1\u7406","\u91c7\u8d2d\u7ba1\u7406","\u9500\u552e\u7ba1\u7406"}){
-                  var link=Tree(w).OfType<Button>().First(x=>x.IsVisible&&Equals(x.Content,title));
+                  var link=Tree(w).OfType<Button>().First(x=>x.IsVisible&&Equals(x.Tag,"conversation:c"+i));
                   link.BringIntoView();await Task.Delay(250);Hit(link,title);
                   link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                   await Task.Delay(900);
