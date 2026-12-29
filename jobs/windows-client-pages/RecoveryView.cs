@@ -6,6 +6,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.IO;
 using System.Threading.Tasks;
 partial class Workspace {
     sealed class LoginViewport : ScrollViewer {
@@ -112,7 +114,14 @@ partial class Workspace {
             box.Text=step=="邮箱"?email:"000000";DrawIdle(this);
             Need(!hint.IsVisible,"visible on input");box.Clear();DrawIdle(this);
             Need(hint.IsVisible,"restore after clear");
-            WriteFrame(card,"recovery-"+(step=="邮箱"?"address":"code"));
+            var root=(FrameworkElement)Content;
+            var origin=card.TranslatePoint(new Point(),root);
+            var frame=new RenderTargetBitmap(1140,761,96,96,PixelFormats.Pbgra32);
+            frame.Render(root);
+            var crop=new CroppedBitmap(frame,new Int32Rect((int)Math.Round(origin.X),(int)Math.Round(origin.Y),
+                (int)Math.Round(card.ActualWidth),(int)Math.Round(card.ActualHeight)));
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(crop));
+            using(var file=File.Create(Path.Combine(output,step=="邮箱"?"recovery-address.png":"recovery-code.png")))png.Save(file);
         }
     }
     void HelpView(int clientWidth,int clientHeight){
