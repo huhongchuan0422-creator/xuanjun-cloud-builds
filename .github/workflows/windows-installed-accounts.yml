@@ -151,35 +151,14 @@ jobs:
               if ($matchesFound.Count -ne 1) { throw "Action count $($matchesFound.Count) for $pattern" }
               $matchesFound[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
           }
-          $back = '^\u8fd4\u56de(\u767b\u5f55)?
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: success() || failure()
-        with:
-          name: installed-accounts-${{ matrix.app }}
-          path: evidence/
-          retention-days: 7
-
+          $back = '^\u8fd4\u56de(\u767b\u5f55)?$'
           Invoke-AccountAction $recovery $back
           $home = Save-AccountWindow 'after-recovery'
           if ($exe -like '*Enterprise.exe') {
-              Invoke-AccountAction $home '^\u7d27\u6025\u6c42\u52a9
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: success() || failure()
-        with:
-          name: installed-accounts-${{ matrix.app }}
-          path: evidence/
-          retention-days: 7
-
+              Invoke-AccountAction $home '^\u7d27\u6025\u6c42\u52a9$'
               $page = Save-AccountWindow 'urgent'
           } else {
-              Invoke-AccountAction $home '^\u6ce8\u518c\u8d26\u53f7
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: success() || failure()
-        with:
-          name: installed-accounts-${{ matrix.app }}
-          path: evidence/
-          retention-days: 7
-
+              Invoke-AccountAction $home '^\u6ce8\u518c\u8d26\u53f7$'
               $page = Save-AccountWindow 'register'
           }
           Invoke-AccountAction $page $back
