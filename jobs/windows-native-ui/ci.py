@@ -1,0 +1,36 @@
+"""Isolated presentation code compiled on the GitHub Windows image only."""
+import os,sys,json,zipfile,subprocess,hashlib
+from pathlib import Path
+if os.getenv("RUNNER_ENVIRONMENT")!="github-hosted" or os.getenv("RUNNER_OS")!="Windows" or os.getenv("XJ_CLOUD_ONLY")!="1":
+    raise SystemExit("Hosted Windows required")
+source=Path(__file__).resolve().parent
+work,extract,out=(Path(os.environ["XJ_"+k]) for k in ("WORK","EXTRACT","OUT"))
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+stage=work/"visual.zip"
+if sys.argv[1]=="build":
+    fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
+    refs=["WindowsBase","PresentationFramework","PresentationCore","UIAutomationClient","UIAutomationTypes"]
+    exe=work/"Presentation.exe"
+    subprocess.run([fx/"csc.exe","/nologo","/codepage:65001","/out:"+str(exe),"/r:System.Xaml.dll",*["/r:"+str(fx/"WPF"/(ref+".dll")) for ref in refs],"Controls.cs","Probe.cs"],cwd=source,check=True)
+    with zipfile.ZipFile(stage,"w") as package:
+        package.write(exe,exe.name)
+    (work/"sha256").write_text(digest(exe),"ascii")
+elif sys.argv[1]=="unpack":
+    with zipfile.ZipFile(stage) as z:
+        assert z.namelist()==["Presentation.exe"]
+        exe=extract/"Presentation.exe"
+        exe.write_bytes(z.read("Presentation.exe"))
+    assert digest(exe)==(work/"sha256").read_text("ascii")
+elif sys.argv[1]=="test":
+    exe=extract/"Presentation.exe"
+    assert digest(exe)==(work/"sha256").read_text("ascii")
+    result=subprocess.run([exe],cwd=extract,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
+    text=result.stdout.decode("utf8",errors="replace")
+    print(text)
+    result.check_returncode()
+    assert "WPF_CHECKS " in text
+    report={"scope":"Isolated production WPF status/button methods. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
+    (out/"checks.json").write_text(json.dumps(report,ensure_ascii=False,indent=1),"utf8")
+else:
+    raise SystemExit("Unknown stage")
