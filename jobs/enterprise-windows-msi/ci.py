@@ -66,6 +66,7 @@ def main():
     media = work / "media"
     stage_files(archives["media"], {name: media / name for name in (
         "XuanjunMeetingMedia.exe", "THIRD-PARTY-NOTICES.txt")})
+    build.ocr_files = {name: work / "ocr" / name for name in build.ocr_files}
     stage_files(archives["ocr"], build.ocr_files)
     acp = build.native / "candidate/local-ai/acp"
     stage_files(archives["acp"], {name: acp / name for name in ("codex-acp.exe", "package.json", "LICENSE.txt")})
@@ -105,3 +106,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
