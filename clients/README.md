@@ -1,0 +1,16 @@
+# 玄钧AI新 · 四端原生界面源码
+
+此目录按本批确认的界面范围公开。保留原生 WPF 和 Android 控件、模板及交互代码。云端运行器使用本仓库的 jobs 目录执行隔离检查。
+
+| 客户端 | 页面源 | 编译边界 |
+| --- | --- | --- |
+| 企业 Windows | [EnterpriseSettings](enterprise-windows/EnterpriseSettings.cs)、[EnterpriseClient](enterprise-windows/EnterpriseClient.cs)、[通话状态](enterprise-windows/EnterpriseNativeMeeting.cs) | 账号页背景和表单、员工表格、收银弹窗、会议状态等界面方法 |
+| 通用 Windows | [聊天](general-windows/NativeChat.cs)、[导航](general-windows/ProjectNavigation.cs)、[数据图表](general-windows/Analytics.cs)、[宿主源](general-windows/host/) | host 目录供完整项目引用，依赖其余宿主，不与同名方法重复编入 |
+| 企业 Android | [EnterprisePages](enterprise-android/EnterprisePages.java)、[邀请通话](enterprise-android/MeetingInvite.java)、[企业聊天](enterprise-android/EnterpriseChat.java)、[账号页](enterprise-android/EnterpriseAccountViews.java) | 展示模型只保留视图所需字段与金额输入格式检查 |
+| 通用 Android | [WorkspacePages](general-android/WorkspacePages.java)、[页面状态](general-android/WorkspaceState.java)、[离线入口](general-android/ReviewActivity.java) | 页面与原生绘图，离线样本使用保留域名，未接调度服务 |
+
+共享界面见 [Windows](windows-shared/) 与 [Android](android-shared/)。[来源清单](sources.json)记录原文件名、范围和本批源码 SHA-256。范围取原文件行号，闭区间，WPF 方法保留所需的 using 和 partial 类声明。通用桌面图表使用嵌套展示类型 Metrics.cs。宿主提供运行时数据。外部权限、账号、密钥、客户资料、生产账务、调度服务、安装件及签名均不在公开范围内。
+
+[Windows 原生界面检查](../jobs/windows-native-ui/) · [Android 原生界面检查](../jobs/android-enterprise-ui/)
+
+公开代码及其隔离检查不能证明任何正式安装版本已通过独立验收。未授予本仓库中第三方组件原许可范围之外的权利。

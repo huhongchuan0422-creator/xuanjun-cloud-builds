@@ -1,0 +1,265 @@
+{
+  "general-android/WorkspacePages.java": {
+    "origin": "WorkspacePages.java",
+    "ranges": "complete",
+    "sha256": "8bdd2cc7a2359609a3cf586c13f6bdb26c5fcec550c227af5019ba1e915015c0"
+  },
+  "general-android/ConversationList.java": {
+    "origin": "ConversationList.java",
+    "ranges": "complete",
+    "sha256": "29e7ed803ecf95ffc8bd9aecc4fd11b017e2685b413a05b25d91e5c6108da17f"
+  },
+  "general-android/WorkspaceVisits.java": {
+    "origin": "WorkspaceVisits.java",
+    "ranges": "complete",
+    "sha256": "20bc8770b0995be8e45a070cc6adc82988e216fdf6ebb073c62a621b12a9c132"
+  },
+  "general-android/WorkspaceState.java": {
+    "origin": "WorkspaceState.java",
+    "ranges": "complete",
+    "sha256": "e4e4ef75dcf12eae31f6ef41665eb7d4b77083bcfe9ae7d9b868d39dc85ebf19"
+  },
+  "general-android/WalletPresentation.java": {
+    "origin": "WalletPresentation.java",
+    "ranges": "complete",
+    "sha256": "c0188fbce015c1c1ebe9fb71125a6c069105f882097514bc01778592f0d3cfa9"
+  },
+  "general-android/WalletViewData.java": {
+    "origin": "WalletViewData.java",
+    "ranges": "complete",
+    "sha256": "0005c16b442a03b2d03ded30b588522508498121917245b470807d2e4c6935b7"
+  },
+  "general-android/AccountReader.java": {
+    "origin": "AccountReader.java",
+    "ranges": "complete",
+    "sha256": "4c6ea21958e8c06b26e63127a27011b312bf8d0ab1cd5ac621e6da2146ccd359"
+  },
+  "general-android/ReviewActivity.java": {
+    "origin": "ReviewActivity.java",
+    "ranges": "offline example addresses normalized",
+    "sha256": "05bd483cbe034a1cd2d2000eb9edc84ffe81ba08b00773acfaa99aa9565f4217"
+  },
+  "general-android/OrbitPanel.java": {
+    "origin": "OrbitPanel.java",
+    "ranges": "1-472,550-end + offline display fields",
+    "sha256": "4873e68ed93412d078a8dee57d7952ffed60f9357e3edae327744992e25095d7"
+  },
+  "enterprise-android/EnterprisePages.java": {
+    "origin": "EnterprisePages.java",
+    "ranges": "complete",
+    "sha256": "fa9b90ce6d1592c161a0c934296672312eef445e7f1d8789d55b68c5f5f45e8c"
+  },
+  "enterprise-android/EnterpriseDisplayState.java": {
+    "origin": "EnterpriseDisplayState.java",
+    "ranges": "complete",
+    "sha256": "5802f1b4edc4b4410aad5fed15fd6b1e2c070399c2742e7579de0b09c7c2de8a"
+  },
+  "enterprise-android/EnterpriseDialogs.java": {
+    "origin": "EnterpriseDialogs.java",
+    "ranges": "complete",
+    "sha256": "c9703bd6f98a9707ef5ae8a65b2d17ae426ac0cd094152a2008a31c997ef35d6"
+  },
+  "enterprise-android/EnterpriseReader.java": {
+    "origin": "EnterpriseReader.java",
+    "ranges": "complete",
+    "sha256": "60649788447108b3c723a866bb65cb98f9358badc78183f5d8f4819bcf4d96dc"
+  },
+  "enterprise-android/MeetingInvite.java": {
+    "origin": "MeetingInvite.java",
+    "ranges": "complete",
+    "sha256": "5366f48d578f3dee3df2c9d9e6e6b17054a027e539f6530338169f8a64d74685"
+  },
+  "enterprise-android/EnterpriseEntry.java": {
+    "origin": "EnterpriseEntry.java",
+    "ranges": "complete",
+    "sha256": "8ae91e0349c6ea3ea347f29a973777a0719a5f7051ba78879c740aed87a1ccba"
+  },
+  "enterprise-android/EnterpriseChat.java": {
+    "origin": "EnterpriseChat.java",
+    "ranges": "complete",
+    "sha256": "fddb73924fff039ce2843322118aa7cf1f1a6e2043aa98db40126e2a0f0f864d"
+  },
+  "enterprise-android/EnterpriseDrawer.java": {
+    "origin": "EnterpriseDrawer.java",
+    "ranges": "complete",
+    "sha256": "be8939a9aae76fc09130a3a4de92aa59223a425e13c969fb38e1b4e29b5edd3d"
+  },
+  "enterprise-android/EnterpriseAccountViews.java": {
+    "origin": "EnterpriseAccountViews.java",
+    "ranges": "complete",
+    "sha256": "e7e5c6548dc24048eac6e6896f6b94c3190c1829f1f3e65d3da9e4d29ed2e6ec"
+  },
+  "enterprise-android/WalletPresentation.java": {
+    "origin": "WalletPresentation.java",
+    "ranges": [
+      [
+        1,
+        37
+      ],
+      [
+        119,
+        126
+      ]
+    ],
+    "sha256": "bd40ede858fe751773bbe71444857bf537fa6db5dfec677e14ebf55e65133aa0"
+  },
+  "android-shared/InviteFocusRing.java": {
+    "origin": "InviteFocusRing.java",
+    "ranges": "complete",
+    "sha256": "37a93e97300570428dee7251734688b1f5f3fb5477d6caeb4a8f6196232f2f9b"
+  },
+  "android-shared/UiLanguage.java": {
+    "origin": "UiLanguage.java",
+    "ranges": "complete",
+    "sha256": "44f2245b6a138f11b9659a6636557132186da2142ecfde9b725c8e09e2a9b5a6"
+  },
+  "windows-shared/Workspace.cs": {
+    "origin": "Workspace.cs",
+    "ranges": [
+      [
+        1,
+        17
+      ],
+      [
+        20,
+        20
+      ],
+      [
+        23,
+        23
+      ],
+      [
+        33,
+        158
+      ],
+      [
+        160,
+        168
+      ],
+      [
+        178,
+        194
+      ],
+      [
+        221,
+        280
+      ]
+    ],
+    "sha256": "bb7ac2e01e0880077ed6755abc5834d2c46cc9f6b4d101e19248eb1ed530b048"
+  },
+  "general-windows/NativeChat.cs": {
+    "origin": "NativeChat.cs",
+    "ranges": [
+      [
+        105,
+        121
+      ],
+      [
+        615,
+        645
+      ]
+    ],
+    "sha256": "d4c1c98046dde02ea008f77788c5a6daca8291dab16f138819d48d0467a96642"
+  },
+  "general-windows/ProjectNavigation.cs": {
+    "origin": "ProjectNavigation.cs",
+    "ranges": [
+      [
+        236,
+        250
+      ]
+    ],
+    "sha256": "008d3fff05b9b4c0ce54943f04b6fd18d5ac3d6a99da3d826216c370d1eedb92"
+  },
+  "general-windows/Analytics.cs": {
+    "origin": "Analytics.cs",
+    "ranges": "complete",
+    "sha256": "5a244799e0ca36740f57da605f5b0f93488d90b63b4edd702845c2ba015e411c"
+  },
+  "general-windows/host/WorkHome.cs": {
+    "origin": "WorkHome.cs",
+    "ranges": "complete",
+    "sha256": "b082aa9bd4faacd98ba4e226ba9997bced31914442b2fcf64850866484565bb8"
+  },
+  "general-windows/host/Language.cs": {
+    "origin": "Language.cs",
+    "ranges": "complete",
+    "sha256": "2ce4a79dae43748e2256ed4d42fcbe79823fc0f4d2df14b7ca0ae98e79b0f63c"
+  },
+  "general-windows/host/Applications.cs": {
+    "origin": "Applications.cs",
+    "ranges": "complete",
+    "sha256": "32644ac99312cf58556bc00a0994b8caeb85c032e63098a393ec9e84ec24bf04"
+  },
+  "general-windows/host/ProjectNavigation.cs": {
+    "origin": "ProjectNavigation.cs",
+    "ranges": "complete",
+    "sha256": "9de79b83fa0c40e39f631b01f03b21b8515d67df247540c650ab40f87e31c88d"
+  },
+  "enterprise-windows/EnterpriseClient.cs": {
+    "origin": "EnterpriseClient.cs",
+    "ranges": [
+      [
+        314,
+        326
+      ],
+      [
+        330,
+        330
+      ],
+      [
+        453,
+        472
+      ],
+      [
+        651,
+        658
+      ],
+      [
+        944,
+        970
+      ]
+    ],
+    "sha256": "1ee69a61ca6d66e78fb88d33440ce59fc320f955e544e1defe83ba36eafce5cc"
+  },
+  "enterprise-windows/EnterpriseSettings.cs": {
+    "origin": "EnterpriseSettings.cs",
+    "ranges": [
+      [
+        61,
+        61
+      ],
+      [
+        1170,
+        1194
+      ],
+      [
+        1196,
+        1224
+      ],
+      [
+        3335,
+        3340
+      ],
+      [
+        3569,
+        3594
+      ],
+      [
+        3900,
+        3918
+      ]
+    ],
+    "sha256": "d8eea5f9ed249212f011bea3b97b21fd1fe31f040d35a74ee090c9f9a4de8056"
+  },
+  "enterprise-windows/EnterpriseNativeMeeting.cs": {
+    "origin": "EnterpriseNativeMeeting.cs",
+    "ranges": [
+      [
+        94,
+        102
+      ]
+    ],
+    "sha256": "f0fa7ced6c8f15109a395f5575ae779eac66823b0de37251e1236447560a4d6e"
+  }
+}
