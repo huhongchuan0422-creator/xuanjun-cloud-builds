@@ -85,7 +85,7 @@ class Probe {
                 var voices=tts.GetInstalledVoices().Where(v=>v.Enabled).Select(v=>v.VoiceInfo.Culture.Name).Distinct().ToArray();
                 Console.WriteLine("SYSTEM voices "+String.Join(",",voices));
                 foreach(var name in voices.Intersect(recog)){
-                    var v=new InstalledVoice(name);
+                    var v=new MeetingAudio.InstalledVoice(name);
                     byte[] signal=v.Synthesize(name.StartsWith("zh")?"音频格式核验":"Audio format verification",CancellationToken.None);
                     try{
                         Console.WriteLine("SYSTEM synthesized "+name+" "+signal.Length);
