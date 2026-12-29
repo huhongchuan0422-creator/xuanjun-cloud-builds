@@ -218,7 +218,7 @@ sealed class EnterpriseWindowActions
             bool dispatched = false;
             try {
                 var root = BoundRoot(true);
-                if (root == null) return Refuse();
+                if (root == null || !FrameSurfaceSafe(target, process, CancellationToken.None) || !StillBound(true)) return Refuse();
                 var actual = UniqueOptions(root).SingleOrDefault(item => item.Kind == requested.Kind &&
                     item.Label == requested.Label && item.Id.SequenceEqual(requested.Id));
                 if (actual == null || !Exposed(actual) || !StillBound(true))

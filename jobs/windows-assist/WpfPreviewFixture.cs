@@ -15,7 +15,7 @@ partial class Workspace : Window {
     const int BodySize=14;
     string activeChat="synthetic";
     int enterpriseLanguageIndex=0;
-    sealed class FixtureScope {internal int SessionRevision=1;internal bool localContent=true;}
+    sealed class FixtureScope {internal int SessionRevision=1;internal bool localContent=true; internal string chat="synthetic"; internal bool external=false; internal int checks; internal Task<FixtureScope> Send(object request){checks++;return Task.FromResult(this);}}
     FixtureScope enterprise=new FixtureScope(),account=new FixtureScope();
     static Button Btn(string label,Action onClick){var b=new Button{Content=label};b.Click+=(s,e)=>onClick();return b;}
     static Button Primary(string label,Action click){return Btn(label,click);}
@@ -25,9 +25,14 @@ partial class Workspace : Window {
     static string ModelPath(){return AppDomain.CurrentDomain.BaseDirectory;}
     static void Add(DockPanel panel,UIElement element,Dock position){DockPanel.SetDock(element,position);panel.Children.Add(element);}
     StackPanel AccountPage(string name){var page=new StackPanel();Content=page;return page;}
-    Action BindScreenCommands(StackPanel page,string chat,AssistFocus targets,Button stop,WrapPanel actions,Func<bool> current){
-        return ()=>{};
-    }
+    sealed class EnterpriseClient {internal class ChatBalanceException:Exception{}}
+    string VoiceCaption(){return "合成";}
+    Action BindDictation(TextBox text,Button start,Button ask,Action update,Func<string,bool> voice){return ()=>{};}
+    static int remoteCalls=0;
+    static class BusinessOcr {internal static Task<string> Recognize(byte[] bytes){throw new NotSupportedException();}}
+    static string ScreenInstruction(string request,string controls,string excerpt,bool canControl){remoteCalls++;throw new NotSupportedException();}
+    Task<string> RequestIsolatedAssistantReply(string prompt,Func<bool> allowed,System.Threading.CancellationToken token){remoteCalls++;throw new NotSupportedException();}
+    void ShowAccountNotice(string text){throw new InvalidOperationException("Unexpected identity loss");}
 }
 
 partial class Workspace {
