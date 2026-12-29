@@ -1,0 +1,184 @@
+name: Independent invitation add remove touch geometry
+on:
+  push:
+    branches: [qa/general-android-invite-d47f]
+    paths: ['.github/workflows/independent-general-rows.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18191188709
+            digest: ddf9491f8553413fef1a85cb2a7ed5064a2541b8a442d4bfa1d6b23ba690a2d9
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52633796105' and receipt['revision'] == 'd47fe21f80817c97c9c7c2cb2c268f029ecc89eb'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              assert wanted['sha256']=='320b933a5dbae3cb6acaf8242ccb1e7dc56e438cb8de5f0594ceaa6a38288ab5'
+              assert hashlib.sha256(bundle.read('Xuanjun-AI-0.1.82-native-candidate-unsigned.apk')).hexdigest()=='079114ade40a11e35ecbacd0a6797448f2aba19614d93c275b794166c6e2f3d6'
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          rm -f isolated.p12
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          adb install signed-test.apk
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          python -m pip install --quiet Pillow==11.3.0
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          python -u - <<'PY'
+          import hashlib, json, os, subprocess, time
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          package = os.environ['PACKAGE']
+          import re,io
+          from PIL import Image
+          out=Path('evidence')
+          records={}
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=40)
+          def take(name):
+              time.sleep(1.2)
+              adb('shell','rm','-f','/sdcard/rows.xml')
+              adb('shell','uiautomator','dump','/sdcard/rows.xml')
+              raw=adb('exec-out','cat','/sdcard/rows.xml')
+              nodes=[x for x in ET.fromstring(raw).iter('node') if x.get('package')==package]
+              send,=[x for x in nodes if x.get('clickable')=='true' and '发送邀请' in [x.get('text'),x.get('content-desc')]]
+              assert send.get('enabled')=='false'
+              fields=[x for x in nodes if x.get('class')=='android.widget.EditText']
+              assert len(fields)==(2 if name.endswith('added') else 1)
+              print("EMPTY",name,len(fields),"send disabled")
+              png=adb('exec-out','screencap','-p')
+              (out/(name+'.png')).write_bytes(png)
+              im=Image.open(io.BytesIO(png)).convert('RGB')
+              controls={'添加邮箱':[],'移除邮箱':[]}
+              for node in ET.fromstring(raw).iter('node'):
+                  k=node.get('content-desc')
+                  if k not in controls or node.get('package')!=package: continue
+                  x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+                  cx,cy=(x+r)//2,(y+b)//2
+                  box=im.crop((cx-28,cy-28,cx+28,cy+28)).convert('L').point(lambda v:255 if v<200 else 0).getbbox()
+                  assert node.get('clickable')=='true'
+                  controls[k].append(dict(center=[cx,cy],size=[r-x,b-y],ink=[box[2]-box[0],box[3]-box[1]] if box else None,enabled=node.get('enabled')))
+              records[name]=dict(sha=hashlib.sha256(png).hexdigest(),controls=controls)
+              print('ROWS',name,[(k,[(v['size'],v['ink'],v['enabled']) for v in group]) for k,group in controls.items()])
+              for k,items in controls.items():
+                  for item in items:
+                      print('TOUCH',name,k,item['center'],item['size'])
+                      assert item['size']==[88,94]
+              assert len(controls['移除邮箱'])==len(fields)
+              assert all(x['enabled']==('true' if len(fields)>1 else 'false') for x in controls['移除邮箱'])
+              return controls
+          def tap(c):
+              assert c['enabled']=='true'
+              adb('shell','input','tap',*map(str,c['center']))
+          for key in ['meeting-invite','chat-invite']:
+              try:
+                  adb('shell','am','force-stop',package)
+                  adb('shell','am','start','-W','-n',package+'/com.xuanjun.customer.review.ReviewActivity','--es','page',key)
+                  start=take(key+'-before')
+                  plus=start['添加邮箱'][0]
+                  assert plus['enabled']=='true'
+                  cx,cy=plus['center']
+                  adb('shell','input','tap',str(cx-35),str(cy+35))
+                  added=take(key+'-added')
+                  assert len(added['移除邮箱'])==len(start['移除邮箱'])+1
+                  cx,cy=added['移除邮箱'][1]['center']
+                  adb('shell','input','tap',str(cx+35),str(cy-35))
+                  end=take(key+'-reset')
+                  assert end==start
+                  print("PASS",key,"empty add near edge remove near edge restored")
+              except Exception as e:
+                  records[key]=dict(error=type(e).__name__)
+                  print('GAP',key,type(e).__name__);import traceback;traceback.print_exc()
+              (out/'observations.json').write_text(json.dumps(records,ensure_ascii=False,indent=2))
+          if any('error' in row for row in records.values()): raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: invite-rows-${{ matrix.product }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 7
