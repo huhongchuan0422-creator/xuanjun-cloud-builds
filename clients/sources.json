@@ -261,5 +261,25 @@
       ]
     ],
     "sha256": "f0fa7ced6c8f15109a395f5575ae779eac66823b0de37251e1236447560a4d6e"
+  },
+  "general-windows/Metrics.cs": {
+    "origin": "CenterSession.cs",
+    "ranges": [
+      [
+        16,
+        18
+      ]
+    ],
+    "sha256": "da87e0008c4452e011798c22a02d43094af9d9f3fac17d77a29500224360b0fa"
+  },
+  "android-shared/res/drawable-nodpi/xuanjun.png": {
+    "origin": "xuanjun-ai-xin.png",
+    "ranges": "shared brand",
+    "sha256": "4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+  },
+  "general-android/review-icons.ttf": {
+    "origin": "review-icons.ttf",
+    "ranges": "Bootstrap Icons",
+    "sha256": "9942775b4b9bd1273407ec897700b76e518ec9bd9f623ac7de927d155c9c58ff"
   }
 }

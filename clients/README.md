@@ -14,3 +14,12 @@
 [Windows 原生界面检查](../jobs/windows-native-ui/) · [Android 原生界面检查](../jobs/android-enterprise-ui/)
 
 公开代码及其隔离检查不能证明任何正式安装版本已通过独立验收。未授予本仓库中第三方组件原许可范围之外的权利。
+
+## 从源文件到界面检查
+
+- [Windows 构建和验证脚本](../jobs/windows-client-pages/) 在 Windows 托管环境分开编译通用与企业界面。离线读取器只编译，公开版本将正式域名替换成保留域名。用例不需客户会话。
+- [Android 构建和验证脚本](../jobs/android-client-pages/) 使用 Android 35、Java 8 目标、Android 原生控件、模拟器临时签名和离线样本。两款页面只在一次性模拟器中运行。清单不请求网络、麦克风或控制权限。企业测试宿主只解释页面跳转，不操作真实账户。通用版从 ReviewActivity 进入。
+- [初始弹窗](../evidence/windows-native-ui/52455963508/first-gift-window.png)、[首笔未达标](../evidence/windows-native-ui/52455963508/unmet-gift-window.png)和[已达标](../evidence/windows-native-ui/52455963508/met-gift-window.png)来自云端独立 WPF 控件，未发券。对应[实测记录](../evidence/windows-native-ui/52455963508/index.json)可核对字节数与摘要。
+- 两套字体分别沿用原产品资源，保留 [Bootstrap Icons 许可](general-android/LICENSE.icons.txt)。品牌图仅用于玄钧AI新的客户端展示。
+
+[Windows 作业记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52457668284) · [Android 作业记录](https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions?query=branch%3Acodex%2Fui-native-1229)
