@@ -127,7 +127,7 @@ jobs:
                 await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
                 await Task.Delay(700);
                 int i=0;
-                foreach(string name in new[]{"\u4f01\u4e1a\u7248\u7ef4\u62a4","\u4f01\u4e1a\u7248\u7ef4\u62a4","\u4e13\u5229\u7533\u8bf7","\u8f6f\u8457\u7533\u8bf7","\u5546\u6807\u7533\u8bf7","GEO \u4f18\u5316"}){
+                foreach(string name in new[]{"\u7cfb\u7edf\u7ef4\u62a4","\u7cfb\u7edf\u7ef4\u62a4","\u4e13\u5229\u7533\u8bf7","\u8f6f\u8457\u7533\u8bf7","\u5546\u6807\u7533\u8bf7","GEO \u4f18\u5316"}){
                   string key=new[]{"maintenance","seats","patent","copyright","trademark","geo"}[i];
                   string action=new[]{"\u8d2d\u4e70\u7ef4\u62a4","\u589e\u8d2d\u5e2d\u4f4d","\u8d2d\u4e70\u6b21\u6570","\u8d2d\u4e70\u6b21\u6570","\u8d2d\u4e70\u6b21\u6570","\u7eed\u8d2d GEO \u4f18\u5316"}[i++];
                   var link=Tree(w).OfType<Button>().First(x=>x.IsVisible&&Equals(x.Tag,name));
