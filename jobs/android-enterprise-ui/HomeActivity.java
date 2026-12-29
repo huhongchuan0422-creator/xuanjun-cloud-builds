@@ -579,6 +579,7 @@ public final class HomeActivity extends Activity {
 
     private void displayChecks() throws Exception{
         Set<String> labels=new HashSet<>();
+        LinearLayout samples=column();
         for(String id:new String[]{"F1042","FW1042","W1042","XY007"}){
             String ref="ui-source-"+labels.size();
             JSONObject sample=new JSONObject().put("displayNo",id).put("reference",ref);
@@ -587,6 +588,8 @@ public final class HomeActivity extends Activity {
             view.measure(View.MeasureSpec.makeMeasureSpec(96,View.MeasureSpec.AT_MOST),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
             expect(label.equals(id)&&labels.add(label)&&ref.equals(sample.getString("reference")),"prefix, leading zero and original key");
             expect(view.getLineCount()==1&&view.getMeasuredWidth()<=96,"short number fits");
+            view.setTextColor(0xff18324f);view.setGravity(Gravity.CENTER);
+            samples.addView(view,96,32);
         }
         for(Object id:new Object[]{"","F","xyz123","ABC123","F1 2","F1042\n","  F1042","F１２","XXX",JSONObject.NULL,1042}){
             String old="source-full-112233";
@@ -594,6 +597,18 @@ public final class HomeActivity extends Activity {
         }
         for(String blank:new String[]{"","  ",null})
             expect(displayNumber(new JSONObject().put("displayNo","F1042"),blank).isEmpty(),"no fabricated identifier");
+        samples.measure(View.MeasureSpec.makeMeasureSpec(96,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(128,View.MeasureSpec.EXACTLY));
+        samples.layout(0,0,96,128);
+        Bitmap frame=Bitmap.createBitmap(96,128,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(frame);canvas.drawColor(Color.WHITE);samples.draw(canvas);
+        Set<String> shapes=new HashSet<>();
+        for(int i=0;i<4;i++){
+            ArrayList<Integer> ink=new ArrayList<>();
+            for(int y=2;y<30;y++)for(int x=2;x<94;x++)if(Color.red(frame.getPixel(x,32*i+y))<170)ink.add(y*96+x);
+            expect(ink.size()>=24&&shapes.add(ink.toString()),"distinct label drawing "+i);
+            System.out.println("NUMBER_INK "+i+" "+ink.size());
+        }
+        try(FileOutputStream paper=openFileOutput("label-distinction.png",MODE_PRIVATE)){frame.compress(Bitmap.CompressFormat.PNG,100,paper);}
         System.out.println("DISPLAY_LABELS_PASS");
     }
     protected void onCreate(Bundle saved){

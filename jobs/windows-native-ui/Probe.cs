@@ -395,13 +395,13 @@ partial class Workspace {
     }
 
     void DisplayNumberChecks(){
-        var rows=new StackPanel{Width=175,Background=Brushes.White};
+        var rows=new StackPanel{Width=175,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Background=Brushes.White};
         var seen=new HashSet<string>();
         foreach(string id in new[]{"F1042","FW1042","W1042","XY007"}){
             var raw="ui-source-"+seen.Count;
             var entry=new EnterpriseClient.Item{reference=raw,displayNo=id};
             var label=WalletDisplayNumber(entry);
-            var button=new Button{Content=label,Height=32,Width=104,Template=SoftButton};
+            var button=new Button{Content=label,Height=32,Width=104,Template=SoftButton,Foreground=Ink("#18324f"),Background=Brushes.White,BorderThickness=new Thickness(0)};
             rows.Children.Add(button);button.Measure(new Size(104,32));
             Check(label==id&&seen.Add(label)&&entry.reference==raw,"prefix, leading zero and original key");
             var text=new TextBlock{Text=label,FontFamily=NativeTypeface,FontSize=13};
@@ -414,7 +414,22 @@ partial class Workspace {
         }
         foreach(string empty in new[]{"","  ",null})
             Check(WalletDisplayNumber(new EnterpriseClient.Item{reference=empty,displayNo="F1042"})=="—","no fabricated identifier");
-        Content=rows;Wait(50);Shot("label-distinction");
+        Content=rows;Wait(130);UpdateLayout();
+        var frame=new RenderTargetBitmap((int)rows.ActualWidth,(int)rows.ActualHeight,96,96,PixelFormats.Pbgra32);
+        frame.Render(rows);
+        var pixels=new byte[frame.PixelWidth*4*frame.PixelHeight];frame.CopyPixels(pixels,frame.PixelWidth*4,0);
+        Check(rows.ActualHeight==128,"four native number rows");
+        var signatures=new HashSet<string>();
+        for(int i=0;i<4;i++){
+            var ink=new List<int>();
+            for(int y=2;y<30;y++)for(int x=38;x<137;x++){
+                var offset=((i*32+y)*frame.PixelWidth+x)*4;
+                if(pixels[offset+3]>235&&pixels[offset+2]<170)ink.Add(175*y+x);
+            }
+            Check(ink.Count>=24&&signatures.Add(string.Join(",",ink)),"visible and distinct native glyphs "+i);
+            Console.WriteLine("NUMBER_INK "+i+" "+ink.Count);
+        }
+        Shot("label-distinction");
         Console.WriteLine("PASS native label prefixes, fallback and no generated code");
     }
     [STAThread] static int Main(){

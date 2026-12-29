@@ -176,6 +176,9 @@ elif sys.argv[1]=="test":
                 diagnostic=device("logcat","-d","-t","150","AndroidRuntime:E","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
                 print("\n".join(l[:200] for l in diagnostic.splitlines() if "Exception" in l or app in l)[:550])
                 raise RuntimeError("Home page did not pass")
+            (out/"label-distinction.png").write_bytes(collect("label-distinction.png"))
+            for line in trace.splitlines():
+                if "NUMBER_INK " in line:print("NUMBER_INK",line.split("NUMBER_INK ")[-1][:40])
             for phase in (0,1,2):
                 name=f"checks-{phase}.png"
                 frame=collect(name)
