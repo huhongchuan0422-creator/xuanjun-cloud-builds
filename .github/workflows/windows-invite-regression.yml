@@ -24,7 +24,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
-          New-Item evidence -ItemType Directory | Out-Null
+          New-Item invite-check-output -ItemType Directory | Out-Null
           $exe=Join-Path $env:RUNNER_TEMP 'Enterprise.exe'
           Get-FileHash $exe | Format-List
           @'
@@ -68,10 +68,10 @@ jobs:
               var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
               bmp.Render(win);
               var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
-              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              using(var f=File.Create("invite-check-output/"+key+".png"))enc.Save(f);
               var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
               Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
-              File.WriteAllLines("evidence/"+key+".txt",labels);
+              File.WriteAllLines("invite-check-output/"+key+".txt",labels);
             }
             static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
             static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
@@ -125,7 +125,7 @@ jobs:
                   foreach(string label in new[]{"\u770b\u5c4f\u534f\u52a9","\u4f1a\u8bae\u901a\u8bdd","\u8bed\u97f3\u8f6c\u6587\u5b57"})Hit(Find(label),prefix+label);
                   Console.WriteLine("DRAFT_OK "+prefix);
                 }
-                File.WriteAllText("evidence/completed","ok");
+                File.WriteAllText("invite-check-output/completed","ok");
                 Environment.Exit(0);
               }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
             }
@@ -148,17 +148,17 @@ jobs:
           $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
           & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
           if($LASTEXITCODE){throw 'compile'}
-          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput invite-check-output/log.txt -RedirectStandardError invite-check-output/error.txt
           if(!$p.WaitForExit(45000)){Stop-Process -Id $p.Id;throw 'view timeout'}
-          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
-          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          Get-Content -Encoding utf8 invite-check-output/log.txt,invite-check-output/error.txt
+          if(!(Test-Path invite-check-output/completed)){throw 'Incomplete states'}
           foreach($key in @('1000-returned','820-returned')){
-            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+            if(!(Test-Path "invite-check-output/$key.png")){throw "Missing view $key"}
           }
           if($p.ExitCode){throw 'workspace capture failed'}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: success() || failure()
         with:
           name: invitation-source-only
-          path: evidence/
+          path: invite-check-output/
           retention-days: 7
