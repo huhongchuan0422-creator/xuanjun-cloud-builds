@@ -8,7 +8,7 @@ root=here.parents[2]/'acp-integration/family'
 native=root/'shared-modules/xj3/windows'
 wix=root/'work/desktop-installer-1219/wix3/tools'
 fx=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319'
-version='0.1.196'
+version='0.1.197'
 ocr_files={'XuanjunOcr.exe':here.parents[2]/'enterprise-ocr-check-1223/dist/XuanjunOcr.exe',
            'XuanjunOcr-NOTICE.md':here.parents[2]/'enterprise-ocr-check-1223/services/ocr_engine/model_distribution/NOTICE.md',
            'XuanjunOcr-LICENSE.txt':here.parents[2]/'enterprise-ocr-check-1223/services/ocr_engine/model_distribution/LICENSE-2.0.txt'}
