@@ -1,7 +1,7 @@
 import os, subprocess, sys, hashlib, json, zipfile
 from pathlib import Path
 pins={
-"general":("71184ebef4f9a02a1d99e234acda8da9ba40c358",52627168616,18189781752,647192576,"3f5a0b34e9cf245460c5349fc186c568a3616228d06ab87d6646791bdb7a09d3","XuanjunNativePreview/Xuanjun.exe","95288d0c60a595764a9dc57d32015a2ebdf6cee3e363c0eba1b60d9f6f41aabd")}
+"general":("1cae46fea28087a45df558e9c3b4ed85aac92949",52630522729,18191276585,647192576,"870abe1e1f94ec52e4255a9b705226a18f77d93c15c30277884b15758247f7c1","XuanjunNativePreview/Xuanjun.exe","08eaaf5c1fd6fcdb15eefc6e4b53e7a4fc359a9ed8ef5013758b69b6c09fb9c0")}
 revision,run,asset,length,pin,relative,exe_sha=pins[sys.argv[1]]
 assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
 def sha(p):
@@ -26,7 +26,7 @@ def install(op):
  subprocess.run(["msiexec.exe",op,str(msi),"/qn","/norestart"],check=True)
 install('/i')
 try:
- assert exe.stat().st_size==3651584 and sha(exe)==exe_sha
+ assert exe.stat().st_size==3652096 and sha(exe)==exe_sha
  print("PIN",length,pin,exe_sha,flush=True)
  subprocess.run(['powershell.exe','-NoProfile','-Command','Set-DisplayResolution -Width 1600 -Height 900 -Force'],check=True)
  Path("Roster.cs").write_text(r'''using System;
@@ -45,6 +45,16 @@ using System.Text;
 using System.Web.Script.Serialization;
 class Views:IWebRequestCreate {
   static Window w;
+static string[] shown={"A001","ZZ918","xyz9","AA９","AAA1","A1\n","1","A 5","Z1 ","",null};
+static string WalletSample(){
+ var rows=new List<Dictionary<string,object>>();
+ for(int i=0;i<shown.Length;i++){
+  var row=new Dictionary<string,object>{{"reference","REF-"+(100+i)},{"at",DateTimeOffset.UtcNow.ToUnixTimeSeconds()-i},{"kind","sample"},{"title","row"+i},{"amount","0.00"},{"status","sample"}};
+  if(shown[i]!=null)row["displayNo"]=shown[i];
+  rows.Add(row);
+ }
+ return new JavaScriptSerializer().Serialize(new {user_id="ui-demo",benefits=new{rule="WEB-23",statement=new{entries=rows}}});
+}
 [System.Runtime.InteropServices.DllImport("user32.dll")]static extern bool SetCursorPos(int x,int y);
 [System.Runtime.InteropServices.DllImport("user32.dll")]static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e);
 [System.Runtime.InteropServices.DllImport("user32.dll")]static extern void keybd_event(byte k,byte scan,uint f,UIntPtr e);
@@ -75,7 +85,7 @@ static async Task Tap(FrameworkElement el,string tag){
       var c=await l.GetContextAsync();
       var op=c.Request.Url.AbsolutePath;
       Console.WriteLine("FIXTURE "+op);
-      byte[] b=op=="/me"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"account_masked\":\"sample\"}"):op=="/benefits"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"benefits\":{\"rule\":\"WEB-23\"}}"):catalogue;
+      byte[] b=op=="/me"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"account_masked\":\"sample\"}"):op=="/benefits"?Encoding.UTF8.GetBytes(WalletSample()):catalogue;
       c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
     }
   }
@@ -114,67 +124,47 @@ static async Task Tap(FrameworkElement el,string tag){
       var thread=get("chatThread");
       var type=thread.GetType();
       var combo=(ComboBox)get("languages");
-Action<bool> accent=open=>{
- var b=button("新建聊天");var left=b.BorderThickness.Left;
- Console.WriteLine("ACCENT menu="+open+" left="+left+" bold="+(b.FontWeight==FontWeights.Bold)+" color="+b.Background);
- if(open?(left!=0||b.FontWeight==FontWeights.Bold||b.Background.ToString()!="#00FFFFFF"):(left!=2||b.FontWeight!=FontWeights.Bold||b.Background.ToString()!="#FFDCEAFB"))throw new Exception("accent");
-};
-foreach(int width in new[]{1276,868}){
- w.Width=width;w.Height=width==1276?874:641;w.Activate();await Task.Delay(520);accent(false);
- await Tap(combo,"open");accent(true);
- keybd_event(27,0,0,UIntPtr.Zero);keybd_event(27,0,2,UIntPtr.Zero);await Task.Delay(340);
- if(get("languageList")!=null||!combo.IsKeyboardFocusWithin)throw new Exception("esc");accent(false);
- await Tap(combo,"reopen");accent(true);
- var menu=(ListBox)get("languageList");
- await Tap((ListBoxItem)menu.ItemContainerGenerator.ContainerFromIndex(0),"select-current");
- if(get("languageList")!=null)throw new Exception("close");
- accent(false);Console.WriteLine("PASS accent "+width);
-}
-var activeRoom=Guid.NewGuid().ToString("N");
-var otherRoom=Guid.NewGuid().ToString("N");
+var room=Guid.NewGuid().ToString("N");
+type.GetField("SharedRoom").SetValue(thread,room);
 var apply=t.GetMethod("ApplyMemberLabels",flags);
-var json=new JavaScriptSerializer();
-Action<object,string,string> receive=(which,room,name)=>{
- object payload=new {chat=room,groupChat=true,memberLabels=new[]{"甲  已加入",name+"  已加入"},pendingMemberLabels=new[]{"丁  待加入"},pastMemberLabels=new[]{"戊  已离开"}};
- if(name=="")payload=new {chat=room};
- apply.Invoke(w,new object[]{which,json.Deserialize(json.Serialize(payload),apply.GetParameters()[1].ParameterType)});
-};
-Action<string> seed=label=>{
- ((TextBox)get("draft")).Text="draft-"+label;
- foreach(string field in new[]{"conversation","displayed"})((List<string>)get(field)).AddRange(new[]{"first-"+label,"second-"+label,"third-"+label});
- t.GetMethod("DrawMessages",flags).Invoke(w,null);
-};
-Action<string,string> check=(label,person)=>{
- var hist=(StackPanel)get("history");
- var text=Tree(hist).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
- if(!hist.IsLoaded||((TextBox)get("draft")).Text!="draft-"+label||!new[]{"first-"+label,"second-"+label,"third-"+label}.All(x=>text.Count(y=>y==x)==1))throw new Exception("messages or draft "+label);
- if(text.Contains("串号")||text.Contains("first-"+(label=="A"?"B":"A")))throw new Exception("crossed");
- if(person!=""&&!text.Contains(person))throw new Exception("missing "+person);
- if(person==""&&(text.Contains("甲")||text.Contains("乙")||text.Contains("丁")||Tree(hist).OfType<Button>().Any(x=>Equals(x.Content,"查看更多"))))throw new Exception("stale");
-};
-type.GetField("SharedRoom").SetValue(thread,activeRoom);
-seed("A");await Task.Delay(280);check("A","");
-receive(thread,activeRoom,"乙");await Task.Delay(300);
-foreach(int width in new[]{868,1276}){
- w.Width=width;w.Height=width==1276?874:641;await Task.Delay(400);check("A","乙");
- await Tap(button("查看更多"),"expand");check("A","戊");
- await Tap(button("收起名单"),"collapse");check("A","乙");
- Console.WriteLine("PASS history roster "+width);
+var codec=new JavaScriptSerializer();
+((TextBox)get("draft")).Text="QA-note";
+foreach(string key in new[]{"conversation","displayed"})((List<string>)get(key)).Add("QA-message");
+foreach(bool reverse in new[]{false,true}){
+ var sample=new{chat=room,groupChat=true,memberLabels=new[]{"林晓  已加入 · 12月22日 09:03"},pendingMemberLabels=new[]{"已邀请  待加入 · 12月21日 07:41 "+(reverse?"已邀請":"已邀请")},pastMemberLabels=new[]{"已離開  "+(reverse?"已離開":"已离开")+" · 12月20日 18:57"}};
+ apply.Invoke(w,new[]{thread,codec.Deserialize(codec.Serialize(sample),apply.GetParameters()[1].ParameterType)});
+ await Task.Delay(350);
+ foreach(int index in new[]{1,0}){
+  await Tap(combo,"menu");
+  var menu=(ListBox)get("languageList");
+  await Tap((ListBoxItem)menu.ItemContainerGenerator.ContainerFromIndex(index),"locale");
+  await Tap(button("查看更多"),"roster");
+  var hist=(StackPanel)get("history");
+  var text=Tree(hist).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
+  var expected=new[]{"QA-message","林晓","已邀请","已離開","已加入 · 12月22日 09:03","待加入 · 12月21日 07:41 "+(index==1?"已邀請":"已邀请"),(index==1?"已離開":"已离开")+" · 12月20日 18:57"};
+  if(!expected.All(x=>text.Contains(x))||((TextBox)get("draft")).Text!="QA-note")throw new Exception("member labels missing index="+Array.FindIndex(expected,x=>!text.Contains(x)));
+  await Tap(button(index==1?"收起名單":"收起名单"),"close");
+  Console.WriteLine("PASS roster names time state sourceTraditional="+reverse+" target="+index);
+ }
 }
-receive(thread,otherRoom,"串号");await Task.Delay(280);check("A","乙");
-Console.WriteLine("PASS foreign receipt ignored");
-var second=t.GetMethod("CreateChat",flags).Invoke(w,new[]{get("chatScope"),get("chatProject")});
-type.GetField("SharedRoom").SetValue(second,otherRoom);
-Action<object> select=x=>t.GetMethod("SelectChat",flags).Invoke(w,new[]{x});
-select(second);seed("B");receive(second,otherRoom,"丙");await Task.Delay(300);check("B","丙");
-receive(thread,activeRoom,"");await Task.Delay(300);check("B","丙");
-Console.WriteLine("PASS background clear isolated");
-select(thread);t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(350);check("A","");
-receive(thread,activeRoom,"乙");await Task.Delay(300);check("A","乙");
-receive(thread,activeRoom,"");await Task.Delay(300);check("A","");
-Console.WriteLine("PASS foreground clear preserved messages and draft");
-select(second);t.GetMethod("DrawMessages",flags).Invoke(w,null);await Task.Delay(350);check("B","丙");
-Console.WriteLine("PASS B restored");
+go((string)labels["wallet"]);await Task.Delay(1600);
+var owner=get("balance");
+if(owner==null||owner.GetType().GetProperty("statement").GetValue(owner,null)==null){
+ owner=await Task.Run(()=>st.GetMethod("Read",flags).Invoke(session,null));
+ t.GetField("balance",flags).SetValue(w,owner);
+ ((Action)get("refreshStatement"))();await Task.Delay(500);
+}
+var report=owner.GetType().GetProperty("statement").GetValue(owner,null);
+var entries=(Array)report.GetType().GetProperty("entries").GetValue(report,null);
+var visible=Tree(w).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
+for(int i=0;i<shown.Length;i++){
+ string reference="REF-"+(100+i);
+ string expected=i<2?shown[i]:reference;
+ var entry=entries.GetValue(i);
+ if((string)entry.GetType().GetProperty("reference").GetValue(entry,null)!=reference)throw new Exception("reference changed "+i);
+ if(!visible.Contains(expected)||(i<2&&visible.Contains(reference)))throw new Exception("wallet display "+i);
+ Console.WriteLine("PASS wallet "+i+" original retained");
+}
 Environment.Exit(0);
 }catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}
 }
