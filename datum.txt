@@ -1,0 +1,3 @@
+C70 / millimetres / section references only
+Section(centre=3050, wagon_rail=-152, floor=1050, rim=3142, girder_bottom=5000, girder_top=5600, inner_width=2900, outer_width=3242, post_left=-950, post_right=5550, post_width=400)
+{'floor above train rail': 1202, 'rim above train rail': 3294, 'sidewall depth': 2092, 'rim to girder': 1858, 'outside to right column': 679.0, 'pivot to left column': 750.0}
