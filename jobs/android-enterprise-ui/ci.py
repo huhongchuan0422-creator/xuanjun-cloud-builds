@@ -96,6 +96,12 @@ elif sys.argv[1]=="test":
                 diagnostic=device("logcat","-d","-t","150","AndroidRuntime:E","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
                 print("\n".join(l[:200] for l in diagnostic.splitlines() if "Exception" in l or app in l)[:550])
                 raise RuntimeError("Home page did not pass")
+            for phase in (0,1,2):
+                name=f"checks-{phase}.png"
+                frame=collect(name)
+                assert frame[:4]==b"\x89PNG"
+                (out/name).write_bytes(frame)
+            assert sha(out/"checks-1.png")!=sha(out/"checks-2.png")
             for size in [12,18,24,32,36]:
                 name=f"fields-{size}.png"
                 data=collect(name)
@@ -123,6 +129,6 @@ elif sys.argv[1]=="test":
             emu.terminate()
             try:emu.wait(25)
             except subprocess.TimeoutExpired:emu.kill()
-    result={"scope":"Native home, invite dock and general login link, invitation, date icon, picker, resize and enterprise quote tab view edges. Isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
+    result={"scope":"Native home, invite dock and general login link, invitation, date icon, picker, resize and enterprise quote tab view edges, native invitation indicators with PixelCopy. Isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
     (out/"result.json").write_text(json.dumps(result,indent=1))
 else:raise SystemExit("Unexpected phase")

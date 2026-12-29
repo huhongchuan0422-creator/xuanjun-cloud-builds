@@ -193,6 +193,38 @@ public final class HomeActivity extends Activity {
         static void emphasis(TextView t){HomeActivity.emphasis(t);}
     }
     final class InviteDock {
+        final Set<String> selected=new HashSet<>();
+        void update(){}
+        CheckBox nativeBox(int width,boolean memberMode){
+            scale=Math.max(.9f,Math.min(1f,width/390f));picking=true;membership=memberMode;
+            String id="item",name="Item";
+            LinearLayout row=row();
+            CheckBox check=new CheckBox(host){
+                @Override protected void onDraw(android.graphics.Canvas canvas){
+                    // Center the platform check glyph within the existing 24dp touch column.
+                    android.graphics.drawable.Drawable icon=getButtonDrawable();
+                    int excess=icon==null?0:icon.getIntrinsicWidth()-getWidth();
+                    if(!isChecked()||excess<=0){super.onDraw(canvas);return;}
+                    int saved=canvas.save();
+                    canvas.translate((getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?1:-1)*excess*.5f,0);
+                    super.onDraw(canvas);
+                    canvas.restoreToCount(saved);
+                }
+            };check.setContentDescription(name);
+            android.graphics.drawable.Drawable checkedIcon=check.getButtonDrawable();
+            GradientDrawable outline=bg(Color.TRANSPARENT,0xff777777,2);outline.setSize(dp(18),dp(18));
+            android.graphics.drawable.StateListDrawable indicator=new android.graphics.drawable.StateListDrawable();
+            indicator.addState(new int[]{android.R.attr.state_checked},checkedIcon);
+            indicator.addState(new int[0],new android.graphics.drawable.InsetDrawable(outline,dp(3)));
+            check.setButtonDrawable(indicator);check.setBackground(null);
+            check.setButtonTintList(new android.content.res.ColorStateList(
+                    new int[][]{{android.R.attr.state_checked},{}},new int[]{0xff005cc8,0xff777777}));
+            check.setChecked(selected.contains(id));row.addView(check,dp(24),dp(44));
+            check.setOnCheckedChangeListener((v,yes)->{if(yes)selected.add(id);else selected.remove(id);update();});
+
+            row.setOnClickListener(v->check.toggle());
+            return check;
+        }
         boolean picking,membership,sending;
         Activity host=HomeActivity.this; float scale;
         LinearLayout dock,header;View headerRule,dockRule;
@@ -476,6 +508,62 @@ public final class HomeActivity extends Activity {
             expect(((HorizontalScrollView)reopened.panel.getChildAt(0)).getScrollX()==right,"same quote on reentry");
         }
     }
+    final ArrayList<CheckBox> boxes=new ArrayList<>();
+    void checkFailure(Throwable error){
+        try {writeTextFile("result.txt","FAIL "+error+" "+error.getStackTrace()[0]);}catch(IOException ignored){}
+    }
+    void showControls() throws Exception {
+        writeTextFile("result.txt","PENDING");
+        LinearLayout root=column();
+        root.setBackgroundColor(Color.WHITE);
+        root.setPadding(16,10,0,0);
+        for(int width:new int[]{320,360,361,390,390}){
+            CheckBox checkbox=new InviteDock().nativeBox(width,boxes.size()==4);
+            boxes.add(checkbox);
+            root.addView((View)checkbox.getParent());
+        }
+        setContentView(root);
+        root.postDelayed(()->{
+            try{
+                for(CheckBox item:boxes)expect(item.performClick()&&item.isChecked(),"box selected by native click");
+                sampleControls(root,0);
+            }catch(Throwable t){checkFailure(t);}
+        },250);
+    }
+    void sampleControls(LinearLayout root,int pass){
+        int[] origin=new int[2];root.getLocationInWindow(origin);
+        Bitmap frame=Bitmap.createBitmap(72,260,Bitmap.Config.ARGB_8888);
+        Rect viewport=new Rect(origin[0],origin[1],origin[0]+72,origin[1]+260);
+        PixelCopy.request(getWindow(),viewport,frame,result->{
+            try{
+                expect(result==PixelCopy.SUCCESS,"own application surface");
+                try(FileOutputStream image=openFileOutput("checks-"+pass+".png",MODE_PRIVATE)){frame.compress(Bitmap.CompressFormat.PNG,100,image);}
+                for(int i=0;i<boxes.size();i++){
+                    CheckBox box=boxes.get(i);
+                    int[] location=new int[2];box.getLocationInWindow(location);
+                    int cx=location[0]-origin[0]+box.getWidth()/2,cy=location[1]-origin[1]+box.getHeight()/2;
+                    int color=0,ink=0,white=0;
+                    for(int y=-10;y<=10;y++)for(int x=-10;x<=10;x++){
+                        int pixel=frame.getPixel(cx+x,cy+y);
+                        boolean blue=Color.blue(pixel)>130&&Color.red(pixel)<105;
+                        if(blue)color++;
+                        if(Math.abs(x)<=5&&Math.abs(y)<=5){
+                            if(blue)ink++;
+                            if(Color.red(pixel)>210&&Color.green(pixel)>210&&Color.blue(pixel)>210)white++;
+                        }
+                    }
+                    System.out.println("BOX_FRAME "+pass+" "+i+" "+color+" "+ink+" "+white);
+                    expect(box.isChecked()==(pass<2),"check state retained");
+                    if(pass==1){
+                        expect(color>95&&ink>46&&white>4,"filled field and light check "+i+" pixels "+color+" "+ink+" "+white);
+                    }else if(pass==2)expect(ink==0&&white>100,"cleared box");
+                }
+                if(pass==1)for(CheckBox item:boxes)expect(((View)item.getParent()).performClick()&&!item.isChecked(),"row toggles off");
+                if(pass<2)root.postDelayed(()->{try{sampleControls(root,pass+1);}catch(Throwable t){checkFailure(t);}},950);
+                else writeTextFile("result.txt","PASS "+checks+" SDK "+android.os.Build.VERSION.SDK_INT+" density "+getResources().getDisplayMetrics().density);
+            }catch(Throwable t){checkFailure(t);}
+        },new android.os.Handler(getMainLooper()));
+    }
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try {
@@ -486,7 +574,7 @@ public final class HomeActivity extends Activity {
             controls();for(int w:new int[]{320,390})new QuoteTabs(w,"saas-quote").inspectTabs(w);data.admin=false;body=column();home();
             for(int i=0;i<body.getChildCount();i++)
                 if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");
-            writeTextFile("result.txt","PASS "+checks+" SDK "+android.os.Build.VERSION.SDK_INT+" density "+getResources().getDisplayMetrics().density);
+            showControls();
         } catch(Throwable t){
             try{writeTextFile("result.txt","FAIL "+t+" "+t.getStackTrace()[0]);}catch(Exception ignored){}
         }
