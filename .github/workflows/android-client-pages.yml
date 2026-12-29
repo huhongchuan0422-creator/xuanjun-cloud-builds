@@ -11,18 +11,17 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != 'c26f612150f7ed02d1dd22e6fd9b66adf928940d' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
-        client: ${{ fromJSON(github.event.before == '67419e0503d9b131783470c1ca787157762c66e3' && '["general"]' || '["enterprise","general"]') }}
+        client: [enterprise, general]
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     env:
       XJ_CLOUD_ONLY: '1'
       CLIENT: ${{ matrix.client }}
       PYTHONUTF8: '1'
-      UI_SCOPE: ${{ github.event.before == '67419e0503d9b131783470c1ca787157762c66e3' && 'amounts' || 'all' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -70,3 +69,74 @@ jobs:
           path: ${{ runner.temp }}/geometry.json
           if-no-files-found: error
           retention-days: 7
+
+  archive-approved-views:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/codex/ui-native-1229' && github.event.before == 'c26f612150f7ed02d1dd22e6fd9b66adf928940d'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Keep scoped emulator PNGs by artifact and individual image digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import io,base64,json,hashlib,os,subprocess,zipfile,struct
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,body=None,verb="POST"):
+              cmd=["gh","api",repo+path]
+              if body is not None:cmd+=["--method",verb,"--input","-"]
+              return subprocess.check_output(cmd,input=json.dumps(body).encode() if body is not None else None,timeout=40)
+          def decode(*args):return json.loads(api(*args))
+          tree=[]
+          def sha(data):return hashlib.sha256(data).hexdigest()
+          for item in [{"client":"enterprise","run":52467204272,"id":18121772534,"bytes":1692537,"sha256":"692bab03cc720d109026fba77d285df5423ba05ee14b3341f294b690784d1b13","revision":"67419e0503d9b131783470c1ca787157762c66e3","frames":["money-390-1-allowance","money-390-1-wallet","money-390-1-orders","money-390-1-bill-1","money-390-1-bill-1-back","money-390-1-bill-2","money-390-1-bill-2-back","money-390-3-allowance","money-390-3-wallet","money-390-3-orders","money-390-3-bill-1","money-390-3-bill-1-back","money-390-3-bill-2","money-390-3-bill-2-back","money-320-1-allowance","money-320-1-wallet","money-320-1-orders","money-320-1-bill-1","money-320-1-bill-1-back","money-320-1-bill-2","money-320-1-bill-2-back"]},{"client":"general","run":52467204272,"id":18122313084,"bytes":1588400,"sha256":"e2fcada9c7e6b4968ff1b621254d3daac33a9b87c1fc5732429b35cb53bfe9c6","revision":"67419e0503d9b131783470c1ca787157762c66e3","frames":["money-390-1-hundred","money-390-3-hundred","money-320-1-hundred"]},{"client":"general","run":52467889836,"id":18123265313,"bytes":1587400,"sha256":"93eafdc31699a7deb70132c58c84ba5aea7944ca183016e36f33312a1d90e36d","revision":"c26f612150f7ed02d1dd22e6fd9b66adf928940d","frames":["money-390-1-list","money-390-1-hundred","money-390-1-hundred-back","money-390-1-newcomer","money-390-1-newcomer-back","money-390-3-list","money-390-3-hundred","money-390-3-hundred-back","money-390-3-newcomer","money-390-3-newcomer-back","money-320-1-list","money-320-1-hundred","money-320-1-hundred-back","money-320-1-newcomer","money-320-1-newcomer-back"]}]:
+              who=item["client"]
+              run=decode("actions/runs/"+str(item["run"]))
+              assert run["head_sha"]==item["revision"] and run["head_branch"]=="codex/ui-native-1229"
+              assert run["path"]==".github/workflows/android-client-pages.yml" and run["head_repository"]["full_name"]==os.environ["GITHUB_REPOSITORY"]
+              assert run['status']=='completed' and run['conclusion']=='success'
+              package=api("actions/artifacts/"+str(item["id"])+"/zip")
+              assert sha(package)==item["sha256"] and len(package)==item["bytes"]
+              folder="evidence/native-ui/"+str(item["run"])+"/"+who+"/"
+              frames=[]
+              with zipfile.ZipFile(io.BytesIO(package)) as z:
+                  journal=json.loads(z.read(who+"-routes.json"))
+                  meta=json.loads(z.read("native-views.json"))
+                  assert meta["commit"]==item["revision"] and list(meta["cases"])==[who]
+                  assert not meta['cases'][who]['gaps'] and meta['cases'][who]['scope'].startswith('Disconnected wallet')
+                  for stem in item["frames"]:
+                      key=stem+".png"
+                      path=who+"-"+key
+                      record=journal[stem]
+                      assert z.namelist().count(path)==1 and z.getinfo(path).file_size<1800000
+                      assert record["frame"]==key
+                      assert record['caseState']=='recorded' and journal[record['case']]['state']=='recorded'
+
+
+
+
+                      png=z.read(path)
+                      assert sha(png)==record["sha256"] and png[:8]==bytes.fromhex("89504e470d0a1a0a")
+                      width,height=struct.unpack(">II",png[16:24])
+                      assert [width,height]==journal[record['case']]['size'] and (width,height) in ((320,844),(390,844),(1170,2532))
+                      oid=decode("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
+                      tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
+                      frames.append(dict(file=key,bytes=len(png),sha256=sha(png),pixels=[width,height],route=record))
+                  header=dict(client=who,scope=meta["scope"],source=run["html_url"],runConclusion=run["conclusion"],
+                              revision=item["revision"],archive=item["id"],archiveSHA=sha(package),archiveBytes=len(package),
+                              hostSHA=meta["cases"][who]["sha256"],hostBytes=meta["cases"][who]["bytes"],
+                              dex=meta["cases"][who]["dex"],gaps=meta["cases"][who]["gaps"],inputs=meta["cases"][who]["inputs"],frames=frames)
+                  tree.append(dict(type="blob",mode="100644",path=folder+"index.json",content=json.dumps(header,indent=2)))
+                  print("CLOUD_FRAMES",who,len(frames),folder)
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/ui-native-1229"
+          assert decode("git/ref/"+branch)["object"]["sha"]==head
+          base=decode("git/commits/"+head)["tree"]["sha"]
+          update=decode("git/trees",dict(base_tree=base,tree=tree))
+          commit=decode("git/commits",dict(message="Retain approved synthetic Android page states with exact SHA-256 [skip ci]",tree=update["sha"],parents=[head]))
+          result=decode("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
