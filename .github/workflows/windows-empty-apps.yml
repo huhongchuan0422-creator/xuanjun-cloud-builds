@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - app: general
-            asset: 18155543905
-            archive: 634abed91463a9cef6033ed903cc3dc4fa65c275fcee208ce7a99b38dac9d9c2
-            msi: d876bcf63c66433e2605dc2902745d2409b8bba74a12c6c8c89a0821ae5ed49a
+            asset: 18181256753
+            archive: c9cff2fc6748a2eb7bba2a6e63bbeb48259a361098413c065edcd7835bd8cead
+            msi: 25689163068c8d87808614da2f89207b78887d78d066053c55f8759cc9058247
             exe: XuanjunNativePreview/Xuanjun.exe
     steps:
       - name: Require wide virtual screen on ephemeral hosted VM
@@ -89,6 +89,7 @@ jobs:
               win.UpdateLayout();
               var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
               var client=(FrameworkElement)win.Content;
+              Console.WriteLine("CLIENT "+client.ActualWidth+" "+client.ActualHeight);
               if(client.ActualWidth!=1260||client.ActualHeight!=835)throw new Exception("client dimensions");
               bmp=new RenderTargetBitmap(1260,835,96,96,PixelFormats.Pbgra32);bmp.Render(client);
               var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
