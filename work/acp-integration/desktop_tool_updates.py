@@ -146,7 +146,8 @@ def stage_context(root, version, release, previous):
             for name, data in files.items():
                 (work / name).write_bytes(data)
             node = Path(os.environ.get("XJ_NODE_SOURCE", Path(os.environ["ProgramFiles"]) / "nodejs/node.exe"))
-            for name, source in zip(NODE, (node, ctx.HERE / "node-v24.19.0-LICENSE.txt")):
+            node_license = Path(os.environ.get("XJ_NODE_LICENSE_SOURCE", ctx.HERE / "node-v24.19.0-LICENSE.txt"))
+            for name, source in zip(NODE, (node, node_license)):
                 require(ff.digest(source) == hashes[name], "node or notices mismatch")
                 shutil.copyfile(source, work / name)
             require(valid_folder(work, hashes), "incomplete staged package")

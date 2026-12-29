@@ -19,6 +19,7 @@ TARGET = "x86_64-pc-windows-gnu"
 TOOL_VERSION = "1.101.0"
 TOOL_MANIFEST = "b750ac42a1da37e4f7cb272b27926dccfd7832a5c502ec5706a4bb9c6e1f441f"
 PATCH_SHA = "497d7c2483b00baf69de221fdf26b1bf9fcc69c4663d29d8288ad3e1e1b6738f"
+METHOD_SHA = "e51b0cede47208e64a6260ce576d61748f0e7f794c6249e9ff9a27ccada6a120"
 
 
 def digest(path):
@@ -117,7 +118,13 @@ def build(archive, sha256, version="0.3.2", *, cache=None):
     version = version.removeprefix("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", version) or digest(archive) != sha256:
         raise ValueError("Unexpected Freefall source archive or version")
-    previous.verify(previous.PATCHED, PATCH_SHA)
+    shared_method = Path(__file__).with_name("freefall-selected-window.rs")
+    if shared_method.is_file():
+        normalized = shared_method.read_text("utf8").encode("utf8")
+        if hashlib.sha256(normalized).hexdigest() != METHOD_SHA:
+            raise ValueError("Selected-window adaptation differs from the verified original")
+    else:
+        previous.verify(previous.PATCHED, PATCH_SHA)
     cache = Path(cache or Path(os.environ["LOCALAPPDATA"]) / "Xuanjun-UI-QA-cache/tool-upstream").resolve()
     cache.mkdir(parents=True, exist_ok=True)
     root = cache / ("ff-" + sha256[:16])
@@ -145,9 +152,12 @@ def build(archive, sha256, version="0.3.2", *, cache=None):
         raise ValueError("Review the upstream license and version before adapting this release")
     capture = clients / "windows/src/win/capture.rs"
     text = capture.read_text("utf8")
-    old = previous.PATCHED.read_text("utf8")
     anchor = "    fn encode(&self, img: Bgra, owner: Option<TargetBinding>)"
-    method = old[old.index("    /// Read only the explicitly selected"):old.index(anchor)]
+    if shared_method.is_file():
+        method = shared_method.read_text("utf8")
+    else:
+        old = previous.PATCHED.read_text("utf8")
+        method = old[old.index("    /// Read only the explicitly selected"):old.index(anchor)]
     if text.count(anchor) != 1 or "fn grab_selected_window(" in text:
         raise ValueError("Selected-window adaptation requires review")
     # Preserve upstream privacy handling and graft only the original window binding.

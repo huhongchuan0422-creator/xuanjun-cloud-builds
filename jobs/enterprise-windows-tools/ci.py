@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 from urllib.request import urlopen
 from zipfile import ZipFile
@@ -31,6 +32,11 @@ def main(stage):
         if tools.digest(node) != context_windows.DIGESTS["node.exe"]:
             raise ValueError("Node runtime differs from the original build")
         os.environ["XJ_NODE_SOURCE"] = str(node)
+        notice = work / "node-LICENSE.txt"
+        notice.write_bytes(subprocess.check_output(
+            ["git", "show", "HEAD:work/acp-integration/node-v24.19.0-LICENSE.txt"], cwd=root
+        ))
+        os.environ["XJ_NODE_LICENSE_SOURCE"] = str(notice)
         context, freefall, lock = tools.prepare(
             pinned={"context": tools.CTX_FLOOR, "freefall": tools.FF_FLOOR}, diagnostics=True
         )
