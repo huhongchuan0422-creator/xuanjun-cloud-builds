@@ -44,7 +44,6 @@ box(g,'Top',0,0,2016,1300,2980,40,navy)
 for j in [-1,1]:
  for k in [-1,1]:
   box(g,'Upright',605*j,1445*k,984,66,66,1174,navy)
-  box(g,'Bolt_plate',605*j,1445*k,414,86,86,34,steel) if False else None
  for y in [-927,0,927]:
   box(g,'Access',j*597,y,1805,14,875,309,teal)
   for z in [1670,1940]:
@@ -100,7 +99,6 @@ for q in [-1,1]:
   x=3050-960+k*640
   cyl(g,'Roll_segment',x,q*142,1150,100,626,dark,X,64)
   cyl(g,'Roll_hub',x,q*142,1150,64,626,grey,X,25)
-  for t in [-1,1]:cyl(g,'Ring',x+t*310,q*142,1150,100,6,gold,X,64) if False else None
  cyl(g,'Roll_axle',3050,q*142,1150,25,2564,steel,X)
  x=3050+q*1340
  box(g,'Side_link',x,0,1376,154,134,20,blue)
@@ -115,25 +113,21 @@ for j in range(8):
  cyl(g,'Flange_bolt',3050+139*math.cos(a),139*math.sin(a),1449,8,18,gold)
 g='03_Lift'
 for q in [-1,1]:
- cyl(g,'Sheave_support',-328,188.5*q,4790,21,21,steel,Y)
  box(g,'Rope',-240,q*156,4260,8,8,1060,grey)
  box(g,'Rope_anchor',-196,q*184,3712,106,20,36,grey)
  box(g,'Rope_eye',-242,q*156,3712,20,36,36,gold)
  box(g,'Anchor_bracket',-163,q*184,3670,40,20,48,grey)
  box(g,'Coupling',0,q*166,3190,106,56,72,navy)
- box(g,'Yoke',72,q*156,3264,56,50,60,blue)
- box(g,'Web_mount',-40,q*166,3335,26,56,24,grey)
+ box(g,'Yoke',76.5,q*164,3264,47,50,60,blue)
+ box(g,'Web_mount',-40,q*166,3338,26,56,18,grey)
  box(g,'Tie',0,q*166,3402,90,56,110,blue)
 g='04_Arm'
 for q in [-1,1]:
  box(g,'End_lug',3020,q*134,3160,80,40,78,navy)
  box(g,'Suspension',3020,q*134,3083,80,40,76,navy)
- box(g,'Collar_link',3020,q*113,3022,20,2,40,navy) if False else None
- for xx in (560,2550):
-  box(g,'Lower_stay',xx,q*81,3350,44,44,74,steel) if False else None
 g='05_Head'
 for q in [-1,1]:
- box(g,'Disk_support',3050+q*1300,0,1349.25,36,134,33.5,grey)
+ box(g,'Disk_support',3050+q*1300,0,1356.75,36,134,18.5,grey)
  for k in range(8):
   x=1750+k*325+162.5
   for j in (-1,1):
@@ -143,8 +137,6 @@ for q in [-1,1]:
   z=1337 if i%2 else 1103
   box(g,'Node',x,q*293,z,61,4,66,steel)
   
- for x in (1870,4240):
-  box(g,'End_joint',x,213*q,1361,45,84,10,steel) if False else None
  for x in [2170,2610,3490,3930]:
   box(g,'Spacer',x,q*228,1338,40,54,36,blue)
   box(g,'Rail_tab',x,q*184.5,1338,40,33,36,blue)
@@ -154,7 +146,7 @@ for q in [-1,1]:
 g='06_Site'
 box(g,'C70_floor',3050,0,988,3242,13000,124,grey)
 for q in [-1,1]:
- box(g,'C70_side',3050+q*1500,0,2096,100,13000,2092,slate if False else '547478')
+ box(g,'C70_side',3050+q*1500,0,2096,100,13000,2092,'547478')
  for j in range(-6,7):
   box(g,'Rib',3050+q*1585,j*1000,2096,70,90,2092,navy)
  box(g,'Rail',q*460,0,-75,90,15000,150,steel)
