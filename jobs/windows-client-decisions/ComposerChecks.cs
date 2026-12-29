@@ -14,39 +14,51 @@ sealed class OfflineComposer {
     static void BindWaitingComposer(Window owner,TextBox entry,Button send,
         Func<bool> current,Func<Task<bool>> readAvailability,Action granted){
         bool pending=false,closed=false;
-        Func<bool> eligible=()=>!closed&&!pending&&entry.IsLoaded&&entry.IsVisible&&
+        long foreground=0;
+        Func<bool> eligible=()=>!closed&&entry.IsLoaded&&entry.IsVisible&&
             send.IsLoaded&&!send.IsEnabled&&current();
         EventHandler activated=null;
+        EventHandler deactivated=(s,e)=>{foreground++;};
         System.Windows.Input.KeyboardFocusChangedEventHandler focused=null;
         RoutedEventHandler unloaded=null;
         Action detach=()=>{
             if(closed)return;
             closed=true;
             owner.Activated-=activated;
+            owner.Deactivated-=deactivated;
             entry.GotKeyboardFocus-=focused;
             entry.Unloaded-=unloaded;
         };
         Func<Task> recheck=async ()=>{
-            if(!eligible())return;
+            if(pending||!eligible())return;
             pending=true;
-            bool allowed;
-            try{allowed=await readAvailability();}
-            catch(Exception){return;}
-            finally{pending=false;}
-            if(!allowed||!eligible())return;
-            detach();
-            granted();
+            try{
+                while(eligible()){
+                    long start=foreground;
+                    bool allowed;
+                    try{allowed=await readAvailability();}
+                    catch(Exception){allowed=false;}
+                    if(!eligible())return;
+                    // A user leaving and returning while a lookup is pending needs
+                    // one new result for the latest visit. Never reuse the old one.
+                    if(start!=foreground)continue;
+                    if(allowed){detach();granted();}
+                    return;
+                }
+            }finally{pending=false;}
         };
         activated=async(s,e)=>{await recheck();};
         focused=async(s,e)=>{await recheck();};
         unloaded=(s,e)=>detach();
         entry.Unloaded+=unloaded;
         owner.Activated+=activated;
+        owner.Deactivated+=deactivated;
         entry.GotKeyboardFocus+=focused;
     }
 
     sealed class Owner : Window {
         internal void Returned(){OnActivated(EventArgs.Empty);}
+        internal void Away(){OnDeactivated(EventArgs.Empty);}
     }
     sealed class State {
         public string chat="scope-a";
@@ -140,6 +152,22 @@ sealed class OfflineComposer {
             c.Return();c.Answer(new State{aiAvailable=true});c.CheckDraft();
             Need(c.send.IsEnabled&&c.aiAvailable,"confirmed available");
             c.Return();c.FocusInput();Need(c.enterprise.reads==6,"successful handoff should unbind");
+            c=new OfflineComposer(w);
+            c.Return();
+            w.Away();c.Return();w.Away();c.Return();
+            Need(c.enterprise.reads==1,"no concurrent rechecks on repeated window switches");
+            c.Answer(new State{aiAvailable=true});
+            Need(!c.send.IsEnabled&&c.enterprise.reads==2,"old foreground result must not enable");
+            c.Answer(new State());
+            Need(!c.send.IsEnabled&&c.enterprise.reads==2,"latest rejected result wins");
+            c.FocusInput();c.enterprise.pending.SetException(new TimeoutException());Pump();
+            Need(!c.send.IsEnabled&&c.enterprise.reads==3,"timeout must not enable or loop");
+            c.Return();
+            w.Away();c.IsActive=false;c.Answer(new State{aiAvailable=true});
+            Need(!c.send.IsEnabled&&c.enterprise.reads==4,"no reads in background");
+            c.IsActive=true;c.Return();c.Answer(new State{aiAvailable=true});
+            Need(c.send.IsEnabled&&c.enterprise.reads==5,"subsequent activation");
+            c.CheckDraft();
             foreach(var invalidate in new Action<OfflineComposer>[]{
                 x=>x.active=false,x=>x.activeChat="scope-b",x=>x.IsActive=false,
                 x=>x.startInput(),x=>x.account.localContent=false,
