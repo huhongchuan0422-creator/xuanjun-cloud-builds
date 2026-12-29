@@ -1,0 +1,30 @@
+name: Verify restricted model service installation
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: feedcb3f79af281d9db21ea375e22436696fd279
+          persist-credentials: false
+          sparse-checkout: jobs/admin-pool
+      - run: |
+          set -eu
+          python3 - <<'PY'
+          import zipfile,hashlib,json
+          with zipfile.ZipFile("unit.zip","w") as f:
+              f.writestr("owner_trial_service.py",b"pass")
+              f.writestr("pins.json",json.dumps({"owner_trial_service.py":hashlib.sha256(b"pass").hexdigest()}))
+          PY
+          parent=$(sudo mktemp -d /opt/intake-XXXXXXXX)
+          trap 'sudo rm -rf -- "$parent"' EXIT
+          sudo chgrp "$(id -g)" "$parent"
+          sudo chmod 750 "$parent"
+          sha=$(sha256sum unit.zip | cut -c1-64)
+          for i in 1 2; do sudo python3 -IB jobs/admin-pool/install-release.py unit.zip "$sha" "$parent"; done
+          test -r "$parent/$sha/owner_trial_service.py"
+          test ! -w "$parent/$sha/owner_trial_service.py"
+          if sudo python3 -IB jobs/admin-pool/install-release.py unit.zip 0000 "$parent" 2>/dev/null; then exit 1; fi
