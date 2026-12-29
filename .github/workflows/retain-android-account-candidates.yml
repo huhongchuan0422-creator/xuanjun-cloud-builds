@@ -26,8 +26,8 @@ jobs:
           assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
           repo = os.environ['GITHUB_REPOSITORY']
           pins = [
-              ('enterprise-android', '0.1.157', 52553033534, 18158041552, '7075258bb8639b3a0b12fc89044e521776643dd1', 181228116, '6eda1b555a57fa5b658fec992937f68833bd9dccc1d2319cd9d10735961c8b3c'),
-              ('general-android', '0.1.82', 52553033534, 18158855639, '7075258bb8639b3a0b12fc89044e521776643dd1', 15642803, '11d2eb3489416d2ed96fde266997165de5e044d697b94b77462cf2ca0268faee'),
+              ('enterprise-android', '0.1.157', 52553920068, 18159425642, 'e461114c343ac4d90238c9bea93207e74879be1e', 181228490, '0e70aa923a1ed6ae88315304fb24ffed68ea8bf88258950278f14ffc2441f8dc'),
+              ('general-android', '0.1.82', 52553920068, 18157889128, 'e461114c343ac4d90238c9bea93207e74879be1e', 15643179, '31502ecd45439165686b01186893324d54a1a98a60ebe72859fb6135b891695d'),
           ]
 
           def gh(*args, output=subprocess.PIPE):
@@ -67,7 +67,7 @@ jobs:
           index = Path('native-candidates.json')
           index.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf8')
           paths.append(index)
-          tag = 'archive-native-candidates-52553033534'
+          tag = 'archive-native-candidates-52553920068'
           revision = os.environ['GITHUB_SHA']
 
           def find():
