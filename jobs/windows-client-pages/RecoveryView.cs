@@ -87,8 +87,19 @@ partial class Workspace {
             enterprisePageLocaleRefresh();
         };
         Content=new Grid{Background=Brushes.White,Children={card}};
+        Action<string,Func<Task>,bool> addButton=(key,action,primary)=>{
+            var button=primary?EnterprisePrimary("",()=>{}):Btn("",()=>{});
+            button.Template=EnterpriseButtonFace;button.Padding=new Thickness(primary?13:12,4,primary?13:12,4);
+            button.MinHeight=32;button.Height=32;button.MinWidth=0;button.Margin=new Thickness(0,primary?0:12,0,0);
+            if(primary&&key=="返回")button.Margin=new Thickness(0,-2,0,0);
+            if(!primary){button.BorderBrush=Ink("#B9CCE3");button.Foreground=Ink("#18324F");}
+            translate(()=>button.Content=enterpriseLanguageIndex!=0?EnterpriseAccountText(key):
+                key=="发送验证码"?"继续，获取验证码":key=="返回"?"返回登录":
+                key=="验证邮箱"?"验证并继续":key=="重设密码"?"确认重设":EnterpriseAccountText(key));
+            form.Children.Add(button);
+        };
         foreach(var step in new[]{"邮箱","六位验证码","邮箱","六位验证码","新密码"}){
-            layout(step);
+            layout(step=="邮箱"?"忘记密码":step=="六位验证码"?"验证邮箱":"重设密码");
             Need(form.ToolTip==null,"old address after transition");
             if(step=="新密码"){
                 fieldLabel(step,new PasswordBox());fieldLabel("确认新密码",new PasswordBox());
@@ -106,7 +117,10 @@ partial class Workspace {
                 box=input;
                 Need(Equals(form.ToolTip,email),"verification address");
             }
+            addButton(step=="邮箱"?"发送验证码":"验证邮箱",null,true);
+            addButton(step=="邮箱"?"返回":"返回修改邮箱",null,false);
             DrawIdle(this);
+            Need(form.Children.OfType<Button>().Count()==2,"both actions");
             var hint=Nodes<TextBlock>(form).Single(l=>l.Text.StartsWith("输入"));
             var border=Nodes<Border>(form).First(b=>b.Child is Grid);
             Need(hint.IsVisible&&hint.TranslatePoint(new Point(),border).X==10,"input padding");
