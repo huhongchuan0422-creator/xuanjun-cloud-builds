@@ -182,17 +182,25 @@ jobs:
               opened=capture(key+'-opened')
               assert doc['title'] in texts(opened) and doc['parts'][0] in texts(opened)
               close=rect(find(opened,('关闭',)))
-              sc=next(x for x in opened if x.get('class')=='android.widget.ScrollView' and x.get('scrollable')=='true')
-              l,t,r,b=rect(sc)
+              sc=next((x for x in opened if x.get('class')=='android.widget.ScrollView' and x.get('scrollable')=='true'),None)
+              seen=set(texts(opened))
+              if sc is None:
+                  print('FIT',key,len(doc['parts']),[len(t) for t in doc['parts'] if t not in seen])
+                  assert all(t in seen for t in doc['parts'])
+                  l,t,r,b=0,420,780,1200
+              else:
+                  l,t,r,b=rect(sc)
               prev=visible(opened)
               for step in range(18):
                   swipe((l+r)//2,b-40,t+40)
                   now=capture(key+'-end')
                   assert doc['title'] in texts(now) and rect(find(now,('关闭',)))==close
+                  seen.update(texts(now))
                   if visible(now)==prev:break
                   prev=visible(now)
               else:raise RuntimeError('Reader did not settle')
-              assert doc['parts'][-1] in texts(now) and visible(now)!=visible(opened)
+              assert doc['parts'][-1] in texts(now) and all(t in seen for t in doc['parts'])
+              assert (visible(now)!=visible(opened))==(sc is not None)
               click(now,('关闭',))
               returned=capture(key+'-returned')
               assert visible(returned)==visible(home)
