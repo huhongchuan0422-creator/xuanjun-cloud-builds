@@ -71,8 +71,15 @@ def main(target):
         anchor = b"/target:winexe "
         if original.count(anchor) != 1:
             raise ValueError("Original native compiler line changed")
-        flags = [" /platform:x64", *("/r:" + name for name in DLLS), pane.name, ""]
-        compiler.write_bytes(original.replace(anchor, anchor + " ".join(flags).lstrip().encode("ascii")))
+        flags = ["/platform:x64", *("/r:" + name for name in DLLS), ""]
+        if target == "general-windows":
+            # csc starts a second output if /out appears after the first source.
+            if original.count(b" Wallet.cs CenterSession.cs") != 1:
+                raise ValueError("Original source list changed")
+            original = original.replace(b" Wallet.cs CenterSession.cs", b" Wallet.cs CenterSession.cs BidPane.cs")
+        else:
+            flags.insert(-1, pane.name)
+        compiler.write_bytes(original.replace(anchor, anchor + " ".join(flags).encode("ascii")))
         entry = root / "jobs" / (target + "-host") / "ci.py"
         env = dict(os.environ, XJ_WORK=str(payload), XJ_CLOUD_ONLY="1",
                    XJ_BUILD_TEMP=temp, PYTHONUTF8="1")
