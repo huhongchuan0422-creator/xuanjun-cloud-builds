@@ -1,0 +1,173 @@
+name: Check native legal foreground on both 197 and 157 host candidates
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/native-legal-foreground.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: general
+            asset: 18181715381
+            archive: be1bb1bf1655fbeda8caa14927d2d05502cedd4975f75854a08a893433ddc217
+            exe: Xuanjun.exe
+          - app: enterprise
+            asset: 18181031057
+            archive: fc916ac602c4b9f2bedd2efa1ddd57bfded16a367edc8bb4c4c61eb63f17a10d
+            exe: Enterprise.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Read verified hosted native candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          import json
+          with zipfile.ZipFile('candidate.zip') as z:
+              exe=Path('${{ matrix.exe }}')
+              receipt=json.loads(z.read('${{ matrix.app }}-windows-host.json'))
+              assert receipt['revision']=='da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce'
+              exe.write_bytes(z.read(exe.name))
+              assert digest(exe)==receipt['sha256']
+              print('HOST',receipt['version'],receipt['bytes'],receipt['sha256'])
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item invite-check-output -ItemType Directory | Out-Null
+          $exe=(Resolve-Path '${{ matrix.exe }}').Path
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;
+            public WebRequest Create(Uri uri){
+              if(!new[]{"request","verify","complete"}.Any(x=>uri.AbsolutePath=="/customer/center/api/enterprise_reset_"+x))throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop+uri.Segments.Last()));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                c.Request.InputStream.CopyTo(Stream.Null);
+                Console.WriteLine("FIXTURE "+c.Request.Url.AbsolutePath);
+                byte[] b=Encoding.UTF8.GetBytes("{}");
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var client=(FrameworkElement)win.Content;
+              Console.WriteLine("SIZE "+client.ActualWidth+"x"+client.ActualHeight);
+              if(client.ActualWidth!=1140||client.ActualHeight!=761)throw new Exception("wrong client size");
+              var inner=new RenderTargetBitmap(1140,761,96,96,PixelFormats.Pbgra32);
+              inner.Render(client);
+              var output=new PngBitmapEncoder();output.Frames.Add(BitmapFrame.Create(inner));
+              using(var f=File.Create("invite-check-output/"+key+"-client.png"))output.Save(f);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("invite-check-output/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("invite-check-output/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var root=(FrameworkElement)w.Content;
+                w.MaxWidth=1500;w.MaxHeight=1000;
+                w.Width=w.ActualWidth+1140-root.ActualWidth;
+                w.Height=w.ActualHeight+761-root.ActualHeight;
+                await Task.Delay(550);
+                Find("\u7d27\u6025\u6c42\u52a9");Save(w,"login");
+                Click("\u7d27\u6025\u6c42\u52a9");await Task.Delay(650);
+                Find("\u63d0\u4ea4\u7559\u8a00");Find("\u8fd4\u56de\u767b\u5f55");Save(w,"login-help");
+                var list=Tree(w).OfType<ComboBox>().FirstOrDefault(x=>x.IsVisible);
+                if(list!=null&&list.Items.Count>=3){
+                  list.SelectedIndex=2;await Task.Delay(350);Save(w,"login-help-other");
+                }
+                Click("\u8fd4\u56de\u767b\u5f55");await Task.Delay(650);
+                Find("\u7d27\u6025\u6c42\u52a9");Save(w,"login-return");
+                File.WriteAllText("invite-check-output/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              w=(Window)(args[0].EndsWith("Enterprise.exe")?Activator.CreateInstance(t,new object[]{Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true)}):Activator.CreateInstance(t,true));
+              w.MaxWidth=1156;w.MaxHeight=845;w.Width=1156;w.Height=845;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput invite-check-output/log.txt -RedirectStandardError invite-check-output/error.txt
+          if(!$p.WaitForExit(45000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 invite-check-output/log.txt,invite-check-output/error.txt
+          if(!(Test-Path invite-check-output/completed)){throw 'Incomplete states'}
+          foreach($key in @('login-client','login-help-client','login-return-client')){
+            if(!(Test-Path "invite-check-output/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: login-help-197
+          path: invite-check-output/*.png
+          retention-days: 7
