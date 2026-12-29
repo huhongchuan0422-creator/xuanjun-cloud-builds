@@ -136,9 +136,11 @@ jobs:
           def inputs():
               return [x for x in nodes if x.get('class')=='android.widget.EditText']
           def type_sample():
-              adb('shell','input','text','alpha')
-              adb('shell','input','keyevent','KEYCODE_AT')
-              adb('shell','input','text','example.org')
+              time.sleep(.8)
+              for ch in 'qa@example.org':
+                  token={'@':'AT','.':'PERIOD'}.get(ch,ch.upper())
+                  adb('shell','input','keyevent','KEYCODE_'+token)
+                  time.sleep(.15)
           def enabled():
               return find('发送邀请').get('enabled')=='true'
           def first():
@@ -146,6 +148,7 @@ jobs:
           def shot(key):
               png=adb('exec-out','screencap','-p')
               Image.open(io.BytesIO(png)).crop((0,48,780,1736)).save(out/(route+'-'+key+'.png'))
+          adb('shell','settings','put','secure','show_ime_with_hard_keyboard','0')
           adb('shell','wm','size','780x1784')
           time.sleep(1)
           for route in ('meeting-invite','invite'):
@@ -157,8 +160,8 @@ jobs:
               click(inputs()[0]);time.sleep(.7)
               type_sample()
               nodes=current();shot('one')
-              print('INPUT',route,[(x.get('focused'),x.get('text')=='alpha@example.org',len(x.get('text',''))) for x in inputs()],enabled())
-              assert inputs()[0].get('text')=='alpha@example.org' and enabled()
+              print('INPUT',route, [re.sub('[^qa@exmpl.org]','?',x.get('text','')) for x in inputs()],[(x.get('focused'),x.get('text')=='qa@example.org',len(x.get('text',''))) for x in inputs()],enabled())
+              assert inputs()[0].get('text')=='qa@example.org' and enabled()
               click(find('添加邮箱输入框'));nodes=current();shot('two')
               assert len(inputs())==2 and not enabled()
               click(inputs()[1]);type_sample()
@@ -169,7 +172,7 @@ jobs:
               click(find('本企业成员'));nodes=current();shot('inside')
               assert first().get('checked')=='true'
               click(find('外部专家'));nodes=current();shot('restored')
-              assert len(inputs())==1 and inputs()[0].get('text')=='alpha@example.org' and enabled()
+              assert len(inputs())==1 and inputs()[0].get('text')=='qa@example.org' and enabled()
               print('RESTORED',route)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
