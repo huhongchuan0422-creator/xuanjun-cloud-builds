@@ -4,16 +4,16 @@ from pathlib import Path
 assert os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-src = Path(__file__).with_name('journey.html')
+src = Path(__file__).with_name('profile.html')
 archive = out / 'review.zip'
 if sys.argv[1] == 'build':
     with zipfile.ZipFile(archive, 'w') as z:
-        z.write(src, 'journey.html')
+        z.write(src, 'profile.html')
 elif sys.argv[1] == 'unpack':
     with zipfile.ZipFile(archive) as z:
-        z.extract('journey.html', dest)
+        z.extract('profile.html', dest)
 elif sys.argv[1] == 'test':
-    pagefile = dest / 'journey.html'
+    pagefile = dest / 'profile.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
     deps = Path(os.environ['XJ_WORK'])/'deps'
@@ -43,7 +43,15 @@ elif sys.argv[1] == 'test':
             fill('companyName','示例公司')
             fill('scope','软件')
             fill('area','重庆')
-            fill('certs','示例资质')
+            page.fill('#certs .cn','信息技术服务管理体系认证')
+            page.fill('#certs .cg','不分等级')
+            page.fill('#certs .cd','2027-02-28')
+            page.click('#addCert')
+            page.locator('#certs .cn').last.fill('其他示例证书')
+            page.click('#save')
+            page.reload()
+            page.click('#company')
+            assert page.locator('#certs .cn').count()==2
             page.click('#save')
             assert page.input_value('#kw')=='软件'
             page.click('#settings')
@@ -76,6 +84,14 @@ elif sys.argv[1] == 'test':
             page.click('.card')
             fill('bidder','示例供应商')
             advance(1)
+            assert '不符合' in page.inner_text('#assessment')
+            page.click('#company')
+            page.locator('#certs .cd').first.fill('2027-03-01')
+            page.click('#save')
+            assert '初核符合' in page.inner_text('#assessment')
+            page.fill('#rules .cn','未知资质')
+            assert '缺资料' in page.inner_text('#assessment')
+            page.fill('#rules .cn','信息技术服务管理体系认证')
             opt('qual','资格预审')
             opt('pre','已申请')
             opt('verified','符合')
