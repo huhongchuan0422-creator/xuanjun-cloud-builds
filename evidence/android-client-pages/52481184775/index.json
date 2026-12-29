@@ -1,0 +1,134 @@
+{
+  "scope": "isolated native Android account controls only, no sign in or code request",
+  "commit": "fa52ed064ec0fe9ab88915ee1319d5c5ffd5f321",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52481184775",
+  "archive_sha256": "ea2a5b4510236a094bbd02476e93d728e658d3fbbc84a03888baa3d233bbd6f5",
+  "frames": [
+    {
+      "file": "enterprise-account-reset-390-start.png",
+      "bytes": 28118,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a441ac6bd400344d9520aed70b5b2268ec91972fba7872ddb9fd8ff2afaf2357",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-390-form.png",
+      "bytes": 26397,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "d7911112e1258ca80c1ae7ba106f8e981698471eff278ef1e75cbc927e5a38a1",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-390-returned.png",
+      "bytes": 28118,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a441ac6bd400344d9520aed70b5b2268ec91972fba7872ddb9fd8ff2afaf2357",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-390-footer.png",
+      "bytes": 28085,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "a1ef930c44cf5df5c9750cd22abd7a23c45dd2618451e3ec4be8e97ee94f7904",
+      "links": [
+        [
+          125,
+          746,
+          195,
+          770
+        ],
+        [
+          195,
+          746,
+          265,
+          770
+        ]
+      ]
+    },
+    {
+      "file": "enterprise-first-password-390-form.png",
+      "bytes": 28492,
+      "size": [
+        390,
+        844
+      ],
+      "sha256": "bd68ba109e1e114a460280f49de3596d7ddff8e448fae70c85bc87698916aa0d",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-320-start.png",
+      "bytes": 25528,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "cebbd69cbab4f7d5834a75da94184d8db5b7e05bb56b0ae900347025c2b6badb",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-320-form.png",
+      "bytes": 24101,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "7be73eaaa6a79e84fde3cd2225d5e24832e7a368263ea20d81fe7826b1de6ceb",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-320-returned.png",
+      "bytes": 25528,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "cebbd69cbab4f7d5834a75da94184d8db5b7e05bb56b0ae900347025c2b6badb",
+      "links": null
+    },
+    {
+      "file": "enterprise-account-reset-320-footer.png",
+      "bytes": 25527,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "4220fa73d38434974960b976c6995592751d28c04cd9eff4d870c7c86dfcefef",
+      "links": [
+        [
+          100,
+          753,
+          160,
+          775
+        ],
+        [
+          160,
+          753,
+          220,
+          775
+        ]
+      ]
+    },
+    {
+      "file": "enterprise-first-password-320-form.png",
+      "bytes": 25609,
+      "size": [
+        320,
+        844
+      ],
+      "sha256": "6939499e6bab0cf74df5365f3b3f3839ea47754b8731020aa3e69cf8db0dbff6",
+      "links": null
+    }
+  ]
+}
