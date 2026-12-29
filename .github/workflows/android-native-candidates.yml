@@ -1,0 +1,24 @@
+name: Android native client candidates
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/android-native-candidates.yml'
+      - 'jobs/enterprise-android/**'
+      - 'jobs/general-android/**'
+      - 'work/acp-integration/android/**'
+      - 'work/mobile-shell-1219-next/**'
+permissions:
+  contents: read
+jobs:
+  enterprise:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: enterprise-android
+      platform: ubuntu-24.04
+  general:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: general-android
+      platform: ubuntu-24.04
