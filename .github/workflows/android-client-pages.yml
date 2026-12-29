@@ -11,17 +11,16 @@ permissions:
   contents: read
 jobs:
   native:
-    if: github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    if: github.event.before != 'fa52ed064ec0fe9ab88915ee1319d5c5ffd5f321' && github.event.before != '2c1ceff1116061ec69baaec295eb2115fb1b1773' && github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     strategy:
       fail-fast: false
       matrix:
-        client: ${{ fromJSON(github.event.before == '5501a76a683f7222ed17a190df489f772997b6c2' && '["enterprise"]' || '["enterprise","general"]') }}
+        client: [enterprise, general]
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     env:
       XJ_CLOUD_ONLY: '1'
       CLIENT: ${{ matrix.client }}
-      UI_SCOPE: ${{ github.event.before == '5501a76a683f7222ed17a190df489f772997b6c2' && 'account-views' || 'all' }}
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -70,3 +69,97 @@ jobs:
           path: ${{ runner.temp }}/geometry.json
           if-no-files-found: error
           retention-days: 7
+
+  keep-reviewed-view-captures:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.event.before == 'fa52ed064ec0fe9ab88915ee1319d5c5ffd5f321' && github.ref == 'refs/heads/codex/ui-native-1229'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Preserve only the verified ten empty account views and compare the recovery card interior
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I - <<'PY'
+          import base64,hashlib,io,json,os,struct,subprocess,zipfile
+          repo="repos/"+os.environ["GITHUB_REPOSITORY"]+"/"
+          def api(path,data=None,verb='POST'):
+              args=['gh','api',repo+path]
+              if data is not None:args+=['--method',verb,'--input','-']
+              return subprocess.check_output(args,input=json.dumps(data).encode() if data is not None else None,timeout=40)
+          def obj(*args):return json.loads(api(*args))
+          job=obj("actions/runs/52481184775")
+          assert job["head_sha"]=="fa52ed064ec0fe9ab88915ee1319d5c5ffd5f321" and job["conclusion"]=="success"
+          assert job["head_branch"]=="codex/ui-native-1229" and job["path"]==".github/workflows/android-client-pages.yml"
+          data=api("actions/artifacts/18127632441/zip")
+          assert len(data)==274027 and hashlib.sha256(data).hexdigest()=="ea2a5b4510236a094bbd02476e93d728e658d3fbbc84a03888baa3d233bbd6f5"
+          folder="evidence/android-client-pages/52481184775/"
+          records=[]
+          tree=[]
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              report=json.loads(z.read("native-views.json"))
+              assert report["commit"]==job["head_sha"] and report["cases"]["enterprise"]["gaps"]==[]
+              log=json.loads(z.read("enterprise-routes.json"))
+              for width in (390,320):
+                  group="account-reset-"+str(width)
+                  assert log[group]["state"]=="recorded" and log[group+"-returned"]["sameEntryBounds"]
+                  assert log[group+"-form"]["sha256"]!=log[group+"-start"]["sha256"]
+                  for state in ("start","form","returned","footer","first"):
+                      probe="first-password-"+str(width) if state=="first" else group
+                      name=probe+"-form" if state=="first" else group+"-"+state
+                      meta=log[name]
+                      assert meta["case"]==probe and meta["caseState"]=="recorded"
+                      assert meta["activity"]=="com.xuanjun.enterprise.AccountViewsProbe"
+                      key="enterprise-"+name+".png"
+                      assert z.namelist().count(key)==1 and 1000<z.getinfo(key).file_size<500000
+                      png=z.read(key)
+                      assert png[:8]==bytes.fromhex("89504e470d0a1a0a")
+                      assert hashlib.sha256(png).hexdigest()==meta["sha256"]
+                      assert struct.unpack(">II",png[16:24])==(width,844)
+                      oid=obj("git/blobs",dict(content=base64.b64encode(png).decode(),encoding="base64"))["sha"]
+                      tree.append(dict(type="blob",path=folder+key,mode="100644",sha=oid))
+                      records.append(dict(file=key,bytes=len(png),size=[width,844],sha256=meta["sha256"],links=meta.get("linkBounds")))
+          import tempfile,pathlib
+          compare="""import java.io.File;
+          import javax.imageio.ImageIO;
+          class Compare {
+            public static void main(String[] a)throws Exception {
+              var old=ImageIO.read(new File(a[0]));
+              var cur=ImageIO.read(new File(a[1]));
+              int width=cur.getWidth(), border=width==390?16:11, inside=0,outside=0;
+              int top=100,bot=740;
+              while(top<400&&(old.getRGB(width/2,top)&0xffffff)!=0xdbe7fa)top++;
+              while(bot>470&&(old.getRGB(width/2,bot)&0xffffff)!=0xdbe7fa)bot--;
+              if(top>=400||bot<=470)throw new AssertionError("missing prior edge");
+              for(int y=95;y<765;y++)for(int x=0;x<width;x++){
+                if(old.getRGB(x,y)==cur.getRGB(x,y))continue;
+                if(x>=border+16&&x<width-border-16&&y>=top&&y<=bot)inside++;else outside++;
+              }
+              System.out.println("ACCOUNT_COMPARE "+width+" old="+top+".."+bot+" interiorChanged="+inside+" exteriorChanged="+outside);
+            }
+          }"""
+          anchors={390:"e1d1586b6c7ed40b05c6a3648a7a91f43578b3ddf99e522e2e16c8c142ea8c81",320:"088cdd87a69db8886bd15af36083b0b76d539366d5d0024cae7847b808538c5d"}
+          with tempfile.TemporaryDirectory() as foldername,zipfile.ZipFile(io.BytesIO(data)) as z:
+              root=pathlib.Path(foldername)
+              src=root/"Compare.java"
+              src.write_text(compare)
+              for w in anchors:
+                  filename="enterprise-account-reset-"+str(w)+"-form.png"
+                  old=base64.b64decode(obj("contents/evidence/android-client-pages/52480101354/"+filename+"?ref=6c0b885b95212852a4dd6985420809f4cac37045")["content"])
+                  assert hashlib.sha256(old).hexdigest()==anchors[w]
+                  (root/"old.png").write_bytes(old)
+                  (root/"cur.png").write_bytes(z.read(filename))
+                  subprocess.run(["java",src,root/"old.png",root/"cur.png"],check=True)
+          manifest=dict(scope="isolated native Android account controls only, no sign in or code request",commit=job["head_sha"],source=job["html_url"],archive_sha256=hashlib.sha256(data).hexdigest(),frames=records)
+          tree.append(dict(path=folder+"index.json",type="blob",mode="100644",content=json.dumps(manifest,indent=2)))
+          head=os.environ["GITHUB_SHA"]
+          branch="heads/codex/ui-native-1229"
+          assert obj("git/ref/"+branch)["object"]["sha"]==head
+          base=obj("git/commits/"+head)["tree"]["sha"]
+          update=obj("git/trees",dict(base_tree=base,tree=tree))
+          commit=obj("git/commits",dict(message="Keep verified empty Android form and back views from 52481184775 [skip ci]",tree=update["sha"],parents=[head]))
+          result=obj("git/refs/"+branch,dict(sha=commit["sha"],force=False),"PATCH")
+          print("CLOUD_ARCHIVE",result["object"]["sha"])
+          PY
