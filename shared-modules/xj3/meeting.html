@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:">
+<title>语音讨论</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;color:#142e4b;background:white;font:14px/1.55 "Microsoft YaHei UI",sans-serif}
+header,footer,#people{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}strong{font-size:17px}#state,#ai{color:#455f7c}
+#people{justify-content:center;padding:16px 0;gap:16px}
+article{width:88px;text-align:center;overflow-wrap:anywhere}
+b{display:grid;place-items:center;border-radius:50%;width:46px;height:46px;margin:auto auto 6px;background:#e7f1ff;color:#1759a0;font-size:17px}
+.active b{box-shadow:0 0 0 3px #3080dc}small{display:block;color:#506881}
+button{padding:8px 13px;min-height:40px;border-radius:10px;background:#f4f8ff;border:1px solid #c5d6eb;color:#174775;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#125ec3}#end{background:#b72c40;color:white;border:none}
+footer{justify-content:center}#notes{max-height:110px;overflow:auto;background:#f5f9ff;border-radius:10px;padding:10px;margin:10px 0}
+#notes:empty{display:none}#ai{text-align:center;font-size:13px;margin:10px 0}
+@media(max-width:480px){
+ body{padding:12px}
+ #people{gap:8px;padding:12px 0}
+ article{width:calc(25% - 6px);font-size:13px}
+ b{width:38px;height:38px}
+ footer{gap:6px}
+ button{font-size:13px;padding:7px 10px}
+}
+footer{position:sticky;bottom:0;background:white;padding:6px 0}
+</style>
+<header><strong>语音讨论</strong><span id="state" role="status">正在连接…</span></header>
+<div id="people"></div>
+<div id="notes"></div>
+<div id="ai">AI 静默待命 · 转写需所有参会人同意</div>
+<footer>
+<button id="mute">静音</button><button id="consent">同意转写</button>
+<button id="ask">唤醒 AI</button><button id="end">挂断</button>
+</footer>
+<script>
+const el=id=>document.getElementById(id)
+const pending=new Map(), peers=new Map()
+let stream,room,closed=false,after=0,serial=0,recording=false,localConsent=false
+const transcript=[]
+let askFrom=0,revoking=false
+function bridge(data){
+  if(closed&&data.action!=='leave'&&!(data.action==='record'&&data.enabled===false))return
+  const raw=JSON.stringify(data)
+  if(window.chrome?.webview)window.chrome.webview.postMessage(raw)
+  else window.Meeting.post(raw)
+}
+function rpc(action,fields={}){
+  if(closed)return Promise.reject(Error('call ended'))
+  const id=++serial
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{pending.delete(id);reject(Error('timeout'))},12000)
+    pending.set(id,result=>{
+      clearTimeout(timer)
+      result?resolve(result):reject(Error('call ended'))
+    })
+    bridge({id,action,...fields})
+  })
+}
+function reply(id,value){pending.get(id)?.(value);pending.delete(id)}
+function stopPeer(id){
+  const p=peers.get(id)
+  if(!p)return
+  p.audio.pause();p.audio.srcObject=null;p.audio.remove()
+  p.channel?.close();p.pc.close();peers.delete(id)
+}
+function stop(){
+  if(closed)return
+  closed=true
+  recording=false
+  localConsent=false
+  transcript.length=0
+  for(const finish of pending.values())finish(null)
+  pending.clear()
+  stream?.getTracks().forEach(t=>t.stop())
+  for(const id of peers.keys())stopPeer(id)
+  el('people').replaceChildren()
+  el('ai').textContent='转写已停止'
+  el('consent').textContent='同意转写'
+  el('mute').textContent='静音'
+  for(const id of ['mute','consent','ask','end'])el(id).disabled=true
+  for(const id of ['mute','consent'])el(id).setAttribute('aria-pressed','false')
+  el('state').textContent='通话已结束'
+  try{bridge({action:'record',enabled:false})}finally{bridge({action:'leave'})}
+}
+function note(id,text){
+  if(!recording||closed||typeof text!=='string'||!text.trim())return
+  const person=room.participants.find(p=>p.id===id&&p.state==='joined')
+  if(!person)return
+  const line=new Date().toLocaleTimeString()+'  '+person.name+'  '+text
+  transcript.push(line)
+  const row=document.createElement('div')
+  row.textContent=line
+  el('notes').append(row)
+  el('notes').scrollTop=el('notes').scrollHeight
+  bridge({action:'note',text:line})
+}
+function caption(text){
+  if(!recording||closed||!stream.getAudioTracks()[0].enabled)return
+  note(room.selfId,text)
+  for(const p of peers.values())if(p.channel?.readyState==='open')p.channel.send(text)
+}
+function setChannel(p,channel,id){
+  p.channel=channel
+  channel.onmessage=e=>note(id,e.data)
+}
+async function connect(id){
+  const pc=new RTCPeerConnection({iceServers:room.iceServers||[]})
+  const audio=document.createElement('audio')
+  audio.autoplay=true;document.body.append(audio)
+  const p={pc,audio,candidates:[]}
+  peers.set(id,p)
+  pc.ontrack=e=>{if(closed)return;audio.srcObject=e.streams[0];audio.play().catch(()=>{if(!closed)el('state').textContent='点击页面开启声音'})}
+  pc.onicecandidate=e=>{
+    if(e.candidate&&!closed)signal(id,{candidate:e.candidate}).catch(()=>stopPeer(id))
+  }
+  pc.ondatachannel=e=>setChannel(p,e.channel,id)
+  for(const track of stream.getAudioTracks())pc.addTrack(track,stream)
+  if(room.selfId<id){
+    setChannel(p,pc.createDataChannel('captions'),id)
+    await pc.setLocalDescription(await pc.createOffer())
+    await signal(id,{description:pc.localDescription})
+  }
+}
+function signal(target,data){return rpc('call_signal',{target,signal:JSON.stringify(data)})}
+async function receive({source,signal:raw}){
+  const p=peers.get(source)
+  if(!p)return
+  const value=JSON.parse(raw)
+  if(value.candidate){
+    if(p.pc.remoteDescription)await p.pc.addIceCandidate(value.candidate)
+    else p.candidates.push(value.candidate)
+  }else if(value.description){
+    await p.pc.setRemoteDescription(value.description)
+    for(const candidate of p.candidates)await p.pc.addIceCandidate(candidate)
+    p.candidates=[]
+    if(value.description.type==='offer'){
+      await p.pc.setLocalDescription(await p.pc.createAnswer())
+      await signal(source,{description:p.pc.localDescription})
+    }
+  }
+}
+function render(){
+  if(closed)return
+  const joined=room.participants.filter(x=>x.state==='joined')
+  const me=joined.find(p=>p.id===room.selfId)
+  if(!me)return stop()
+  const active=!revoking&&joined.length>1&&joined.every(x=>x.consent)&&localConsent
+  if(!active)askFrom=transcript.length
+  if(active!==recording){
+    recording=active
+    bridge({action:'record',enabled:active})
+  }
+  localConsent=!revoking&&me.consent
+  el('consent').textContent=me.consent?'撤回转写同意':'同意转写'
+  el('consent').setAttribute('aria-pressed',me.consent)
+  el('ai').textContent=recording?'AI 静默 · 正在分人转写':'AI 静默待命 · 转写需所有参会人同意'
+  el('people').replaceChildren()
+  for(const person of room.participants){
+    const tile=document.createElement('article'),badge=document.createElement('b'),label=document.createElement('small')
+    badge.textContent=Array.from(person.name)[0]
+    const state=peers.get(person.id)?.pc.connectionState
+    label.textContent=person.state==='joined'?(person.id===room.selfId?'我':state==='connected'?'通话中':state==='failed'?'连接失败':'连接中'):
+       ({ringing:'等待接听',declined:'已拒绝',left:'已离开'})[person.state]
+    tile.append(badge,document.createTextNode(person.name),label)
+    el('people').append(tile)
+  }
+  el('state').textContent=joined.length+' 人已接听'
+  if(joined.length===1&&!room.participants.some(p=>p.state==='ringing'))stop()
+}
+async function poll(){
+  if(closed)return
+  try{
+    room=await rpc('call_poll',{after})
+    if(closed)return
+    render()
+    if(closed)return
+    const active=room.participants.filter(x=>x.state==='joined'&&x.id!==room.selfId).map(x=>x.id)
+    for(const id of peers.keys())if(!active.includes(id))stopPeer(id)
+    for(const id of active){if(closed)return;if(!peers.has(id))await connect(id)}
+    for(const s of room.signals){if(closed)return;await receive(s);after=s.index}
+    setTimeout(poll,550)
+  }catch{stop()}
+}
+async function begin(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false})
+    if(closed){stream.getTracks().forEach(t=>t.stop());return}
+    await rpc('call_join')
+    poll()
+  }catch{if(!closed){stop();el('state').textContent='麦克风不可用或通话已结束'}}
+}
+el('mute').onclick=()=>{
+  if(closed||!stream)return
+  const track=stream.getAudioTracks()[0]
+  track.enabled=!track.enabled
+  el('mute').textContent=track.enabled?'静音':'取消静音'
+  el('mute').setAttribute('aria-pressed',!track.enabled)
+  bridge({action:'mute',enabled:!track.enabled})
+}
+el('consent').onclick=async()=>{
+  if(closed||!room||revoking)return
+  if(localConsent){revoking=true;recording=false;askFrom=transcript.length;bridge({action:'record',enabled:false})}
+  localConsent=!localConsent
+  try{await rpc('call_consent',{consent:localConsent})}catch{stop()}finally{revoking=false}
+}
+el('ask').onclick=()=>{if(!closed&&room&&recording&&localConsent&&transcript.length>askFrom)bridge({action:'ask',text:transcript.slice(askFrom).join('\n')})}
+el('end').onclick=stop
+addEventListener('pagehide',stop)
+document.addEventListener('click',()=>{for(const p of peers.values())p.audio.play().catch(()=>{})})
+begin()
+</script>
+</html>
