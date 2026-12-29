@@ -10,8 +10,11 @@ with zipfile.ZipFile(z) as arc:
     for n in ('Enterprise-0.1.197-x64.msi','verified.json'):
         arc.extract(n,p)
 os.environ.pop('GH_TOKEN',None)
+os.environ.pop('PSModulePath',None)
 ps=r'''
 $ErrorActionPreference='Stop'
+$env:PSModulePath="$PSHOME\Modules;"+$env:PSModulePath
+Import-Module Microsoft.PowerShell.Utility
 $msi=Get-Item .\Enterprise-0.1.197-x64.msi
 $exe=Join-Path $env:LOCALAPPDATA EnterpriseWorkspace\Enterprise.exe
 if(Test-Path $exe){throw 'dirty runner'}
