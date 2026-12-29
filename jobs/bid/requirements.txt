@@ -1,0 +1,4 @@
+-r reader-requirements.txt
+python-docx==1.2.0
+lxml==6.0.2
+typing-extensions==4.15.0
