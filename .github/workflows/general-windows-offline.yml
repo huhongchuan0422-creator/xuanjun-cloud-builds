@@ -1,0 +1,18 @@
+name: General Windows offline runtime
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - 'jobs/general-windows-offline/**'
+      - '.github/workflows/general-windows-offline.yml'
+      - 'work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: general-windows-offline
+      platform: windows-2022
+
