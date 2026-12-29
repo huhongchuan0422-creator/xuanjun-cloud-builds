@@ -381,6 +381,8 @@ public final class HomeActivity extends Activity {
             expect("测试".equals(field.getText().toString()),"field unchanged");
         }
     }
+    private static final String[] OPT_KEYS={"optimization","optimization-system","optimization-feature","saas-quote"};
+    private static final String[] OPT_NAMES={"智能优化","新增系统","新增工具","系统报价"};
     final class QuoteTabs {
         private final Activity host=HomeActivity.this;
         private final LinearLayout panel=column();
@@ -393,8 +395,6 @@ public final class HomeActivity extends Activity {
             section=key;
             panel.setPadding(dp(16),0,dp(16),0);optimizationTabs();
         }
-    private static final String[] OPT_KEYS={"optimization","optimization-system","optimization-feature","saas-quote"};
-    private static final String[] OPT_NAMES={"智能优化","新增系统","新增工具","系统报价"};
     private void optimizationTabs(){
         LinearLayout bar=new LinearLayout(host);
         HorizontalScrollView scroll=new HorizontalScrollView(host){
