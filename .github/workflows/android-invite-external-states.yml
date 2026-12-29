@@ -61,7 +61,7 @@ jobs:
           tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
           test -x "$tools"
           export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
-          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
           unset ANDROID_SDK_HOME
           export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
@@ -102,6 +102,41 @@ jobs:
           rm -f isolated.p12
           if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
           adb install signed-test.apk
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.uitextprobe">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:testOnly="true"/>
+            <instrumentation android:name=".Sample" android:targetPackage="org.example.uitextprobe"/>
+          </manifest>
+          EOF
+          cat > Sample.java <<'EOF'
+          package org.example.uitextprobe;
+          import android.os.Bundle;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          public final class Sample extends android.app.Instrumentation {
+            public void onCreate(Bundle b){super.onCreate(b);start();}
+            public void onStart(){
+              Bundle result=new Bundle();boolean ok=false;
+              try{
+                AccessibilityNodeInfo field=getUiAutomation().getRootInActiveWindow().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if(field!=null && "com.xuanjun.enterprise".contentEquals(field.getPackageName()) && field.isEditable() && !field.isPassword() && "android.widget.EditText".contentEquals(field.getClassName())){
+                  Bundle text=new Bundle();
+                  text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"123@example.org");
+                  ok=field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,text);
+                }
+              }finally{result.putString("sample",ok?"accepted":"failed");finish(ok?-1:0,result);}
+            }
+          }
+          EOF
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          javac --release 8 -cp "$jar" -d classes Sample.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/uitextprobe/Sample.class
+          "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
+          zip -qj probe.apk dex/classes.dex
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated probe.apk
+          adb install -t probe.apk
           adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
           python -m pip install --quiet Pillow==11.3.0
           adb shell wm density 320
@@ -137,10 +172,9 @@ jobs:
               return [x for x in nodes if x.get('class')=='android.widget.EditText']
           def type_sample():
               time.sleep(.8)
-              for ch in '123@example.org':
-                  token={'@':'AT','.':'PERIOD'}.get(ch,ch.upper())
-                  adb('shell','input','keyevent','KEYCODE_'+token)
-                  time.sleep(.15)
+              result=adb('shell','am','instrument','-w','org.example.uitextprobe/.Sample')
+              print('INPUT_ACTION',result[-220:])
+              assert b'sample=accepted' in result
           def enabled():
               return find('发送邀请').get('enabled')=='true'
           def first():
