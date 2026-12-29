@@ -4,16 +4,16 @@ from pathlib import Path
 assert os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-src = Path(__file__).with_name('flow.html')
+src = Path(__file__).with_name('journey.html')
 archive = out / 'review.zip'
 if sys.argv[1] == 'build':
     with zipfile.ZipFile(archive, 'w') as z:
-        z.write(src, 'flow.html')
+        z.write(src, 'journey.html')
 elif sys.argv[1] == 'unpack':
     with zipfile.ZipFile(archive) as z:
-        z.extract('flow.html', dest)
+        z.extract('journey.html', dest)
 elif sys.argv[1] == 'test':
-    pagefile = dest / 'flow.html'
+    pagefile = dest / 'journey.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
     deps = Path(os.environ['XJ_WORK'])/'deps'
@@ -38,6 +38,29 @@ elif sys.argv[1] == 'test':
                 snap(n)
                 page.click('.primary')
                 assert page.evaluate('s')==min(n+1,9),page.locator('#msg').inner_text()
+            page.set_default_timeout(5000)
+            page.click('#company')
+            fill('companyName','示例公司')
+            fill('scope','软件')
+            fill('area','重庆')
+            fill('certs','示例资质')
+            page.click('#save')
+            assert page.input_value('#kw')=='软件'
+            page.click('#settings')
+            page.locator('input[name=site]').nth(2).check()
+            page.click('#save')
+            page.click('.primary')
+            assert page.locator('.card').count()==1
+            page.click('.card')
+            assert page.input_value('#bidder')=='示例公司'
+            page.locator('nav button').nth(7).click()
+            assert '看下一步' in page.inner_text('.primary')
+            assert '预览中' not in page.inner_text('body')
+            page.click('.primary')
+            assert page.evaluate('s===8 && done===1')
+            page.locator('footer .link').click()
+            assert page.evaluate('s===1')
+            page.locator('nav button').first.click()
             opt('mode','已有公告或文件')
             fill('announcement','园林项目公告')
             page.click('.primary')
@@ -100,7 +123,7 @@ elif sys.argv[1] == 'test':
             fill('notice','公示编号 001')
             fill('follow','合同核对')
             advance(9)
-            assert '模拟归档完成' in page.locator('#msg').inner_text()
+            assert '本包结果已登记' in page.locator('#msg').inner_text()
             page.locator('nav button').nth(1).click()
             fill('pack','B')
             assert page.evaluate('!d.receipt && !d.price && !d.approve && done===1')
