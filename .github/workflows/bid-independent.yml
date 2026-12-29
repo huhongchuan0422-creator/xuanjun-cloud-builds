@@ -1,0 +1,29 @@
+name: Bid RC2 independent checks
+on:
+  push:
+    branches: ['qa/bid-d6-rc2-independent']
+    paths: ['jobs/bid-independent/**', '.github/workflows/bid-independent.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/bid-independent
+      - name: Verify pinned delivery from original runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 jobs/bid-independent/ci.py
+      - name: Service
+        run: python3 jobs/bid-independent/service.py "$RUNNER_TEMP/bid-service"
+      - name: Inspect Windows assemblies
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install dnfile==0.17.0
+      - name: Clients
+        if: ${{ !cancelled() }}
+        run: python3 jobs/bid-independent/clients.py "$RUNNER_TEMP/bid-clients"
