@@ -73,13 +73,14 @@ jobs:
                           try:
                               img.evaluate('im=>im.decode()',timeout=3000)
                               href=img.get_attribute('src')
-                              digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/')[1]).read_bytes()).hexdigest()
+                              digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/',1)[1]).read_bytes()).hexdigest()
                               assert digest in page.locator('#digest,footer').first.inner_text()
                               frames+=1
-                          except Exception:
+                          except Exception as e:
+                              if len(failures)<3: print('DETAIL',str(e)[:160])
                               failures.append('image '+name+' '+str(i)+' '+str(j))
                   print('CHECKED',name,total,frames)
                   page.close()
               browser.close()
-          print('FAILURES',len(failures),failures[:12])
+          print('FAILURES',len(failures),failures[:5])
           assert not failures
