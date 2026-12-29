@@ -1,48 +1,24 @@
-name: Verify two width roster and menu archive 
+name: General Windows real pointer and locale focus
 on:
   push:
+    paths: ['jobs/windows-msi-legal/**']
     branches: [qa/windows-legal-msi-pair]
-    paths: ['.github/workflows/windows-msi-legal.yml']
 permissions:
+  actions: read
   contents: read
 jobs:
-  review:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
+  original:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [general]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 38dfad54d2c059115c9a1086f576225653c6ee11
           persist-credentials: false
-          sparse-checkout: evidence/general-installed-roster
-      - run: python -m pip install Pillow==11.3.0
-      - shell: python
-        run: |
-          from PIL import Image
-          import hashlib,json
-          from pathlib import Path
-          root=Path("evidence/general-installed-roster")
-          data=(root/"index.json").read_bytes()
-          assert hashlib.sha256(data).hexdigest()=="6c7d0a3740b6aaad91038956824ab8eb8ed391d958ed7a27501016ecdef80a1d"
-          frames={}
-          for run,a,f,w,h,s,n in json.loads(data):
-              if not f.startswith('windows-roster/'): continue
-              p=root/a/f
-              assert str(run)=="52620849972" and hashlib.sha256(p.read_bytes()).hexdigest()==s and p.stat().st_size==n
-              frames[p.stem]=s,p
-          assert len(frames)==16
-          for width in (1276,868):
-              for lang in (0,1):
-                  k=f"{width}-{lang}-"
-                  assert frames[k+"returned"][0]==frames[k+"before"][0]!=frames[k+"expanded"][0]
-                  print("PASS restored",width,lang)
-              k=f"{width}-0-"
-              assert frames[k+"close"][0]==frames[k+"before"][0]
-              print("PASS close",width)
-              im=Image.open(frames[k+"languages"][1]).convert("RGB")
-              lines=[]
-              for y in range(60,130):
-                  if any(max(im.getpixel((x,y)))<150 for x in range(width-180,width-109)):
-                      if not lines or y>lines[-1][-1]+1:lines.append([y])
-                      else:lines[-1].append(y)
-              print("Menu ink bands",width,[(r[0],r[-1],len(r)) for r in lines])
+          sparse-checkout: jobs/windows-msi-legal
+      - run: python -B jobs/windows-msi-legal/ci.py ${{ matrix.app }}
+        env:
+          GH_TOKEN: ${{ github.token }}
