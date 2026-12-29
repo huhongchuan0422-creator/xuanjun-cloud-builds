@@ -145,6 +145,11 @@ jobs:
               var a=Assembly.LoadFrom(args[0]);var app=new Application();
               var t=a.GetTypes().Single(x=>x.Name=="Workspace");
               w=(Window)(args[0].EndsWith("Enterprise.exe")?Activator.CreateInstance(t,new object[]{Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true)}):Activator.CreateInstance(t,true));
+              if(args[0].EndsWith("Xuanjun.exe")){
+                var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+                t.GetField("useStandaloneLogin",flags).SetValue(w,true);
+                t.GetMethod("ShowLogin",flags).Invoke(w,null);
+              }
               w.MaxWidth=1156;w.MaxHeight=845;w.Width=1156;w.Height=845;
               w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
               app.Run(w);
@@ -158,13 +163,13 @@ jobs:
           if(!$p.WaitForExit(45000)){Stop-Process -Id $p.Id;throw 'view timeout'}
           Get-Content -Encoding utf8 invite-check-output/log.txt,invite-check-output/error.txt
           if(!(Test-Path invite-check-output/completed)){throw 'Incomplete states'}
-          foreach($key in @('login-client','login-help-client','login-return-client')){
+          foreach($key in @('login-client','login')){
             if(!(Test-Path "invite-check-output/$key.png")){throw "Missing view $key"}
           }
           if($p.ExitCode){throw 'workspace capture failed'}
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: success() || failure()
         with:
-          name: login-help-197
+          name: legal-color-${{ matrix.app }}
           path: invite-check-output/*.png
           retention-days: 7
