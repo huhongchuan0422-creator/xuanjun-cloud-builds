@@ -1,0 +1,101 @@
+name: Installed native Windows account pages
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-installed-accounts.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            asset: 18153264941
+            archive: c512d50ee811ecd95296ee5e180bec997371a5764fb4b161482a377f3c3a7b6f
+            msi: 75b7932e4ff701c33f8358826d217afe7db6afc4cc5ef80b07f2faf9fed945c8
+            exe: EnterpriseWorkspace/Enterprise.exe
+          - app: general
+            asset: 18155543905
+            archive: 634abed91463a9cef6033ed903cc3dc4fa65c275fcee208ce7a99b38dac9d9c2
+            msi: d876bcf63c66433e2605dc2902745d2409b8bba74a12c6c8c89a0821ae5ed49a
+            exe: XuanjunNativePreview/Xuanjun.exe
+    steps:
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Capture clean native login and password recovery windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class CaptureWindow {
+              [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out System.Drawing.Rectangle r);
+              [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+          }
+          '@ -ReferencedAssemblies System.Drawing
+          $exe = Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          New-NetFirewallRule -DisplayName 'Isolate clean client' -Direction Outbound -Action Block -Program $exe | Out-Null
+          New-Item -ItemType Directory -Path evidence | Out-Null
+          $client = Start-Process -FilePath $exe -PassThru
+          for ($i=0; $i -lt 60; $i++) {
+              $client.Refresh()
+              if ($client.MainWindowHandle -ne 0) { break }
+              Start-Sleep -Milliseconds 500
+          }
+          function Save-AccountWindow([string]$name) {
+              Start-Sleep -Seconds 2
+              $client.Refresh()
+              $handle = $client.MainWindowHandle
+              $rect = New-Object System.Drawing.Rectangle
+              if (![CaptureWindow]::GetWindowRect($handle,[ref]$rect)) { throw 'No native window' }
+              $bmp = New-Object Drawing.Bitmap -ArgumentList ($rect.Width-$rect.X),($rect.Height-$rect.Y)
+              $graphics = [Drawing.Graphics]::FromImage($bmp)
+              $dc = $graphics.GetHdc()
+              try { if (![CaptureWindow]::PrintWindow($handle,$dc,2)) { throw 'Window capture failed' } }
+              finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
+              $bmp.Save((Join-Path $pwd "evidence/$name.png"),[Drawing.Imaging.ImageFormat]::Png)
+              $bmp.Dispose()
+              $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
+              $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+              $buttons = @($all | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button })
+              $buttons | ForEach-Object { $_.Current.Name } | Set-Content "evidence/$name.txt" -Encoding UTF8
+              return $buttons
+          }
+          $buttons = Save-AccountWindow 'login'
+          $forgot = @($buttons | Where-Object { $_.Current.Name -match '忘记密码|找回密码' })
+          if ($forgot.Count -ne 1) { throw 'Password recovery button not uniquely identified' }
+          $forgot[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+          $null = Save-AccountWindow 'recovery'
+          if ((Get-FileHash evidence/login.png).Hash -eq (Get-FileHash evidence/recovery.png).Hash) { throw 'No page transition' }
+          $null = $client.CloseMainWindow()
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: installed-accounts-${{ matrix.app }}
+          path: evidence/
+          retention-days: 7
