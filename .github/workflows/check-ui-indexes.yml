@@ -36,6 +36,10 @@ jobs:
             evidence/legal-foreground-da2b6ffc
             evidence/windows-installed-links-batch
             evidence/native-batch-da2b6ffc
+            evidence/installed-readers-and-chooser
+            evidence/login-readers-android
+            evidence/invite-android-da2b6ffc
+            evidence/external-invite-da2b6ffc
           persist-credentials: false
       - run: python -m pip install -q playwright
       - shell: python
@@ -77,6 +81,8 @@ jobs:
                           img=page.locator('figure').nth(1).locator('img')
                           try:
                               img.evaluate('im=>im.decode()',timeout=3000)
+                              if name=='android':
+                                  assert img.evaluate('im=>im.naturalWidth===im.width*2 && im.naturalHeight===im.height*2')
                               href=img.get_attribute('src')
                               if j==0 and not any(x in href for x in ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']):
                                   failures.append('prior main '+item.get_attribute('href'))
