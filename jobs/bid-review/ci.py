@@ -15,7 +15,7 @@ elif sys.argv[1] == 'unpack':
 elif sys.argv[1] == 'test':
     pagefile = dest / 'review09.html'
     assert pagefile.read_bytes() == src.read_bytes()
-    subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
+    subprocess.run(['sudo','apt-get','-o','Acquire::Retries=1','-o','Acquire::https::Timeout=20','install','-y','fonts-noto-cjk'],check=True,timeout=100)
     deps = Path(os.environ['XJ_WORK'])/'deps'
     subprocess.run([sys.executable,'-m','pip','install','--target',str(deps),'playwright==1.52.0'],check=True)
     sys.path.insert(0,str(deps))
@@ -35,6 +35,7 @@ elif sys.argv[1] == 'test':
                 assert not page.locator('input:checked').count()
                 if n==2:
                     page.locator('.task input').first.check()
+                    assert page.evaluate("a['2-0']===true")
                     page.fill('textarea','核对动态证明')
                 if n==5:
                     assert page.input_value('#amount')==''
