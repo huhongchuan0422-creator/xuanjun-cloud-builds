@@ -54,6 +54,7 @@ jobs:
           using System;
           using System.Runtime.InteropServices;
           public static class CaptureWindow {
+              [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr kind, IntPtr unused);
               [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out System.Drawing.Rectangle r);
               [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
           }
@@ -87,7 +88,22 @@ jobs:
               return $buttons
           }
           $buttons = Save-AccountWindow 'login'
-          $forgot = @($buttons | Where-Object { $_.Current.Name -match '忘记密码|找回密码' })
+          foreach ($kind in 0,1,2) {
+              $ptr = [CaptureWindow]::SendMessage($client.MainWindowHandle,127,[IntPtr]$kind,[IntPtr]::Zero)
+              if ($ptr -eq [IntPtr]::Zero) { Write-Output "Missing window icon $kind"; continue }
+              $icon = [Drawing.Icon]::FromHandle($ptr).ToBitmap()
+              $icon.Save((Join-Path $pwd "evidence/icon-$kind.png"),[Drawing.Imaging.ImageFormat]::Png)
+              $visible = 0
+              for ($x=0; $x -lt $icon.Width; $x++) {
+                  for ($y=0; $y -lt $icon.Height; $y++) {
+                      if ($icon.GetPixel($x,$y).A -gt 0) { $visible++ }
+                  }
+              }
+              Write-Output "Window icon $kind visible pixels $visible"
+              $icon.Dispose()
+          }
+          $buttons | ForEach-Object { Write-Output ("Login action: " + $_.Current.Name) }
+          $forgot = @($buttons | Where-Object { $_.Current.Name -match '忘记密码|找回密码|忘記密碼|找回密碼|(?i:forgot|recover|reset password)' })
           if ($forgot.Count -ne 1) { throw 'Password recovery button not uniquely identified' }
           $forgot[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
           $null = Save-AccountWindow 'recovery'
