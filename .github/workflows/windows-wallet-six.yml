@@ -1,0 +1,189 @@
+name: Verify installed service purchase presentation and cancellation
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-wallet-six.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            asset: 18153264941
+            archive: c512d50ee811ecd95296ee5e180bec997371a5764fb4b161482a377f3c3a7b6f
+            msi: 75b7932e4ff701c33f8358826d217afe7db6afc4cc5ef80b07f2faf9fed945c8
+            exe: EnterpriseWorkspace/Enterprise.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1600 -Height 900 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/customer/center/api/enterprise")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var req=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd());var a=req["action"].ToString();
+                Console.WriteLine("READ "+a);
+                if(!new[]{"service_quote","enterprise_plan_quote","seat_increase_quote","me","bills","brand_history","enterprise_plan","services","staff","feedback_list","directory"}.Contains(a) && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
+                var prices=new Dictionary<string,int>{{"patent",69900},{"copyright",19900},{"trademark",9900},{"geo",99900}};
+                string[] benefits={"none","coupon"};
+                var services=new {prices,role="admin",id="qa-1",company="\u793a\u4f8b\u79d1\u6280",standardCycleRates=new{maintenance=9900,seat_add=1000},standardCycleUsdt=new{maintenance="14.67",seat_add="1.48"},enterprisePlan=new{seats=2,remainingDays=15},chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=new string[0],chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],items=new[]{new{service="geo",state="active",subject="\u793a\u4f8b\u54c1\u724c",reference="demo-01",expires=1900000000}}};
+                object result=services;
+                if(a=="service_quote"){
+                  string code=req["service"].ToString();int price=prices[code];
+                  result=new{service=code,subject=req["subject"],units=1,price,netFee=price,currency="CNY",benefit="none",availableBenefits=benefits};
+                }
+                if(a=="enterprise_plan_quote")result=new{service="enterprise_plan",unit="period",periodDays=30,units=1,checkoutAvailable=true,state="quoted",quoteVersion=new string('b',64),seats=2,seatUnitFee=1000,periodStart=1800000000,periodEnd=1802592000,baseFee=9900,seatFee=2000,price=11900,netFee=11900,currency="CNY",benefit="none",availableBenefits=benefits,periodSpans=new[]{new{units=1,periodStart=1800000000,periodEnd=1802592000,baseFee=9900,billableSeats=2,seatFee=2000,unitPrice=11900,price=11900}}};
+                if(a=="seat_increase_quote")result=new{seats=1,remainingDays=15,periodEnd=1802592000,amount=500,netFee=500,due=500,currency="CNY",benefit="none",availableBenefits=benefits};
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(result));
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var field=t.GetField("account",BindingFlags.Instance|BindingFlags.NonPublic);
+                var account=new JavaScriptSerializer().Deserialize("{\"role\":\"admin\",\"id\":\"qa-1\",\"company\":\"\u793a\u4f8b\u79d1\u6280\",\"name\":\"\u793a\u4f8b\u8d26\u53f7\",\"canReadBills\":true,\"localContent\":true}",field.FieldType);
+                field.SetValue(w,account);
+                await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
+                await Task.Delay(700);
+                int i=0;
+                foreach(string name in new[]{"\u4f01\u4e1a\u7248\u7ef4\u62a4","\u4f01\u4e1a\u7248\u7ef4\u62a4","\u4e13\u5229\u7533\u8bf7","\u8f6f\u8457\u7533\u8bf7","\u5546\u6807\u7533\u8bf7","GEO \u4f18\u5316"}){
+                  string key=new[]{"maintenance","seats","patent","copyright","trademark","geo"}[i];
+                  string action=new[]{"\u8d2d\u4e70\u7ef4\u62a4","\u589e\u8d2d\u5e2d\u4f4d","\u8d2d\u4e70\u6b21\u6570","\u8d2d\u4e70\u6b21\u6570","\u8d2d\u4e70\u6b21\u6570","\u7eed\u8d2d GEO \u4f18\u5316"}[i++];
+                  var link=Tree(w).OfType<Button>().First(x=>x.IsVisible&&Equals(x.Tag,name));
+                  link.BringIntoView();await Task.Delay(180);Hit(link,key);
+                  link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(800);
+                  Save(w,key+"-before");
+                  var buy=Find(action);buy.BringIntoView();await Task.Delay(200);Hit(buy,key+"-purchase");
+                  var pending=Task.Run(async delegate{await Task.Delay(1450);await w.Dispatcher.InvokeAsync(new Action(delegate{
+                    var popup=w.OwnedWindows.OfType<Window>().Single(x=>x.IsVisible);
+                    try{
+                      Save(w,key+"-overlay");Save(popup,key+"-dialog");
+                      var shade=Tree(w).OfType<Border>().Any(x=>x.IsVisible&&Convert.ToString(x.Background)=="#66162E4E");
+                      var btn=Tree(popup).OfType<Button>().Single(x=>Equals(x.Content,"\u53d6\u6d88"));
+                      var close=Tree(popup).OfType<Button>().Single(x=>Equals(x.Content,"\u00d7"));
+                      Console.WriteLine("MODAL "+key+" "+popup.ActualWidth+" "+shade+" "+close.IsVisible+" "+btn.IsVisible);
+                      if(popup.ActualWidth!=500||!shade||!btn.IsVisible||!close.IsVisible)throw new Exception("dialog state");
+                      btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }finally{if(popup.IsVisible)popup.Close();}
+                  }));});
+                  buy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await pending;await Task.Delay(400);
+                  Save(w,key+"-returned");Hit(Find(action),key+"-return");
+                }
+                File.WriteAllText("evidence/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              var client=Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true);
+              w=(Window)Activator.CreateInstance(t,new object[]{client});
+              w.MaxWidth=1156;w.MaxHeight=845;w.Width=1156;w.Height=845;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
+          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          foreach($key in @('maintenance-returned','geo-returned')){
+            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: six-checkouts-${{ matrix.app }}
+          path: evidence/
+          retention-days: 7
