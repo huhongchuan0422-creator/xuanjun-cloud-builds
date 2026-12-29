@@ -1,0 +1,35 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "f006642b5156559a1c02e78da86a7bdc5e12dc89",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52454512469",
+  "archive_sha256": "7c0e888010fd9ed591220651ac42412f1d6ea2775358a9fe86277d0cada17aef",
+  "frames": [
+    {
+      "path": "defer-gift-window.png",
+      "bytes": 17340,
+      "sha256": "cf1a85b5a0dfd02ad4eda5460d890885cde7f7520c100f1d3b3db41dc54e56f8",
+      "size": [
+        460,
+        320
+      ]
+    },
+    {
+      "path": "first-gift-window.png",
+      "bytes": 17340,
+      "sha256": "cf1a85b5a0dfd02ad4eda5460d890885cde7f7520c100f1d3b3db41dc54e56f8",
+      "size": [
+        460,
+        320
+      ]
+    },
+    {
+      "path": "requirements-gift-window.png",
+      "bytes": 19613,
+      "sha256": "5c132e25689837a939dee7b579856d0fefacb855cd505e5dbb094035ae122376",
+      "size": [
+        460,
+        353
+      ]
+    }
+  ]
+}
