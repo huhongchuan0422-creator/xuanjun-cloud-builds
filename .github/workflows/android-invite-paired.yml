@@ -1,0 +1,314 @@
+name: Compare both Android invite revisions on one emulator with keyboard hidden
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-invite-paired.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18191188709
+            digest: ddf9491f8553413fef1a85cb2a7ed5064a2541b8a442d4bfa1d6b23ba690a2d9
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52633796105' and receipt['revision'] == 'd47fe21f80817c97c9c7c2cb2c268f029ecc89eb'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: 18180946515
+          DIGEST: 36a7483e40157494a99931440ea9ef45901ef30408d680706d7026da23cdb15d
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > prior.zip
+          echo "$DIGEST  prior.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('prior.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52606074270' and receipt['revision'] == 'da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              path = Path('prior.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          rm -f isolated.p12
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out old-signed.apk prior.apk
+          "$signer" verify old-signed.apk
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.uitextprobe">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:testOnly="true"/>
+            <instrumentation android:name=".Sample" android:targetPackage="org.example.uitextprobe"/>
+          </manifest>
+          EOF
+          cat > Sample.java <<'EOF'
+          package org.example.uitextprobe;
+          import android.os.Bundle;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          public final class Sample extends android.app.Instrumentation {
+            int wanted;
+            public void onCreate(Bundle b){super.onCreate(b);wanted=Integer.parseInt(b.getString("position"));start();}
+            private void collect(AccessibilityNodeInfo node,java.util.List<AccessibilityNodeInfo> found){
+              if(node==null)return;
+              if(node.isVisibleToUser()&&node.isEditable()&&!node.isPassword()&&"android.widget.EditText".contentEquals(node.getClassName())&&"com.xuanjun.customer.nativeqa".contentEquals(node.getPackageName()))found.add(node);
+              for(int i=0;i<node.getChildCount();i++)collect(node.getChild(i),found);
+            }
+            public void onStart(){
+              Bundle result=new Bundle();boolean ok=false;
+              try{
+                java.util.List<AccessibilityNodeInfo> fields=new java.util.ArrayList<>();
+                for(int pass=0;pass<8;pass++){
+                  fields.clear();collect(getUiAutomation().getRootInActiveWindow(),fields);
+                  if(fields.size()==wanted+1)break;
+                  android.os.SystemClock.sleep(250);
+                }
+                result.putInt("visible",fields.size());
+                AccessibilityNodeInfo field=fields.size()==wanted+1?fields.get(wanted):null;
+                if(field!=null && "com.xuanjun.customer.nativeqa".contentEquals(field.getPackageName()) && field.isEditable() && !field.isPassword() && "android.widget.EditText".contentEquals(field.getClassName())){
+                  Bundle text=new Bundle();
+                  text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"123@example.org");
+                  ok=field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,text);
+                }
+              }finally{result.putString("sample",ok?"accepted":"failed");finish(ok?-1:0,result);}
+            }
+          }
+          EOF
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          javac --release 8 -cp "$jar" -d classes Sample.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/uitextprobe/Sample.class
+          "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
+          zip -qj probe.apk dex/classes.dex
+          keytool -genkeypair -alias probe -keystore probe.p12 -storetype PKCS12 -storepass probeTest -keypass probeTest -dname CN=OfflineTextProbe -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks probe.p12 --ks-pass pass:probeTest probe.apk
+          rm -f probe.p12
+          adb install -t probe.apk
+
+          python -m pip install --quiet Pillow==11.3.0
+          adb shell wm density 320
+          for revision in old new; do
+          export REVISION="$revision"
+          if [ "$revision" = old ]; then adb install old-signed.apk; else adb uninstall "$PACKAGE"; adb install signed-test.apk; fi
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          python -u - <<'PY'
+          import hashlib, json, os, subprocess, time
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          package = os.environ['PACKAGE']
+          import re,io
+          from PIL import Image
+          out=Path('evidence')/os.environ['REVISION']
+          out.mkdir()
+          records={}
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=40)
+          def current():
+              time.sleep(.9)
+              for _ in range(3):
+                  adb('shell','rm','-f','/sdcard/invite.xml')
+                  adb('shell','uiautomator','dump','/sdcard/invite.xml')
+                  try:
+                      nodes=[x for x in ET.fromstring(adb('exec-out','cat','/sdcard/invite.xml')).iter('node') if x.get('package')==package]
+                      if nodes:return nodes
+                  except (ET.ParseError,subprocess.CalledProcessError):pass
+              raise RuntimeError('No active invitation page')
+          def find(label):
+              return next(x for x in nodes if label in (x.get('text'),x.get('content-desc')) and x.get('clickable')=='true')
+          def click(x):
+              assert x.get('enabled')=='true'
+              l,t,r,b=map(int,re.findall(r'\d+',x.get('bounds')))
+              assert 0<=l<r<=780 and 48<=t<b<=1736
+              adb('shell','input','tap',str((l+r)//2),str((t+b)//2))
+          def inputs():
+              return [x for x in nodes if x.get('class')=='android.widget.EditText']
+          def type_sample():
+              time.sleep(.8)
+              result=adb('shell','am','instrument','-w','-e','position',str(len(inputs())-1),'org.example.uitextprobe/.Sample')
+              print('INPUT_ACTION',result[-220:])
+              assert b'sample=accepted' in result
+          def enabled():
+              return find('发送邀请').get('enabled')=='true'
+          def first():
+              return next(x for x in nodes if x.get('checkable')=='true')
+          def ink(frame):
+              im=frame.convert('RGB')
+              w,h=im.size
+              points=[(x,y) for y in range(12,h-12) for x in range(12,w-12) if im.getpixel((x,y))[0]<205 and im.getpixel((x,y))[2]-im.getpixel((x,y))[0]>20]
+              assert points
+              xs,ys=zip(*points)
+              return [(max(v)-min(v)+1)/2 for v in (xs,ys)]+[(max(v)+min(v)+1-size)/4 for v,size in [(xs,w),(ys,h)]]+[len(points)]
+          def ime():
+              value=re.search(rb'\bmInputShown=(true|false)',adb('shell','dumpsys','input_method'))
+              assert value is not None,'No keyboard state'
+              return value[1]==b'true'
+          def shot(key):
+              global nodes
+              if ime():
+                  adb('shell','input','keyevent','KEYCODE_BACK')
+                  nodes=current()
+              time.sleep(.55)
+              assert not ime(),key
+              print('HIDDEN',os.environ['REVISION'],route,key)
+              png=adb('exec-out','screencap','-p')
+              raw=Image.open(io.BytesIO(png))
+              raw.crop((0,48,780,1736)).save(out/(route+'-'+key+'.png'))
+              if key in ('empty','two'):
+                  for label in ('添加邮箱','移除邮箱'):
+                      target=find(label)
+                      a,b,c,d=map(int,re.findall(r'\d+',target.get('bounds')))
+                      metrics=ink(raw.crop((a,b,c,d)))
+                      print('GLYPH',route,key,label,metrics)
+                      assert (c-a,d-b)==(88,88 if route=='chat' else 94)
+                      assert abs(metrics[2])<2 and abs(metrics[3])<3
+                      if route!='chat' and os.environ['REVISION']=='new':
+                          assert 9.5<=metrics[0]<=11.0
+                          assert metrics[1]<=2 if label=='移除邮箱' else 10<=metrics[1]<=11
+          adb('shell','settings','put','secure','show_ime_with_hard_keyboard','0')
+          adb('shell','wm','size','780x1784')
+          time.sleep(1)
+          for route in ('meeting-invite','chat-invite','chat'):
+              adb('shell','am','force-stop',package)
+              adb('shell','am','start','-W','-n',package+'/com.xuanjun.customer.review.ReviewActivity','--es','page',route)
+              nodes=current()
+              if route=='chat':
+                  click(find('邀请成员'));nodes=current()
+              shot('empty')
+              for label in ('添加邮箱','移除邮箱'):
+                  target=find(label)
+                  a,b,c,d=map(int,re.findall(r'\d+',target.get('bounds')))
+                  print('BUTTON',route,label,a,b,c,d)
+                  assert c-a==88 and d-b==(88 if route=='chat' else 94)
+              assert len(inputs())==1 and not enabled() and find('移除邮箱').get('enabled')=='false'
+              click(inputs()[0]);time.sleep(.7)
+              type_sample()
+              nodes=current();shot('one')
+              print('INPUT',route,[[ord(c) for c in x.get('text','')[:3]] for x in inputs()], [re.sub('[^123@exmpl.org]','?',x.get('text','')) for x in inputs()],[(x.get('focused'),x.get('text')=='123@example.org',len(x.get('text',''))) for x in inputs()],enabled())
+              assert inputs()[0].get('text')=='123@example.org' and enabled()
+              click(find('添加邮箱'));nodes=current();shot('two')
+              assert len(inputs())==2 and not enabled()
+              click(inputs()[1]);type_sample()
+              nodes=current();shot('duplicate')
+              assert not enabled() and any('邮箱重复' in x.get('text','') for x in nodes)
+              click(find('移除邮箱'));nodes=current();shot('removed')
+              assert len(inputs())==1 and enabled()
+              click(find('历史记录'));nodes=current();shot('history')
+              assert not enabled() and not inputs()
+              click(find('对方注册邮箱'));nodes=current();shot('restored')
+              assert len(inputs())==1 and inputs()[0].get('text')=='123@example.org' and enabled()
+              print('RESTORED',route)
+          PY
+          done
+          python - <<'PY'
+          from PIL import Image,ImageChops
+          from pathlib import Path
+          old,new=[Path('evidence')/k for k in ('old','new')]
+          assert len(list(old.glob('*.png')))==len(list(new.glob('*.png')))==21
+          for p in sorted(old.glob('*.png')):
+              a,b=[Image.open(d/p.name).convert('RGB') for d in (old,new)]
+              diff=ImageChops.difference(a,b)
+              if p.name.startswith(('meeting-invite','chat-invite')) and 'history' not in p.name:
+                  for y in [326,436]:
+                      for x in [598,696]:
+                          diff.paste((0,0,0),(x-22,y-22,x+22,y+22))
+              print('PAIR',p.name,diff.getbbox())
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: invite-tabs-${{ matrix.product }}
+          path: ${{ runner.temp }}/evidence/*/*.png
+          retention-days: 7
