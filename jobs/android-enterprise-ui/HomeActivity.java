@@ -272,6 +272,115 @@ public final class HomeActivity extends Activity {
         }
     }
 
+    private float testDensity;
+    private int dp(float x){return Math.round(testDensity*x);}
+    private static final int WHITE=0xffffffff;
+    private GradientDrawable bg(int fill,int radius,int stroke){
+        GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(dp(radius));
+        if(stroke!=0)g.setStroke(dp(1),stroke);
+        return g;
+    }
+    private static int inviteSymbolSize(boolean sheet,boolean plus){return sheet?16:plus?14:20;}
+    private void editorResize(final EditText field){
+        android.graphics.drawable.StateListDrawable frame=new android.graphics.drawable.StateListDrawable();
+        GradientDrawable focused=bg(WHITE,12,0);
+        focused.setStroke(dp(2),0xff101010);
+        frame.addState(new int[]{android.R.attr.state_focused},focused);
+        frame.addState(new int[]{},field.getBackground());
+        field.setBackground(frame);
+        // Leave all three lines usable in the 72 dp editor when the caret is active.
+        field.setOnFocusChangeListener((view,active)->{
+            int vertical=active?0:dp(8);
+            view.setPadding(dp(11),vertical,dp(11),vertical);
+        });
+        field.setForeground(new android.graphics.drawable.Drawable(){
+            final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            public void draw(android.graphics.Canvas canvas){
+                pen.setColor(0xff707070);pen.setStrokeWidth(Math.max(1,dp(.8f)));
+                float x=field.getScrollX()+getBounds().right-dp(3),y=field.getScrollY()+getBounds().bottom-dp(3);
+                for(int length:new int[]{3,7})canvas.drawLine(x-dp(length),y,x,y-dp(length),pen);
+            }
+            public void setAlpha(int alpha){pen.setAlpha(alpha);}
+            public void setColorFilter(android.graphics.ColorFilter f){pen.setColorFilter(f);}
+            public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+        });
+        field.setOnTouchListener(new View.OnTouchListener(){
+            boolean dragging;
+            float start;
+            int original;
+            public boolean onTouch(View view,MotionEvent event){
+                int action=event.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){
+                    dragging=event.getX()>=view.getWidth()-dp(24)&&event.getY()>=view.getHeight()-dp(24);
+                    if(!dragging)return false;
+                    start=event.getRawY();original=view.getHeight();
+                    view.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if(!dragging)return false;
+                if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_CANCEL){
+                    ViewGroup.LayoutParams params=view.getLayoutParams();
+                    params.height=action==MotionEvent.ACTION_CANCEL?original:
+                        Math.max(dp(72),original+Math.round(event.getRawY()-start));
+                    view.setLayoutParams(params);
+                }
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN){
+                    dragging=false;view.getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                return true;
+            }
+        });
+    }
+    private static int choiceInset(boolean small){return small?8:15;}
+    private android.graphics.drawable.Drawable calendarGlyph(){
+        return new android.graphics.drawable.Drawable(){
+            public int getIntrinsicWidth(){return dp(12);}
+            public int getIntrinsicHeight(){return dp(12);}
+            public void draw(android.graphics.Canvas c){
+                android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                float line=Math.max(1,dp(1)),half=line/2f;
+                float left=getBounds().left+dp(1),top=getBounds().top;
+                float right=getBounds().right-dp(1),bottom=getBounds().bottom;
+                p.setColor(0xff101010);p.setStrokeWidth(line);p.setStyle(android.graphics.Paint.Style.STROKE);
+                // Align the outlines to full physical pixels at odd and even densities.
+                c.drawRoundRect(left+half,top+dp(2)+half,right-half,bottom-dp(1)+half,dp(1),dp(1),p);
+                c.drawLine(left,top+dp(4)+half,right,top+dp(4)+half,p);
+                for(float x:new float[]{left+dp(2)+half,right-dp(2)-half})
+                    c.drawLine(x,top+dp(1),x,top+dp(3),p);
+            }
+            public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+            public void setAlpha(int alpha){}
+            public void setColorFilter(android.graphics.ColorFilter filter){}
+        };
+    }
+
+    private void controls() throws Exception{
+        expect(choiceInset(true)==8 && choiceInset(false)==15,"picker positions");
+        expect(inviteSymbolSize(true,true)==16&&inviteSymbolSize(true,false)==16&&inviteSymbolSize(false,true)==14&&inviteSymbolSize(false,false)==20,"invitation glyphs");
+        for(float density:new float[]{1,1.5f,2,2.625f,3}){
+            testDensity=density;
+            android.graphics.drawable.Drawable glyph=calendarGlyph();
+            int size=dp(12);
+            expect(glyph.getIntrinsicHeight()==size&&glyph.getIntrinsicWidth()==size,"calendar size");
+            Bitmap icon=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+            glyph.setBounds(0,0,size,size);glyph.draw(new Canvas(icon));
+            for(int i=dp(1);i<size-dp(1);i++)expect(icon.getPixel(i,dp(4))==0xff101010,"full pixel line "+density+" "+i);
+            expect(icon.getPixel(0,0)==0 && icon.getPixel(size/2,dp(7))==0,"calendar has clear center and margins");
+            try(FileOutputStream image=openFileOutput("fields-"+size+".png",MODE_PRIVATE)){icon.compress(Bitmap.CompressFormat.PNG,100,image);}
+            LinearLayout wrapper=new LinearLayout(this);EditText field=new EditText(this);
+            field.setBackground(bg(WHITE,12,0xffb5cdff));field.setText("测试");
+            wrapper.addView(field,dp(316),dp(72));editorResize(field);
+            int exact=View.MeasureSpec.EXACTLY;
+            wrapper.measure(View.MeasureSpec.makeMeasureSpec(dp(316),exact),View.MeasureSpec.makeMeasureSpec(dp(72),exact));
+            wrapper.layout(0,0,dp(316),dp(72));
+            expect(field.getForeground()!=null&&field.getHeight()==dp(72),"field grip present");
+            for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_CANCEL}){
+                MotionEvent touch=MotionEvent.obtain(10L,100L+action,action,dp(312),dp(action==MotionEvent.ACTION_MOVE?92:68),0);
+                field.dispatchTouchEvent(touch);touch.recycle();
+                expect(field.getLayoutParams().height==dp(72)+(action==MotionEvent.ACTION_MOVE?dp(92)-dp(68):0),"resize and cancel");
+            }
+            expect("测试".equals(field.getText().toString()),"field unchanged");
+        }
+    }
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try {
@@ -279,7 +388,7 @@ public final class HomeActivity extends Activity {
             data.rooms.put("sample","本机示例");data.sections.put("section:1","示例栏目");
             for(int i=0;i<5;i++)data.quotes.put(keys[i],"¥100/件\n≈ 15.00 USDT/件");
             for(int w:new int[]{320,390}){inspect(w);new SignInLinks(w).observe(w);new InviteDock().observe(w);}
-            data.admin=false;body=column();home();
+            controls();data.admin=false;body=column();home();
             for(int i=0;i<body.getChildCount();i++)
                 if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");
             writeTextFile("result.txt","PASS "+checks+" SDK "+android.os.Build.VERSION.SDK_INT+" density "+getResources().getDisplayMetrics().density);

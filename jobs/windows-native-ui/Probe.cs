@@ -164,13 +164,88 @@ partial class Workspace {
             }
         }
     }
+ const string SoftButtonMarkup=@"
+<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
+<Grid><Border x:Name='Face' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' Padding='{TemplateBinding Padding}' CornerRadius='6'>
+<ContentPresenter VerticalAlignment='Center' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' RecognizesAccessKey='True'/></Border>
+<Border x:Name='Hover' IsHitTestVisible='False' CornerRadius='6'/></Grid>
+<ControlTemplate.Triggers>
+<Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Hover' Property='Background' Value='#110759C7'/></Trigger>
+<Trigger Property='IsPressed' Value='True'><Setter TargetName='Hover' Property='Background' Value='#24064391'/></Trigger>
+<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='Hover' Property='BorderBrush' Value='#005ACC'/><Setter TargetName='Hover' Property='BorderThickness' Value='2'/></Trigger>
+<Trigger Property='IsEnabled' Value='False'><Setter TargetName='Face' Property='Opacity' Value='0.6'/></Trigger>
+</ControlTemplate.Triggers></ControlTemplate>";
+ static readonly ControlTemplate SoftButton=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(SoftButtonMarkup);
+ // Keep a separate rounded face underneath each inactive footer link. The rail
+ // itself stays transparent, including the small gaps around all four corners.
+ static readonly ControlTemplate FooterLinkFace=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+  SoftButtonMarkup.Replace("Background='{TemplateBinding Background}'","Background='White'").Replace("CornerRadius='6'","CornerRadius='5'"));
+ static void PaintNavigationLink(Button button,bool current,bool topShortcut,bool footer,bool login){
+  bool side=button.Content is StackPanel;
+  button.Foreground=Ink(current||!side?"#0759c7":"#263C56");
+  button.FontWeight=FontWeights.Normal;
+  button.Background=current&&!topShortcut?Ink("#dceafb"):System.Windows.Media.Brushes.Transparent;
+  if(side&&button.Height==28)button.Foreground=Ink("#0759c7");
+  button.BorderBrush=Ink("#1765e6");
+  bool stripe=current&&side&&!footer;
+  button.BorderThickness=new Thickness(stripe?2:0,0,0,0);
+  if(side)button.Padding=new Thickness(stripe?7:9,0,0,0);
+  if(!footer)return;
+  button.Template=login||current?SoftButton:FooterLinkFace;
+  var label=((StackPanel)button.Content).Children.OfType<TextBlock>().FirstOrDefault();
+  if(label!=null)label.FontWeight=current&&!login?FontWeights.Bold:FontWeights.Normal;
+ }
+    static string MatchingCycleDisplay(long unit,long catalogUnit,string equivalent){
+        return unit>0&&unit==catalogUnit?equivalent??"":"";
+    }
+
+    void NavigationChecks(){
+        foreach(int dpi in new[]{96,120,144}){
+            var rail=new StackPanel{Width=192, Background=Ink("#f1f6fc")};
+            foreach(string name in new[]{"个性化服务","共建共享","设置"}){
+                var title=new TextBlock{Text=name};
+                var content=new StackPanel();content.Children.Add(title);
+                var button=new Button{Content=content,Height=32,Width=192};
+                rail.Children.Add(button);
+                PaintNavigationLink(button,false,false,true,false);
+            }
+            rail.Measure(new Size(192,96));rail.Arrange(new Rect(0,0,192,96));rail.UpdateLayout();
+            int width=192*dpi/96,height=96*dpi/96;
+            var shot=new RenderTargetBitmap(width,height,dpi,dpi,PixelFormats.Pbgra32);
+            shot.Render(rail);
+            byte[] pixels=new byte[4*width*height];shot.CopyPixels(pixels,4*width,0);
+            for(int i=0;i<3;i++){
+                int corner=i*height/3*width*4;
+                int center=corner+((height/6)*width+width-14)*4;
+                Check(pixels[corner+2]<250 && pixels[center+2]==255 && pixels[center+1]==255,"individual white rounded faces "+dpi);
+                var b=(Button)rail.Children[i];
+                var title=(TextBlock)((StackPanel)b.Content).Children[0];
+                PaintNavigationLink(b,true,false,true,false);
+                Check(b.Template==SoftButton&&title.FontWeight==FontWeights.Bold&&b.BorderThickness.Left==0,"active footer");
+                PaintNavigationLink(b,false,false,true,false);
+                Check(b.Template==FooterLinkFace&&title.FontWeight==FontWeights.Normal,"returned footer");
+                PaintNavigationLink(b,false,false,true,true);
+                Check(b.Template==SoftButton && b.Background==Brushes.Transparent,"account untouched");
+            }
+        }
+        var top=new Button{Content="我的权益"};
+        PaintNavigationLink(top,true,true,false,false);
+        Check(top.Background==Brushes.Transparent&&top.BorderThickness.Left==0,"unfilled header");
+        var side=new Button{Content=new StackPanel()};
+        PaintNavigationLink(side,true,false,false,false);
+        Check(side.BorderThickness.Left==2&&side.Padding.Left==7,"selected rail remains");
+        PaintNavigationLink(side,false,false,false,false);
+        Check(side.Background==Brushes.Transparent&&side.Padding.Left==9,"ordinary link returned");
+        Check(MatchingCycleDisplay(12,12,"U")=="U"&&MatchingCycleDisplay(12,11,"U")==""&&MatchingCycleDisplay(0,0,"U")==""&&MatchingCycleDisplay(12,12,null)=="","only show matching supplied equivalents");
+        Console.WriteLine("PASS general footer 96/120/144, top shortcut, rail, matching display");
+    }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 9;
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
         try{
-            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();
+            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();
             Console.WriteLine("WPF_CHECKS "+ui.checks);return 0;
         }finally{ui.Close();app.Shutdown();}
     }
