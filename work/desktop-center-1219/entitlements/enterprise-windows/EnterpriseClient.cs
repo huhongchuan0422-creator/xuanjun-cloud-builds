@@ -2336,7 +2336,6 @@ partial class Workspace {
             note.Text=outside||enterpriseLanguageIndex!=0?visibilityNote:"默认可查看邀请生效后发送的消息。";
             listHint.Visibility=rosterFrame.Visibility=outside?Visibility.Collapsed:Visibility.Visible;
             externalTitle.Visibility=emailPanel.Visibility=outside?Visibility.Visible:Visibility.Collapsed;
-            if(outside)foreach(var selection in selections.Keys)selection.IsChecked=false;
             confirm.Template=!outside&&mode.IsChecked!=true?InviteMemberFace:EnterpriseButtonFace;
             confirm.Content=outside&&enterpriseLanguageIndex==0?"发送邀请":
                 !outside&&mode.IsChecked==true?InvitationText("移除成员"):normal;
