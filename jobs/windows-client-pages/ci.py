@@ -63,6 +63,8 @@ elif sys.argv[1]=="test":
     assert len(rail)==len(expected) and {r["name"] for r in rail}==expected
     for r in rail:
         png=out/("rail-"+r["name"]+".png")
+        extent=(806,525) if r["name"].startswith(("long","short")) else (1140,767 if r["name"]=="compact" else 806)
+        assert (r["outerWidth"],r["outerHeight"])==extent
         assert len(r["selected"])==1 and r["viewportBottom"]<=r["footerY"]+.5
         r["sha256"]=digest(png)
         r["bytes"]=png.stat().st_size

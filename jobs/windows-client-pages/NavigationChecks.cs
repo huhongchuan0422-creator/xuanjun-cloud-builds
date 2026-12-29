@@ -188,6 +188,34 @@ partial class Workspace {
             Need(AutomationProperties.GetName(item)==title.Text,key+" accessible name");
         }
     }
+    // Constrain only this throwaway window, then read the actual WPF root and
+    // HWND client rectangle. A requested canvas size is not a measurement.
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="GetClientRect")]
+    static extern bool ReadRailRectangle(IntPtr hwnd,out RailPixels box);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct RailPixels {public int left,top,right,bottom;}
+    int railExpectedWidth,railExpectedHeight;
+    void SetRailSize(int width,int height){
+        railExpectedWidth=width;railExpectedHeight=height;
+        MinWidth=width;MinHeight=height;Width=width;Height=height;
+        DrawIdle(this);
+    }
+    int[] RailRectangle(){
+        var hwnd=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        RailPixels box;
+        Need(ReadRailRectangle(hwnd,out box),"no client bounds");
+        var visual=(FrameworkElement)Content;
+        var source=PresentationSource.FromVisual(this);
+        var toDevice=source.CompositionTarget.TransformToDevice;
+        var wanted=toDevice.Transform(new Vector(railExpectedWidth,railExpectedHeight));
+        var actual=new[]{box.right-box.left,box.bottom-box.top};
+        Console.WriteLine("RAIL_VIEWPORT "+railExpectedWidth+"x"+railExpectedHeight+
+            " root="+visual.ActualWidth+"x"+visual.ActualHeight+" hwnd="+actual[0]+"x"+actual[1]);
+        Need(Math.Abs(actual[0]-wanted.X)<1&&Math.Abs(actual[1]-wanted.Y)<1,"client dimensions");
+        Need(Math.Abs(visual.ActualWidth-railExpectedWidth)<.6&&Math.Abs(visual.ActualHeight-railExpectedHeight)<.6,
+            "root dimensions");
+        return actual;
+    }
     void RailFrame(RailContext rail,string name){
         DrawIdle(this);
         var scroll=rail.scroll;
@@ -200,9 +228,10 @@ partial class Workspace {
         Need(Math.Abs(enterpriseSidebar.ActualWidth-(Width>900?246:enterpriseLayout.ActualWidth*.27))<1,name+" width");
         if(name=="wide"||name=="returned"||name=="compact"){
             Need(historyEnd<=viewportBottom+.5,name+" history clipping "+historyEnd+" vs "+viewportBottom);
+            Need(Live(rail.current,enterpriseSidebar),name+" current hit");
             Need(rail.management.All(b=>Live(b,enterpriseSidebar)),name+" management hit");
         }
-        var data=new {name,outerWidth=Width,outerHeight=Height,railWidth=enterpriseSidebar.ActualWidth,
+        var data=new {name,clientPixels=RailRectangle(),outerWidth=ActualWidth,outerHeight=ActualHeight,railWidth=enterpriseSidebar.ActualWidth,
             railHeight=enterpriseSidebar.ActualHeight,offset=scroll.VerticalOffset,
             scrollEnd=scroll.ScrollableHeight,viewportBottom,footerY,historyEnd,topGap=enterpriseNavigationRoot.Margin.Top,
             selected=navigationItems.Where(b=>b.BorderThickness.Left==2).Select(b=>b.Tag.ToString()).ToArray()};
@@ -212,7 +241,7 @@ partial class Workspace {
     void CheckRailViews(){
         var root=new DockPanel{Background=Brushes.White};
         FontFamily=NativeTypeface;FontSize=BodySize;
-        Width=1140;Height=806;enterpriseTop.Visibility=Visibility.Visible;
+        SetRailSize(1140,806);enterpriseTop.Visibility=Visibility.Visible;
         enterpriseLayout.Margin=new Thickness(1,0,1,1);
         Add(root,enterpriseTop,Dock.Top);
         var headerRule=new Border{Height=1,Background=Ink("#DBE6F3")};
@@ -249,13 +278,16 @@ partial class Workspace {
             }
             if(item==rail.services[0])RailFrame(rail,"service");
         }
-        rail=MountRail(-1,0,0);Height=767;DrawIdle(this);RailFrame(rail,"compact");
-        Width=806;Height=525;DrawIdle(this);
+        rail=MountRail(-1,0,0);SetRailSize(1140,767);DrawIdle(this);RailFrame(rail,"compact");
+        SetRailSize(806,525);DrawIdle(this);
         rail=MountRail(-1,0,0);
         RailFrame(rail,"short");
         rail.scroll.ScrollToEnd();DrawIdle(this);
         RailFrame(rail,"short-end");
-        Need(Live(rail.services.Last(),enterpriseSidebar),"last service");
+        var lastService=rail.services.Last();
+        Need(Live(lastService,enterpriseSidebar)&&RailTop(lastService,enterpriseSidebar)>=0&&
+            RailTop(lastService,enterpriseSidebar)+lastService.ActualHeight<=RailTop(rail.footer,enterpriseSidebar),
+            "last service full bounds");
         Need(RailTop(rail.history,enterpriseSidebar)+rail.history.ActualHeight<=RailTop(rail.footer,enterpriseSidebar),"history overlap");
         rail=MountRail(-1,20,0);
         rail.scroll.ScrollToEnd();DrawIdle(this);
@@ -265,7 +297,7 @@ partial class Workspace {
         rail=MountRail(-1,20,offset);DrawIdle(this);
         Need(Math.Abs(rail.scroll.VerticalOffset-offset)<1&&Live(rail.last,enterpriseSidebar),"restore last row");
         RailFrame(rail,"long-reopen");
-        Width=1140;Height=806;DrawIdle(this);
+        SetRailSize(1140,806);DrawIdle(this);
         rail=MountRail(-1,0,0);RailFrame(rail,"returned");
         Need(enterpriseNavigationRoot.Margin.Top==9,"expanded margins");
         File.WriteAllText(Path.Combine(output,"rail-states.json"),new JavaScriptSerializer().Serialize(railFrames));
