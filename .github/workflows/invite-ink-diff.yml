@@ -38,9 +38,12 @@ jobs:
               assert im.size==(780,1688)
               sheet=name in ['chat-empty.png','chat-two.png']
               x,y,height=(517,834,88) if sheet else (554,326,94)
+              y-=48 # original screenshot removed the status bar before archiving
               for i in range(2):
                   l=x+98*i
-                  print('NATIVE',name,i,ink(im.crop((l,y,l+88,y+height))))
+                  metrics=ink(im.crop((l,y,l+88,y+height)))
+                  print('NATIVE',name,i,metrics)
+                  assert metrics[0]<=18 and metrics[1]<=18 and abs(metrics[2])<5 and abs(metrics[3])<5
           with sync_playwright() as pw:
               browser=pw.chromium.launch(channel='chrome')
               page=browser.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
