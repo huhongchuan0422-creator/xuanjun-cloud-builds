@@ -1,0 +1,230 @@
+name: Compare installed Android ledger with current server contract digest
+on:
+  push:
+    branches: [codex/admin-statement-c44d67f8bc35]
+    paths: [.github/workflows/admin-android-contract-2e3adbee3e18.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18195340240
+            digest: a00db5a72f4198dec0d6f094b7d6fe0c2be43436d5aeaa8b80a19098fbd6689d
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          unzip -p candidate.zip receipt.json | python -c "import json,sys;r=json.load(sys.stdin);assert r['revision']=='215a4a047c2705cee6148a257ef3aba961c09b2d' and str(r['run'])=='52639017177'"
+          unzip -p candidate.zip "$APK" > unsigned.apk
+          echo "4d558da14620b590829dce7f081efb3a913eba3fbb7e49e0982444e4f4a40bcf  unsigned.apk" | sha256sum -c
+          python3 - <<'PY'
+          import json,hashlib
+          def make(letter,count,start,offset):
+              rows=[]
+              for i in range(count,0,-1):
+                  fen=i+offset
+                  rows.append(dict(at=1700000000+(i-1)//12,kind='流水',title='储值余额变动',reference='—',amount=f'+¥{fen//100}.{fen%100:02}',status='已记账'))
+              uid=letter*24
+              return dict(user_id=uid,first=dict(entries=rows[:100],nextCursor=str(rows[99]['at'])+':'+str(start+count-99)),last=dict(user_id=uid,entries=rows[100:],nextCursor=None))
+          raw=json.dumps([make('a',107,0,0),make('b',101,107,200)],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
+          print('SYNTHETIC_CONTRACT',hashlib.sha256(raw).hexdigest(),len(raw))
+          assert hashlib.sha256(raw).hexdigest()=='cfb80ab52ef70fba49dc707cb52da6c5153473b766bbdd22409309ca87bd0574'
+          open('statement.json','xb').write(raw)
+          PY
+          test "$(stat -c %s unsigned.apk)" = 7809475
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Check original installed APK classes with synthetic page replies
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          rm -f isolated.p12
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          PACKAGE=$("$bt/aapt" dump badging unsigned.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test -n "$PACKAGE" && test "$PACKAGE" != com.xuanjun.customer.nativeqa
+          adb install signed-test.apk
+          trap 'adb uninstall "$PACKAGE" >/dev/null' EXIT
+          filepath=$(adb shell pm path "$PACKAGE" | tr -d '\r' | sed 's/^package://')
+          test -n "$filepath"
+          adb pull "$filepath" readback.apk >/dev/null
+          python - <<'PY'
+          from zipfile import ZipFile
+          from hashlib import sha256
+          with ZipFile('unsigned.apk') as a,ZipFile('readback.apk') as b:
+              dex=[x for x in a.namelist() if x.endswith('.dex')]
+              assert dex and all(a.read(x)==b.read(x) for x in dex)
+              print("Installed DEX",[(x,sha256(b.read(x)).hexdigest()) for x in dex])
+              assert dex==['classes.dex'] and sha256(b.read('classes.dex')).hexdigest()=='287e52ddebb4873bdab4bf7ab4cec69df71f3fc1490fedb69b385162983f7451'
+              print('PASS installed code identical to verified 737aba23 null and empty checks')
+          PY
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          mkdir -p assets classes dex
+          cp statement.json assets/
+          unzip -p unsigned.apk assets/review-icons.ttf > assets/review-icons.ttf
+          cat > AndroidManifest.xml <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.rocheck">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+            <queries><package android:name="$PACKAGE"/></queries>
+            <application android:theme="@android:style/Theme.Material.Light.NoActionBar">
+             <activity android:name=".Check" android:exported="true"/>
+            </application>
+          </manifest>
+          EOF
+          cat > Check.java <<'JAVA'
+          package org.example.rocheck;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import org.json.*;
+          import java.lang.reflect.*;
+          public class Check extends Activity {
+           ClassLoader app;
+           Class<?> target(String n)throws Exception{return app.loadClass("com.xuanjun.customer.review."+n);}
+           static Object make(Class<?> t)throws Exception{Constructor c=t.getDeclaredConstructor();c.setAccessible(true);return c.newInstance();}
+           public void onCreate(Bundle b){
+            super.onCreate(b);
+            try{
+              String file=getPackageManager().getApplicationInfo(getIntent().getStringExtra("source"),0).sourceDir;
+              app=new dalvik.system.PathClassLoader(file,getClassLoader());
+              Class<?> ui=target("WorkspacePages"),host=target("WorkspacePages$Host"),state=target("WorkspaceState"),wallet=target("WalletViewData");
+              Object data=make(wallet);
+              String mode=getIntent().getStringExtra("mode");
+              java.io.InputStream in=getAssets().open("statement.json");
+              byte[] raw=new byte[25501];new java.io.DataInputStream(in).readFully(raw);in.close();
+              JSONArray both=new JSONArray(new String(raw,"UTF-8"));
+              int ix=Integer.parseInt(mode);
+              JSONObject sample=both.getJSONObject(ix),page=sample.getJSONObject("first");
+              Class<?> fetch=target("WalletStatement$Fetch");
+              Method read=target("WalletStatement").getDeclaredMethod("read",String.class,JSONObject.class,fetch);
+              read.setAccessible(true);
+              int[] calls={0};
+              Object source=Proxy.newProxyInstance(app,new Class[]{fetch},(p,m,a)->{
+               if(++calls[0]!=1||!page.getString("nextCursor").equals(a[0]))throw new IllegalStateException("cursor");
+               return sample.getJSONObject("last");
+              });
+              String[][] rows=(String[][])read.invoke(null,sample.getString("user_id"),new JSONObject().put("statement",page),source);
+              if(calls[0]!=1||rows.length!=(ix==0?107:101))throw new IllegalStateException("size");
+              for(int j=0;j<rows.length;j++){
+               int fen=j+1+ix*200;
+               String amount=String.format(java.util.Locale.ROOT,"+¥%d.%02d",fen/100,fen%100);
+               if(!amount.equals(rows[j][6])||!"—".equals(rows[j][5]))throw new IllegalStateException("wrong ledger");
+              }
+              android.util.Log.i("QA_SNAPSHOT","all rows checked "+rows.length);
+              Field entries=wallet.getDeclaredField("movements");entries.setAccessible(true);entries.set(data,rows);
+              Object callback=Proxy.newProxyInstance(app,new Class[]{host},(p,m,a)->{
+                if(m.getName().equals("walletData"))return data;
+                if(m.getReturnType()==boolean.class)return false;
+                return null;
+              });
+              Constructor c=ui.getDeclaredConstructor(Activity.class,host,state);c.setAccessible(true);
+              Object pages=c.newInstance(this,callback,make(state));
+              Method open=ui.getDeclaredMethod("open",String.class);open.setAccessible(true);open.invoke(pages,"orders");
+            }catch(Exception e){android.util.Log.e("QA_SNAPSHOT","fixture failed",e);finish();}
+           }
+          }
+          JAVA
+          javac -encoding UTF-8 --release 8 -cp "$jar" -d classes Check.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/rocheck/Check.class
+          "$bt/aapt2" link -A assets -I "$jar" --manifest AndroidManifest.xml -o checker.apk
+          zip -qj checker.apk dex/classes.dex
+          keytool -genkeypair -alias probe -keystore probe.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=OfflineProbe -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks probe.p12 --ks-pass pass:isolated --out probe.apk checker.apk
+          adb install probe.apk
+          export PACKAGE
+          python -u - <<'PY'
+          import subprocess,os,time,xml.etree.ElementTree as ET,re,pathlib
+          def adb(*args):return subprocess.check_output(['adb',*args],timeout=30)
+          def screen(tag):
+              time.sleep(1)
+              adb('shell','uiautomator','dump','/sdcard/window.xml')
+              nodes=[x for x in ET.fromstring(adb('exec-out','cat','/sdcard/window.xml')).iter('node') if x.get('package')=='org.example.rocheck']
+              if not nodes:raise ValueError('fixture unopened')
+              pathlib.Path('evidence',tag+'.png').write_bytes(adb('exec-out','screencap','-p'))
+              return nodes
+          try:
+              for mode,amount,count in [('0','+¥1.07',107),('1','+¥3.01',101)]:
+                  adb('shell','am','force-stop','org.example.rocheck')
+                  adb('shell','am','start','-W','-n','org.example.rocheck/.Check','--es','mode',mode,'--es','source',os.environ['PACKAGE'])
+                  nodes=screen(mode+'-list')
+                  assert 'all rows checked '+str(count) in adb('logcat','-d','-s','QA_SNAPSHOT:I').decode()
+                  line=next(x for x in nodes if x.get('content-desc')=='储值余额变动 —' and x.get('clickable')=='true')
+                  assert any(amount in x.get('text','') for x in nodes)
+                  l,t,r,b=map(int,re.findall(r'\d+',line.get('bounds')))
+                  adb('shell','input','tap',str((l+r)//2),str((t+b)//2))
+                  texts=[x.get('text','') for x in screen(mode+'-detail')]
+                  assert '流水明细' in texts and any(amount in v for v in texts) and '关联单号' in texts
+                  print('PASS actual DEX ledger and clicked detail',count,flush=True)
+          finally: print(adb('logcat','-d','-s','QA_SNAPSHOT:I').decode()[-1300:])
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: synthetic-wallet-view
+          path: ${{ runner.temp }}/evidence/*.png
+          retention-days: 7
