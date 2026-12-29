@@ -126,15 +126,12 @@ jobs:
                 w.Width=w.ActualWidth+1140-root.ActualWidth;
                 w.Height=w.ActualHeight+761-root.ActualHeight;
                 await Task.Delay(550);
-                Find("\u7d27\u6025\u6c42\u52a9");Save(w,"login");
-                Click("\u7d27\u6025\u6c42\u52a9");await Task.Delay(650);
-                Find("\u63d0\u4ea4\u7559\u8a00");Find("\u8fd4\u56de\u767b\u5f55");Save(w,"login-help");
-                var list=Tree(w).OfType<ComboBox>().FirstOrDefault(x=>x.IsVisible);
-                if(list!=null&&list.Items.Count>=3){
-                  list.SelectedIndex=2;await Task.Delay(350);Save(w,"login-help-other");
-                }
-                Click("\u8fd4\u56de\u767b\u5f55");await Task.Delay(650);
-                Find("\u7d27\u6025\u6c42\u52a9");Save(w,"login-return");
+                await Task.Delay(1000);
+                var items=Tree(w).OfType<TextBlock>().Where(x=>x.IsVisible&&new[]{"\u7528\u6237\u534f\u8bae","\u9690\u79c1\u653f\u7b56"}.Contains(x.Text)).ToArray();
+                Console.WriteLine("LINKS "+items.Length);
+                foreach(var link in items)Console.WriteLine("COLOR "+link.Foreground+" "+link.ActualWidth+" "+link.ActualHeight);
+                Save(w,"login");
+                if(items.Length!=2||items.Any(x=>x.Foreground.ToString()!="#FF1452A5"||x.ActualWidth<=0))throw new Exception("Legal foreground mismatch");
                 File.WriteAllText("invite-check-output/completed","ok");
                 Environment.Exit(0);
               }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
