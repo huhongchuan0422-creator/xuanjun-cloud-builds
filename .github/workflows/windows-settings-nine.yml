@@ -74,7 +74,7 @@ jobs:
                 var c=await l.GetContextAsync();
                 var a=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd())["action"].ToString();
                 Console.WriteLine("READ "+a);
-                if(!new[]{"me","enterprise_plan","services","staff","feedback_list","directory"}.Contains(a) && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
+                if(!new[]{"me","brand_history","enterprise_plan","services","staff","feedback_list","directory"}.Contains(a) && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
                 byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{role="admin",id="qa-1",fullname="\u6797\u793a\u4f8b",company="\u793a\u4f8b\u79d1\u6280",nickname="\u793a\u4f8b\u8d26\u53f7",localContent=true,seats=2,chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=new string[0],chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],memberIds=new string[0],members=new[]{new{id="m1",nickname="\u5c0f\u6797",fullname="\u6797\u4e00",maskedEmail="l***@example.invalid"},new{id="m2",nickname="\u5c0f\u821f",fullname="\u5468\u4e8c",maskedEmail="z***@example.invalid"}},items=new string[0],people=new string[0]}));
                 c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
               }
@@ -121,6 +121,7 @@ jobs:
                   await Task.Delay(450);
                   for(int i=0;i<=tabs.Length;i++){
                     int index=i%tabs.Length;
+                    Console.WriteLine("ACTUAL "+size+" "+w.ActualWidth+" "+w.ActualHeight+" "+((FrameworkElement)w.Content).ActualWidth);
                     string key=size+"-"+(i==tabs.Length?"returned":keys[index]);
                     var btn=tab(tabs[index]);
                     Hit(btn,key);
