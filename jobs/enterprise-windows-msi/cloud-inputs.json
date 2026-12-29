@@ -1,0 +1,30 @@
+{
+  "media": {
+    "artifact": 18150809531,
+    "run": 52540249980,
+    "revision": "a98ee4411c86a49784918bcac9299edff6f9c98a",
+    "bytes": 111124521,
+    "sha256": "59b93b81d650d2d5d3c486c33f9dbb185810f24b8d720fb46cc9dd235ac25a44"
+  },
+  "ocr": {
+    "artifact": 18151989781,
+    "run": 52540954900,
+    "revision": "bff4714eda26bb0fc76c1f9dfb53244e52b63eba",
+    "bytes": 142477134,
+    "sha256": "464f8dda31d1fa263e2f28062d88f3137d28c3cb03c170a4b09876023d40be83"
+  },
+  "acp": {
+    "artifact": 18154475896,
+    "run": 52542678026,
+    "revision": "b7f6de731b8f2edeee0df8cc3ab7d37163707398",
+    "bytes": 187479999,
+    "sha256": "159113966741319525f14d1a2d236b7f37005cbcc1e4de126d8b07781f750da8"
+  },
+  "tools": {
+    "artifact": 18154129024,
+    "run": 52544432569,
+    "revision": "691eaa95863986e58b4869d3659349b1918c6ee4",
+    "bytes": 96156162,
+    "sha256": "fab40d63c288b4422a7ae7327e63ffe60140e5d9e99344b59c8680e735b8505a"
+  }
+}
