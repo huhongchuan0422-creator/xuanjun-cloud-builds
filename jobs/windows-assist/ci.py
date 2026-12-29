@@ -37,11 +37,12 @@ elif sys.argv[1]=='test':
     os.environ['FIXTURE_HELPER_HASH']=digest(helper).upper()
     run([extract/'Decision.exe',extract/'Checks.exe'],extract)
     run([extract/'Checks.exe'],extract)
+    run([extract/'Checks.exe','chooser'],extract)
     for args in ([],['0','1','1'],['1','0','1']):
         r=subprocess.run([helper]+args,capture_output=True,timeout=20)
         assert r.returncode==2 and not r.stdout
     print('PASS Freefall refused missing or invalid bindings')
     run([extract/'Checks.exe','synthetic',helper],extract)
-    record=dict(component='windows-assist',scope='Two isolated synthetic HWNDs only. No ChatGPT sign-in or live Skydive, no billing, no customer account.',commit=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],members=json.loads((work/'payload.json').read_text('utf8')),inputs=json.loads((temp/'assist-receipt/sources.json').read_text('utf-8-sig')))
+    record=dict(chooser='WPF cancel, revoke, stop handoff, direct choice',skydive='manifest fixtures and simulated dispatch only',freefall='native capture, click, field, visual change, stop, rebind',desktop='in-memory Windows virtual display capture in clean job',component='windows-assist',scope='Isolated desktop in memory. Two synthetic targets, no frame upload. No ChatGPT sign-in or live Skydive, no billing, no customer account.',commit=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],members=json.loads((work/'payload.json').read_text('utf8')),inputs=json.loads((temp/'assist-receipt/sources.json').read_text('utf-8-sig')))
     (out/'windows-assist.json').write_text(json.dumps(record,indent=2),'utf-8')
 else:raise SystemExit('unknown step')

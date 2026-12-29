@@ -108,6 +108,12 @@ partial class Workspace {
             using(var capture=new FreefallWindowBridge(helper)){
                 Console.WriteLine("Interactive="+Environment.UserInteractive+" session="+a.SessionId);
                 var first=Frame(capture,a,h);
+                EnterpriseWindowCapture.ScreenBounds bounds;
+                Demand(EnterpriseWindowCapture.DesktopBounds(out bounds),"desktop bounds");
+                Demand(EnterpriseWindowCapture.CaptureDesktop(new CancellationToken(true))==null,"cancel before desktop capture");
+                var entire=EnterpriseWindowCapture.CaptureDesktop();
+                Demand(entire!=null&&entire.PixelWidth==bounds.Width&&entire.PixelHeight==bounds.Height,"entire hosted desktop frame in memory");
+                entire=null;
                 var driver=new EnterpriseWindowActions(h);
                 var step=ScreenNavigationStep(driver.Read(),"请点击查看详情按钮");
                 Demand(step!=null&&step.Number>0&&!Marked("A1"),"click pending");
@@ -124,15 +130,74 @@ partial class Workspace {
                 Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"stopped action rejected");
                 Demand(capture.CaptureAsync(next,b.Id,b.StartTime.ToUniversalTime().Ticks).GetAwaiter().GetResult()==null,"reader disposed");
                 Demand(!Marked("A2")&&!Marked("B1"),"stale actions not replayed");
+                var second=new EnterpriseWindowActions(next);
+                var fresh=ScreenNavigationStep(second.Read(),"请点击查看详情按钮");
+                Demand(fresh!=null&&fresh.Number>0&&!Marked("B1"),"fresh second proposal");
+                Demand(second.Execute(fresh.Number,null,true).StartsWith("已执行"),"new confirmation on second window");
+                Thread.Sleep(500);
+                Demand(Marked("B1")&&!Marked("A2")&&!Marked("B2"),"independent second window state");
+                var pending=ScreenNavigationStep(second.Read(),"点击查看详情");
+                second.Stop();
+                Demand(pending!=null&&pending.Number>0&&!second.Execute(pending.Number,null,true).StartsWith("已执行")&&!Marked("B2"),"stop while original target is still active");
             }
         }finally{
             foreach(var p in new[]{a,b})if(p!=null){if(!p.HasExited){p.CloseMainWindow();if(!p.WaitForExit(5000))p.Kill();}p.Dispose();}
         }
     }
+    static void CheckStoreBinding(){
+        const string xml=@"<Package xmlns:uap10='http://schemas.microsoft.com/appx/manifest/uap/windows10/10'><Identity Name='OpenAI.Codex' Publisher='CN=50BDFD77-8903-4850-9FFE-6E8522F64D5B'/><Applications><Application Id='Skydive' Executable='app/ChatGPT.exe' EntryPoint='Windows.FullTrustApplication' uap10:Parameters='--open-skydive'/></Applications></Package>";
+        Func<string,int,DesktopSkydive.Availability> inspect=(s,origin)=>{
+            using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(s)))return DesktopSkydive.InspectManifest(stream,origin);
+        };
+        Demand(inspect(xml,3)==DesktopSkydive.Availability.Ready,"recognized store manifest fixture");
+        foreach(var bad in new[]{xml.Replace("OpenAI.Codex","Other"),xml.Replace("8903","8904"),xml.Replace("Skydive","Other"),xml.Replace("ChatGPT.exe","Other.exe"),xml.Replace("open-skydive","open"),xml.Replace("Application'","Other'")}){
+            Demand(inspect(bad,3)!=DesktopSkydive.Availability.Ready,"reject unrecognized manifest");
+        }
+        Demand(inspect(xml,1)!=DesktopSkydive.Availability.Ready,"reject untrusted package origin");
+    }
+    static void Choose(){
+        var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        var owner=new Window{Width=800,Height=520,Title="Isolated native chooser"};
+        owner.Show();
+        var external=typeof(DesktopSkydive).GetField("externalStarted",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+        int entered=0;
+        try{
+            foreach(var scenario in new[]{"cancel","revoke","accept","direct"}){
+                if(scenario!="direct")external.SetValue(null,true);
+                var grant=true;
+                bool observed=false;Exception failure=null;
+                owner.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
+                    Window dialog=null;
+                    try{
+                        dialog=owner.OwnedWindows.Cast<Window>().Single();
+                        var grid=(Grid)((Border)dialog.Content).Child;
+                        var body=(StackPanel)grid.Children[0];
+                        var buttons=(System.Windows.Controls.Primitives.UniformGrid)body.Children[1];
+                        var first=(Button)buttons.Children[0];var second=(Button)buttons.Children[1];
+                        Demand(body.Children.Count==2&&buttons.Children.Count==2&&(string)first.Content=="打开 Skydive"&&(string)second.Content=="打开 Freefall","native pair without provider descriptions");
+                        second.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if(scenario!="direct"){
+                            Demand(dialog.IsVisible&&entered==0&&(string)second.Content=="确认已停止","no handoff without explicit stop");
+                            if(scenario=="cancel")first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            else{
+                                if(scenario=="revoke")grant=false;
+                                second.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            }
+                        }
+                        observed=true;
+                    }catch(Exception e){failure=e;}finally{if(dialog!=null&&dialog.IsVisible)dialog.Close();}
+                }));
+                DesktopSkydive.Show(owner,()=>grant,false,()=>entered++);
+                if(failure!=null)throw failure;
+                Demand(observed&&entered==(scenario=="direct"?2:scenario=="accept"?1:0),"chooser "+scenario);
+            }
+        }finally{owner.Close();app.Shutdown();}
+    }
     [STAThread] static int Main(string[] args){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 4;
         if(args.Length==1&&(args[0]=="A"||args[0]=="B")){ShowTarget(args[0]);return 0;}
         if(args.Length==2&&args[0]=="synthetic"){Targets(args[1]);return 0;}
-        DispatchChecks();return 0;
+        if(args.Length==1&&args[0]=="chooser"){Choose();return 0;}
+        CheckStoreBinding();DispatchChecks();return 0;
     }
 }
