@@ -77,6 +77,11 @@ jobs:
               var d=w.InputHitTest(p) as DependencyObject;
               return d==e||(d!=null&&e.IsAncestorOf(d));
             }
+            [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,int flags,UIntPtr extra);
+            static async Task Key(byte code){
+              if(GetForegroundWindow()!=new System.Windows.Interop.WindowInteropHelper(w).Handle)throw new Exception("Not frontmost");
+              keybd_event(code,0,0,UIntPtr.Zero);keybd_event(code,0,2,UIntPtr.Zero);await Task.Delay(350);
+            }
             static async Task Tap(FrameworkElement e,Point p){
               var screen=w.PointToScreen(p);
               if(!Own(e,p)||!SetCursorPos((int)screen.X,(int)screen.Y))throw new Exception("Not owned");
@@ -191,6 +196,17 @@ jobs:
                     Save(w,size+"-"+index+"-return");
                     Console.WriteLine("SWITCH "+size+" "+index);
                   }
+                  selector.Focus();await Key(0x73);
+                  var firstList=get("languageList") as ListBox;
+                  if(firstList==null||!firstList.IsVisible)throw new Exception("F4 failed");
+                  await Key(0x1B);
+                  if(firstList.IsVisible||selector.SelectedIndex!=0)throw new Exception("Escape failed");
+                  await Tap(selector,selector.TranslatePoint(new Point(20,15),w));
+                  var overlay=(Grid)get("languageLayer");
+                  await Tap(overlay,new Point(250,190));
+                  if(overlay.IsVisible||selector.SelectedIndex!=0||draft.Text!="Draft 157")throw new Exception("Dismiss failed");
+                  Console.WriteLine("DISMISS "+size);
+                  Save(w,size+"-dismiss");
                 }
                 File.WriteAllText("evidence/completed","ok");
                 Environment.Exit(0);
