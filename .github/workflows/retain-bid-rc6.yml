@@ -28,7 +28,8 @@ jobs:
               return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+route]))
           def download(route, path, length, digest):
               with path.open('wb') as out:
-                  subprocess.run(['gh','api','-H','Accept: application/octet-stream','repos/'+repo+'/'+route],stdout=out,check=True)
+                  headers=['-H','Accept: application/octet-stream'] if route.startswith('releases/') else []
+                  subprocess.run(['gh','api',*headers,'repos/'+repo+'/'+route],stdout=out,check=True)
               with path.open('rb') as src:
                   assert path.stat().st_size==length and 'sha256:'+hashlib.file_digest(src,'sha256').hexdigest()==digest
           def draft():
