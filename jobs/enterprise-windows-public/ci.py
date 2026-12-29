@@ -16,7 +16,7 @@ def build():
     references = ("WindowsBase.dll", "PresentationCore.dll", "PresentationFramework.dll")
     subprocess.run(
         [str(framework / "csc.exe"), "/nologo", "/codepage:65001",
-         "/target:exe", f"/out:{out / name}"]
+         "/reference:System.Xaml.dll", "/target:exe", f"/out:{out / name}"]
         + [f"/reference:{wpf / reference}" for reference in references]
         + [str(source / filename) for filename in sources],
         check=True,
