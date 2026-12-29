@@ -30,7 +30,7 @@ final class WalletStatement {
     }
     static String[][] read(String owner,JSONObject benefits,Fetch fetch)throws Exception {
         if(owner==null||owner.trim().isEmpty())throw new SecurityException();
-        if(benefits.isNull("statement"))return new String[0][];
+        if(benefits==null||benefits.isNull("statement"))throw new IllegalArgumentException("statement unavailable");
         JSONObject page=benefits.getJSONObject("statement");
         ArrayList<String[]> rows=new ArrayList<>();
         SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT);
@@ -55,6 +55,7 @@ final class WalletStatement {
                 rows.add(new String[]{"储值余额",stamp.substring(0,10),stamp.substring(11),category(title,status,kind),
                     title,required(entry,"reference"),required(entry,"amount"),"—",status,number instanceof String?(String)number:""});
             }
+            if(!page.has("nextCursor"))throw new IllegalArgumentException("statement incomplete");
             if(page.isNull("nextCursor"))break;
             String cursor=required(page,"nextCursor");
             if(entries.length()==0||!cursor.matches("[0-9]{1,19}:[0-9]{1,19}"))throw new IllegalArgumentException("statement cursor");
