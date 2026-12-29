@@ -17,14 +17,14 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18169060846
-            digest: 108bd7c80a69a2ac288268c8446bdfd2dd19702185ef52c09abaf3c9dbbb5963
+            artifact: 18177386251
+            digest: 63c09e866b75bfa093e7e0a333d9690fe9e3e1d182c3cf44da6ae7a0e093d4ef
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-ui-review-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18157889128
-            digest: 31502ecd45439165686b01186893324d54a1a98a60ebe72859fb6135b891695d
+            artifact: 18177465476
+            digest: be1846dc8242d12be2cb0ade68caa27ea76172ece43af67526cf1ea190d259ef
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
     defaults:
@@ -50,9 +50,10 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              expected=('52577141472','03734b1015d85e921f181a662c1b9e9d47296ecc') if os.environ['PACKAGE']=='com.xuanjun.enterprise' else ('52553920068','e461114c343ac4d90238c9bea93207e74879be1e')
+              expected=('52596452375','1d2bc9feb1c88d1beffd36f5333aa946336c24b4')
               assert (receipt['run'],receipt['revision'])==expected
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              print('APK_SHA',wanted['sha256'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
                   shutil.copyfileobj(embedded, sink)
@@ -134,10 +135,17 @@ jobs:
           for page in routes:
               try:
                   adb('shell','am','start','-W','-n',activity,'--es','page',page)
-                  time.sleep(1.2)
+                  time.sleep(2 if page=='empty-home' else 1.2)
                   adb("shell","rm","-f","/sdcard/route.xml")
-                  adb('shell','uiautomator','dump','/sdcard/route.xml')
-                  xml = adb('exec-out','cat','/sdcard/route.xml')
+                  for attempt in range(3):
+                      try:
+                          adb('shell','uiautomator','dump','/sdcard/route.xml')
+                          xml = adb('exec-out','cat','/sdcard/route.xml')
+                          ET.fromstring(xml)
+                          break
+                      except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                          if attempt==2: raise
+                          time.sleep(1)
                   if not any(n.get('package') == package for n in ET.fromstring(xml).iter('node')):
                       raise ValueError('Wrong foreground package')
                   png = adb('exec-out','screencap','-p')
