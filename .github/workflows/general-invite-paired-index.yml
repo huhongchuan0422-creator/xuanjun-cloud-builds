@@ -1,0 +1,69 @@
+name: Preserve general Android invite states and compare plus and minus glyphs
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-invite-paired-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-invite-paired-d47fe21f
+            evidence/native-batch-da2b6ffc/18181209902
+            evidence/general-invite-da2b6ffc/18185542083
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52636039254","18193154982","45a9ba0e54922730ab394f4aff22a66b910ff450629bd317161dc44769cb46e2"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-invite-paired-d47fe21f')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('(?:old|new)/[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              from PIL import Image,ImageChops
+              required={r+'-'+s+'.png' for r in ('meeting-invite','chat-invite','chat') for s in ('empty','one','two','duplicate','removed','history','restored')}
+              required={ver+'/'+n for n in required for ver in ('old','new')}
+              assert set(names)==required,sorted(required^set(names))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  assert (w,h)==(780,1688)
+                  if name.startswith('new/'):
+                      other=Image.open(io.BytesIO(z.read('old/'+name[4:]))).convert('RGB')
+                      img=Image.open(io.BytesIO(frame)).convert('RGB')
+                      diff=ImageChops.difference(img,other)
+                      if name.startswith(('new/chat-invite-','new/meeting-invite-')) and 'history' not in name:
+                          for cy in ([326,436] if name.endswith(('-duplicate.png','-two.png')) else [326]):
+                              for cx in [598,696]:
+                                  diff.paste((0,0,0),(cx-22,cy-22,cx+22,cy+22))
+                      box=diff.getbbox()
+                      if box:
+                          print('REMAINS',name,box,sum(1 for pixel in diff.getdata() if any(pixel)),other.crop(box).getpixel((0,0)),img.crop(box).getpixel((0,0)))
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-invite-paired-d47fe21f
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Archive Android invite revisions after keyboard visibility checks'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
