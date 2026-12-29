@@ -25,11 +25,11 @@ jobs:
 
           assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
           repo = os.environ['GITHUB_REPOSITORY']
-          run = 52545784801
-          asset = 18153264941
-          revision = '6fa9659ec387583aa7b95124cf3f61978c5181d6'
-          archive_sha = 'c512d50ee811ecd95296ee5e180bec997371a5764fb4b161482a377f3c3a7b6f'
-          msi_sha = '75b7932e4ff701c33f8358826d217afe7db6afc4cc5ef80b07f2faf9fed945c8'
+          run = 52578463985
+          asset = 18169596028
+          revision = '83000b063c1884b404e79f32b241e805f701ac0d'
+          archive_sha = 'f3a2e4e0a9ecfd8b7fe5c939244999c14283042ccaf37fefb201baa9d1a54fcc'
+          msi_sha = '6fd94855aa820bf259201830eb8e2ebdb7fab4d9a303dbbc3a2d0441f659150a'
 
           def gh(*args, output=subprocess.PIPE):
               return subprocess.run(['gh', *args], stdout=output, check=True).stdout
@@ -46,22 +46,22 @@ jobs:
           meta = get(f'actions/artifacts/{asset}')
           assert not meta['expired'] and meta['workflow_run']['id'] == run
           assert meta['size_in_bytes'] == 289236388 and meta['digest'] == 'sha256:' + archive_sha
-          archive = Path('Enterprise-0.1.196-MSI-evidence.zip')
+          archive = Path('Enterprise-0.1.197-MSI-evidence.zip')
           with archive.open('xb') as output:
               gh('api', f'repos/{repo}/actions/artifacts/{asset}/zip', output=output)
           assert archive.stat().st_size == meta['size_in_bytes'] and sha(archive) == archive_sha
-          msi = Path('Enterprise-0.1.196-x64.msi')
+          msi = Path('Enterprise-0.1.197-x64.msi')
           with zipfile.ZipFile(archive) as source:
               assert set(source.namelist()) == {msi.name, 'verified.json', 'fresh-install.json', 'cloud-inputs.json'}
               receipt = json.loads(source.read('verified.json'))
               install = json.loads(source.read('fresh-install.json').decode('utf-8-sig'))
-              assert receipt['sha256'] == msi_sha and receipt['version'] == install['productVersion'] == '0.1.196'
+              assert receipt['sha256'] == msi_sha and receipt['version'] == install['productVersion'] == '0.1.197'
               assert install['installExit'] == install['uninstallExit'] == 0
               assert install['nativeExeSha256'] == receipt['files']['NativeExe']
               with source.open(msi.name) as item, msi.open('xb') as output:
                   shutil.copyfileobj(item, output)
           assert sha(msi) == msi_sha
-          tag = 'archive-enterprise-msi-52545784801'
+          tag = 'archive-enterprise-msi-52578463985'
           target = os.environ['GITHUB_SHA']
 
           def find():
@@ -70,7 +70,7 @@ jobs:
           draft = find()
           if draft is None:
               gh('release', 'create', tag, '--repo', repo, '--target', target, '--draft', '--prerelease',
-                 '--title', 'Enterprise Windows 0.1.196 cloud MSI candidate',
+                 '--title', 'Enterprise Windows 0.1.197 cloud MSI candidate',
                  '--notes', 'Unsigned original MSI. Hosted fresh install and uninstall verified. Not published.',
                  str(msi), str(archive))
           for delay in (0, 2, 4, 8, 16):
