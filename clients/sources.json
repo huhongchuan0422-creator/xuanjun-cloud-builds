@@ -200,6 +200,10 @@
     "origin": "EnterpriseClient.cs",
     "ranges": [
       [
+        310,
+        310
+      ],
+      [
         314,
         326
       ],
@@ -246,9 +250,13 @@
       [
         1095,
         1111
+      ],
+      [
+        2490,
+        2546
       ]
     ],
-    "sha256": "d0654335ffd843409529228b706310d7e6f8a48b3c2e63712a47334a95d3759b"
+    "sha256": "425041cccb174d05fe2712a94b16e22319478f31ada445cf009bc1cdabb4284a"
   },
   "enterprise-windows/EnterpriseSettings.cs": {
     "origin": "EnterpriseSettings.cs",
@@ -266,19 +274,27 @@
         1224
       ],
       [
-        3335,
-        3340
+        2142,
+        2156
       ],
       [
-        3569,
-        3594
+        3338,
+        3343
       ],
       [
-        3900,
-        3918
+        3344,
+        3358
+      ],
+      [
+        3572,
+        3597
+      ],
+      [
+        3903,
+        3921
       ]
     ],
-    "sha256": "d8eea5f9ed249212f011bea3b97b21fd1fe31f040d35a74ee090c9f9a4de8056"
+    "sha256": "fe0421e8024da041c8faaf2d21beaaf6824e5bc163a13b2d9ca6439a1a5e6db6"
   },
   "enterprise-windows/EnterpriseNativeMeeting.cs": {
     "origin": "EnterpriseNativeMeeting.cs",

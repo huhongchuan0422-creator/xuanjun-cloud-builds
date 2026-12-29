@@ -48,6 +48,7 @@ partial class Workspace {
             Need(window.OwnedWindows.Count==0,"unshown constructor probe still attached");
             window.CheckWalletViews();
             window.CheckRailViews();
+            window.CheckPersonViews();
             Console.WriteLine("ENTERPRISE_METHODS "+checkedCount);
 #else
             var label=new TextBlock{Text="设置"};

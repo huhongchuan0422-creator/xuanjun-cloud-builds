@@ -67,11 +67,43 @@ partial class Workspace {
         finally{ownerPanel.Children.Remove(overlay);}
     }
 
+    FrameworkElement AssistantIdentity(string nickname){
+        if(!String.IsNullOrWhiteSpace(nickname)&&nickname!=DefaultAssistantName)
+            return EnterpriseLabel(nickname,BodySize,true);
+        using(var stream=typeof(Workspace).Assembly.GetManifestResourceStream("enterprise.login.brand")){
+            var image=new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            image.StreamSource=stream;
+            image.EndInit();
+            var mark=new Image{Source=image,Height=43,MaxWidth=130,Stretch=Stretch.Uniform,Margin=new Thickness(8,0,0,0)};
+            RenderOptions.SetBitmapScalingMode(mark,BitmapScalingMode.HighQuality);
+            System.Windows.Automation.AutomationProperties.SetName(mark,DefaultAssistantName);
+            return mark;
+        }
+    }
+
     void AddSettingsFocusRing(Border frame,Grid layer,Control box){
         var outline=new Border{Margin=new Thickness(-1),BorderBrush=Ink("#101010"),BorderThickness=new Thickness(2),
             CornerRadius=frame.CornerRadius,IsHitTestVisible=false,Visibility=Visibility.Collapsed};
         box.IsKeyboardFocusWithinChanged+=(s,e)=>outline.Visibility=box.IsKeyboardFocusWithin?Visibility.Visible:Visibility.Collapsed;
         layer.Children.Add(outline);
+    }
+
+    FrameworkElement ProfileField(TextBox box,string placeholder,bool profileOutline=false){
+        box.Width=Double.NaN;
+        box.Margin=new Thickness(0);box.MinHeight=34;box.VerticalContentAlignment=VerticalAlignment.Center;
+        var frame=LoginField(box);
+        frame.Child=null;
+        var tip=EnterpriseLabel("");tip.Foreground=Ink("#757575");tip.VerticalAlignment=VerticalAlignment.Center;tip.IsHitTestVisible=false;
+        tip.Margin=new Thickness(10,0,0,0);
+        BindDesktopCopy(tip,TextBlock.TextProperty,()=>enterpriseLanguageIndex==0?placeholder:"");
+        Action refresh=()=>tip.Visibility=box.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+        box.TextChanged+=(s,e)=>refresh();refresh();
+        var layer=new Grid{Children={box,tip}};
+        if(profileOutline)AddSettingsFocusRing(frame,layer,box);
+        frame.Child=layer;
+        return frame;
     }
 
     void SettingsHeading(StackPanel body,string title){

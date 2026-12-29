@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 partial class Workspace {
+    const string DefaultAssistantName="玄钧AI新";
+
     static bool StartsWithAssistantMention(string text,string mention){
         return text.StartsWith(mention,StringComparison.Ordinal)&&
             (text.Length==mention.Length||Char.IsWhiteSpace(text[mention.Length]));
@@ -157,6 +159,64 @@ partial class Workspace {
         button.Margin=new Thickness(6,0,6,0);button.MinHeight=35.5;
         button.Padding=new Thickness(selected?8:10,6,10,6);
         return button;
+    }
+
+    static CheckBox InviteSelection(string label){
+        // The member profile and the circle form one native check box, just like
+        // the single label in the approved view. A click cannot toggle twice.
+        var selection=new CheckBox{HorizontalAlignment=HorizontalAlignment.Stretch,
+            VerticalAlignment=VerticalAlignment.Stretch,Cursor=System.Windows.Input.Cursors.Hand};
+        var line=new FrameworkElementFactory(typeof(DockPanel),"MemberRow");
+        line.SetValue(Panel.BackgroundProperty,Brushes.Transparent);
+        var slot=new FrameworkElementFactory(typeof(Border));
+        slot.SetValue(DockPanel.DockProperty,Dock.Right);
+        slot.SetValue(FrameworkElement.WidthProperty,26.0);
+        slot.SetValue(FrameworkElement.HeightProperty,26.0);
+        slot.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,8,0));
+        slot.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        line.AppendChild(slot);
+        System.Windows.Automation.AutomationProperties.SetName(selection,label);
+        var ring=new FrameworkElementFactory(typeof(Border),"MemberRing");
+        ring.SetValue(Border.WidthProperty,18.0);
+        ring.SetValue(Border.HeightProperty,18.0);
+        ring.SetValue(Border.CornerRadiusProperty,new CornerRadius(9));
+        ring.SetValue(Border.BorderThicknessProperty,new Thickness(1));
+        ring.SetValue(Border.BorderBrushProperty,Ink("#7C9BBD"));
+        ring.SetValue(Border.BackgroundProperty,Brushes.White);
+        var tick=new FrameworkElementFactory(typeof(TextBlock),"MemberTick");
+        tick.SetValue(TextBlock.TextProperty,"\u2713");
+        tick.SetValue(TextBlock.FontFamilyProperty,new System.Windows.Media.FontFamily("Segoe UI Symbol"));
+        tick.SetValue(TextBlock.FontSizeProperty,12.0);
+        tick.SetValue(TextBlock.ForegroundProperty,Brushes.White);
+        tick.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+        tick.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        tick.SetValue(UIElement.VisibilityProperty,Visibility.Collapsed);
+        ring.AppendChild(tick);
+        slot.AppendChild(ring);
+        var profile=new FrameworkElementFactory(typeof(ContentPresenter));
+        profile.SetValue(ContentPresenter.ContentProperty,new TemplateBindingExtension(ContentControl.ContentProperty));
+        line.AppendChild(profile);
+        var shape=new ControlTemplate(typeof(CheckBox)){VisualTree=line};
+        var checkedState=new Trigger{Property=ToggleButton.IsCheckedProperty,Value=true};
+        checkedState.Setters.Add(new Setter(Border.BackgroundProperty,Ink("#125BC5"),"MemberRing"));
+        checkedState.Setters.Add(new Setter(Border.BorderBrushProperty,Ink("#125BC5"),"MemberRing"));
+        checkedState.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Visible,"MemberTick"));
+        shape.Triggers.Add(checkedState);
+        var outline=new FrameworkElementFactory(typeof(Border));
+        outline.SetValue(FrameworkElement.WidthProperty,26.0);
+        outline.SetValue(FrameworkElement.HeightProperty,26.0);
+        outline.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Right);
+        outline.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        outline.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,8,0));
+        outline.SetValue(Border.BorderThicknessProperty,new Thickness(2));
+        outline.SetValue(Border.CornerRadiusProperty,new CornerRadius(13));
+        outline.SetValue(Border.BorderBrushProperty,Ink("#125BC5"));
+        outline.SetValue(UIElement.IsHitTestVisibleProperty,false);
+        var focus=new Style(typeof(Control));
+        focus.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(Control)){VisualTree=outline}));
+        selection.FocusVisualStyle=focus;
+        selection.Template=shape;
+        return selection;
     }
 
 }

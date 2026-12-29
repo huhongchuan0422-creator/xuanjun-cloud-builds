@@ -14,16 +14,20 @@ def compile_cs(binary,files,define):
     cmd=[fx/"csc.exe","/nologo","/target:exe","/codepage:65001","/define:"+define,"/out:"+str(binary),
          *["/r:"+str(fx/"WPF"/(k+".dll")) for k in refs],
          "/r:System.Xaml.dll","/r:System.Web.Extensions.dll","/r:System.Drawing.dll",*files]
+    if define=="ENTERPRISE":
+        logo=root/"android-shared/res/drawable-nodpi/xuanjun.png"
+        assert digest(logo)=="4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+        cmd.insert(4,"/resource:"+str(logo)+",enterprise.login.brand")
     return subprocess.run(cmd,timeout=120).returncode
 if sys.argv[1]=="build":
     failed=[]
     for name in names:
         files=[*sorted((root/"windows-shared").glob("*.cs")),*sorted((root/(name+"-windows")).glob("*.cs")),here/"PageChecks.cs"]
         if name=="enterprise":
-            files.extend([here/"CheckoutViews.cs",here/"NavigationChecks.cs"])
+            files.extend([here/"CheckoutViews.cs",here/"NavigationChecks.cs",here/"PeopleViews.cs"])
             info=json.loads((root/"sources.json").read_text("utf-8"))
-            rel="enterprise-windows/EnterpriseClient.cs"
-            assert digest(root/rel)==info[rel]["sha256"],"Navigation source differs from manifest"
+            for rel in ("enterprise-windows/EnterpriseClient.cs","enterprise-windows/EnterpriseSettings.cs"):
+                assert digest(root/rel)==info[rel]["sha256"],"View source differs from manifest"
         if compile_cs(work/(name+".exe"),files,name.upper()):failed.append(name)
     for check in ("FamilyReview","InspectInstalled"):
         if compile_cs(work/(check+".exe"),[here/(check+".cs"),here/"ReviewViewport.cs"],"UI_ONLY"):failed.append(check)
@@ -80,5 +84,17 @@ elif sys.argv[1]=="test":
         r["sha256"]=digest(png)
         r["bytes"]=png.stat().st_size
     report["isolatedNavigation"]=rail
+    people=json.loads((out/"people.json").read_text("utf-8-sig"))
+    states={"invite":("empty","one","two","clear","external","joined"),
+            "nickname":("default","long","return")}
+    expected={f"{view}-{width}-{state}" for width in (806,1140) for view in states for state in states[view]}
+    assert len(people)==len(expected) and {v["id"] for v in people}==expected
+    for v in people:
+        nm=v["id"]
+        assert v["client"]==([1140,806] if "-1140-" in nm else [806,525])
+        image=out/(nm+".png")
+        v["sha256"]=digest(image)
+        v["bytes"]=image.stat().st_size
+    report["people"]=people
     (out/"source-checks.json").write_text(json.dumps(report,indent=2))
 else:raise SystemExit(2)
