@@ -54,6 +54,8 @@ jobs:
           using System;
           using System.Runtime.InteropServices;
           public static class CaptureWindow {
+              [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr LoadImage(IntPtr instance, string path, uint type, int width, int height, uint flags);
+              [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
               [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr kind, IntPtr unused);
               [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out System.Drawing.Rectangle r);
               [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
@@ -93,10 +95,13 @@ jobs:
           $buttons = Save-AccountWindow 'login'
           foreach ($kind in 0,1,2) {
               $ptr = [CaptureWindow]::SendMessage($client.MainWindowHandle,127,[IntPtr]$kind,[IntPtr]::Zero)
-              if ($ptr -eq [IntPtr]::Zero) { Write-Output "Missing window icon $kind"; continue }
+              if ($ptr -eq [IntPtr]::Zero) { throw "Missing window icon $kind" }
               $icon = [Drawing.Icon]::FromHandle($ptr).ToBitmap()
               $icon.Save((Join-Path $pwd "evidence/icon-$kind.png"),[Drawing.Imaging.ImageFormat]::Png)
-              $reference = [Drawing.Icon]::new($brandFile,$icon.Width,$icon.Height).ToBitmap()
+              $brandHandle = [CaptureWindow]::LoadImage([IntPtr]::Zero,$brandFile,1,$icon.Width,$icon.Height,16)
+              if ($brandHandle -eq [IntPtr]::Zero) { throw 'Unable to load pinned Windows icon' }
+              $reference = [Drawing.Icon]::FromHandle($brandHandle).ToBitmap()
+              $null = [CaptureWindow]::DestroyIcon($brandHandle)
               $reference.Save((Join-Path $pwd "evidence/reference-$kind.png"),[Drawing.Imaging.ImageFormat]::Png)
               Write-Output "Icon size $($icon.Width) reference $($reference.Width)"
               $scaled = [Drawing.Bitmap]::new($reference,$icon.Width,$icon.Height)
@@ -119,6 +124,18 @@ jobs:
               Write-Output "Brand comparison $kind pixel differences $different"
               Write-Output "Brand blue pixels $brandBlue scaled RGB mean error $($scaledError / (3*$icon.Width*$icon.Height))"
               $scaled.Dispose()
+              if ($kind -eq 1) {
+                  foreach ($picture in @($icon,$reference)) {
+                      for ($y=0; $y -lt $picture.Height; $y++) {
+                          $line = ''
+                          for ($x=0; $x -lt $picture.Width; $x++) {
+                              $color = $picture.GetPixel($x,$y)
+                              if ($color.A -lt 100) { $line += '-' } elseif ($color.R -gt 150) { $line += '#' } else { $line += '.' }
+                          }
+                          Write-Output "ICO_ROW $line"
+                      }
+                  }
+              }
               $reference.Dispose()
               $icon.Dispose()
           }
