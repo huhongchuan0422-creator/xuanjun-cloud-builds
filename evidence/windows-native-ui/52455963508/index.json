@@ -1,0 +1,53 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "b2e080751d083d9666710e599cbf4d3236ee4dc9",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52455963508",
+  "archive_sha256": "e50e3724e8b2a7b519082d82ed2b610cd4ef905e1303afecbcbdb7a63e33d0e2",
+  "frames": [
+    {
+      "path": "defer-gift-window.png",
+      "bytes": 17340,
+      "sha256": "cf1a85b5a0dfd02ad4eda5460d890885cde7f7520c100f1d3b3db41dc54e56f8",
+      "size": [
+        460,
+        320
+      ]
+    },
+    {
+      "path": "first-gift-window.png",
+      "bytes": 17340,
+      "sha256": "cf1a85b5a0dfd02ad4eda5460d890885cde7f7520c100f1d3b3db41dc54e56f8",
+      "size": [
+        460,
+        320
+      ]
+    },
+    {
+      "path": "first-met-gift-window.png",
+      "bytes": 17340,
+      "sha256": "cf1a85b5a0dfd02ad4eda5460d890885cde7f7520c100f1d3b3db41dc54e56f8",
+      "size": [
+        460,
+        320
+      ]
+    },
+    {
+      "path": "unmet-gift-window.png",
+      "bytes": 21276,
+      "sha256": "6e02cf9c8df6a2d8755921515d85a3d5e53d2482dd27e7967df3e19358bd9531",
+      "size": [
+        460,
+        353
+      ]
+    },
+    {
+      "path": "met-gift-window.png",
+      "bytes": 20568,
+      "sha256": "d679638cb7ccc9ccafe0fdabdf13f437184658e49ce42f2f73ff820a4cd3a6f8",
+      "size": [
+        460,
+        353
+      ]
+    }
+  ]
+}
