@@ -118,7 +118,7 @@ jobs:
                 var t=w.GetType();
                 await (Task)t.GetMethod("ForgotPassword",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"ui@example.invalid"});
                 await Task.Delay(500);
-                Click("\u53d1\u9001\u9a8c\u8bc1\u7801");
+                Click("\u7ee7\u7eed\uff0c\u83b7\u53d6\u9a8c\u8bc1\u7801");
                 await Task.Delay(850);
                 var code=Tree(w).OfType<TextBox>().Single(x=>x.IsVisible&&x.MaxLength==6);
                 Save(w,"reset-code");
