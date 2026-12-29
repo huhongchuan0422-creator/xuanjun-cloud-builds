@@ -1,0 +1,99 @@
+"""Compile the enterprise home view and inspect original controls in an ephemeral Android emulator."""
+import hashlib,json,os,pathlib,re,shutil,subprocess,sys,time,zipfile
+from pathlib import Path
+if os.getenv("XJ_CLOUD_ONLY")!="1" or os.getenv("RUNNER_ENVIRONMENT")!="github-hosted" or os.getenv("RUNNER_OS")!="Linux":
+    raise SystemExit("Hosted Linux required")
+source=Path(__file__).resolve().parent
+work,out,extract=(Path(os.environ["XJ_"+k]) for k in ("WORK","OUT","EXTRACT"))
+sdk=Path(os.environ["ANDROID_HOME"])
+cmd=sdk/"cmdline-tools/latest/bin"
+adb=sdk/"platform-tools/adb"
+jar=sdk/"platforms/android-35/android.jar"
+build=sdk/"build-tools/35.0.0"
+def run(*args,**kw):
+    return subprocess.run(args,check=True,timeout=kw.pop("timeout",900),**kw)
+def sha(f):
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+app="org.example.xjhomecheck"
+apk=work/"home-check.apk"
+if sys.argv[1]=="build":
+    if not jar.exists() or not build.exists():
+        run(cmd/"sdkmanager","platforms;android-35","build-tools;35.0.0")
+    font=source/"enterprise-icons.ttf"
+    assert sha(font)=="f00209ed193c1b20fc8d611d49712360db9126912cb05e00b0040e2ba6451cad"
+    (work/"classes").mkdir()
+    run("javac","-encoding","UTF-8","--release","8","-classpath",jar,"-d",work/"classes",source/"HomeActivity.java")
+    run(build/"d8","--lib",jar,"--min-api","28","--output",work,*sorted((work/"classes").rglob("*.class")))
+    raw=work/"raw.apk"
+    run(build/"aapt2","link","-o",raw,"-I",jar,"--manifest",source/"AndroidManifest.xml")
+    with zipfile.ZipFile(raw,"a") as z:
+        z.write(work/"classes.dex","classes.dex")
+        z.write(font,"assets/enterprise-icons.ttf")
+        z.write(source/"LICENSE","assets/licenses/Bootstrap-Icons.txt")
+    run(build/"zipalign","-f","4",raw,work/"aligned.apk")
+    # The throwaway emulator signature never leaves the runner.
+    key=work/"emulator.jks"
+    os.environ["XJ_EMULATOR_PASS"]=os.urandom(24).hex()
+    run("keytool","-genkeypair","-keystore",key,"-alias","fixture","-storepass:env","XJ_EMULATOR_PASS","-keyalg","RSA","-keysize","2048","-validity","1","-dname","CN=UI verification")
+    run(build/"apksigner","sign","--ks",key,"--ks-pass","env:XJ_EMULATOR_PASS","--out",apk,work/"aligned.apk")
+    key.unlink()
+    (work/"expected").write_text(sha(apk))
+elif sys.argv[1]=="unpack":
+    assert sha(apk)==(work/"expected").read_text()
+    run(build/"apksigner","verify",apk)
+    run(build/"zipalign","-c","4",apk)
+    with zipfile.ZipFile(apk) as z:
+        for name in ["classes.dex","AndroidManifest.xml","assets/enterprise-icons.ttf","assets/licenses/Bootstrap-Icons.txt"]:
+            z.extract(name,extract)
+    assert sha(extract/"classes.dex")==sha(work/"classes.dex")
+    assert sha(extract/"assets/enterprise-icons.ttf")==sha(source/"enterprise-icons.ttf")
+elif sys.argv[1]=="test":
+    assert sha(apk)==(work/"expected").read_text()
+    image="system-images;android-35;google_apis;x86_64"
+    run(cmd/"sdkmanager","emulator","platform-tools",image,stdout=subprocess.DEVNULL)
+    if not os.access("/dev/kvm",os.R_OK|os.W_OK):
+        run("sudo","setfacl","-m","u:"+os.environ["USER"]+":rw","/dev/kvm")
+    run(cmd/"avdmanager","create","avd","--force","--name","xjclean","--package",image,input=b"no\n",stdout=subprocess.DEVNULL)
+    run(adb,"start-server")
+    def device(*args,**kw):
+        return run(adb,"-s","emulator-5554",*args,**kw)
+    def collect(name):
+        return device("exec-out","run-as",app,"cat","files/"+name,stdout=subprocess.PIPE,timeout=15).stdout
+    with (work/"boot.log").open("wb") as log:
+        emu=subprocess.Popen([sdk/"emulator/emulator","-avd","xjclean","-no-window","-no-snapshot","-no-audio","-no-boot-anim","-gpu","swiftshader_indirect","-port","5554","-accel","on","-memory","2048","-cores","2"],stdout=log,stderr=log)
+        try:
+            device("wait-for-device",timeout=150)
+            for _ in range(120):
+                if device("shell","getprop","sys.boot_completed",stdout=subprocess.PIPE,timeout=10).stdout.strip()==b"1":break
+                time.sleep(2)
+            else:raise RuntimeError("Emulator startup incomplete")
+            device("shell","wm","density","160")
+            time.sleep(2)
+            device("install","-t",apk,timeout=120)
+            device("shell","am","start","-W","-n",app+"/.HomeActivity")
+            for _ in range(20):
+                summary=collect("result.txt").decode("utf8","replace")
+                if summary.startswith(("PASS ","FAIL ")):break
+                time.sleep(1)
+            print("HOME_RESULT",summary[:220])
+            if not summary.startswith("PASS "):
+                diagnostic=device("logcat","-d","-t","150","AndroidRuntime:E","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
+                print("\n".join(l[:200] for l in diagnostic.splitlines() if "Exception" in l or app in l)[:550])
+                raise RuntimeError("Home page did not pass")
+            for width in [320,390]:
+                for mode in ["collapsed","expanded","returned"]:
+                    name=f"home-{width}-{mode}.png"
+                    data=collect(name)
+                    assert data[:4]==b"\x89PNG" and int.from_bytes(data[16:20],"big")==width
+                    (out/name).write_bytes(data)
+                assert sha(out/f"home-{width}-collapsed.png")==sha(out/f"home-{width}-returned.png")!=sha(out/f"home-{width}-expanded.png")
+        except BaseException:
+            if emu.poll() is not None:print((work/"boot.log").read_text(errors="replace")[-420:])
+            raise
+        finally:
+            emu.terminate()
+            try:emu.wait(25)
+            except subprocess.TimeoutExpired:emu.kill()
+    result={"scope":"Native enterprise home content, isolated Android fixture. No customer session, production server or release APK.","summary":summary,"source":sha(source/"HomeActivity.java"),"commit":os.environ["GITHUB_SHA"],"apk":sha(apk),"apkBytes":apk.stat().st_size,"dex":sha(extract/"classes.dex")}
+    (out/"result.json").write_text(json.dumps(result,indent=1))
+else:raise SystemExit("Unexpected phase")

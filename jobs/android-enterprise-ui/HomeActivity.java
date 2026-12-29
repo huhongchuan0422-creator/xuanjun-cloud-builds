@@ -1,0 +1,251 @@
+package org.example.xjhomecheck;
+import android.app.Activity;
+import android.os.Bundle;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
+
+// Isolated renderer for the native home content view. No account, server, or device permissions.
+public final class HomeActivity extends Activity {
+    private final Activity a=this;
+    private static final int INK=0xff122640,BLUE=0xff155bbb,LINE=0xffe6edf8;
+    float scale=1f;
+    LinearLayout body;
+    Typeface icons;
+    String currentRoute="";
+    String[] keys={"patent","copyright","trademark","geo","maintenance","query"};
+    String[] names={"专利申请","软著申请","商标申请","GEO 优化","企业版维护","知识产权查询"};
+    static class Copy {
+        String copy(String s){return s;}
+        void text(TextView v,String s){v.setText(s);}
+    }
+    class Nav{void route(String key){currentRoute=key;}}
+    static class Sample {
+        boolean admin=true,bills=true;String company="示例企业";
+        Map<String,String> rooms=new LinkedHashMap<>(),apps=new LinkedHashMap<>(),
+            sections=new LinkedHashMap<>(),quotes=new LinkedHashMap<>();
+    }
+    Copy ui=new Copy();Nav open=new Nav();Sample data=new Sample();
+    int checks;
+    void expect(boolean ok,String name){
+        if(!ok)throw new AssertionError(name);
+        checks++;
+    }
+    void writeTextFile(String name,String content) throws IOException {
+        try(OutputStream s=openFileOutput(name,MODE_PRIVATE)){s.write(content.getBytes("UTF-8"));}
+    }
+    void capture(int width,String variant) throws Exception{
+        int w=px(width);
+        body.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        body.layout(0,0,w,body.getMeasuredHeight());
+        Bitmap b=Bitmap.createBitmap(w,body.getMeasuredHeight(),Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(b);canvas.drawColor(Color.WHITE);body.draw(canvas);
+        try(FileOutputStream o=openFileOutput("home-"+width+"-"+variant+".png",MODE_PRIVATE)){b.compress(Bitmap.CompressFormat.PNG,100,o);}
+        b.recycle();
+    }
+    void inspect(int width) throws Exception{
+        body=column();body.setPadding(px(16),0,px(16),0);
+        home();
+        capture(width,"collapsed");
+        LinearLayout history=(LinearLayout)body.getChildAt(3);
+        TextView label=(TextView)history.getChildAt(0);
+        expect(label.getText().toString().equals("聊天记录")&&label.getTypeface().getWeight()==600&&label.getCurrentTextColor()==0xff122b46,"history");
+        expect(body.getChildAt(5).getVisibility()==View.GONE,"initially closed");
+        int index=0;
+        for(int j=0;j<body.getChildCount();j++){
+            View possible=body.getChildAt(j);
+            if(!(possible instanceof LinearLayout))continue;
+            LinearLayout row=(LinearLayout)possible;
+            if(row.getChildCount()!=3||!(row.getChildAt(0) instanceof LinearLayout))continue;
+            if(index>=6)break;
+            for(int column:new int[]{0,2}){
+                LinearLayout tile=(LinearLayout)row.getChildAt(column);
+                TextView title=(TextView)tile.getChildAt(0);
+                expect(names[index].contentEquals(title.getText()),"service "+index);
+                expect(title.getTypeface().getWeight()==600&&title.getCurrentTextColor()==0xff142640,"heading weight "+index);
+                expect(title.getLineCount()==1&&title.getLayout().getEllipsisCount(0)==0,"heading visible");
+                expect(tile.getWidth()>0&&tile.getRight()<=row.getWidth(),"tile bounds");
+                if(index<5){
+                    TextView q=(TextView)tile.getChildAt(1);
+                    expect(q.getTypeface().getWeight()==500&&q.getCurrentTextColor()==0xff23589b,"price");
+                    expect(q.getLineCount()>=2,"two lines");
+                }
+                expect(tile.performClick()&&currentRoute.equals(keys[index]),"same route");
+                index++;
+            }
+        }
+        expect(index==6,"six titles");
+        expect(history.performClick()&&body.getChildAt(5).getVisibility()==View.VISIBLE,"open");
+        capture(width,"expanded");
+        expect(history.performClick()&&body.getChildAt(5).getVisibility()==View.GONE,"return");
+        capture(width,"returned");
+    }
+    protected void onCreate(Bundle saved){
+        super.onCreate(saved);
+        try {
+            icons=Typeface.createFromAsset(getAssets(),"enterprise-icons.ttf");
+            data.rooms.put("sample","本机示例");data.sections.put("section:1","示例栏目");
+            for(int i=0;i<5;i++)data.quotes.put(keys[i],"¥100/件\n≈ 15.00 USDT/件");
+            for(int w:new int[]{320,390})inspect(w);
+            data.admin=false;body=column();home();
+            for(int i=0;i<body.getChildCount();i++)
+                if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");
+            writeTextFile("result.txt","PASS "+checks+" SDK "+android.os.Build.VERSION.SDK_INT+" density "+getResources().getDisplayMetrics().density);
+        } catch(Throwable t){
+            try{writeTextFile("result.txt","FAIL "+t+" "+t.getStackTrace()[0]);}catch(Exception ignored){}
+        }
+    }
+    private int px(int n){return Math.round(n*scale*a.getResources().getDisplayMetrics().density);}
+    private LinearLayout column(){LinearLayout c=new LinearLayout(a);c.setOrientation(LinearLayout.VERTICAL);return c;}
+    private LinearLayout row(){LinearLayout r=new LinearLayout(a);r.setGravity(Gravity.CENTER_VERTICAL);return r;}
+    private GradientDrawable box(int fill,int line,int radius){
+        GradientDrawable b=new GradientDrawable();b.setColor(fill);b.setCornerRadius(px(radius));
+        if(line!=0)b.setStroke(Math.max(1,px(1)),line);return b;
+    }
+    static void emphasis(TextView t){
+        t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.getPaint().setFakeBoldText(true);
+        t.getPaint().setStyle(android.graphics.Paint.Style.FILL_AND_STROKE);
+        t.getPaint().setStrokeWidth(t.getTextSize()*.033f);
+    }
+    private TextView text(String key,int size,boolean bold){
+        TextView t=new TextView(a);if(!key.isEmpty())ui.text(t,key);t.setTextSize(size*scale);t.setTextColor(INK);
+        if(bold)emphasis(t);
+        return t;
+    }
+    private TextView icon(String code,int size,String label,String route){
+        TextView t=text("",size,false);t.setTypeface(icons);t.setText(code);t.setGravity(Gravity.CENTER);
+        t.setContentDescription(ui.copy(label));t.setBackground(box(0xfff4f8fd,0,25));
+        if(route!=null)t.setOnClickListener(v->open.route(route));return t;
+    }
+    static final int HEADER_RULE=0xffebeff5,DOCK_RULE=0xffeaf0f6;
+    private void divider(LinearLayout parent){divider(parent,LINE);}
+    private void divider(LinearLayout parent,int color){View v=new View(a);v.setBackgroundColor(color);parent.addView(v,-1,px(1));}
+
+    private void group(String name){
+        TextView h=text(name,17,true);h.setMinHeight(px(50));h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(0,px(20),0,px(4));body.addView(h);
+    }
+
+    private void append(LinearLayout panel,View view,int gap,int height){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,height>0?px(height):-2);
+        lp.topMargin=px(gap);panel.addView(view,lp);
+    }
+
+    private LinearLayout link(LinearLayout parent,String name,String route){
+        return link(parent,name,route,LINE);
+    }
+    private LinearLayout link(LinearLayout parent,String name,String route,int dividerColor){
+        LinearLayout line=row();line.setMinimumHeight(px(51));line.setPadding(px(2),0,px(2),0);
+        boolean business=route.contains(":");
+        TextView value=text(business?"":name,16,false);if(business)value.setText(name);
+        line.addView(value,new LinearLayout.LayoutParams(0,-2,1));line.addView(text("›",16,false));
+        value.setTextColor(0xff192e48);line.setOnClickListener(v->open.route(route));
+        LinearLayout.LayoutParams pos=new LinearLayout.LayoutParams(-1,-2);
+        if(parent.getChildCount()>0&&parent.getChildAt(parent.getChildCount()-1).getClass()==View.class)pos.topMargin=px(7);
+        parent.addView(line,pos);divider(parent,dividerColor);return line;
+    }
+
+    private void homeWeight(TextView label,int weight){homeWeight(label,weight,weight==700?.016f:0f);}
+    private static final int HEADER_INK=0xff142640;
+    static final int DOCK_MUTED=0xff5b6a7e;
+    static void pageHeading(TextView label){label.setTextColor(HEADER_INK);homeWeight(label,600,.016f);}
+    static void homeWeight(TextView label,int weight,float stroke){
+        label.setTypeface(android.os.Build.VERSION.SDK_INT>=28
+            ? Typeface.create(Typeface.DEFAULT,weight,false)
+            : Typeface.create(weight<600?"sans-serif-medium":"sans-serif",weight>=700?Typeface.BOLD:Typeface.NORMAL));
+        label.getPaint().setFakeBoldText(false);
+        label.getPaint().setStyle(stroke>0?android.graphics.Paint.Style.FILL_AND_STROKE:android.graphics.Paint.Style.FILL);
+        label.getPaint().setStrokeWidth(label.getTextSize()*stroke);
+    }
+    private void home(){
+        body.setClipChildren(false);
+        LinearLayout org=row();org.setMinimumHeight(px(31));TextView name=text("",16,true);name.setText(data.company);
+        TextView role=text(data.admin?"管理员":"员工",13,false);
+        homeWeight(name,600);name.setTranslationY(-px(4));role.setTranslationY(-px(3));
+        org.addView(name,new LinearLayout.LayoutParams(0,-2,1));org.addView(role);body.addView(org,-1,-2);
+        LinearLayout newChat=link(body,"新建聊天","new-chat");
+        newChat.setMinimumHeight(px(44));
+        for(int i=0;i<newChat.getChildCount();i++)newChat.getChildAt(i).setTranslationY(-px(3));
+        LinearLayout toggle=row();toggle.setMinimumHeight(px(44));TextView historyLabel=text("聊天记录",16,true);
+        homeWeight(historyLabel,600,.005f);historyLabel.setTextColor(0xff122b46);
+        historyLabel.setTranslationY(px(1));
+        toggle.addView(historyLabel,new LinearLayout.LayoutParams(0,-2,1));
+        TextView plus=text("",13,false);plus.setTextColor(0xff527197);plus.setText("＋");toggle.addView(plus);body.addView(toggle,-1,-2);divider(body,0xffe5edf7);
+        LinearLayout history=column();history.setVisibility(View.GONE);body.addView(history,-1,-2);
+        for(Map.Entry<String,String> e:data.rooms.entrySet())link(history,e.getValue(),e.getKey());
+        toggle.setOnClickListener(v->{boolean show=history.getVisibility()!=View.VISIBLE;history.setVisibility(show?View.VISIBLE:View.GONE);plus.setText(show?"−":"＋");});
+        group("我的应用");homeWeight((TextView)body.getChildAt(body.getChildCount()-1),700);
+        for(Map.Entry<String,String> e:data.apps.entrySet())link(body,e.getValue(),e.getKey());
+        if(data.admin){
+            group("企业服务");homeWeight((TextView)body.getChildAt(body.getChildCount()-1),700);
+            Map<String,String> products=new LinkedHashMap<>();
+            products.put("patent","专利申请");products.put("copyright","软著申请");products.put("trademark","商标申请");
+            products.put("geo","GEO 优化");products.put("maintenance","企业版维护");products.put("query","知识产权查询");
+            grid(products,true);
+        }
+        if(!data.sections.isEmpty()||data.admin){
+            group("企业管理");homeWeight((TextView)body.getChildAt(body.getChildCount()-1),700,.007f);Map<String,String> sections=new LinkedHashMap<>(data.sections);
+            sections.values().remove("综合管理");
+            if(data.admin)sections.put("section-add","＋");grid(sections,false);
+        }
+        if(data.bills){
+            LinearLayout wallet=link(body,"钱包与账单","wallet");
+            ((LinearLayout.LayoutParams)wallet.getLayoutParams()).topMargin=px(17);
+            TextView caption=(TextView)wallet.getChildAt(0);caption.setTextSize(17*scale);homeWeight(caption,700,.009f);
+            wallet.setPadding(0,0,0,0);
+            body.getChildAt(body.indexOfChild(wallet)+1).setVisibility(View.GONE);
+            body.setPadding(px(16),px(16),px(16),px(33));
+        }
+    }
+    private void grid(Map<String,String> items,boolean service){
+        String[] symbols={"\uf3d1","\uf263","\uf1f7","\uf3fb","\uf17a","\uf4cf","\uf199","\uf459"};
+        int[] colors={0xff14998b,0xff7259c5,0xff2074ae,0xff2673dc};
+        LinearLayout line=null;int index=0;
+        for(Map.Entry<String,String> entry:items.entrySet()){
+            String key=entry.getKey(),label=entry.getValue();
+            if(index%2==0){line=row();line.setClipChildren(false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);if(index>0)p.topMargin=px(14);body.addView(line,p);}
+            LinearLayout tile=column();tile.setMinimumHeight(px(service?137:108));tile.setPadding(px(service?("query".equals(key)?18:11):17),px(15),px(10),px(14));
+            tile.setBackground(serviceTileBackground());
+            TextView heading=text("",15,true);heading.setText(service?ui.copy(label):label);
+            homeWeight(heading,600,service?(index<2?.006f:.009f):.010f);
+            if(service){heading.setTextColor(HEADER_INK);heading.setTranslationY(px(1));}
+            tile.addView(heading);
+            boolean add=key.equals("section-add");
+            if(add){tile.setGravity(Gravity.CENTER_VERTICAL);heading.setTextColor(BLUE);heading.setContentDescription(ui.copy("新增管理板块"));}
+            if(service&&data.quotes.containsKey(key)){
+                TextView quote=text("",13,false);quote.setText(data.quotes.get(key));quote.setTextColor(0xff23589b);homeWeight(quote,500);
+                quote.setLetterSpacing(.025f);append(tile,quote,5,0);
+            }
+            if(!add)tile.addView(new Space(a),new LinearLayout.LayoutParams(0,px(9),1));
+            TextView symbol=icon(symbols[index%symbols.length],24,"",null);symbol.setBackground(null);symbol.setTextColor(colors[index%colors.length]);
+            symbol.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);if(!add)tile.addView(symbol);
+            tile.setOnClickListener(v->open.route(key));
+            if(!service&&data.admin&&key.startsWith("section:"))tile.setOnLongClickListener(v->{open.route("edit-"+key);return true;});
+            if(index%2!=0)line.addView(new Space(a),px(14),1);
+            // A horizontally weighted tile must measure its own height inside a vertical ScrollView.
+            line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));index++;
+        }
+        if(index%2!=0&&line!=null){line.addView(new Space(a),px(14),1);line.addView(new Space(a),new LinearLayout.LayoutParams(0,1,1));}
+    }
+    private android.graphics.drawable.Drawable serviceTileBackground(){
+        GradientDrawable fill=box(Color.WHITE,0xffdbe7fa,20);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.WHITE);
+        paint.setShadowLayer(px(8),0,px(4),0x10243e63);
+        return new android.graphics.drawable.Drawable(){
+            @Override public void draw(android.graphics.Canvas canvas){
+                android.graphics.Rect bounds=getBounds();
+                canvas.drawRoundRect(bounds.left+1,bounds.top+1,bounds.right-1,bounds.bottom-1,px(20),px(20),paint);
+                fill.setBounds(bounds);
+                fill.draw(canvas);
+            }
+            @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+            @Override public void setAlpha(int alpha){paint.setAlpha(alpha);fill.setAlpha(alpha);}
+            @Override public void setColorFilter(android.graphics.ColorFilter filter){fill.setColorFilter(filter);}
+        };
+    }
+}
