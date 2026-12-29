@@ -9,3 +9,4 @@ if Path('model.py').exists():
  if Path('view.py').exists(): import view
 (out/'datum.txt').write_text('C70 / millimetres / section references only\n'+str(S)+'\n'+str(S.report())+'\n')
 
+import review

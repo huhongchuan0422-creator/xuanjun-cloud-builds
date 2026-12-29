@@ -92,7 +92,7 @@ for q in [-1,1]:
   box(g,'Longitudinal',3050,q*273,z,2640,36,36,navy)
  for k in range(8):
   xa=1750+k*325
-  bar(g,'Diagonal',(xa+9,q*273,1134 if k%2==0 else 1306),(xa+316,q*273,1306 if k%2==0 else 1134),21,teal)
+  bar(g,'Diagonal',(xa+9,q*273,1130 if k%2==0 else 1310),(xa+316,q*273,1310 if k%2==0 else 1130),21,teal)
  box(g,'End_cheek',3050+q*1300,0,1220,36,510,255,steel)
  for x in (1870,4240):
   box(g,'Crossrail',x,0,1338,45,510,36,blue) if q==1 else None
@@ -113,6 +113,43 @@ cyl(g,'Flange',3050,0,1418,158,44,grey,bore=101)
 for j in range(8):
  a=math.pi*j/4
  cyl(g,'Flange_bolt',3050+139*math.cos(a),139*math.sin(a),1449,8,18,gold)
+g='03_Lift'
+for q in [-1,1]:
+ cyl(g,'Sheave_support',-328,188.5*q,4790,21,21,steel,Y)
+ box(g,'Rope',-240,q*156,4260,8,8,1060,grey)
+ box(g,'Rope_anchor',-196,q*184,3712,106,20,36,grey)
+ box(g,'Rope_eye',-242,q*156,3712,20,36,36,gold)
+ box(g,'Anchor_bracket',-163,q*184,3670,40,20,48,grey)
+ box(g,'Coupling',0,q*166,3190,106,56,72,navy)
+ box(g,'Yoke',72,q*156,3264,56,50,60,blue)
+ box(g,'Web_mount',-40,q*166,3335,26,56,24,grey)
+ box(g,'Tie',0,q*166,3402,90,56,110,blue)
+g='04_Arm'
+for q in [-1,1]:
+ box(g,'End_lug',3020,q*134,3160,80,40,78,navy)
+ box(g,'Suspension',3020,q*134,3083,80,40,76,navy)
+ box(g,'Collar_link',3020,q*113,3022,20,2,40,navy) if False else None
+ for xx in (560,2550):
+  box(g,'Lower_stay',xx,q*81,3350,44,44,74,steel) if False else None
+g='05_Head'
+for q in [-1,1]:
+ box(g,'Disk_support',3050+q*1300,0,1349.25,36,134,33.5,grey)
+ for k in range(8):
+  x=1750+k*325+162.5
+  for j in (-1,1):
+   cyl(g,'Truss_cap',x+j*142,302*q,1337 if (k+(j==1))%2 else 1103,8,14,gold,Y)
+ for i in range(9):
+  x=1750+i*325
+  z=1337 if i%2 else 1103
+  box(g,'Node',x,q*293,z,61,4,66,steel)
+  
+ for x in (1870,4240):
+  box(g,'End_joint',x,213*q,1361,45,84,10,steel) if False else None
+ for x in [2170,2610,3490,3930]:
+  box(g,'Spacer',x,q*228,1338,40,54,36,blue)
+  box(g,'Rail_tab',x,q*184.5,1338,40,33,36,blue)
+  cyl(g,'Tab_bolt',x,q*144,1402,10,12,gold)
+# fixed reference
 # transparent context in a separate STEP
 g='06_Site'
 box(g,'C70_floor',3050,0,988,3242,13000,124,grey)
@@ -132,6 +169,7 @@ def assy(name,subset):
    if gg==group:b.add(s,name=n+'_%03d'%i,color=cq.Color(*(int(c[j:j+2],16)/255 for j in (0,2,4))))
   a.add(b)
  a.save(str(out/(name+'.step')))
+ if name=='C70_machine':a.save(str(out/'C70.glb'))
  r=cq.importers.importStep(str(out/(name+'.step'))).solids().vals()
  assert r and all(z.isValid() for z in r)
  print(name,len(r),'valid solids',flush=True)
