@@ -1,0 +1,63 @@
+name: Preserve Windows meeting entry and screen chooser states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/installed-readers-and-chooser-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/installed-readers-and-chooser
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52610730949","18182436957","8a0b420fc38f8480173fd34e3f5f154408c8e2a86b9876c5903852abee960ae2"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/installed-readers-and-chooser')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              pc=ident=='18182436957'
+              if pc:
+                  required={'chooser.png'}|{p+s+'.png' for p in ('1156-before','screen-return','1156-staff','1156-selected','1156-external','1156-inside','1156-returned') for s in ('','-client')}
+              else:
+                  required={'login.png'}|{p+'-'+state+'.png' for p in ('terms','privacy') for state in ('opened','end','returned')}
+              assert required<=set(names)<=required|{'footer.png'},sorted(required^set(names))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if not pc: assert (w,h)==(780,1688)
+                  elif name=='chooser.png': assert w==440 and h>60
+                  elif name.endswith('-client.png'): assert (w,h)==(1140,761)
+                  else: assert w>1140 and h>761
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              if pc:
+                  for suffix in ('.png','-client.png'):
+                      prior=z.read('1156-before'+suffix)
+                      print('RESTORE',suffix,'screen',prior==z.read('screen-return'+suffix),'meeting',prior==z.read('1156-returned'+suffix))
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/installed-readers-and-chooser
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
