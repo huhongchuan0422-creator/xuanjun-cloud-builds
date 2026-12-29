@@ -380,7 +380,7 @@ partial class Workspace {
                     timeout.Tick+=(sender,eventArgs)=>{timeout.Stop();if(dialog.IsVisible)dialog.Close();};
                     timeout.Start();ShowWalletOverPage(owner,dialog);timeout.Stop();
                     if(error!=null)throw error;
-                    Check(opened&&owner.Children.Count==1&&page.VerticalOffset==91&&page.Content==original,"restored "+service+" "+width+" "+back);
+                    Check(opened&&owner.Children.Count==1&&page.VerticalOffset==91&&page.Content==original,"restored "+service+" "+width+" "+(back=="×"?"close":"cancel"));
                 }
             }
         }
@@ -388,6 +388,7 @@ partial class Workspace {
     }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 9;
+        Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
