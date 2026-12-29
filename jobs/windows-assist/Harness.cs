@@ -69,11 +69,21 @@ partial class Workspace {
         stack.Children.Add(result);stack.Children.Add(b);stack.Children.Add(field);
         var w=new Window{Title="Synthetic "+label,Content=stack,Width=500,Height=270,
             Left=label=="A"?20:40,Top=label=="A"?20:55,Topmost=false};
+        w.ContentRendered+=(s,e)=>{w.Activate();Marker(label+"ready");};
         app.Run(w);
     }
     static Process Start(string label){
-        var p=Process.Start(new ProcessStartInfo(typeof(Workspace).Assembly.Location,label){UseShellExecute=false});
-        p.WaitForInputIdle(12000);return p;
+        var p=Process.Start(new ProcessStartInfo(typeof(Workspace).Assembly.Location,label){UseShellExecute=false,CreateNoWindow=true});
+        try {
+            var until=Stopwatch.StartNew();
+            while(until.ElapsedMilliseconds<20000){
+                if(p.HasExited)throw new Exception("Fixture closed "+p.ExitCode);
+                p.Refresh();
+                if(Marked(label+"ready")&&p.MainWindowHandle!=IntPtr.Zero)return p;
+                Thread.Sleep(100);
+            }
+            throw new TimeoutException("Fixture never reported a rendered HWND");
+        }catch{if(!p.HasExited)p.Kill();p.Dispose();throw;}
     }
     static IntPtr Foreground(Process p){
         p.Refresh();var h=p.MainWindowHandle;
@@ -96,6 +106,7 @@ partial class Workspace {
         try{
             a=Start("A");var h=Foreground(a);
             using(var capture=new FreefallWindowBridge(helper)){
+                Console.WriteLine("Interactive="+Environment.UserInteractive+" session="+a.SessionId);
                 var first=Frame(capture,a,h);
                 var driver=new EnterpriseWindowActions(h);
                 var step=ScreenNavigationStep(driver.Read(),"请点击查看详情按钮");
@@ -110,6 +121,7 @@ partial class Workspace {
                 b=Start("B");var next=Foreground(b);
                 Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"prior target rejected");
                 driver.Stop();capture.Dispose();
+                Demand(!driver.Execute(old.Number,null,true).StartsWith("已执行"),"stopped action rejected");
                 Demand(capture.CaptureAsync(next,b.Id,b.StartTime.ToUniversalTime().Ticks).GetAwaiter().GetResult()==null,"reader disposed");
                 Demand(!Marked("A2")&&!Marked("B1"),"stale actions not replayed");
             }
@@ -118,6 +130,7 @@ partial class Workspace {
         }
     }
     [STAThread] static int Main(string[] args){
+        if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 4;
         if(args.Length==1&&(args[0]=="A"||args[0]=="B")){ShowTarget(args[0]);return 0;}
         if(args.Length==2&&args[0]=="synthetic"){Targets(args[1]);return 0;}
         DispatchChecks();return 0;
