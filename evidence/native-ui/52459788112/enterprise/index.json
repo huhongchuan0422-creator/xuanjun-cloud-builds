@@ -1,0 +1,1053 @@
+{
+  "client": "enterprise",
+  "scope": "UI source with offline host, no external permissions or production rollout",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52459788112",
+  "runConclusion": "failure",
+  "revision": "454cc189d62021e9ffa192b9b1bf071d7eca34a8",
+  "archive": 18120015692,
+  "archiveSHA": "68213e0a68cc3bf589a9ea3bb826852da9abc9c2f8db9c7f2f98b619105e3823",
+  "archiveBytes": 2283235,
+  "hostSHA": "fd715a6114926ffdfd8155890cbcef96a3eeecb7feb5ecf861e5a3961115b19c",
+  "hostBytes": 3085062,
+  "dex": "8b0bcb228058291426073be698c4b0ab751110f32699ca33d852cd455372cf88",
+  "gaps": [],
+  "frames": [
+    {
+      "file": "screen-assist-390-start.png",
+      "bytes": 29228,
+      "sha256": "b92aad53e6667a3e412115fb09185831d3d67b9309bde1d5fb23d4ae647c70b2",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-start.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "opened via offline chat",
+        "sha256": "b92aad53e6667a3e412115fb09185831d3d67b9309bde1d5fb23d4ae647c70b2",
+        "case": "screen-assist-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "screen-assist-390-view-settled.png",
+      "bytes": 31967,
+      "sha256": "da97823d53362e767d1d29e2e02a734bcc6932140a3901c2ceb674ee68259faf",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-view-settled.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline preview, settled",
+        "sha256": "da97823d53362e767d1d29e2e02a734bcc6932140a3901c2ceb674ee68259faf",
+        "afterTapMs": [
+          1169,
+          1259
+        ],
+        "case": "screen-assist-390",
+        "caseState": "recorded",
+        "control": [
+          33,
+          167,
+          357,
+          211
+        ],
+        "expected": "\u9884\u89c8 \u00b7 \u4ec5\u770b\u5c4f",
+        "visible": [
+          "\u9884\u89c8 \u00b7 \u4ec5\u770b\u5c4f"
+        ]
+      }
+    },
+    {
+      "file": "screen-assist-390-operate-settled.png",
+      "bytes": 32939,
+      "sha256": "ff62f736d8f250ea9d60ee3eead355d7367a3841d656d0317538650f8f031cdc",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-operate-settled.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline preview, settled",
+        "sha256": "ff62f736d8f250ea9d60ee3eead355d7367a3841d656d0317538650f8f031cdc",
+        "afterTapMs": [
+          1170,
+          1258
+        ],
+        "case": "screen-assist-390",
+        "caseState": "recorded",
+        "control": [
+          33,
+          220,
+          357,
+          264
+        ],
+        "expected": "\u9884\u89c8 \u00b7 \u770b\u5c4f\u53ca\u64cd\u4f5c",
+        "visible": [
+          "\u9884\u89c8 \u00b7 \u770b\u5c4f\u53ca\u64cd\u4f5c"
+        ]
+      }
+    },
+    {
+      "file": "screen-assist-390-stop-first.png",
+      "bytes": 31224,
+      "sha256": "8993373c3b01cc854a5027656b4b8b1aef52847aa43a46dcee4bc743fa3b1fcc",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-stop-first.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline preview, earliest frame",
+        "sha256": "8993373c3b01cc854a5027656b4b8b1aef52847aa43a46dcee4bc743fa3b1fcc",
+        "afterTapMs": [
+          19,
+          109
+        ],
+        "case": "screen-assist-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "screen-assist-390-stop-settled.png",
+      "bytes": 31224,
+      "sha256": "8993373c3b01cc854a5027656b4b8b1aef52847aa43a46dcee4bc743fa3b1fcc",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-stop-settled.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline preview, settled",
+        "sha256": "8993373c3b01cc854a5027656b4b8b1aef52847aa43a46dcee4bc743fa3b1fcc",
+        "afterTapMs": [
+          1169,
+          1256
+        ],
+        "case": "screen-assist-390",
+        "caseState": "recorded",
+        "control": [
+          33,
+          307,
+          357,
+          351
+        ],
+        "expected": "\u5df2\u505c\u6b62\u534f\u52a9",
+        "visible": [
+          "\u5df2\u505c\u6b62\u534f\u52a9"
+        ]
+      }
+    },
+    {
+      "file": "screen-assist-390-returned.png",
+      "bytes": 34525,
+      "sha256": "cf048009561409b7c75a477fd4727c723a1531cbddc71f4a196e584d71ad8707",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-returned.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "return to offline chat",
+        "sha256": "cf048009561409b7c75a477fd4727c723a1531cbddc71f4a196e584d71ad8707",
+        "case": "screen-assist-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "screen-assist-390-again.png",
+      "bytes": 29103,
+      "sha256": "fe740c3a0f78e8ba18b64356009184e967f130941d45c292c604365578dfadcc",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-390-again.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "reopen via chat, no permission retained",
+        "sha256": "fe740c3a0f78e8ba18b64356009184e967f130941d45c292c604365578dfadcc",
+        "case": "screen-assist-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "screen-assist-320-stop-settled.png",
+      "bytes": 30916,
+      "sha256": "134391c290b4a0b412d37699769c2cade95f565ee1ad77e32feb53929de870a4",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "screen-assist-320-stop-settled.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline preview, settled",
+        "sha256": "134391c290b4a0b412d37699769c2cade95f565ee1ad77e32feb53929de870a4",
+        "afterTapMs": [
+          1167,
+          1249
+        ],
+        "case": "screen-assist-320",
+        "caseState": "recorded",
+        "control": [
+          28,
+          302,
+          292,
+          346
+        ],
+        "expected": "\u5df2\u505c\u6b62\u534f\u52a9",
+        "visible": [
+          "\u5df2\u505c\u6b62\u534f\u52a9"
+        ]
+      }
+    },
+    {
+      "file": "gift-390-origin.png",
+      "bytes": 46919,
+      "sha256": "39a16d96fcdcb9c7a37dad5a5fea3eff1914727003742828e3134339a5331239",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "gift-390-origin.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "coupon detail before opening rules",
+        "sha256": "39a16d96fcdcb9c7a37dad5a5fea3eff1914727003742828e3134339a5331239",
+        "case": "gift-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "gift-390-start.png",
+      "bytes": 69273,
+      "sha256": "65a892b2510d98a3b6867e03d1a96e3ce32202899d77d031e78278ce4fa9d42f",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "gift-390-start.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "rules via coupon detail only, no first-login dialog",
+        "sha256": "65a892b2510d98a3b6867e03d1a96e3ce32202899d77d031e78278ce4fa9d42f",
+        "case": "gift-390",
+        "caseState": "recorded",
+        "geometry": {
+          "viewport": [
+            0,
+            90,
+            390,
+            753
+          ],
+          "scrollable": false,
+          "conditions": [
+            16,
+            256,
+            374,
+            406
+          ],
+          "last": [
+            16,
+            484,
+            374,
+            532
+          ],
+          "visible": [
+            [
+              33,
+              133,
+              357,
+              153
+            ],
+            [
+              33,
+              160,
+              357,
+              187
+            ],
+            [
+              16,
+              206,
+              374,
+              256
+            ],
+            [
+              16,
+              256,
+              374,
+              406
+            ],
+            [
+              16,
+              406,
+              374,
+              430
+            ],
+            [
+              16,
+              434,
+              374,
+              484
+            ],
+            [
+              16,
+              484,
+              374,
+              532
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "file": "gift-390-end.png",
+      "bytes": 69273,
+      "sha256": "65a892b2510d98a3b6867e03d1a96e3ce32202899d77d031e78278ce4fa9d42f",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "gift-390-end.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "discount terms at end; fits and scrolled reported separately",
+        "sha256": "65a892b2510d98a3b6867e03d1a96e3ce32202899d77d031e78278ce4fa9d42f",
+        "case": "gift-390",
+        "caseState": "recorded",
+        "geometry": {
+          "viewport": [
+            0,
+            90,
+            390,
+            753
+          ],
+          "scrollable": false,
+          "conditions": [
+            16,
+            256,
+            374,
+            406
+          ],
+          "last": [
+            16,
+            484,
+            374,
+            532
+          ],
+          "visible": [
+            [
+              33,
+              133,
+              357,
+              153
+            ],
+            [
+              33,
+              160,
+              357,
+              187
+            ],
+            [
+              16,
+              206,
+              374,
+              256
+            ],
+            [
+              16,
+              256,
+              374,
+              406
+            ],
+            [
+              16,
+              406,
+              374,
+              430
+            ],
+            [
+              16,
+              434,
+              374,
+              484
+            ],
+            [
+              16,
+              484,
+              374,
+              532
+            ]
+          ]
+        },
+        "stableSwipes": 2,
+        "changed": false
+      }
+    },
+    {
+      "file": "gift-390-returned.png",
+      "bytes": 46919,
+      "sha256": "39a16d96fcdcb9c7a37dad5a5fea3eff1914727003742828e3134339a5331239",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "gift-390-returned.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "back to coupon detail",
+        "sha256": "39a16d96fcdcb9c7a37dad5a5fea3eff1914727003742828e3134339a5331239",
+        "case": "gift-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "gift-320-origin.png",
+      "bytes": 41118,
+      "sha256": "612a83df33373f69c8a696083cff1abaec84c3639671fa908d600dd8c1af56f0",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "gift-320-origin.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "coupon detail before opening rules",
+        "sha256": "612a83df33373f69c8a696083cff1abaec84c3639671fa908d600dd8c1af56f0",
+        "case": "gift-320",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "gift-320-start.png",
+      "bytes": 58835,
+      "sha256": "61d5d8328f16bb1c181c3e662f31fbd3a3f880b216b61b023a8eb423638f56c3",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "gift-320-start.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "rules via coupon detail only, no first-login dialog",
+        "sha256": "61d5d8328f16bb1c181c3e662f31fbd3a3f880b216b61b023a8eb423638f56c3",
+        "case": "gift-320",
+        "caseState": "recorded",
+        "geometry": {
+          "viewport": [
+            0,
+            84,
+            320,
+            759
+          ],
+          "scrollable": false,
+          "conditions": [
+            14,
+            231,
+            306,
+            359
+          ],
+          "last": [
+            14,
+            444,
+            306,
+            484
+          ],
+          "visible": [
+            [
+              29,
+              122,
+              291,
+              139
+            ],
+            [
+              29,
+              145,
+              291,
+              169
+            ],
+            [
+              14,
+              186,
+              306,
+              231
+            ],
+            [
+              14,
+              231,
+              306,
+              359
+            ],
+            [
+              14,
+              359,
+              306,
+              399
+            ],
+            [
+              14,
+              399,
+              306,
+              444
+            ],
+            [
+              14,
+              444,
+              306,
+              484
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "file": "gift-320-end.png",
+      "bytes": 58835,
+      "sha256": "61d5d8328f16bb1c181c3e662f31fbd3a3f880b216b61b023a8eb423638f56c3",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "gift-320-end.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "discount terms at end; fits and scrolled reported separately",
+        "sha256": "61d5d8328f16bb1c181c3e662f31fbd3a3f880b216b61b023a8eb423638f56c3",
+        "case": "gift-320",
+        "caseState": "recorded",
+        "geometry": {
+          "viewport": [
+            0,
+            84,
+            320,
+            759
+          ],
+          "scrollable": false,
+          "conditions": [
+            14,
+            231,
+            306,
+            359
+          ],
+          "last": [
+            14,
+            444,
+            306,
+            484
+          ],
+          "visible": [
+            [
+              29,
+              122,
+              291,
+              139
+            ],
+            [
+              29,
+              145,
+              291,
+              169
+            ],
+            [
+              14,
+              186,
+              306,
+              231
+            ],
+            [
+              14,
+              231,
+              306,
+              359
+            ],
+            [
+              14,
+              359,
+              306,
+              399
+            ],
+            [
+              14,
+              399,
+              306,
+              444
+            ],
+            [
+              14,
+              444,
+              306,
+              484
+            ]
+          ]
+        },
+        "stableSwipes": 2,
+        "changed": false
+      }
+    },
+    {
+      "file": "gift-320-returned.png",
+      "bytes": 41118,
+      "sha256": "612a83df33373f69c8a696083cff1abaec84c3639671fa908d600dd8c1af56f0",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "gift-320-returned.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "back to coupon detail",
+        "sha256": "612a83df33373f69c8a696083cff1abaec84c3639671fa908d600dd8c1af56f0",
+        "case": "gift-320",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting.png",
+      "bytes": 28450,
+      "sha256": "988af533c39e3c93e220ae600fd074a1ff9b7c9d297e6489e4c4ece0053832c8",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "isolated native UI source only",
+        "sha256": "988af533c39e3c93e220ae600fd074a1ff9b7c9d297e6489e4c4ece0053832c8"
+      }
+    },
+    {
+      "file": "meeting-invite-320-before.png",
+      "bytes": 33024,
+      "sha256": "6d19ee17ab697fbb679a1b2d5bff58f5e06ca1c8e1a205dee9461b4fc5a0e4fe",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-320-before.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "unchecked, before tap",
+        "sha256": "6d19ee17ab697fbb679a1b2d5bff58f5e06ca1c8e1a205dee9461b4fc5a0e4fe",
+        "case": "meeting-invite-320",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-320-checked-true.png",
+      "bytes": 33380,
+      "sha256": "e98dcf3137fb888761a8efdeee337b8be68e14c9cd844dfc437b8a369df65f6a",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-320-checked-true.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "e98dcf3137fb888761a8efdeee337b8be68e14c9cd844dfc437b8a369df65f6a",
+        "afterTapMs": [
+          1017,
+          1098
+        ],
+        "case": "meeting-invite-320",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-320-checked-false.png",
+      "bytes": 33024,
+      "sha256": "6d19ee17ab697fbb679a1b2d5bff58f5e06ca1c8e1a205dee9461b4fc5a0e4fe",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-320-checked-false.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "6d19ee17ab697fbb679a1b2d5bff58f5e06ca1c8e1a205dee9461b4fc5a0e4fe",
+        "afterTapMs": [
+          1020,
+          1100
+        ],
+        "case": "meeting-invite-320",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-320-return.png",
+      "bytes": 25120,
+      "sha256": "3b16cb270a26e6bef9b2d7f2f924757c5a90432e299678ef1551edb278c77574",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-320-return.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "returned after deselecting, no call or invite",
+        "sha256": "3b16cb270a26e6bef9b2d7f2f924757c5a90432e299678ef1551edb278c77574",
+        "case": "meeting-invite-320",
+        "caseState": "recorded",
+        "meetingType": "offline-preview-only"
+      }
+    },
+    {
+      "file": "meeting-invite-360-before.png",
+      "bytes": 33747,
+      "sha256": "c564b66f1db79c8b9d55f04803419d4fe10128b0705b567d6039d72eead75537",
+      "pixels": [
+        360,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-360-before.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "unchecked, before tap",
+        "sha256": "c564b66f1db79c8b9d55f04803419d4fe10128b0705b567d6039d72eead75537",
+        "case": "meeting-invite-360",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-360-checked-true.png",
+      "bytes": 34916,
+      "sha256": "06a679717c7ec8437b3981fe8cb089b105a9f89b916d0588977e517141f27b44",
+      "pixels": [
+        360,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-360-checked-true.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "06a679717c7ec8437b3981fe8cb089b105a9f89b916d0588977e517141f27b44",
+        "afterTapMs": [
+          1022,
+          1109
+        ],
+        "case": "meeting-invite-360",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-360-checked-false.png",
+      "bytes": 33747,
+      "sha256": "c564b66f1db79c8b9d55f04803419d4fe10128b0705b567d6039d72eead75537",
+      "pixels": [
+        360,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-360-checked-false.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "c564b66f1db79c8b9d55f04803419d4fe10128b0705b567d6039d72eead75537",
+        "afterTapMs": [
+          1018,
+          1103
+        ],
+        "case": "meeting-invite-360",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-360-return.png",
+      "bytes": 25980,
+      "sha256": "55580641854735b5480854dc7557e767ff1ba59f593a08ef9bdb3f5b366ec026",
+      "pixels": [
+        360,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-360-return.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "returned after deselecting, no call or invite",
+        "sha256": "55580641854735b5480854dc7557e767ff1ba59f593a08ef9bdb3f5b366ec026",
+        "case": "meeting-invite-360",
+        "caseState": "recorded",
+        "meetingType": "offline-preview-only"
+      }
+    },
+    {
+      "file": "meeting-invite-361-before.png",
+      "bytes": 33861,
+      "sha256": "435295911b07c49b4741a398d127db1afacda2f11e32f72f1216aece37249e22",
+      "pixels": [
+        361,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-361-before.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "unchecked, before tap",
+        "sha256": "435295911b07c49b4741a398d127db1afacda2f11e32f72f1216aece37249e22",
+        "case": "meeting-invite-361",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-361-checked-true.png",
+      "bytes": 34156,
+      "sha256": "610d9641ce20cc7109eda240d78f29943cd1e35e4374bb79bdff0228989e414e",
+      "pixels": [
+        361,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-361-checked-true.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "610d9641ce20cc7109eda240d78f29943cd1e35e4374bb79bdff0228989e414e",
+        "afterTapMs": [
+          1017,
+          1101
+        ],
+        "case": "meeting-invite-361",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-361-checked-false.png",
+      "bytes": 33861,
+      "sha256": "435295911b07c49b4741a398d127db1afacda2f11e32f72f1216aece37249e22",
+      "pixels": [
+        361,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-361-checked-false.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "435295911b07c49b4741a398d127db1afacda2f11e32f72f1216aece37249e22",
+        "afterTapMs": [
+          1017,
+          1094
+        ],
+        "case": "meeting-invite-361",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-361-return.png",
+      "bytes": 26095,
+      "sha256": "6e0846207694f0c7046dcc757e23e67b2716199271c0e697c659dfdbd86ba924",
+      "pixels": [
+        361,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-361-return.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "returned after deselecting, no call or invite",
+        "sha256": "6e0846207694f0c7046dcc757e23e67b2716199271c0e697c659dfdbd86ba924",
+        "case": "meeting-invite-361",
+        "caseState": "recorded",
+        "meetingType": "offline-preview-only"
+      }
+    },
+    {
+      "file": "meeting-invite-390-before.png",
+      "bytes": 36941,
+      "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-390-before.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "unchecked, before tap",
+        "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+        "case": "meeting-invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-390-first.png",
+      "bytes": 36941,
+      "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-390-first.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "first available frame, see tap timing",
+        "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+        "afterTapMs": [
+          20,
+          209
+        ],
+        "case": "meeting-invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-390-checked-true.png",
+      "bytes": 38413,
+      "sha256": "bb27a9e82e5ef007c2f6209241521688b22510ef575bd8208da4bda3298d0c20",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-390-checked-true.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "bb27a9e82e5ef007c2f6209241521688b22510ef575bd8208da4bda3298d0c20",
+        "afterTapMs": [
+          1018,
+          1104
+        ],
+        "case": "meeting-invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-390-checked-false.png",
+      "bytes": 36941,
+      "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-390-checked-false.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "61dae837a8a9c85d354604b02f87fba5b2a2f0c50d2fbc4a00ef4b68c0d2bf5d",
+        "afterTapMs": [
+          1018,
+          1106
+        ],
+        "case": "meeting-invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "meeting-invite-390-return.png",
+      "bytes": 28450,
+      "sha256": "988af533c39e3c93e220ae600fd074a1ff9b7c9d297e6489e4c4ece0053832c8",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "meeting-invite-390-return.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "returned after deselecting, no call or invite",
+        "sha256": "988af533c39e3c93e220ae600fd074a1ff9b7c9d297e6489e4c4ece0053832c8",
+        "case": "meeting-invite-390",
+        "caseState": "recorded",
+        "meetingType": "offline-preview-only"
+      }
+    },
+    {
+      "file": "invite-390-before.png",
+      "bytes": 36329,
+      "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-before.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "unchecked, before tap",
+        "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+        "case": "invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "invite-390-first.png",
+      "bytes": 36329,
+      "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-first.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "first available frame, see tap timing",
+        "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+        "afterTapMs": [
+          22,
+          210
+        ],
+        "case": "invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "invite-390-checked-true.png",
+      "bytes": 37844,
+      "sha256": "c1e1613c1a000a06b65016c734961821dd5cfbac040cea148609906978f849f3",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-checked-true.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "c1e1613c1a000a06b65016c734961821dd5cfbac040cea148609906978f849f3",
+        "afterTapMs": [
+          1019,
+          1108
+        ],
+        "case": "invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "invite-390-checked-false.png",
+      "bytes": 36329,
+      "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-checked-false.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "offline checkbox, settled",
+        "sha256": "d65c8655f93125595d4f93157765ef083b99b16c5738a9259b79f8e77ad3a0b0",
+        "afterTapMs": [
+          1018,
+          1104
+        ],
+        "case": "invite-390",
+        "caseState": "recorded"
+      }
+    },
+    {
+      "file": "invite-390-return.png",
+      "bytes": 34668,
+      "sha256": "34595e1d227b508405842e2aaebcf5f2dd7e78cba305647bab131311c2fd1478",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-return.png",
+        "activity": "com.xuanjun.enterprise.IsolatedViews",
+        "entry": "returned after deselecting, no call or invite",
+        "sha256": "34595e1d227b508405842e2aaebcf5f2dd7e78cba305647bab131311c2fd1478",
+        "case": "invite-390",
+        "caseState": "recorded"
+      }
+    }
+  ]
+}

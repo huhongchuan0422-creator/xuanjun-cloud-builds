@@ -1,0 +1,1163 @@
+{
+  "client": "general",
+  "scope": "UI source with offline host, no external permissions or production rollout",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52459788112",
+  "runConclusion": "failure",
+  "revision": "454cc189d62021e9ffa192b9b1bf071d7eca34a8",
+  "archive": 18119706002,
+  "archiveSHA": "ecabb7b4b36b803d2bb86d593c5e48a61dbc4d859fe6010c70b41181f2994dda",
+  "archiveBytes": 2539826,
+  "hostSHA": "ca9cbf0b5a9ba5ff2d31b99dc085a0a98e1020376d621e0fb5f88c83db4baf51",
+  "hostBytes": 3117826,
+  "dex": "18f12e266f2288c1f429877a9980d843ccf825aa0ed8a99fbc387c65be990f46",
+  "gaps": [
+    "benefits-320",
+    "invite-320",
+    "share-records-320"
+  ],
+  "frames": [
+    {
+      "file": "feedback.png",
+      "bytes": 37116,
+      "sha256": "3c322944b0f26a6d0059f470e2b041b0066d002939704494282cf004487d7c87",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "feedback.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "isolated native UI source only",
+        "sha256": "3c322944b0f26a6d0059f470e2b041b0066d002939704494282cf004487d7c87"
+      }
+    },
+    {
+      "file": "chat-invite.png",
+      "bytes": 26837,
+      "sha256": "486588759acab82b4f10596cd0a6dac71a53bba96b15e5467715e757ea62cf64",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "chat-invite.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "isolated native UI source only",
+        "sha256": "486588759acab82b4f10596cd0a6dac71a53bba96b15e5467715e757ea62cf64"
+      }
+    },
+    {
+      "file": "orders.png",
+      "bytes": 55668,
+      "sha256": "000db837cca6aa95f07ef4b7d8fe86246727130f21e66d2ce6bc53cc4c1e1d27",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "orders.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "isolated native UI source only",
+        "sha256": "000db837cca6aa95f07ef4b7d8fe86246727130f21e66d2ce6bc53cc4c1e1d27"
+      }
+    },
+    {
+      "file": "packages.png",
+      "bytes": 45634,
+      "sha256": "ee45b2bf25edc2df5d154f664e7032576c2d0fc84b9406ee27611ce66c72269d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "packages.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "isolated native UI source only",
+        "sha256": "ee45b2bf25edc2df5d154f664e7032576c2d0fc84b9406ee27611ce66c72269d"
+      }
+    },
+    {
+      "file": "benefits-320-top.png",
+      "bytes": 66762,
+      "sha256": "124a21c0ac16843f29bcdfdbf8fc7946501d98b8ab1c3a9facee3c763090c35e",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "benefits-320-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "124a21c0ac16843f29bcdfdbf8fc7946501d98b8ab1c3a9facee3c763090c35e",
+        "case": "benefits-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "c0c76eb8d7c61f2b1a5fedf8a4146ee6d3c52fd66813fad5a79199ce0012a4e2",
+          "rows": 18,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            582,
+            290,
+            603
+          ],
+          "lastLabel": [
+            30,
+            704,
+            290,
+            720
+          ],
+          "lastValue": [
+            30,
+            720,
+            290,
+            741
+          ],
+          "completeLastRow": false
+        },
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "benefits-320-after-scroll.png",
+      "bytes": 64577,
+      "sha256": "859814a1f8e6e1ee1f02236e0febfdafbe8d052aa29d620d064ce849f8784cad",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "benefits-320-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "859814a1f8e6e1ee1f02236e0febfdafbe8d052aa29d620d064ce849f8784cad",
+        "case": "benefits-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "fc6a5dcb3a00bab540fb7a00daa5bee5042a0d8f500fc04310649d936e04d277",
+          "rows": 18,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            546,
+            290,
+            567
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "swipes": 10,
+        "stableSwipes": 9,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          36,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "position": "unverified",
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "benefits-320-back.png",
+      "bytes": 64577,
+      "sha256": "859814a1f8e6e1ee1f02236e0febfdafbe8d052aa29d620d064ce849f8784cad",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "benefits-320-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "859814a1f8e6e1ee1f02236e0febfdafbe8d052aa29d620d064ce849f8784cad",
+        "case": "benefits-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "fc6a5dcb3a00bab540fb7a00daa5bee5042a0d8f500fc04310649d936e04d277",
+          "rows": 18,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            546,
+            290,
+            567
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "sameAsBeforeLeaving": true,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "benefits-320-returned.png",
+      "bytes": 66635,
+      "sha256": "0b585fae3f43f56830b78455322ece11cae60bcbb8b1c9c81fd0752cc13cfafc",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "benefits-320-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "0b585fae3f43f56830b78455322ece11cae60bcbb8b1c9c81fd0752cc13cfafc",
+        "case": "benefits-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "c0c76eb8d7c61f2b1a5fedf8a4146ee6d3c52fd66813fad5a79199ce0012a4e2",
+          "rows": 18,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            582,
+            290,
+            603
+          ],
+          "lastLabel": [
+            30,
+            704,
+            290,
+            720
+          ],
+          "lastValue": [
+            30,
+            720,
+            290,
+            741
+          ],
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "benefits-390-top.png",
+      "bytes": 76831,
+      "sha256": "0f7a14102c71f0f197a6c1e7fe63fb9d7e43f75ea37b3331531a09d37ad4f20a",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "benefits-390-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "0f7a14102c71f0f197a6c1e7fe63fb9d7e43f75ea37b3331531a09d37ad4f20a",
+        "case": "benefits-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "b56b9b45286ab617818b1c15031d2cc6b61a46bd938d9f5e91aeb119305aed45",
+          "rows": 13,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            703,
+            353,
+            729
+          ],
+          "lastLabel": [
+            37,
+            598,
+            353,
+            618
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        }
+      }
+    },
+    {
+      "file": "benefits-390-after-scroll.png",
+      "bytes": 54332,
+      "sha256": "d539039e39843f2465a24e9e76fbe22b90d09dabf6dd766e16caeeb3bf1ead1d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "benefits-390-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "d539039e39843f2465a24e9e76fbe22b90d09dabf6dd766e16caeeb3bf1ead1d",
+        "case": "benefits-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "d6f826ef86b182793f2e12805a3f7c9511d13c475ebba178a6a68935e6b61a1e",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            487,
+            353,
+            513
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "swipes": 3,
+        "stableSwipes": 2,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          216,
+          0,
+          0
+        ],
+        "position": "moved"
+      }
+    },
+    {
+      "file": "benefits-390-back.png",
+      "bytes": 54332,
+      "sha256": "d539039e39843f2465a24e9e76fbe22b90d09dabf6dd766e16caeeb3bf1ead1d",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "benefits-390-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "d539039e39843f2465a24e9e76fbe22b90d09dabf6dd766e16caeeb3bf1ead1d",
+        "case": "benefits-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "d6f826ef86b182793f2e12805a3f7c9511d13c475ebba178a6a68935e6b61a1e",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            487,
+            353,
+            513
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "sameAsBeforeLeaving": true
+      }
+    },
+    {
+      "file": "benefits-390-returned.png",
+      "bytes": 76933,
+      "sha256": "d2ef738484197a3289779b040b9c94bb77bc6de793628b3d5d8ac213017cd3b4",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "benefits-390-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "d2ef738484197a3289779b040b9c94bb77bc6de793628b3d5d8ac213017cd3b4",
+        "case": "benefits-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "b56b9b45286ab617818b1c15031d2cc6b61a46bd938d9f5e91aeb119305aed45",
+          "rows": 13,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            703,
+            353,
+            729
+          ],
+          "lastLabel": [
+            37,
+            598,
+            353,
+            618
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false
+      }
+    },
+    {
+      "file": "share-records-320-top.png",
+      "bytes": 61144,
+      "sha256": "1ca3d6110f017340f554969af6702c056bb334a62c557551a0b355876f2170b9",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "share-records-320-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "1ca3d6110f017340f554969af6702c056bb334a62c557551a0b355876f2170b9",
+        "case": "share-records-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "667dc70a5c3420672528aa9f0894d33729fe43dbe2cb95e5e012b1cf62d90375",
+          "rows": 20,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": [
+            30,
+            728,
+            290,
+            744
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "share-records-320-after-scroll.png",
+      "bytes": 54749,
+      "sha256": "0a12b6cb6c17ab06d7f7d8b1392eac8ec87ba5f7f9a09d907dabea05f61152f9",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "share-records-320-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "0a12b6cb6c17ab06d7f7d8b1392eac8ec87ba5f7f9a09d907dabea05f61152f9",
+        "case": "share-records-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "5ebacb6be2db57428a969b57f1d146406f819f71bb446df7898c4517891c1553",
+          "rows": 20,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            546,
+            290,
+            567
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "swipes": 10,
+        "stableSwipes": 9,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          null,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "position": "unverified",
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "share-records-320-back.png",
+      "bytes": 54749,
+      "sha256": "0a12b6cb6c17ab06d7f7d8b1392eac8ec87ba5f7f9a09d907dabea05f61152f9",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "share-records-320-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "0a12b6cb6c17ab06d7f7d8b1392eac8ec87ba5f7f9a09d907dabea05f61152f9",
+        "case": "share-records-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "5ebacb6be2db57428a969b57f1d146406f819f71bb446df7898c4517891c1553",
+          "rows": 20,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            546,
+            290,
+            567
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "sameAsBeforeLeaving": true,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "share-records-320-returned.png",
+      "bytes": 61046,
+      "sha256": "729149e9b49de676574bd4e71873c30be94e05c2998f09172d2023b9a8540808",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "share-records-320-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "729149e9b49de676574bd4e71873c30be94e05c2998f09172d2023b9a8540808",
+        "case": "share-records-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "667dc70a5c3420672528aa9f0894d33729fe43dbe2cb95e5e012b1cf62d90375",
+          "rows": 20,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": [
+            30,
+            728,
+            290,
+            744
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "share-records-390-top.png",
+      "bytes": 66932,
+      "sha256": "4ef6bfbf291625a4131fdcb12e8245d383d8aaa03b536ea3740add395902f87a",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "share-records-390-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "4ef6bfbf291625a4131fdcb12e8245d383d8aaa03b536ea3740add395902f87a",
+        "case": "share-records-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "11d32fd37be256e56e5a47d0bc132425165546d550e0350514e33872016bfaaa",
+          "rows": 14,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": null,
+          "lastValue": null,
+          "completeLastRow": false
+        }
+      }
+    },
+    {
+      "file": "share-records-390-after-scroll.png",
+      "bytes": 55640,
+      "sha256": "ea19c92193ea264a76969c4712e3aa4d6609d9f276b15c055dcd8b72737974f6",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "share-records-390-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "ea19c92193ea264a76969c4712e3aa4d6609d9f276b15c055dcd8b72737974f6",
+        "case": "share-records-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "95c0e30d5417da2c3dc46f34300eb4bcac9304289077ad5fc7074d2c58c0f6d5",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            487,
+            353,
+            513
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "swipes": 3,
+        "stableSwipes": 2,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          null,
+          0,
+          0
+        ],
+        "position": "moved"
+      }
+    },
+    {
+      "file": "share-records-390-back.png",
+      "bytes": 55640,
+      "sha256": "ea19c92193ea264a76969c4712e3aa4d6609d9f276b15c055dcd8b72737974f6",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "share-records-390-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "ea19c92193ea264a76969c4712e3aa4d6609d9f276b15c055dcd8b72737974f6",
+        "case": "share-records-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "95c0e30d5417da2c3dc46f34300eb4bcac9304289077ad5fc7074d2c58c0f6d5",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            487,
+            353,
+            513
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "sameAsBeforeLeaving": true
+      }
+    },
+    {
+      "file": "share-records-390-returned.png",
+      "bytes": 66901,
+      "sha256": "d7a5056b3fc2cf66122f7f5774d9a13151534249be70c2f440a56f47c8c0ed76",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "share-records-390-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "d7a5056b3fc2cf66122f7f5774d9a13151534249be70c2f440a56f47c8c0ed76",
+        "case": "share-records-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "11d32fd37be256e56e5a47d0bc132425165546d550e0350514e33872016bfaaa",
+          "rows": 14,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": null,
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false
+      }
+    },
+    {
+      "file": "invite-320-top.png",
+      "bytes": 55584,
+      "sha256": "bcecf91651e4c1ab099ade27bce101fb97ae7fbd3b5295d7e667bd5da2c279da",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "invite-320-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "bcecf91651e4c1ab099ade27bce101fb97ae7fbd3b5295d7e667bd5da2c279da",
+        "case": "invite-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "592422641c167e26cc8dec3700c95057ac7a1a8a5c75720e41be1955175d7093",
+          "rows": 21,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            640,
+            290,
+            661
+          ],
+          "lastLabel": [
+            30,
+            554,
+            290,
+            570
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "invite-320-after-scroll.png",
+      "bytes": 52686,
+      "sha256": "9510f978101d20b8c29d27b19cd185ce47b63e5327f1e83f6a35a1e74f686afd",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "invite-320-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "9510f978101d20b8c29d27b19cd185ce47b63e5327f1e83f6a35a1e74f686afd",
+        "case": "invite-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "8b10a49e38b4f6bfc9da3c9af7eaca81a9bf339600963513fc9cec6b123224fe",
+          "rows": 21,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            502,
+            290,
+            523
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "swipes": 10,
+        "stableSwipes": 9,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          138,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "position": "unverified",
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "invite-320-back.png",
+      "bytes": 52686,
+      "sha256": "9510f978101d20b8c29d27b19cd185ce47b63e5327f1e83f6a35a1e74f686afd",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "invite-320-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "9510f978101d20b8c29d27b19cd185ce47b63e5327f1e83f6a35a1e74f686afd",
+        "case": "invite-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "8b10a49e38b4f6bfc9da3c9af7eaca81a9bf339600963513fc9cec6b123224fe",
+          "rows": 21,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            502,
+            290,
+            523
+          ],
+          "lastLabel": [
+            30,
+            668,
+            290,
+            684
+          ],
+          "lastValue": [
+            30,
+            684,
+            290,
+            705
+          ],
+          "completeLastRow": false
+        },
+        "sameAsBeforeLeaving": true,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "invite-320-returned.png",
+      "bytes": 55778,
+      "sha256": "bd1a233f5fc16a7051602ec55777e8566d36f7cb08a05e78203038d5b2610906",
+      "pixels": [
+        320,
+        844
+      ],
+      "route": {
+        "frame": "invite-320-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "bd1a233f5fc16a7051602ec55777e8566d36f7cb08a05e78203038d5b2610906",
+        "case": "invite-320",
+        "caseState": "incomplete",
+        "geometry": {
+          "rowsSha256": "592422641c167e26cc8dec3700c95057ac7a1a8a5c75720e41be1955175d7093",
+          "rows": 21,
+          "contentTop": 155,
+          "contentBottom": 765,
+          "scrollable": true,
+          "lastTitle": [
+            30,
+            640,
+            290,
+            661
+          ],
+          "lastLabel": [
+            30,
+            554,
+            290,
+            570
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false,
+        "originalIssues": [
+          "last-row"
+        ]
+      }
+    },
+    {
+      "file": "invite-390-top.png",
+      "bytes": 60766,
+      "sha256": "05bc3171eb1547a94c2fa92a5b31a79f5c2dd0a765b1544fdae1ce623ba22583",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-top.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "offline sample, tab entry",
+        "sha256": "05bc3171eb1547a94c2fa92a5b31a79f5c2dd0a765b1544fdae1ce623ba22583",
+        "case": "invite-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "f03fac4e28b431b79d4772ecf609f831ecb258797b584b9c3d8e9142c33f497f",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": [
+            37,
+            668,
+            353,
+            688
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        }
+      }
+    },
+    {
+      "file": "invite-390-after-scroll.png",
+      "bytes": 54298,
+      "sha256": "38763559850eab9d60aab6e0d0a5a3957403c98881b3a3774a3cc6a304823204",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-after-scroll.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "after swipes, see measured movement and final item",
+        "sha256": "38763559850eab9d60aab6e0d0a5a3957403c98881b3a3774a3cc6a304823204",
+        "case": "invite-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "0cda03efd57620b5e633dcb4cc3b99a6fe181c489af0245198141bd78ce3869d",
+          "rows": 17,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            434,
+            353,
+            460
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "swipes": 3,
+        "stableSwipes": 2,
+        "visibleRowsChanged": true,
+        "fullyVisibleAtEntry": false,
+        "actualScroll": true,
+        "measuredOffsetsPx": [
+          null,
+          0,
+          0
+        ],
+        "position": "moved"
+      }
+    },
+    {
+      "file": "invite-390-back.png",
+      "bytes": 54298,
+      "sha256": "38763559850eab9d60aab6e0d0a5a3957403c98881b3a3774a3cc6a304823204",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-back.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "system Back from settings",
+        "sha256": "38763559850eab9d60aab6e0d0a5a3957403c98881b3a3774a3cc6a304823204",
+        "case": "invite-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "0cda03efd57620b5e633dcb4cc3b99a6fe181c489af0245198141bd78ce3869d",
+          "rows": 17,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": [
+            37,
+            434,
+            353,
+            460
+          ],
+          "lastLabel": [
+            37,
+            635,
+            353,
+            655
+          ],
+          "lastValue": [
+            37,
+            655,
+            353,
+            680
+          ],
+          "completeLastRow": true
+        },
+        "sameAsBeforeLeaving": true
+      }
+    },
+    {
+      "file": "invite-390-returned.png",
+      "bytes": 60766,
+      "sha256": "05bc3171eb1547a94c2fa92a5b31a79f5c2dd0a765b1544fdae1ce623ba22583",
+      "pixels": [
+        390,
+        844
+      ],
+      "route": {
+        "frame": "invite-390-returned.png",
+        "activity": "com.xuanjun.customer.review.ReviewActivity",
+        "entry": "tab switch deliberately resets to top",
+        "sha256": "05bc3171eb1547a94c2fa92a5b31a79f5c2dd0a765b1544fdae1ce623ba22583",
+        "case": "invite-390",
+        "caseState": "recorded",
+        "geometry": {
+          "rowsSha256": "f03fac4e28b431b79d4772ecf609f831ecb258797b584b9c3d8e9142c33f497f",
+          "rows": 15,
+          "contentTop": 184,
+          "contentBottom": 753,
+          "scrollable": true,
+          "lastTitle": null,
+          "lastLabel": [
+            37,
+            668,
+            353,
+            688
+          ],
+          "lastValue": null,
+          "completeLastRow": false
+        },
+        "sameAsEntry": true,
+        "sameAsEnd": false
+      }
+    }
+  ]
+}
