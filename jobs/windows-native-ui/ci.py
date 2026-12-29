@@ -39,12 +39,19 @@ elif sys.argv[1]=="test":
     count=check()
     print("SCROLL_GEOMETRY_RULES",count)
     groups=[json.loads(line) for line in (extract/"gift-geometry.jsonl").read_text(encoding="utf-8-sig").splitlines()]
-    assert [g["group"] for g in groups]==["defer","first","requirements"]
+    assert [g["group"] for g in groups]==["defer","first","unmet","first-met","met"]
     for g in groups:
+        copy=g["copy"]
+        assert copy["complete"] and copy["contentMatches"] and copy["clearance"]>0
+        if g["group"] in ("unmet","met"):
+            assert copy["state"]==g["group"] and copy["staff"] and copy["verification"] and copy["topup"]
+        else:assert not copy["terms"]
         assert g["wholeWindow"] and (out/(g["group"]+"-gift-window.png")).is_file()
         assert len(g["buttons"])==2 and abs(g["insetLeft"]-g["insetRight"])<=1
         assert abs(g["center"]-g["midpoint"])<=.5
         assert all((out/(g["group"]+"-gift-whole"+extra+".png")).is_file() for extra in ("","-raster-120","-raster-144"))
+    assert digest(out/"unmet-gift-window.png")!=digest(out/"met-gift-window.png")
+    assert digest(out/"first-gift-window.png")==digest(out/"first-met-gift-window.png")
     print("GIFT_GROUPS",json.dumps(groups))
     report={"geometryChecks":count,"geometrySource":digest(source/"scroll_metrics.py"),"gift":groups,"scope":"Isolated production WPF status/button methods, gift modal, disclosure, header, language selection and catalogue viewport. Synthetic participants and permissions. No network, audio, customer data, billing or install.", "commit":os.environ["GITHUB_SHA"], "sha256":digest(exe),"bytes":exe.stat().st_size,"code":{p.name:digest(p) for p in source.glob("*.cs")},"assertions":text.splitlines()}
     (out/"checks.json").write_text(json.dumps(report,ensure_ascii=False,indent=1),"utf8")

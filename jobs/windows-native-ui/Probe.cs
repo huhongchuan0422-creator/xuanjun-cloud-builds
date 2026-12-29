@@ -387,7 +387,7 @@ partial class Workspace {
         Console.WriteLine("PASS six WPF presentations, shade, two sizes, cancel and close, direct route unchanged");
     }
     // Only the visual number selector, with two local strings and no data access.
-    static class EnterpriseClient { public sealed class Item { public string displayNo,reference; } }
+    static class EnterpriseClient { public sealed class Item { public string displayNo,reference,faceCurrency,faceUsdtQuote; public long minimumFirstTopupFen; public bool firstTopupQualified; } }
     static string WalletDisplayNumber(EnterpriseClient.Item entry){
         if(entry==null||String.IsNullOrWhiteSpace(entry.reference))return "—";
         return System.Text.RegularExpressions.Regex.IsMatch(entry.displayNo??"", @"\A[A-Z]{1,2}[0-9]+\z")

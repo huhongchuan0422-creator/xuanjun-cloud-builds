@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -12,8 +13,17 @@ partial class Workspace {
     const int NativeBody=13;
     static readonly FontFamily NativeTypeface=new FontFamily("Microsoft YaHei UI");
     static string SettingText(string label){return label;}
-    static string GiftFaceValue(object fixture){return "¥5,000";}
-    static string FirstTopupCondition(object fixture){return "";}
+    static string Yuan(long fen){return "¥"+(fen/100m).ToString("N2",CultureInfo.InvariantCulture);}
+    string GiftFaceValue(EnterpriseClient.Item plan){
+        if(plan==null||plan.faceCurrency!="USDT")return "¥5,000";
+        return System.Text.RegularExpressions.Regex.IsMatch(plan.faceUsdtQuote??"",@"^[0-9]+\.[0-9]{2}$")
+            ?plan.faceUsdtQuote+" USDT":SettingText("USDT 报价暂不可用");
+    }
+    string FirstTopupCondition(EnterpriseClient.Item plan){
+        long minimum=plan!=null&&plan.minimumFirstTopupFen>0?plan.minimumFirstTopupFen:100000;
+        return String.Format(SettingText(plan!=null&&plan.firstTopupQualified?
+            "首笔充值已达 {0} 要求。":"还需本企业首笔充值实际到账至少 {0}。"),Yuan(minimum));
+    }
     static TextBlock EnterpriseLabel(string value,int size=BodySize,bool bold=false){
         return new TextBlock{Text=value,FontFamily=NativeTypeface,FontSize=size,
             FontWeight=bold?FontWeights.Bold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,
@@ -52,6 +62,41 @@ partial class Workspace {
             image.Save(key+"-gift-window.png",System.Drawing.Imaging.ImageFormat.Png);
         }
         return true;
+    }
+    static object MeasureGiftCopy(StackPanel root,FrameworkElement visual,Button[] actions,string name,double clientWidth,double clientHeight){
+        var body=root.Children.OfType<TextBlock>().Last();
+        var text=body.Text??"";
+        var win=Window.GetWindow(root);
+        var key=Path.GetFileName(name);
+        bool terms=win.Title=="领取条件";
+        bool expectedMet=key=="met"||key=="review-on-gift-terms";
+        string threshold=expectedMet?"首笔充值已达 ¥1,000.00 要求。":"还需本企业首笔充值实际到账至少 ¥1,000.00。";
+        bool employee=text.Contains("至少 2 名启用的员工");
+        bool license=text.Contains("营业执照识别");
+        bool topup=text.EndsWith(threshold,StringComparison.Ordinal);
+        bool eligibleCopy=terms?employee&&license&&topup&&text.Contains("每家企业限领一次")&&
+            text.Contains(Environment.NewLine+threshold)&&Equals(actions[1].Content,"确认，去设置"):
+            win.Title=="企业大礼包"&&text.Contains("查看领取条件")&&Equals(actions[1].Content,"领取");
+        var at=body.TranslatePoint(new Point(0,0),visual);
+        var end=body.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
+        double lineBottom=end.IsEmpty?-1:at.Y+end.Bottom;
+        double buttonTop=actions.Min(button=>button.TranslatePoint(new Point(0,0),visual).Y);
+        var sizeProbe=new TextBlock{Text=text,FontFamily=body.FontFamily,FontSize=body.FontSize,
+            FontWeight=body.FontWeight,FontStyle=body.FontStyle,TextWrapping=body.TextWrapping,
+            TextTrimming=TextTrimming.None,LineHeight=body.LineHeight,LineStackingStrategy=body.LineStackingStrategy,
+            Padding=body.Padding,Language=body.Language};
+        sizeProbe.Measure(new Size(body.ActualWidth,Double.PositiveInfinity));
+        bool fits=body.IsVisible&&!end.IsEmpty&&end.Height>0&&lineBottom>at.Y&&lineBottom<=buttonTop&&
+            at.X>=0&&at.X+body.ActualWidth<=clientWidth+.1&&at.Y>=0&&
+            sizeProbe.DesiredSize.Height<=body.ActualHeight+.1&&at.Y+body.ActualHeight<=Math.Min(buttonTop,clientHeight)+.1;
+        if(!eligibleCopy||!fits||!Equals(actions[0].Content,"稍后")){
+            gaps.Add(key+"-copy");
+            Console.WriteLine("UI_ERROR "+key+" GiftCopyMismatch");
+        }
+        return new {terms=terms,state=terms?(expectedMet?"met":"unmet"):"before",staff=employee,
+            verification=license,topup=topup,contentMatches=eligibleCopy,complete= fits,
+            textHeight=body.ActualHeight,requiredHeight=sizeProbe.DesiredSize.Height,
+            lastLineBottom=lineBottom,buttonTop=buttonTop,clearance=buttonTop-lineBottom};
     }
     static void CaptureGiftFrame(Window window,string name){
         window.UpdateLayout();
@@ -96,7 +141,7 @@ partial class Workspace {
         double outerLeft=(firstScreen.X-frameBounds.Left)/sx,outerRight=(frameBounds.Right-endScreen.X)/sx;
         int pxWidth=frameBounds.Right-frameBounds.Left,pxHeight=frameBounds.Bottom-frameBounds.Top;
         bool printed=SaveOwnedGift(h,name,pxWidth,pxHeight);
-        var geometry=new {group=Path.GetFileName(name),width=clientWidth,height=clientHeight,center=groupCenter,midpoint=midpoint,
+        var geometry=new {group=Path.GetFileName(name),copy=MeasureGiftCopy(root,visual,controls,name,clientWidth,clientHeight),width=clientWidth,height=clientHeight,center=groupCenter,midpoint=midpoint,
             outerWidthPx=pxWidth,outerHeightPx=pxHeight,clientLeftPx=origin.X-frameBounds.Left,
             clientTopPx=origin.Y-frameBounds.Top,outerLeft=outerLeft,outerRight=outerRight,wholeWindow=printed,
             insetLeft=insetLeft,insetRight=insetRight,gap=right.X-left.X-a.ActualWidth,
@@ -126,13 +171,16 @@ partial class Workspace {
         }
     }
     void GiftChecks(){
-        GiftChecks(true);
-        GiftChecks(false);
+        GiftChecks(true,false);
+        GiftChecks(false,false);
+        GiftChecks(false,true);
         Check(gaps.Count==0,"gift buttons centered, aligned and evenly sized");
     }
-    void GiftChecks(bool laterOnly){
+    void GiftChecks(bool laterOnly,bool qualified){
        Width=1154;Height=806;
-       object plan=null;
+       var plan=new EnterpriseClient.Item{faceCurrency="CNY",minimumFirstTopupFen=100000,firstTopupQualified=qualified};
+       string intro=qualified?"first-met":"first";
+       string termsKey=qualified?"met":"unmet";
         var popup=new Window{FontFamily=NativeTypeface,FontSize=NativeBody,Owner=this,Title=SettingText("企业大礼包"),Width=460,SizeToContent=SizeToContent.Height,
                 ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
             var form=new StackPanel{Margin=new Thickness(28)};
@@ -184,8 +232,8 @@ partial class Workspace {
                    later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                    return;
                }
-               CaptureGiftFrame(popup,Path.Combine(folder,"first"));
-               Check(File.Exists(Path.Combine(folder,"first-gift-whole.png")),"both actions visible");
+               CaptureGiftFrame(popup,Path.Combine(folder,intro));
+               Check(File.Exists(Path.Combine(folder,intro+"-gift-whole.png")),"both actions visible");
                var lower=claim.TranslatePoint(new Point(0,claim.ActualHeight),popup).Y;
                Console.WriteLine("GIFT_BOUNDS form="+form.ActualHeight+" bottom="+lower+" window="+popup.ActualHeight);
                stage=1;
@@ -193,8 +241,8 @@ partial class Workspace {
                Check(explained&&(string)claim.Content=="确认，去设置","first click shows conditions");
                popup.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
                   try{
-                      CaptureGiftFrame(popup,Path.Combine(folder,"requirements"));
-                      Check(File.Exists(Path.Combine(folder,"requirements-gift-whole.png")),"actions visible after wrap");
+                      CaptureGiftFrame(popup,Path.Combine(folder,termsKey));
+                      Check(File.Exists(Path.Combine(folder,termsKey+"-gift-whole.png")),"actions visible after wrap");
                       stage=2;
                       later.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                   }catch(Exception problem){failure=problem;popup.Close();}
