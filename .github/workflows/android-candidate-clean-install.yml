@@ -17,14 +17,14 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18158041552
-            digest: 6eda1b555a57fa5b658fec992937f68833bd9dccc1d2319cd9d10735961c8b3c
+            artifact: 18159425642
+            digest: 0e70aa923a1ed6ae88315304fb24ffed68ea8bf88258950278f14ffc2441f8dc
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18158855639
-            digest: 11d2eb3489416d2ed96fde266997165de5e044d697b94b77462cf2ca0268faee
+            artifact: 18157889128
+            digest: 31502ecd45439165686b01186893324d54a1a98a60ebe72859fb6135b891695d
             package: com.xuanjun.customer.review
             apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
@@ -50,7 +50,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52553033534' and receipt['revision'] == '7075258bb8639b3a0b12fc89044e521776643dd1'
+              assert receipt['run'] == '52553920068' and receipt['revision'] == 'e461114c343ac4d90238c9bea93207e74879be1e'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
@@ -173,6 +173,7 @@ jobs:
           if package == 'com.xuanjun.customer.review':
               click(returned,('注册账号','Register','Sign up','Create account'))
               register = capture('register')
+              require_copy(register, 'Create account and sign in')
               click(register,back)
               find(capture('after-registration'),forgot)
           elif package == 'com.xuanjun.enterprise':
