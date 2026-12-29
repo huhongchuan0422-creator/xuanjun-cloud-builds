@@ -17,14 +17,14 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18177386251
-            digest: 63c09e866b75bfa093e7e0a333d9690fe9e3e1d182c3cf44da6ae7a0e093d4ef
+            artifact: 18179623194
+            digest: c4e893e002ddb4978921f59563f57332ab450eb71f3bbd0ddfd673d78650036e
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-ui-review-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18177465476
-            digest: be1846dc8242d12be2cb0ade68caa27ea76172ece43af67526cf1ea190d259ef
+            artifact: 18180946515
+            digest: 36a7483e40157494a99931440ea9ef45901ef30408d680706d7026da23cdb15d
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
     defaults:
@@ -50,7 +50,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              expected=('52596452375','1d2bc9feb1c88d1beffd36f5333aa946336c24b4')
+              expected=('52606074270','da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce')
               assert (receipt['run'],receipt['revision'])==expected
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               print('APK_SHA',wanted['sha256'])
