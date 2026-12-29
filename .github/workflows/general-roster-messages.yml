@@ -42,7 +42,7 @@ jobs:
           with zipfile.ZipFile('candidate.zip') as z:
               exe=Path('${{ matrix.exe }}')
               receipt=json.loads(z.read('${{ matrix.app }}-windows-host.json'))
-              assert receipt['revision']=='a6c6e37b93f59b6206795e8680f0ef18fbbdf531'
+              assert receipt['revision']=='091ec3673732d81bed6f2abb2a4720923687c677'
               exe.write_bytes(z.read(exe.name))
               assert digest(exe)==receipt['sha256']
               print('HOST',receipt['version'],receipt['bytes'],receipt['sha256'])
