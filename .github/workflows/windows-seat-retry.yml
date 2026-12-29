@@ -162,7 +162,7 @@ jobs:
                         }));
                         await Task.Delay(950);
                       }
-                    }finally{await w.Dispatcher.InvokeAsync(new Action(delegate{if(popup!=null&&popup.IsVisible)popup.Close();}));}
+                    }finally{w.Dispatcher.Invoke(new Action(delegate{if(popup!=null&&popup.IsVisible)popup.Close();}));}
                   });
                   buy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await pending;await Task.Delay(400);
                   Save(w,key+"-returned");Hit(Find(action),key+"-return");
