@@ -1,0 +1,147 @@
+name: Inspect installed enterprise conversation views
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-enterprise-workspace.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: enterprise
+            asset: 18153264941
+            archive: c512d50ee811ecd95296ee5e180bec997371a5764fb4b161482a377f3c3a7b6f
+            msi: 75b7932e4ff701c33f8358826d217afe7db6afc4cc5ef80b07f2faf9fed945c8
+            exe: EnterpriseWorkspace/Enterprise.exe
+    steps:
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/customer/center/api/enterprise")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var a=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new StreamReader(c.Request.InputStream).ReadToEnd())["action"].ToString();
+                Console.WriteLine("READ "+a);
+                if(a!="directory" && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{chats=new[]{new{id="qa",title="新建聊天",own=true}},projects=new string[0],sections=new string[0],chat="qa",title="新建聊天",messages=new string[0],memberIds=new string[0],members=new string[0],items=new string[0],people=new string[0]}));
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var field=t.GetField("account",BindingFlags.Instance|BindingFlags.NonPublic);
+                var account=new JavaScriptSerializer().Deserialize("{\"role\":\"staff\",\"company\":\"示例科技\",\"name\":\"示例账号\",\"localContent\":true}",field.FieldType);
+                field.SetValue(w,account);
+                await (Task)t.GetMethod("Conversations",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(w,new object[]{"qa"});
+                await Task.Delay(700);
+                Save(w,"chat");
+                var pending=Task.Run(async delegate{await Task.Delay(900);await w.Dispatcher.InvokeAsync(new Action(delegate{
+                  var popup=Application.Current.Windows.OfType<Window>().FirstOrDefault(x=>x!=w&&x.IsVisible);
+                  if(popup==null)throw new Exception("No assist window");
+                  Save(popup,"assist");popup.Close();
+                }));});
+                Click("看屏协助");await pending;
+                await Task.Delay(350);Save(w,"returned");
+                Click("会议通话");await Task.Delay(1000);Save(w,"invite");
+                if(!Tree(w).OfType<Border>().Any(x=>Equals(x.Tag,"invite")))throw new Exception("invite absent");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              var client=Activator.CreateInstance(a.GetTypes().Single(x=>x.Name=="EnterpriseClient"),true);
+              w=(Window)Activator.CreateInstance(t,new object[]{client});
+              w.Width=1156;w.Height=845;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(45000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content evidence/log.txt,evidence/error.txt
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: workspace-${{ matrix.app }}
+          path: evidence/
+          retention-days: 7
