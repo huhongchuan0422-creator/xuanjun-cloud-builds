@@ -160,10 +160,50 @@ sealed class InspectInstalled : IWebRequestCreate {
         await Ready(()=>Visible<TextBox>(app,t=>AutomationProperties.GetName(t)=="姓名")!=null);
         Capture(app,"settings-return");
     }
+    static CheckBox SampleMember(){
+        return All(app).OfType<CheckBox>().Where(c=>c.IsVisible&&c.IsEnabled&&
+            All(c).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text=="林示例")).SingleOrDefault();
+    }
+    static async Task MemberState(bool selected,string frame){
+        await Ready(()=>{
+            var row=SampleMember();
+            var join=ButtonAt(app,"加入对话");
+            return row!=null&&row.IsChecked==selected&&join!=null&&join.IsEnabled==selected;
+        });
+        await Task.Delay(350);
+        var current=SampleMember();
+        var action=ButtonAt(app,"加入对话");
+        if(current==null||current.IsChecked!=selected||action==null||action.IsEnabled!=selected)
+            throw new InvalidOperationException("Unstable member selection");
+        Capture(app,frame);
+    }
+    static void ToggleSample(){
+        var box=SampleMember();
+        if(box==null)throw new InvalidOperationException("Member not visible");
+        var peer=new System.Windows.Automation.Peers.CheckBoxAutomationPeer(box);
+        var toggle=(System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle);
+        toggle.Toggle();
+    }
+    static async Task InvitationStates(){
+        if(SampleMember()==null||SampleMember().IsChecked!=false||ButtonAt(app,"加入对话").IsEnabled)
+            throw new InvalidOperationException("Expected no initial selection");
+        ToggleSample();
+        await MemberState(true,"invite-selected");
+        ToggleSample();
+        await MemberState(false,"invite-cleared");
+        ToggleSample();
+        await Ready(()=>ButtonAt(app,"加入对话").IsEnabled);
+        await Click(ButtonAt(app,"外部专家"));
+        await Ready(()=>SampleMember()==null&&ButtonAt(app,"+")!=null);
+        Capture(app,"invite-external");
+        await Click(ButtonAt(app,"本企业成员"));
+        await MemberState(false,"invite-back");
+    }
     static async Task ChatStates(){
         await Click(ButtonAt(app,"邀请成员"));
         await Ready(()=>ButtonAt(app,"本企业成员")!=null&&Word("林示例"));
         Capture(app,"invite");
+        await Attempt("invite-selection",InvitationStates);
         await Click(ButtonAt(app,"×"));
         await Ready(()=>ButtonAt(app,"本企业成员")==null);
         Capture(app,"invite-returned");
