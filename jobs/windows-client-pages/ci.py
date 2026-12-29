@@ -19,6 +19,7 @@ if sys.argv[1]=="build":
     failed=[]
     for name in names:
         files=[*sorted((root/"windows-shared").glob("*.cs")),*sorted((root/(name+"-windows")).glob("*.cs")),here/"PageChecks.cs"]
+        if name=="enterprise":files.append(here/"CheckoutViews.cs")
         if compile_cs(work/(name+".exe"),files,name.upper()):failed.append(name)
     for check in ("FamilyReview","InspectInstalled"):
         if compile_cs(work/(check+".exe"),[here/(check+".cs")],"UI_ONLY"):failed.append(check)
@@ -38,7 +39,16 @@ elif sys.argv[1]=="test":
         assert digest(file)==digest(work/file.name)
         result=subprocess.run([file],check=True,stdout=subprocess.PIPE,timeout=80).stdout.decode().strip()
         print(result)
+        result=result.splitlines()[-1]
         assert result.startswith(name.upper()+"_METHODS ")
         report[name]=dict(sha256=digest(file),size=file.stat().st_size,checks=int(result.split()[-1]))
+    captures=json.loads((out/"purchase-frames.json").read_text(encoding="utf-8-sig"))
+    assert len(captures)==12 and len({row["name"] for row in captures})==12
+    for row in captures:
+        assert row["mode"]=="owned"
+        for variant in ("open","bottom","coupon"):
+            png=out/(row["name"]+"-"+variant+".png")
+            row[variant+"Sha256"]=digest(png)
+    report["offlineCheckout"]=captures
     (out/"source-checks.json").write_text(json.dumps(report,indent=2))
 else:raise SystemExit(2)

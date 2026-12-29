@@ -15,6 +15,7 @@ partial class Workspace {
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         var window=new Workspace();
         window.ShowInTaskbar=false;
+        window.WindowStyle=WindowStyle.None;window.ResizeMode=ResizeMode.NoResize;
         window.Width=1140;window.Height=806;
         var area=new DockPanel();
         window.Content=area;
@@ -42,6 +43,7 @@ partial class Workspace {
             var sheet=new StackPanel();sheet.Children.Add(EnterpriseLabel("费用"));
             var dialog=window.CreateWalletWindow(area,sheet,"");
             Need(dialog.Owner==window&&dialog.Width==500&&dialog.Content is Border,"owner and width");
+            window.CheckWalletViews();
             Console.WriteLine("ENTERPRISE_METHODS "+checkedCount);
 #else
             var label=new TextBlock{Text="设置"};
