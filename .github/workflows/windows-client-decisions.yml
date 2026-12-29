@@ -1,0 +1,16 @@
+name: windows-client-decisions source checks
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/windows-client-decisions.yml'
+      - 'jobs/windows-client-decisions/**'
+
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      platform: windows-2022
+      product: windows-client-decisions
