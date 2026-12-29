@@ -1,0 +1,112 @@
+name: Cloud build, extract and verify
+run-name: Cloud • ${{ inputs.product || 'project-router' }} • ${{ github.ref_name }}
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cloud.yml', 'jobs/project-router/**']
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Reviewed jobs/<name> module
+        type: string
+        required: true
+        default: project-router
+      platform:
+        type: choice
+        options: [windows-2022, ubuntu-24.04, windows-2025]
+        default: windows-2022
+  workflow_call:
+    inputs:
+      product:
+        type: string
+        required: true
+      platform:
+        type: string
+        default: ubuntu-24.04
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.repository_owner == 'huhongchuan0422-creator' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      platform: ${{ steps.resolve.outputs.platform }}
+      product: ${{ steps.resolve.outputs.product }}
+    steps:
+      - id: resolve
+        shell: bash
+        env:
+          NAME: ${{ inputs.product || 'project-router' }}
+          PLATFORM: ${{ inputs.platform || 'windows-2022' }}
+        run: |
+          set -euo pipefail
+          [[ "$NAME" =~ ^[a-z][a-z0-9-]{0,60}$ ]]
+          case "$PLATFORM" in ubuntu-24.04|windows-2022|windows-2025) ;; *) exit 1 ;; esac
+          echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
+          echo "product=$NAME" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: source
+    runs-on: ${{ needs.source.outputs.platform }}
+    timeout-minutes: 55
+    env:
+      JOB_NAME: ${{ needs.source.outputs.product }}
+      XJ_CLOUD_ONLY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Create isolated build and test directories
+        shell: python
+        run: |
+          from pathlib import Path
+          import os
+          assert os.getenv('RUNNER_ENVIRONMENT')=='github-hosted'
+          root=Path(os.environ['RUNNER_TEMP'])/'xj'
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf-8') as env:
+              for name in ('WORK','OUT','EXTRACT','LOG'):
+                  folder=root/name.lower()
+                  folder.mkdir(parents=True,exist_ok=False)
+                  print(f'XJ_{name}={folder}',file=env)
+      - name: Build from the pinned source tree
+        shell: python
+        run: |
+          import os,subprocess,sys
+          subprocess.run([sys.executable,'-B','jobs/'+os.environ['JOB_NAME']+'/ci.py','build'],check=True)
+      - name: Unpack on runner
+        shell: python
+        run: |
+          import os,subprocess,sys
+          subprocess.run([sys.executable,'-B','jobs/'+os.environ['JOB_NAME']+'/ci.py','unpack'],check=True)
+      - name: Test the unpacked product
+        shell: python
+        run: |
+          import os,subprocess,sys
+          subprocess.run([sys.executable,'-B','jobs/'+os.environ['JOB_NAME']+'/ci.py','test'],check=True)
+      - name: Make a small verifiable receipt
+        shell: python
+        run: |
+          from pathlib import Path
+          import os,json,hashlib
+          out=Path(os.environ['XJ_OUT'])
+          records=[]
+          for item in sorted(out.iterdir()):
+              if item.is_symlink() or not item.is_file() or item.name.startswith('.') or item.name=='receipt.json':
+                  raise ValueError('Unexpected release input')
+              with item.open('rb') as f:
+                  records.append(dict(file=item.name,bytes=item.stat().st_size,sha256=hashlib.file_digest(f,'sha256').hexdigest()))
+          assert records
+          row=dict(product=os.environ['JOB_NAME'],revision=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],attempt=os.environ['GITHUB_RUN_ATTEMPT'],runner=os.environ['RUNNER_OS'],items=records)
+          (out/'receipt.json').write_text(json.dumps(row,indent=2)+'\n',encoding='utf-8')
+          print('CLOUD_RECEIPT',json.dumps(row))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as s:
+              print('### Verified files',file=s)
+              for record in records: print('*',record['file'],record['bytes'],'bytes',record['sha256'],file=s)
+      - name: Retain verified candidate for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ env.JOB_NAME }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.XJ_OUT }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
