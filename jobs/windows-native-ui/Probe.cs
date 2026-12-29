@@ -386,6 +386,37 @@ partial class Workspace {
         }
         Console.WriteLine("PASS six WPF presentations, shade, two sizes, cancel and close, direct route unchanged");
     }
+    // Only the visual number selector, with two local strings and no data access.
+    static class EnterpriseClient { public sealed class Item { public string displayNo,reference; } }
+    static string WalletDisplayNumber(EnterpriseClient.Item entry){
+        if(entry==null||String.IsNullOrWhiteSpace(entry.reference))return "—";
+        return System.Text.RegularExpressions.Regex.IsMatch(entry.displayNo??"", @"\A[A-Z]{1,2}[0-9]+\z")
+            ?entry.displayNo:entry.reference;
+    }
+
+    void DisplayNumberChecks(){
+        var rows=new StackPanel{Width=175,Background=Brushes.White};
+        var seen=new HashSet<string>();
+        foreach(string id in new[]{"F1042","FW1042","W1042","XY007"}){
+            var raw="ui-source-"+seen.Count;
+            var entry=new EnterpriseClient.Item{reference=raw,displayNo=id};
+            var label=WalletDisplayNumber(entry);
+            var button=new Button{Content=label,Height=32,Width=104,Template=SoftButton};
+            rows.Children.Add(button);button.Measure(new Size(104,32));
+            Check(label==id&&seen.Add(label)&&entry.reference==raw,"prefix, leading zero and original key");
+            var text=new TextBlock{Text=label,FontFamily=NativeTypeface,FontSize=13};
+            text.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            Check(text.DesiredSize.Width<=88,"short number fits");
+        }
+        foreach(string id in new[]{"","F","xyz123","ABC123","F1 2","F1042\n","  F1042","F１２","XXX",null}){
+            var original=new EnterpriseClient.Item{reference="source-full-112233",displayNo=id};
+            Check(WalletDisplayNumber(original)==original.reference,"legacy visible code unchanged");
+        }
+        foreach(string empty in new[]{"","  ",null})
+            Check(WalletDisplayNumber(new EnterpriseClient.Item{reference=empty,displayNo="F1042"})=="—","no fabricated identifier");
+        Content=rows;Wait(50);Shot("label-distinction");
+        Console.WriteLine("PASS native label prefixes, fallback and no generated code");
+    }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 9;
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
@@ -393,7 +424,7 @@ partial class Workspace {
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
         var ui=new Workspace{FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13};
         try{
-            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();ui.LayerChecks();ui.ModalChecks();
+            ui.MeetingChecks();ui.ButtonChecks();ui.GiftChecks();ui.DisclosureChecks();ui.NavigationChecks();ui.LayerChecks();ui.ModalChecks();ui.DisplayNumberChecks();
             Console.WriteLine("WPF_CHECKS "+ui.checks);return 0;
         }finally{ui.Close();app.Shutdown();}
     }

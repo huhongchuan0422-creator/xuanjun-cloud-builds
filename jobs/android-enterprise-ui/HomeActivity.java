@@ -7,6 +7,7 @@ import android.view.*;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import org.json.JSONObject;
 
 // Isolated renderer for the native home content view. No account, server, or device permissions.
 public final class HomeActivity extends Activity {
@@ -569,6 +570,32 @@ public final class HomeActivity extends Activity {
             }catch(Throwable t){checkFailure(t);}
         },new android.os.Handler(getMainLooper()));
     }
+    static String displayNumber(JSONObject row,String reference){
+        if(reference==null||reference.trim().isEmpty())return "";
+        Object number=row.opt("displayNo");
+        return number instanceof String&&((String)number).matches("[A-Z]{1,2}[0-9]+")
+            ?(String)number:reference;
+    }
+
+    private void displayChecks() throws Exception{
+        Set<String> labels=new HashSet<>();
+        for(String id:new String[]{"F1042","FW1042","W1042","XY007"}){
+            String ref="ui-source-"+labels.size();
+            JSONObject sample=new JSONObject().put("displayNo",id).put("reference",ref);
+            String label=displayNumber(sample,ref);
+            TextView view=new TextView(this);view.setTextSize(14);view.setText(label);
+            view.measure(View.MeasureSpec.makeMeasureSpec(96,View.MeasureSpec.AT_MOST),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            expect(label.equals(id)&&labels.add(label)&&ref.equals(sample.getString("reference")),"prefix, leading zero and original key");
+            expect(view.getLineCount()==1&&view.getMeasuredWidth()<=96,"short number fits");
+        }
+        for(Object id:new Object[]{"","F","xyz123","ABC123","F1 2","F1042\n","  F1042","F１２","XXX",JSONObject.NULL,1042}){
+            String old="source-full-112233";
+            expect(old.equals(displayNumber(new JSONObject().put("displayNo",id),old)),"legacy visible code unchanged");
+        }
+        for(String blank:new String[]{"","  ",null})
+            expect(displayNumber(new JSONObject().put("displayNo","F1042"),blank).isEmpty(),"no fabricated identifier");
+        System.out.println("DISPLAY_LABELS_PASS");
+    }
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
         try {
@@ -576,7 +603,7 @@ public final class HomeActivity extends Activity {
             data.rooms.put("sample","本机示例");data.sections.put("section:1","示例栏目");
             for(int i=0;i<5;i++)data.quotes.put(keys[i],"¥100/件\n≈ 15.00 USDT/件");
             for(int w:new int[]{320,390}){inspect(w);new SignInLinks(w).observe(w);new InviteDock().observe(w);}
-            controls();for(int w:new int[]{320,390})new QuoteTabs(w,"saas-quote").inspectTabs(w);data.admin=false;body=column();home();
+            controls();displayChecks();for(int w:new int[]{320,390})new QuoteTabs(w,"saas-quote").inspectTabs(w);data.admin=false;body=column();home();
             for(int i=0;i<body.getChildCount();i++)
                 if(body.getChildAt(i) instanceof TextView)expect(!((TextView)body.getChildAt(i)).getText().toString().equals("企业服务"),"staff view");
             showControls();

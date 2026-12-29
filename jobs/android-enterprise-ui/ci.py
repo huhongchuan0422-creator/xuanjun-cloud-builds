@@ -169,6 +169,7 @@ elif sys.argv[1]=="test":
                 time.sleep(1)
             print("HOME_RESULT",summary[:220])
             trace=device("logcat","-d","-s","System.out:I","*:S",stdout=subprocess.PIPE).stdout.decode("utf8","replace")
+            if "DISPLAY_LABELS_PASS" in trace:print("DISPLAY_LABELS_PASS")
             for line in trace.splitlines():
                 if "BOX_FRAME " in line:print("BOX_FRAME",line.split("BOX_FRAME ")[-1][:40])
             if not summary.startswith("PASS "):
