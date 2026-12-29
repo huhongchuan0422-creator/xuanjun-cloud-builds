@@ -1,0 +1,179 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>智能投标 · 投标办理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152a48;background:#f4f7fc;font:15px/1.6 "Microsoft YaHei",sans-serif;display:grid;grid-template-columns:244px minmax(0,1fr);height:100dvh}aside,article,header{background:white}aside{border-right:1px solid #e1e9f5;display:flex;flex-direction:column;padding:24px 15px;min-height:0}nav,main{overflow:auto}nav{flex:1}h2{margin:0 8px 22px;color:#2155d9}button,input,textarea{font:inherit;color:inherit;border-radius:9px}button{cursor:pointer;background:white;border:1px solid #d5e0f2;padding:9px 16px}button:hover,.active,nav .active{background:#eaf2ff;border-color:#2155d9;color:#2155d9}nav button{width:100%;text-align:left;display:flex;gap:12px;align-items:center;border:0;margin-bottom:5px;padding:12px}i{font-style:normal;font-size:13px;border:1px solid #dce6f5;border-radius:50%;display:grid;place-items:center;width:26px;height:26px}.active i,.primary{background:#2155d9;color:white}.primary:hover{background:#1746bc;color:white}header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header{padding:15px 4%;border-bottom:1px solid #e1e9f5}section{max-width:1040px;margin:auto;padding:24px 4%}article{padding:25px 30px;border:1px solid #e1e9f5;border-radius:16px}h1{font-size:25px;margin:0 0 16px}small,p{color:#576e8c;font-size:13px}p{margin:6px 0}b{color:#2155d9}.ai{padding:15px 19px;border-radius:12px;background:#eaf2ff;color:#244578;margin-bottom:20px}.ai b{display:block;margin-bottom:4px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}label,.wide,.card{display:block;min-width:0}.wide,.card{grid-column:1/-1}input,textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid #cddbef;background:white}textarea{min-height:96px;resize:vertical}.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.opts button{padding:7px 14px;font-size:14px}.card{padding:14px 17px;text-align:left;overflow-wrap:anywhere}.card small{display:block}footer{margin-top:22px;padding-top:18px;border-top:1px solid #e1e9f5}#msg{color:#a24b03;white-space:pre-line;margin-top:14px}.hint{margin:10px 0 0}.link{color:#2155d9;border:none;padding:5px;background:transparent}header strong,.ai,.wide{overflow-wrap:anywhere}button:focus-visible,input:focus,textarea:focus{outline:2px solid #7199fb}
+@media(max-width:800px){body{grid-template-columns:86px minmax(0,1fr);font-size:14px}aside{padding:12px 4px}h2{font-size:15px;margin:0 auto 12px}nav button{flex-direction:column;gap:3px;font-size:12px;padding:7px 0}article{padding:14px 11px}header,section{padding:12px 8px}.grid{grid-template-columns:1fr;gap:12px}h1{font-size:19px}.ai{padding:11px}footer button{width:100%}.opts button{padding:6px 9px}aside small{display:none}header{gap:3px}input{min-width:0}.card{padding:10px}}
+aside>button{margin:4px 0;color:#2155d9;font-weight:bold;padding:10px 3px}
+dialog{width:min(670px,96vw);border:0;border-radius:16px;color:#152a48;padding:24px;max-height:92dvh}dialog::backdrop{background:#152a4866}dialog label{margin:10px 0}dialog input[type=checkbox]{display:inline;width:auto;margin-right:8px;accent-color:#2155d9}dialog h2{margin:0 0 8px}dialog p{font-size:14px}dialog button{margin:3px}dialog textarea{min-height:62px}
+.cert{display:grid;grid-template-columns:2fr 1fr 1.4fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #dce6f5}.cert input{min-width:0}.del{padding:5px;font-size:13px}.cert+.cert{margin-top:7px}#assessment{margin:12px 0 0}#assessment p{font-size:15px} @media(max-width:800px){.cert{grid-template-columns:1fr}.cert label{margin:0}dialog{padding:15px}}.cost,.archive{grid-column:1/-1;background:#f4f7fc;border-radius:12px;padding:16px;display:grid;gap:10px;grid-template-columns:1fr 1fr}.archive{display:block;margin-bottom:12px}.cost>b{grid-column:1/-1}.cost span{align-self:center}#balance{padding-left:12px}dialog .card{width:96%}nav button{padding-block:8px} @media(max-width:800px){.cost{grid-template-columns:1fr}aside>button{font-size:12px;padding:6px 1px}} </style>
+<aside><h2>智能投标</h2><button id="work" onclick="workList()">我的投标</button><nav></nav><button id="company" onclick="panel(0)">公司资料</button><button id="settings" onclick="panel(1)">设置</button></aside><main><header><strong></strong><small>示例体验 · 不会实际投标</small></header><section><h1></h1><div class="ai"></div><article><div class="grid"></div><div id="msg" role="status"></div><footer></footer></article><p class="hint">请只用示例。公司资料和设置保留在此浏览器，投标内容刷新后清空。</p></section></main>
+<datalist id="types"></datalist><datalist id="grades"></datalist><dialog id="sheet"></dialog><script>
+const $=q=>document.querySelector(q),names=['找标条件','选择标包','资格与取件','研读文件','编制标书','核对报价','审标定稿','签章递交','开标评标','结果归档'];
+const examples=[['货物','配网开关','江苏','国网','华东配网开关采购','03','100','8600'],['服务','软件运维','重庆','政府采购','校园软件运维服务','01','1','120000'],['工程','道路改造','四川','公共资源交易','园区道路改造工程','02','1','680000']];
+let s=0,done=0,d={mode:'按条件找标',cat:'不限',qual:'待核实',bond:'待核实',sign:'待核实',unlock:'待核实',channel:'电子递交',result:'待公示'},historyList=[];
+const e=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const field=(k,l,p='',type='text')=>'<label class="'+(type==='area'?'wide':'')+'">'+l+(type==='area'?'<textarea id="'+k+'" placeholder="'+p+'">'+e(d[k])+'</textarea>':'<input id="'+k+'" type="'+type+'" placeholder="'+p+'" value="'+e(d[k])+'">')+'</label>';
+const opts=(k,l,values)=>'<div class="wide">'+l+'<div class="opts">'+values.split('|').map(v=>'<button data-key="'+k+'" data-val="'+v+'" aria-pressed="'+(v===d[k])+'" class="'+(v===d[k]?'active':'')+'">'+v+'</button>').join('')+'</div></div>';
+const note=t=>'<div class="wide">'+t+'</div>',jump=(i,t)=>'<button class="link" onclick="openStep('+i+')">'+t+'</button>',req=(...keys)=>keys.filter(k=>!String(d[k]||'').trim()||d[k]==='待核实');
+function invalidate(i){done=Math.min(done,i);if(i<7){delete d.receipt;delete d.sent;delete d.signed}if(i<6)delete d.approve;if(i<8){delete d.opened;delete d.reply}if(i<9){d.result='待公示';delete d.notice}if(i<4)delete d.reviewed;if(i<8)delete d.decrypted;if(i<2){for(const k of ['lines','basis','proof','checker','reason','noRule','previous','edition','receiptTime','permit'])delete d[k];delete d.rules;for(let k of ['line','ask','refund','follow','pre','file','qualification','doc','bondProof','draft','evidence','price','qty','limit','deadline','opening','plan','clarify','reviewed','verified','fee','deadlineGet','terms','preDate'])delete d[k];d.qual=d.sign=d.bond=d.unlock='待核实';d.channel='电子递交'}}
+function changed(k,v){if(d[k]===v)return;if(k==='bidder'){if(d.bidder&&d.project&&!d.changing){remember();workId=++serial;d.changing=true}invalidate(1);d.bidder=v;if(d.company!==v){d.company='';d.cases='';d.records=[];d.scope='';d.area=''}return}
+if(['pre','qualification','doc','qual','basis','reason','proof','checker'].includes(k))delete d.verified;
+if(k==='sent'&&v==='被退回'){delete d.approve;delete d.signed;delete d.permit;done=Math.min(done,6)}
+if(s===1&&['pack','project'].includes(k)&&d.bidder&&d.project&&d.pack&&!d.changing){remember();workId=++serial;d.changing=true}if(s===1&&k!=='project'&&k!=='pack'){invalidate(2);done=Math.min(done,1)}else invalidate(s);d[k]=v;if(s===0){delete d.source;delete d.project;delete d.pack;delete d.pick}if(s===1&&['pack','project'].includes(k))delete d.pick;if(k==='qual')delete d.pre;if(k==='bond')delete d.bondProof;if(k==='channel'){d.unlock='待核实';delete d.signed}if(k==='sent')delete d.receipt;if(k==='result')delete d.notice;if(k==='signed'){delete d.sent;delete d.receipt};if(s===7){delete d.opened;delete d.reply}if(k==='draft'||k==='evidence')delete d.reviewed}
+const recordKey='xj-bid-example-06';
+function saveProfile(){try{localStorage.setItem(recordKey,JSON.stringify(Object.fromEntries(['company','scope','area','records','cases','sites','auto','more'].map(k=>[k,d[k]]))));return true}catch{return false}}
+function restore(){try{let a=JSON.parse(localStorage.getItem(recordKey)||'{}');for(let key of ['company','scope','area','records','cases','sites','auto','more'])if(a[key]!=null)d[key]=a[key];d.bidder=d.company;d.kw=d.scope;d.region=d.area}catch{}}
+restore();
+const sampleNames=['质量管理体系认证','市政公用工程施工总承包','建筑工程施工总承包','安全生产许可证','信息技术服务管理体系认证','其他（自行填写）'];
+const grades=['不分等级','一级','二级','三级','特级','甲级','乙级','丙级'];
+function row(a={},r=false){return '<div class="cert"><label>'+(r?'招标要求的资质':'资质名称')+'<input class="cn" list="types" placeholder="选择或输入全称" value="'+e(a.name)+'"></label><label>'+(r?'要求等级':'证书等级')+'<input class="cg" list="grades" placeholder="选择或输入等级" value="'+e(a.grade)+'"></label><label>'+(r?'须有效至':'有效期至')+'<input class="cd" type="date" value="'+e(a.date)+'"></label><button class="del" type="button">移除</button></div>'}
+function collect(box){return Array.from(box.querySelectorAll('.cert'),t=>({name:t.querySelector('.cn').value.trim(),grade:t.querySelector('.cg').value.trim(),date:t.querySelector('.cd').value})).filter(a=>a.name||a.grade||a.date)}
+function assess(){
+let requirements=d.rules||[];
+if(!requirements.length)return [];
+return requirements.map(r=>{
+let same=(d.records||[]).filter(a=>a.name===r.name);
+if(!r.name||!r.grade||!r.date)return '待核实 · 请补全要求、等级和日期';
+if(!d.company||d.company!==d.bidder)return '待核实 · 投标主体与公司资料不一致';
+if(!same.length)return '缺资料 · 未找到同名资质，请补录';
+let exact=same.filter(a=>a.grade===r.grade||r.grade==='不分等级');
+if(!exact.length)return '待核实 · 等级不同，请按原文确认是否认可';
+if(exact.some(a=>a.date&&a.date>=r.date))return '符合所填要求 · '+r.grade+'，有效期覆盖指定日期';
+if(exact.some(a=>!a.date))return '缺资料 · 请补证书有效期';
+return '不符合 · 有效期未覆盖 '+r.date;
+})}
+function paint(){
+let a=assess(),bad=a.some(t=>t.startsWith('不符合')),ok=a.length&&a.every(t=>t.startsWith('符合'));
+$('#assessment').innerHTML='<b>'+(bad?'有资质未达要求':ok?'所列资质初核符合':'资质待核实')+'</b>'+a.map((t,i)=>'<p>'+e(d.rules[i].name)+'　'+e(t)+'</p>').join('')+'<small>只比对填写的名称、等级和日期，业绩、人员和其他条款仍需核对。</small>';
+}
+function rulesUI(){return note('<div id="rules">'+(d.rules?.length?d.rules:[{}]).map(a=>row(a,true)).join('')+'</div><button id="addRule">添加一项要求</button> <button class="link" onclick="panel(0)">补充公司资质</button><div id="assessment" class="ai"></div>')}
+function ruleChange(){for(const k of ['basis','reason','proof','checker'])if(document.getElementById(k))document.getElementById(k).value='';for(const k of ['basis','reason','proof','checker','noRule'])delete d[k];d.rules=collect($('#rules'));invalidate(2);delete d.verified;document.querySelectorAll('[data-key=verified]').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});paint()}
+$('#types').innerHTML=sampleNames.slice(0,-1).map(a=>'<option value="'+a+'"></option>').join('');
+$('#grades').innerHTML=grades.map(a=>'<option value="'+a+'"></option>').join('');
+const sites=['国网','南方电网','政府采购','公共资源交易'];
+function panel(kind){
+const pop=$('#sheet'),f=field;
+pop.innerHTML='<h2>'+(kind?'设置':'公司资料')+'</h2>'+(kind?'<p>关注哪些招标网站？可多选，不选则查看全部示例。</p>'+sites.map((v,j)=>'<label><input type="checkbox" name="site" value="'+v+'" '+(d.sites?.includes(v)?'checked':'')+'>'+['国家电网','南方电网','中国政府采购网','公共资源交易平台'][j]+'</label>').join('')+f('more','其他招标网站','填写网站名称')+'<p>希望怎样获取公告？</p><label><input type="checkbox" id="auto" '+(d.auto?'checked':'')+'>有新公告时自动收取（暂未开通）</label><p>目前可自行填写公告。网站开通后才能自动收取。</p>':f('companyName','公司全称','用于填写投标主体')+f('scope','主营业务','如 软件运维')+f('area','服务地区','如 重庆')+'<b>公司资质</b><p>可输入全称或选择已有名称。不分等级的证书请选择“不分等级”。</p><div id="certs">'+(d.records?.length?d.records:[{}]).map(a=>row(a)).join('')+'</div><button id="addCert">添加资质</button>'+f('cases','同类业绩','项目名称、验收情况','area')+'<p>公司名称用于本次投标。业务和地区会补入空白的找标条件。请只填示例资料。</p>')+'<p id="warning"></p><footer><button onclick="document.querySelector(\'#sheet\').close()">取消</button><button id="save" class="primary">保存并返回</button></footer>';
+if(!kind)$('#companyName').value=d.company||d.bidder||'';
+if(!kind){
+$('#addCert').onclick=()=>$('#certs').insertAdjacentHTML('beforeend',row());
+$('#certs').onclick=ev=>{if(ev.target.matches('.del'))ev.target.closest('.cert').remove()}}
+$('#save').onclick=()=>{if(kind){d.sites=Array.from(pop.querySelectorAll(':checked[name=site]'),a=>a.value);d.more=$('#more').value;d.auto=$('#auto').checked}
+else{const company=$('#companyName').value.trim();if(!company){$('#warning').textContent='请填写公司全称';return}
+const records=collect($('#certs'));if(d.sealed){$('#warning').textContent='已递交版本保留原资料。请先另建修订稿。';return}if(records.some(a=>!a.name)){ $('#warning').textContent='请填写资质名称';return}
+if(d.company&&d.company!==company){$('#warning').textContent='切换公司请使用“我的投标”另建草稿，避免混用资料。';return}
+if(d.bidder&&company!==d.bidder){remember();workId=++serial;invalidate(1);delete d.pick;historyList=[];s=1}else if(JSON.stringify(d.records)!==JSON.stringify(records)||d.cases!==$('#cases').value){invalidate(2);delete d.verified;delete d.pre;for(const k of ['basis','reason','proof','checker'])delete d[k]}
+d.records=records;d.company=d.bidder=company;for(const k of ['scope','area','cases'])d[k]=$('#'+k).value.trim();if(!d.project){d.kw ||=d.scope;d.region ||=d.area}}
+const saved=saveProfile();pop.close();render();if(!saved)$('#msg').textContent='未能保存，关闭页面后需重新填写。'};pop.showModal()}
+function choose(i){if(d.project&&d.bidder){remember();workId=++serial}const a=examples[i];invalidate(1);Object.assign(d,{pick:i,project:a[4],pack:a[5],source:a[3],rules:[{name:[sampleNames[0],sampleNames[4],sampleNames[1]][i],grade:i===2?'二级':'不分等级',date:'2027-03-01'}],qty:a[6],price:a[7]});render()}
+function openStep(i){if(i!==s)historyList.push(s);s=i;render()}
+function back(){s=historyList.pop()??Math.max(0,s-1);render()}
+const book=[], frozen=[], clone=x=>JSON.parse(JSON.stringify(x));
+let serial=0,workId=++serial;
+function remember(){
+ if(!d.bidder||!d.project||!d.pack)return;
+ const x={id:workId,data:clone(d),done,s};
+ let i=book.findIndex(z=>z.id===workId);
+ if(i<0)book.push(x);else book[i]=x
+}
+function switchTo(i){
+ const x=book[i];remember();workId=x.id;d=clone(x.data);s=x.s;done=x.done;historyList=[];$('#sheet').close();render()
+}
+function newWork(company=''){
+ remember();const old=d;workId=++serial;
+ d={mode:'按条件找标',cat:'不限',qual:'待核实',bond:'待核实',sign:'待核实',unlock:'待核实',channel:'电子递交',result:'待公示',company,bidder:company};
+ if(company===old.company)for(let k of ['records','scope','cases','area'])d[k]=old[k];
+ if(company&&old.project)for(let k of ['project','source','pack','rules'])d[k]=old[k];
+ done=s=d.project?1:0;historyList=[];$('#sheet').close();render()
+}
+function workList(){
+ remember();let pop=$('#sheet');pop.innerHTML='<h2>我的投标</h2><p>选择原来的公司和标包，接着上次的位置办理。</p>'+book.map((x,i)=>'<button class="card" onclick="switchTo('+i+')">'+e(x.data.bidder)+' · '+e(x.data.project)+' · '+e(x.data.pack)+'<small>第 '+(x.data.edition||1)+' 版　'+(x.data.sealed?'已登记回执':names[Math.min(x.done,9)])+'</small></button>').join('')+'<h3>新建投标</h3><label>公司名称<input id="other" placeholder="输入另一家公司，沿用公告和包号"></label><footer><button onclick="this.closest(\'dialog\').close()">取消</button><button onclick="newWork()">重新找标</button><button class="primary" onclick="if($(\'#other\').value.trim())newWork($(\'#other\').value.trim())">另建草稿</button></footer>';pop.showModal()
+}
+function revise(step){
+ const x=frozen[d.sealed-1];if(!x)return;
+ remember();workId=++serial;d=clone(x);d.previous=d.sealed;delete d.sealed;d.edition=(x.edition||1)+1;
+ for(const k of ['receipt','sent','signed','approve','opened','ask','reply','notice','follow','refund','decrypted','receiptTime','permit'])delete d[k];
+ d.result='待公示';done=6;s=step;historyList=[];render()
+}
+function prior(){
+ const x=frozen[(d.sealed||d.previous)-1];if(!x)return '';
+ return note('<div class="archive"><b>已递交 · 第 '+(x.edition||1)+' 版</b><p>'+e(x.bidder)+'　'+e(x.project)+' · '+e(x.pack)+'</p>原报价 '+e(x.amount)+' 元　回执 '+e(x.receipt)+'<p>'+e(x.receiptTime)+'　'+e(x.doc)+'</p>'+(d.previous?'本次草稿 '+(total()||'待核价')+' 元 · 尚未递交':'')+'</div>')
+}
+function proofOK(){return ['basis','proof','reason','checker'].every(k=>d[k]?.trim())}
+function eligibility(){
+ const r=assess();
+ if(r.some(t=>t.startsWith('不符合')))return '证书有效期不足，请补充有效证明';
+ if(!r.length&&d.noRule!=='公告未要求专项资质')return '请核实公告是否要求专项资质';
+ if(r.some(t=>!t.startsWith('符合'))&&!proofOK())return '缺少证明或等级待核，请补齐复核依据';
+ if(d.company!==d.bidder)return '请先核对投标公司';
+ return ''
+}
+function units(x,n){const a=String(x??'').trim();if(!/^\d{1,12}(\.\d+)?$/.test(a))return null;let [p,f='']=a.split('.');return f.length>n?null:BigInt(p+f.padEnd(n,'0'))}
+function money(n){return String(n/100n)+'.'+String(n%100n).padStart(2,'0')}
+function sub(a){let q=units(a.qty,3),p=units(a.price,2);return !q||!p?null:(q*p+500n)/1000n}
+function total(){const vals=(d.lines||[]).map(sub);return !vals.length||vals.some(x=>x===null)?'':money(vals.reduce((a,b)=>a+b,0n))}
+function over(){return !!(d.limit&&total()&&units(d.limit,2)!==null&&units(total(),2)>units(d.limit,2))}
+function priceRow(a,i){return '<div class="cost"><b>第 '+(i+1)+' 项</b>'+['line','unit','qty','price'].map((k,j)=>'<label>'+['项目名称','单位','数量','含税单价（元）'][j]+'<input id="'+k+(i||'')+'" data-idx="'+i+'" data-part="'+k+'" value="'+e(a[k])+'" '+(j>=2?'inputmode="decimal"':'')+'></label>').join('')+'<span>小计　<b class="subtotal"></b></span><button onclick="removePrice('+i+')">删除此项</button></div>'}
+function editPrices(){invalidate(5);render()}
+function removePrice(i){d.lines.splice(i,1);editPrices()}
+function sumUp(){
+ document.querySelectorAll('.subtotal').forEach((a,i)=>{let n=sub(d.lines[i]);a.textContent=n===null?'待填写':money(n)+' 元'});
+ $('#sum').textContent=total()||'待填写';let cap=units(d.limit,2);
+ $('#balance').textContent=(!total()||!d.limit)?'':cap===null?'请填写有效限价':over()?'超过限价 '+money(units(total(),2)-cap)+' 元':'距限价 '+money(cap-units(total(),2))+' 元'
+}
+
+function issues(){let a=[];if(eligibility()||d.verified!=='符合')a.push([2,eligibility()||'请复核资格']);if(!d.doc||!d.terms)a.push([3,'缺少正式文件或响应条款']);if(d.bond==='要求提供'&&!d.bondProof)a.push([3,'保证金凭证未核对']);if(!d.evidence||!d.draft||d.reviewed!=='已核对')a.push([4,'材料或响应正文未核对']);if(!total()||over())a.push([5,'报价缺失或超过最高限价']);if(d.draft&&d.pack&&d.draft.includes('标包 ')&&!d.draft.includes('标包 '+d.pack+'｜'))a.push([4,'正文缺少当前包号，请核对']);return a}
+function render(){
+let title,ai,html,next,need=[];const f=field,o=opts,yes='已核对|待核实',yn='要求提供|无需提供|待核实',id=(d.project||'未选择项目')+' · '+(d.pack||'未选包'),project=e(id);
+if(s===0){title='你想找什么项目？';ai='输入你能提供的产品、服务或工程。已有公告或招标文件，可以直接从项目开始。';html=o('mode','从哪里开始','按条件找标|已有公告或文件')+(d.mode==='按条件找标'?o('cat','采购类别','不限|货物|服务|工程|其他')+f('kw','业务关键词','如 软件运维、道路改造')+f('region','地区','省、市或留空不限')+f('platform','信息平台','任意平台，留空不限')+f('exclude','排除词','如 维修')+note('<small>可试找江苏配网开关、重庆软件运维或四川道路改造，也可自行填写项目。</small>'):f('announcement','公告链接、文件名称或公告正文','填写公告内容，下一步核对项目和标包','area'));next=d.mode==='按条件找标'?'筛选示例公告':'核对项目与标包';if(d.mode!=='按条件找标')need=['announcement']}
+if(s===0)html=note('<b>'+e(d.company||'尚未填写公司资料')+'</b> '+(d.company?e(d.scope):'')+' <button class="link" onclick="panel(0)">'+(d.company?'修改资料':'填写公司资料')+'</button>　<button class="link" onclick="panel(1)">选择招标网站</button><p>关注网站　'+e([...(d.sites||[]),d.more].filter(Boolean).join('、')||'全部示例')+'</p>')+html;
+if(s===1){let cards=examples.map((a,i)=>{let text=a.join(' ');return ((!d.sites?.length&&!d.more)||d.sites?.includes(a[3])||(d.more&&a[3].includes(d.more)))&&(d.cat==='不限'||d.cat===a[0])&&['kw','region','platform'].every(k=>!d[k]?.trim()||d[k].trim().split(/[，、, ]+/).some(t=>t&&text.includes(t)))&&(!d.exclude?.trim()||!text.includes(d.exclude.trim()))?'<button class="card '+(d.pick===i?'active':'')+'" onclick="choose('+i+')">'+a[4]+' · 包 '+a[5]+'<small>'+a.slice(0,4).join('　')+'　'+(d.pick===i?'已选':'选择此包')+'</small></button>':''}).join('');
+title='选择一个标包，或自行录入';ai='每次办理一个标包。项目和包号可改，切换项目后需要重新核对资料与报价。';html=(d.mode==='按条件找标'?cards||note('没有符合条件的示例公告。可直接填写下方项目，或'+jump(0,'修改条件')):note('公告依据　'+e(d.announcement)))+f('project','项目名称','按公告填写')+f('pack','标段或包号','不分包可填 整体项目')+f('source','公告来源','网站名称或网址')+f('bidder','投标主体','填写企业名称')+note('<button class="link" onclick="panel(0)">填写或修改公司资料</button>');need=['project','pack','source','bidder'];next='查看资格与文件要求'}
+if(s===2){title='按公告核对资格，再获取文件';ai='先判断有无资格预审。需要预审时先申请并核对结果；其他项目按公告获取文件。报名、费用和时间以原公告为准。';html=o('qual','资格审查方式','资格预审|资格后审|待核实')+f('qualification','资格条件与企业情况','资质、业绩、联合体要求等','area')+o('verified','初步研判','符合|需要补充|不符合')+(d.qual==='资格预审'?f('preDate','预审申请截止','','datetime-local')+o('pre','预审结果','待申请|已申请|通过|未通过'):'')+f('deadlineGet','文件获取截止（如有）','','datetime-local')+f('fee','获取方式及费用','按公告填写，可留空')+f('doc','已取得的正式文件名称与版本','如 招标文件 V1')+note(jump(1,'不参投，重新选包'));need=['qual','qualification','verified','doc',...(d.qual==='资格预审'?['preDate','pre']:[])];next='按正式文件拆解要求'}
+if(s===2)html=note('本次投标　'+e(d.bidder)+'<br>同类业绩　'+e(d.company===d.bidder?d.cases||'待填写':'待核实')+'<p>按公告逐项填写。若没有资质要求，可移除对应行。示例条件仅供体验。</p>')+rulesUI()+html;
+if(s===2)html+=note('<b>补充复核依据</b><p>公告没有专项要求时，移除上方要求并按原文确认。缺证或等级不同，请补充实际证明，不得只勾选符合。</p>')+o('noRule','专项资质','公告有要求|公告未要求专项资质')+f('basis','原文页码与条款')+f('proof','补充证明与有效期')+f('reason','认可依据')+f('checker','复核人');
+if(s===3){title='哪些条款会影响投标？';ai='核对投标人须知、评分办法和最新补遗。登记未解决的问题，答复后再更新响应依据。';html=f('terms','实质性要求及评分点','例如服务期限、验收标准、人员要求、条款页码','area')+f('clarify','澄清与补遗','无则留空')+f('deadline','递交截止（北京时间）','','datetime-local')+f('opening','开标时间（北京时间）','','datetime-local')+o('bond','投标保证金或保函',yn)+(d.bond==='要求提供'?f('bondProof','要求、截止与办理凭证','可先空着，审标前补齐','area'):'')+o('channel','递交方式','电子递交|现场递交|邮寄递交')+o('sign','签章要求',yn)+(d.channel==='电子递交'?o('unlock','开标解密','需要解密|无需解密|待核实'):'')+o('plan','是否决定参投','确认参投|等待澄清|不参投')+note(jump(1,'返回另选标包'));need=['terms','deadline','opening','bond','sign','plan',...(d.channel==='电子递交'?['unlock']:[])];next='按要求准备响应材料'}
+if(s===4){title='编制本包的响应文件';ai='先列明证明材料，再根据条款生成可编辑提纲。回改条款后，请同步修订正文，避免沿用旧承诺。';html=note('依据　'+e(d.terms||'请先填写条款')+' '+e(d.clarify)+jump(3,'修改依据'))+f('evidence','商务及资格材料','证书、同类业绩、授权书、人员证明等','area')+note('<button id="outline">将本包提纲加入正文</button>')+f('draft','投标文件正文','可直接输入，也可以先插入提纲再修改','area')+o('reviewed','逐项响应和附件已核对',yes);next='编制分项报价';need=['evidence','draft','reviewed']}
+if(s===5){d.lines??=[{line:d.project,unit:'项',qty:d.qty,price:d.price}];title='核对分项报价';ai='按清单逐项填写。数量最多三位小数，单价保留到分。示例按每行四舍五入到分后相加，正式报价以招标文件为准。';html=d.lines.map(priceRow).join('')+note('<button id="add" onclick="d.lines.push({});editPrices()">添加一项</button>')+f('limit','最高限价（元，如有）')+note('含税合计　<b id="sum"></b> 元 <b id="balance"></b>');next='核对标书和报价'}
+if(s===6){title='审标后再定稿';ai='请对照原文核对签章位置、报价、证明和响应内容。';html=note('主体　'+e(d.bidder)+'　'+project)+note('依据　'+e(d.doc)+'　'+e(d.terms)+jump(3,'核对补遗及保证金'))+note('证明　'+e(d.evidence)+'<br>正文　'+e(d.draft)+jump(4,'修改材料'))+note('含税合计　'+e(total())+' 元　'+e((d.lines||[]).map(a=>a.line+' '+a.qty+a.unit+' × '+a.price).join('；'))+jump(5,'修改报价'))+note(issues().map(([i,t])=>jump(i,t)).join('<br>')||'<b>所列项目已核对，请再审阅完整标书</b>')+o('approve','负责人确认','同意定稿|需要修改');need=['approve'];next='确认定稿，准备递交'}
+if(s===7){title='核对签章与递交凭证';ai='请授权人按文件要求办理'+d.channel+'。没有凭证时先查受理记录，避免重复递交。';html=note('递交截止　'+e(d.deadline?.replace('T',' '))+'　含税 '+e(total())+' 元')+(d.sign==='要求提供'?o('signed','签章结果',yes):'')+o('sent','递交状态','尚未递交|等待凭证|被退回|已取得凭证')+(d.sent==='已取得凭证'?f('receipt','受理回执或签收凭证','编号与包号','area')+f('receiptTime','平台受理时间','','datetime-local'):d.sent==='被退回'?note('核对退回原因，在截止前处理。'+jump(6,'返回复审')):'');need=['sent','receipt',...(d.sign==='要求提供'?['signed']:[])];next='核对凭证，跟进开标'}
+if(s===7&&d.previous){html+=o('permit','已核实原件状态，平台是否允许再次递交','允许再次递交|尚未确认');need.push('permit')}
+if(s===7&&d.sent==='已取得凭证')need.push('receiptTime');
+if(s===7)next=d.sent==='已取得凭证'?'核对凭证，跟进开标':d.sent==='被退回'?'返回审标定稿':'查看递交提醒';
+if(s===8){title='按通知跟进开标和评标';ai='开标记录、解密和评标澄清分别核对。未出结果时可留在本包等待。';html=note('开标时间　'+e(d.opening?.replace('T',' ')))+(d.channel==='电子递交'&&d.unlock==='需要解密'?o('decrypted','按平台通知解密','已解密|待解密|异常'):'')+f('opened','开标记录','填写平台记录或现场情况','area')+o('ask','评标澄清','未收到要求|待答复|已答复')+(d.ask==='已答复'?f('reply','答复依据与记录','','area'):'');need=['opened','ask',...(d.ask==='已答复'?['reply']:[])];next='跟进结果公示'}
+if(s===9){title='登记结果，跟进后续事项';ai='依据正式公告登记结果。未公示时保留待办；不根据报价猜测中标原因。';html=o('result','本包结果','待公示|中标|未中标|流标或终止')+(d.result==='待公示'?note('请等待正式公示或通知。'):f('notice','公告或通知书','填写来源和日期')+f('follow',d.result==='中标'?'合同签订与履约安排':'复盘及后续安排','记录下一步')+(d.bond==='要求提供'?f('refund','保证金退还或保函解除进度','按文件跟进'):'')+note('受理凭证　'+e(d.receipt)));need=['notice','follow',...(d.bond==='要求提供'?['refund']:[])];next=d.result==='待公示'?'查看等待事项':'查看本包归档摘要'}
+$('header strong').textContent=s<2?'智能投标　/　'+names[s]:id;
+$('h1').textContent=title;$('.ai').innerHTML='<b>玄钧AI新 · 第 '+(s+1)+' 步 / 10</b>'+e(ai);
+$('nav').innerHTML=names.map((n,i)=>'<button class="'+(i===s?'active':'')+'" onclick="openStep('+i+')"><i>'+(i<done?'✓':i+1)+'</i>'+n+'</button>').join('');
+$('.grid').innerHTML=prior()+html;if(s===5)sumUp();if(s===2)paint();$('#msg').textContent='';
+$('footer').innerHTML=(s||historyList.length?'<button onclick="back()">返回</button>':'<small>条件可留空，也可组合筛选</small>')+'<button class="primary">'+next+'</button>';
+$('.primary').onclick=()=>{let m='';if(s===7&&d.sent==='被退回'){openStep(6);return}if(s>done){openStep(s===9?done:s+1);return}
+if(s===7&&d.previous&&d.permit!=='允许再次递交')m='请先核对原件状态，不要重复递交。';
+else if(s===2&&assess().some(t=>t.startsWith('不符合')))m='请补充符合有效期要求的证明，或核实公告要求。';
+else if(s===2&&d.verified==='不符合')m='请按公告核实不符合项。';
+else if(s===2&&d.qual==='资格预审'&&d.pre!=='通过')m='预审通过后再进入正式投标。';
+else if(s===3&&d.plan!=='确认参投')m='等待澄清答复，或返回另选标包。';
+else if(s===3&&d.opening&&d.opening<d.deadline)m='开标时间不能早于递交截止，请核对公告。';
+else if(s===4&&d.reviewed!=='已核对')m='请核对修改后的响应和附件。';
+else if(s===5&&(!total()||d.lines.some(a=>!a.line?.trim()||!a.unit?.trim())||d.limit&&units(d.limit,2)===null))m='请逐行核对项目、单位、数量、单价及限价。';
+else if(s===6&&(issues().length||d.approve!=='同意定稿'))m='请先修正上述问题并确认定稿。';
+else if(s===7&&d.sent!=='已取得凭证')m='待取得受理回执或签收凭证后再确认递交。';
+else if(s===8&&(d.ask==='待答复'||(d.channel==='电子递交'&&d.unlock==='需要解密'&&d.decrypted!=='已解密')))m='先核对解密情况或处理澄清要求。';
+else if(s===9&&d.result==='待公示')m='尚无正式结果，保留待办。';
+else if(req(...need).length)m='请补充或核实：'+req(...need).map(k=>document.getElementById(k)?.parentNode.firstChild.textContent||document.querySelector('[data-key="'+k+'"]')?.parentNode.parentNode.firstChild.textContent||'待填信息').join('、');
+if(m){$('#msg').textContent=m;$('#msg').scrollIntoView({block:'center'});return}if(s===1)delete d.changing;
+if(s===7&&!d.sealed){d.amount=total();d.sealed=frozen.length+1;frozen.push(clone(d))}
+done=Math.max(done,s+1);if(s<9)openStep(s+1);else $('#msg').textContent='本包结果已登记 · '+id+' · '+d.result+' · '+d.notice+' · '+d.follow+'。'};
+if(d.sealed&&s<=7){$('.grid').innerHTML=prior()+note('这份标书已递交。原件、报价与回执保留不变。若需调整，请另建修订稿。');$('h1').textContent='查看已递交版本';$('.ai').textContent='修订前先确认平台是否允许更改。';$('footer').innerHTML='<button id="revise" onclick="revise('+Math.max(2,Math.min(6,s))+')">另建修订稿</button><button class="primary" onclick="openStep(8)">跟进开标</button>'}
+if(s>done&&!(s===7&&d.sent==='被退回')){
+const tips=['','核对公告、项目名称、包号和投标公司。','根据公告核对企业资格，按要求获取文件。','核对条款、补遗、保证金、签章和截止时间。','准备证明材料，逐项填写投标响应。','填写数量、单价和限价，核对总额。','检查文件、报价和盖章位置，确认最终版本。','按要求签章并递交，保留受理回执或签收凭证。','按通知参加开标，处理解密和澄清。','核对正式结果，跟进合同或保证金退还。'];
+$('header strong').textContent='投标流程 · '+names[s];$('.ai').innerHTML='<b>这一步要做什么</b>'+tips[s];
+$('.grid').innerHTML=note('<b>办理前需要</b><p>'+['','确定项目来源','选定项目和投标主体','取得招标文件','核实文件要求','准备投标正文','完成报价','确认最终标书','核对递交凭证','核对开标记录'][s]+'</p>')+note('<b>接下来</b><p>'+['','按公告核对资格','研读文件和补遗','准备投标文件','核对分项报价','审查整份标书','按要求签章递交','取得回执后跟进开标','等待结果公告','整理本包文件'][s]+'</p>');
+$('footer').firstElementChild.outerHTML=jump(done,'继续办理 · '+names[done]);$('.primary').textContent=s<9?'看下一步 · '+names[s+1]:'回到办理 · '+names[done];
+}
+$('main').scrollTop=0;
+}
+$('.grid').oninput=ev=>{const a=ev.target;if(a.dataset.part){d.lines[a.dataset.idx][a.dataset.part]=a.value;invalidate(5);sumUp();return}if(a.closest('#rules')){ruleChange();return}changed(a.id,a.value);if($('#sum'))sumUp();if(s===4)document.querySelectorAll('[data-key=reviewed]').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});$('#msg').textContent=''};
+$('.grid').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.id==='addRule'){$('#rules').insertAdjacentHTML('beforeend',row({},true));return}if(b.matches('#rules .del')){b.closest('.cert').remove();ruleChange();return}if(b.dataset.key){let y=$('main').scrollTop;changed(b.dataset.key,b.dataset.val);render();$('main').scrollTop=y}
+if(b.id==='outline'){let a=$('#draft');a.value+=(a.value?'\n':'')+'标包 '+d.pack+'｜'+d.project+'\n依据：'+d.terms+' '+(d.clarify||'')+'\n响应措施：\n材料：'+(d.evidence||'');a.dispatchEvent(new Event('input',{bubbles:true}));a.focus()}};
+render()
+</script></html>

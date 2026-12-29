@@ -4,16 +4,16 @@ from pathlib import Path
 assert os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-src = Path(__file__).with_name('profile.html')
+src = Path(__file__).with_name('review06.html')
 archive = out / 'review.zip'
 if sys.argv[1] == 'build':
     with zipfile.ZipFile(archive, 'w') as z:
-        z.write(src, 'profile.html')
+        z.write(src, 'review06.html')
 elif sys.argv[1] == 'unpack':
     with zipfile.ZipFile(archive) as z:
-        z.extract('profile.html', dest)
+        z.extract('review06.html', dest)
 elif sys.argv[1] == 'test':
-    pagefile = dest / 'profile.html'
+    pagefile = dest / 'review06.html'
     assert pagefile.read_bytes() == src.read_bytes()
     subprocess.run(['sudo','apt-get','install','-y','fonts-noto-cjk'],check=True)
     deps = Path(os.environ['XJ_WORK'])/'deps'
@@ -82,11 +82,6 @@ elif sys.argv[1] == 'test':
             advance(0)
             assert page.locator('.card').count()==1
             page.click('.card')
-            fill('bidder','示例供应商')
-            advance(1)
-            assert '投标主体与公司资料不一致' in page.inner_text('#assessment')
-            page.locator('nav button').nth(1).click()
-            fill('bidder','示例公司')
             advance(1)
             assert '不符合' in page.inner_text('#assessment')
             page.click('#company')
@@ -104,6 +99,7 @@ elif sys.argv[1] == 'test':
             opt('qual','资格后审')
             fill('qualification','人员资格符合')
             fill('doc','服务采购文件 V1')
+            opt('verified','符合')
             advance(2)
             fill('terms','提供一年运维')
             fill('deadline','2027-03-01T10:00')
@@ -125,7 +121,23 @@ elif sys.argv[1] == 'test':
             assert '超过最高限价' in page.locator('article').inner_text()
             page.locator('nav button').nth(5).click()
             fill('price','92000')
+            page.click('#add')
+            fill('line1','培训')
+            fill('unit1','次')
+            fill('qty1','1')
+            fill('price1','8000.01')
+            assert '超过限价 0.01' in page.inner_text('#balance')
+            fill('price1','8000')
+            assert page.inner_text('#sum')=='100000.00'
+            page.locator('.cost button').last.click()
+            assert page.inner_text('#sum')=='92000.00'
             advance(5)
+            opt('approve','同意定稿')
+            advance(6)
+            opt('signed','已核对')
+            opt('sent','被退回')
+            assert page.evaluate('!d.approve')
+            page.click('.primary')
             opt('approve','同意定稿')
             advance(6)
             opt('signed','已核对')
@@ -134,6 +146,7 @@ elif sys.argv[1] == 'test':
             assert page.evaluate('s')==7
             opt('sent','已取得凭证')
             fill('receipt','示例签收 01')
+            fill('receiptTime','2027-03-01T09:00')
             advance(7)
             opt('decrypted','已解密')
             fill('opened','开标记录')
@@ -144,8 +157,15 @@ elif sys.argv[1] == 'test':
             fill('follow','合同核对')
             advance(9)
             assert '本包结果已登记' in page.locator('#msg').inner_text()
+            page.locator('nav button').nth(5).click()
+            page.click('#revise')
+            fill('price','93000')
+            assert page.evaluate('!d.receipt && !d.approve && frozen[0].amount==="92000.00" && frozen[0].receipt==="示例签收 01"')
             page.locator('nav button').nth(1).click()
-            fill('pack','B')
-            assert page.evaluate('!d.receipt && !d.price && !d.approve && done===1')
+            fill('bidder','乙公司')
+            assert page.evaluate('!d.lines && !d.verified && !d.pre && !d.approve && !d.draft && done===1')
+            page.click('#work')
+            page.locator('dialog .card').filter(has_text='第 2 版').first.click()
+            assert page.evaluate('d.bidder==="示例公司" && total()==="93000.00"')
             page.close()
         browser.close()
