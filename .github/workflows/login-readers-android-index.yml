@@ -28,7 +28,7 @@ jobs:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
               assert sha(blob)==digest
               z=zipfile.ZipFile(io.BytesIO(blob))
-              names=[n for n in z.namelist() if re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
+              names=[n for n in z.namelist() if n!='launcher.png' and re.fullmatch('[a-z0-9-]+[.]png',n) and not n.startswith(('icon-','reference-'))]
               pc=ident=='WINDOWS_ID'
               if pc:
                   required={'chooser.png'}|{p+s+'.png' for p in ('1156-before','screen-return','1156-staff','1156-selected','1156-external','1156-inside','1156-returned') for s in ('','-client')}
