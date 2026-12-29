@@ -48,7 +48,7 @@ jobs:
                       trees[signature].append(key)
                       found=clean(title.split(' · ')[0]) in clean(' '.join(texts))
                       summary[key]=dict(sourceArtifact=18158501940 if normal else ident,expected=title,labelPresent=found,tree=signature,frame=sha(png),dimensions=struct.unpack('>II',png[16:24]),nodes=len(nodes))
-                      if not found: print('CHECK_LABEL',product,key,title,[s[:18] for s in texts[:4]])
+                      if not found: print('CHECK_LABEL',product,key,title,[s[:24] for s in texts[:24] if '@' not in s and not re.search(r'\d{5}',s)])
                   except Exception as e:
                       missing.append([product,key,type(e).__name__])
               print('CAPTURE',product,len(summary),len(expected),'label matches',sum(x['labelPresent'] for x in summary.values()),'identical groups',[g for g in trees.values() if len(g)>1])
