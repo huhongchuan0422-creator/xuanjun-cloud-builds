@@ -14,8 +14,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           sparse-checkout: |
-            evidence/general-invite-da2b6ffc
+            evidence/general-invite-d47fe21f
             evidence/native-batch-da2b6ffc/18181209902
+            evidence/general-invite-da2b6ffc/18185542083
       - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
@@ -23,9 +24,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52616249327","18185542083","998e1b7f0e6c2975c8fdb8dd1aecaac7aa33201070dabbd1ed9befd86ac71696"]]
+          sources=[["52634128323","18191908049","83c53a58fcba74d6c15ae6cd508707d175cd0a6e3fd848125cbf58d0a909eea5"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/general-invite-da2b6ffc')
+          root=pathlib.Path('evidence/general-invite-d47fe21f')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
@@ -51,6 +52,15 @@ jobs:
                   if name.endswith('-empty.png') and not name=='chat-empty.png':
                       base=pathlib.Path('evidence/native-batch-da2b6ffc/18181209902',name.replace('-empty.png','.png'))
                       print('START',name,ImageChops.difference(Image.open(base).convert('RGB'),img).getbbox())
+                  before=Image.open(pathlib.Path('evidence/general-invite-da2b6ffc/18185542083',name)).convert('RGB')
+                  current=Image.open(io.BytesIO(frame)).convert('RGB')
+                  delta=ImageChops.difference(before,current)
+                  print('REGION',name,delta.getbbox())
+                  if name in ('meeting-invite-empty.png','chat-invite-empty.png','meeting-invite-two.png','chat-invite-two.png'):
+                      for y in ([326] if name.endswith('-empty.png') else [326,436]):
+                          for x in (598,696):
+                              delta.paste((0,0,0),(x-22,y-22,x+22,y+22))
+                      print('OUTSIDE',name,delta.getbbox())
                   dest=root/ident/name
                   dest.parent.mkdir(exist_ok=True,parents=True)
                   dest.write_bytes(frame)
@@ -61,7 +71,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/general-invite-da2b6ffc
+          git add -f -- evidence/general-invite-d47fe21f
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Index native hosted Windows views from pinned synthetic and offline screenshots'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
