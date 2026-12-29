@@ -82,7 +82,7 @@ jobs:
                 if(a!="enterprise_plan" && a!="services" && a!="directory" && a!="chat_list" && a!="chat_open"){c.Response.StatusCode=403;c.Response.Close();continue;}
                 var roster=new[]{new{id="m1",nickname="\u5c0f\u6797",fullname="\u6797\u793a\u4f8b",maskedEmail="li\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"},new{id="m2",nickname="\u5c0f\u5468",fullname="\u5468\u793a\u4f8b",maskedEmail="zh\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"},new{id="m3",nickname="\u2014",fullname="\u9648\u793a\u4f8b",maskedEmail="ch\u2022\u2022\u2022@e\u2022\u2022\u2022.invalid"}};
                 var areas=new[]{"\u7efc\u5408\u7ba1\u7406","\u8d22\u52a1\u7ba1\u7406","\u91c7\u8d2d\u7ba1\u7406","\u9500\u552e\u7ba1\u7406"}.Select((title,i)=>new{title,id="s"+i,chat="c"+i}).ToArray();
-                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{faceUsdtQuote="740.74",prices=new{patent=69900,copyright=19900,trademark=9900,geo=99900},unitUsdtQuotes=new{patent="103.56",copyright="29.48",trademark="14.67",geo="148"},standardCycleRates=new{maintenance=9900,seat_add=1000},standardCycleUsdt=new{maintenance="14.67"},chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=areas,chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],memberIds=new string[0],members=roster,items=new string[0]}));
+                byte[] b=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{faceUsdtQuote="740.74",prices=new{patent=69900,copyright=19900,trademark=9900,geo=99900},unitUsdtQuotes=new{patent="103.56",copyright="29.48",trademark="14.67",geo="148.00"},standardCycleRates=new{maintenance=9900,seat_add=1000},standardCycleUsdt=new{maintenance="14.67"},chats=new[]{new{id="qa",title="\u65b0\u5efa\u804a\u5929",own=true}},projects=new string[0],sections=areas,chat="qa",title="\u65b0\u5efa\u804a\u5929",messages=new string[0],memberIds=new string[0],members=roster,items=new string[0]}));
                 c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
               }
             }
@@ -94,6 +94,12 @@ jobs:
               win.UpdateLayout();
               var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
               bmp.Render(win);
+              var client=(FrameworkElement)win.Content;
+              if(client.ActualWidth!=1140||client.ActualHeight!=806)throw new Exception("wrong client size");
+              var inner=new RenderTargetBitmap(1140,806,96,96,PixelFormats.Pbgra32);
+              inner.Render(client);
+              var output=new PngBitmapEncoder();output.Frames.Add(BitmapFrame.Create(inner));
+              using(var f=File.Create("invite-check-output/"+key+"-client.png"))output.Save(f);
               var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
               using(var f=File.Create("invite-check-output/"+key+".png"))enc.Save(f);
               var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
@@ -131,6 +137,7 @@ jobs:
                   Click(action);await Task.Delay(900);
                   var panel=Tree(w).OfType<Border>().Single(x=>Equals(x.Tag,"invite"));
                   Save(w,prefix+"staff");
+                  if(!Tree(w).OfType<TextBlock>().Any(x=>x.IsVisible&&x.Text.Contains("148.00 USDT")))throw new Exception("missing valid estimate");
                   var check=Tree(panel).OfType<CheckBox>().First(x=>x.IsVisible&&x.Content is StackPanel);
                   Hit(check,prefix+"member");
                   var peer=new System.Windows.Automation.Peers.CheckBoxAutomationPeer(check);
