@@ -92,8 +92,9 @@ jobs:
               var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
               bmp.Render(win);
               var client=(FrameworkElement)win.Content;
-              if(client.ActualWidth!=1140||client.ActualHeight!=806)throw new Exception("wrong client size");
-              var inner=new RenderTargetBitmap(1140,806,96,96,PixelFormats.Pbgra32);
+              Console.WriteLine("SIZE "+client.ActualWidth+"x"+client.ActualHeight);
+              if(client.ActualWidth!=1140||client.ActualHeight!=761)throw new Exception("wrong client size");
+              var inner=new RenderTargetBitmap(1140,761,96,96,PixelFormats.Pbgra32);
               inner.Render(client);
               var output=new PngBitmapEncoder();output.Frames.Add(BitmapFrame.Create(inner));
               using(var f=File.Create("invite-check-output/"+key+"-client.png"))output.Save(f);
@@ -121,6 +122,11 @@ jobs:
                 Click("\u7ee7\u7eed\uff0c\u83b7\u53d6\u9a8c\u8bc1\u7801");
                 await Task.Delay(850);
                 var code=Tree(w).OfType<TextBox>().Single(x=>x.IsVisible&&x.MaxLength==6);
+                var root=(FrameworkElement)w.Content;
+                w.MaxWidth=1500;w.MaxHeight=1000;
+                w.Width=w.ActualWidth+1140-root.ActualWidth;
+                w.Height=w.ActualHeight+761-root.ActualHeight;
+                await Task.Delay(550);
                 Save(w,"reset-code");
                 code.Text="000000";Click("\u9a8c\u8bc1\u5e76\u7ee7\u7eed");
                 await Task.Delay(850);
