@@ -1,0 +1,21 @@
+{
+  "commit": "1acd9d75787b83245ce162da33f39fe230829bdf",
+  "enterprise": {
+    "sha256": "09b67078fe79f6bf090eff5716729dc3f34a3a194e3de632a524a9b5673f40f2",
+    "size": 1549312,
+    "checks": 906
+  },
+  "general": {
+    "sha256": "1cc910cc8b224124da0b97da6666fc689c7d61c2b2c1c7f0955b7069c0a5e7af",
+    "size": 47104,
+    "checks": 6
+  },
+  "fields": {
+    "recovery-address": "c23845be364010ff1c70c29386dc53418e2333e8969e37f9d046777e52f54b7c",
+    "recovery-code": "0671f4f242d04570a0901e4a07caeb41ad44bbfaca224ff5ce8fd358ef580447",
+    "help-1140-top": "42b38ce668e07978ce9bf0e4604e5fcc3ea5f689ac376c22d8a7ff3c4f24b6c2",
+    "help-1140-bottom": "b3bab86951c85ed9550fde249e0cdb36312828e45ad6d0e7e44a83c97dba4cc0",
+    "help-806-top": "42d3216b6e2dbd31cb3fea57feaee5d581e50b275fa35215e4539614dc213296",
+    "help-806-bottom": "2931edb2c5144c917992cebaa3cea0dd73195ea8efc7bbcbe215d785f998daeb"
+  }
+}

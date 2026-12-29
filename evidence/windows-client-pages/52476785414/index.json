@@ -1,0 +1,68 @@
+{
+  "scope": "isolated WPF controls only, not an installed client",
+  "commit": "1acd9d75787b83245ce162da33f39fe230829bdf",
+  "source": "https://github.com/huhongchuan0422-creator/xuanjun-cloud-builds/actions/runs/52476785414",
+  "archive_sha256": "fd106856055eca0e188ed232088c1cdbc4ff93b1a975584e162e4155b819f827",
+  "frames": [
+    {
+      "file": "help-1140-bottom.png",
+      "size": [
+        1140,
+        761
+      ],
+      "name": "help-1140-bottom",
+      "sha256": "b3bab86951c85ed9550fde249e0cdb36312828e45ad6d0e7e44a83c97dba4cc0",
+      "bytes": 39561
+    },
+    {
+      "file": "help-1140-top.png",
+      "size": [
+        1140,
+        761
+      ],
+      "name": "help-1140-top",
+      "sha256": "42b38ce668e07978ce9bf0e4604e5fcc3ea5f689ac376c22d8a7ff3c4f24b6c2",
+      "bytes": 38786
+    },
+    {
+      "file": "help-806-bottom.png",
+      "size": [
+        806,
+        525
+      ],
+      "name": "help-806-bottom",
+      "sha256": "2931edb2c5144c917992cebaa3cea0dd73195ea8efc7bbcbe215d785f998daeb",
+      "bytes": 18833
+    },
+    {
+      "file": "help-806-top.png",
+      "size": [
+        806,
+        525
+      ],
+      "name": "help-806-top",
+      "sha256": "42d3216b6e2dbd31cb3fea57feaee5d581e50b275fa35215e4539614dc213296",
+      "bytes": 37681
+    },
+    {
+      "file": "recovery-address.png",
+      "size": [
+        366,
+        253
+      ],
+      "name": "recovery-address",
+      "sha256": "c23845be364010ff1c70c29386dc53418e2333e8969e37f9d046777e52f54b7c",
+      "bytes": 21529
+    },
+    {
+      "file": "recovery-code.png",
+      "size": [
+        366,
+        253
+      ],
+      "name": "recovery-code",
+      "sha256": "0671f4f242d04570a0901e4a07caeb41ad44bbfaca224ff5ce8fd358ef580447",
+      "bytes": 23187
+    }
+  ]
+}
