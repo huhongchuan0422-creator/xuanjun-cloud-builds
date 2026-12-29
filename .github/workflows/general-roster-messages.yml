@@ -1,0 +1,245 @@
+name: Verify native member refresh without sending or modifying a conversation
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-roster-messages.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: general
+            asset: 18188432415
+            archive: 11f6a272133eb7c620315052fb58e70f3e3c0778e4361ad729d6a69f45bac9fe
+            exe: Xuanjun.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Read verified hosted native candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          import json
+          with zipfile.ZipFile('candidate.zip') as z:
+              exe=Path('${{ matrix.exe }}')
+              receipt=json.loads(z.read('${{ matrix.app }}-windows-host.json'))
+              assert receipt['revision']=='805ed847a4b151e17e288d7b4347323ad29ffe02'
+              exe.write_bytes(z.read(exe.name))
+              assert digest(exe)==receipt['sha256']
+              print('HOST',receipt['version'],receipt['bytes'],receipt['sha256'])
+      - name: Offline WPF workspace with synthetic read-only directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=(Resolve-Path 'Xuanjun.exe').Path
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;static byte[] catalogue;
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath=="/customer/center/api/me"||uri.AbsolutePath=="/customer/center/api/benefits")return WebRequest.CreateDefault(new Uri(loop+uri.Segments.Last()));
+              if(uri.AbsolutePath!="/api/public/saas/catalog/v1")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                var op=c.Request.Url.AbsolutePath;
+                Console.WriteLine("FIXTURE "+op);
+                byte[] b=op=="/me"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"account_masked\":\"sample\"}"):op=="/benefits"?Encoding.UTF8.GetBytes("{\"user_id\":\"ui-demo\",\"benefits\":{\"rule\":\"WEB-23\"}}"):catalogue;
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async Task InspectChooser(){
+              await Task.Delay(500);
+              var win=w.OwnedWindows.Cast<Window>().Single(x=>x.IsVisible&&x.Title=="\u770b\u5c4f\u534f\u52a9");
+              var buttons=Tree(win).OfType<Button>().Where(b=>b.IsVisible&&b.IsEnabled).ToArray();
+              foreach(string name in new[]{"\u6253\u5f00 Skydive","\u6253\u5f00 Freefall","\u00d7"}){
+                var b=buttons.Single(x=>Equals(x.Content,name));
+                var hit=win.InputHitTest(b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),win)) as DependencyObject;
+                while(hit!=null&&hit!=b)hit=VisualTreeHelper.GetParent(hit);
+                if(hit!=b)throw new Exception("Covered choice");
+                Console.WriteLine("CHOICE "+name+" "+b.ActualWidth+"x"+b.ActualHeight);
+              }
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/chooser.png"))encoder.Save(f);
+              buttons.Single(x=>Equals(x.Content,"\u00d7")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var flags=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public;
+                Func<string,object> get=k=>t.GetField(k,flags).GetValue(w);
+                var sf=t.GetField("session",flags);
+                var st=sf.FieldType;
+                var session=Activator.CreateInstance(st,true);
+                st.GetProperty("Id",flags).SetValue(session,"ui-demo",null);
+                st.GetProperty("Label",flags).SetValue(session,"\u793a\u4f8b\u8d26\u53f7",null);
+                var ap=st.GetProperty("Applications",flags);
+                ap.SetValue(session,new JavaScriptSerializer().Deserialize("{\"projects\":[],\"sources\":{\"projects\":\"ready\"}}",ap.PropertyType),null);
+                sf.SetValue(w,session);
+                var labels=(System.Collections.IDictionary)get("labels");
+                var links=(System.Collections.IDictionary)get("links");
+                var scroll=(ScrollViewer)get("scroll");
+                Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                go((string)labels["assistant"]);await Task.Delay(800);
+                Func<string,Button> button=name=>Tree(w).OfType<Button>().First(x=>x.IsVisible&&(x.Name==name||Equals(x.Content,name)));
+                Action<string> press=name=>{var b=button(name);if(!b.IsEnabled)throw new Exception("Disabled "+name);Hit(b,name);b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));};
+                var thread=get("chatThread");
+                var type=thread.GetType();
+                var draft=(TextBox)get("draft");draft.Text="Draft 157";
+                var room=Guid.NewGuid().ToString("N");
+                type.GetField("SharedRoom").SetValue(thread,room);
+                var apply=t.GetMethod("ApplyMemberLabels",flags);
+                var receiptType=apply.GetParameters()[1].ParameterType;
+                var json=new JavaScriptSerializer();
+                var result=json.Deserialize(json.Serialize(new{chat=room,groupChat=true,memberLabels=new[]{"\u6211  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:00","\u6797\u6653  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:01","\u5468\u5b81  \u5df2\u52a0\u5165 \u00b7 12\u670823\u65e5 14:02"},pendingMemberLabels=new[]{"\u9648\u6668  \u5f85\u52a0\u5165 \u00b7 12\u670823\u65e5 14:01 \u5df2\u9080\u8bf7"},pastMemberLabels=new[]{"\u8bb8\u8a00  \u5df2\u79bb\u5f00 \u00b7 12\u670822\u65e5 16:15"}}),receiptType);
+                var history=(StackPanel)get("history");
+                Action checkText=()=>{
+                  var text=Tree(history).OfType<TextBlock>().Where(x=>x.IsVisible).Select(x=>x.Text).ToArray();
+                  if(!text.Contains("First message")||!text.Contains("Second message")||draft.Text!="Draft 157")throw new Exception("Message loss");
+                };
+                foreach(string key in new[]{"conversation","displayed"})((List<string>)get(key)).AddRange(new[]{"First message","Second message"});
+                t.GetMethod("DrawMessages",flags).Invoke(w,null);
+                await Task.Delay(350);
+                checkText();Save(w,"no-members");
+                apply.Invoke(w,new object[]{thread,result});
+                await Task.Delay(400);
+                checkText();
+                if(!Tree(history).OfType<TextBlock>().Any(x=>x.Text=="\u6797\u6653"))throw new Exception("Missing automatic member refresh");
+                Save(w,"matched");
+                var other=json.Deserialize(json.Serialize(new{chat=Guid.NewGuid().ToString("N"),memberLabels=new[]{"Wrong room"}}),receiptType);
+                apply.Invoke(w,new object[]{thread,other});await Task.Delay(400);
+                checkText();Save(w,"unrelated");
+                foreach(int size in new[]{1276,868}){
+                  w.Width=size;w.Height=size==1276?874:641;await Task.Delay(600);
+                  foreach(int lang in new[]{0,1}){
+                    ((ComboBox)get("languages")).SelectedIndex=lang;await Task.Delay(550);
+                    var traditional=((string[])get("words"))[0]=="zh-hant";
+                    if(traditional!=(lang==1))throw new Exception("Language selection");
+                    checkText();await Task.Delay(400);
+                    string id=size+"-"+lang;
+                    var toggle=Tree(w).OfType<Button>().Single(b=>b.IsVisible&&Equals(b.Content,"\u67e5\u770b\u66f4\u591a"));
+                    var parent=(StackPanel)toggle.Parent;
+                    var grid=parent.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single();
+                    if(grid.Columns!=2||grid.Children.Count!=4)throw new Exception("Initial rows");
+                    var card=(Border)parent.Parent;
+                    var start=card.TranslatePoint(new Point(),w);
+                    var bounds=card.TranslatePoint(new Point(),(FrameworkElement)w.Content);
+                    var state=Tree(grid.Children[3]).OfType<TextBlock>().Last();
+                    var top=toggle.TranslatePoint(new Point(),w);
+                    Console.WriteLine("CARD "+id+" "+start+" "+bounds+" "+card.ActualWidth+"x"+card.ActualHeight+" interval="+state.ActualWidth+"x"+state.ActualHeight+" button="+top);
+                    Save(w,id+"-before");Hit(toggle,id);
+                    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(400);
+                    if(!Equals(toggle.Content,traditional?"\u6536\u8d77\u540d\u55ae":"\u6536\u8d77\u540d\u5355")||grid.Children.Count!=5)throw new Exception("Expand");
+                    var last=(FrameworkElement)grid.Children[4];var first=(FrameworkElement)grid.Children[0];
+                    var p=last.TranslatePoint(new Point(),grid);
+                    if(p.X!=0||p.Y<=first.ActualHeight)throw new Exception("Last row position");
+                    Console.WriteLine("ROSTER "+id+" "+toggle.Content+" "+p.X+" "+p.Y+" "+grid.ActualWidth);
+                    Save(w,id+"-expanded");Hit(toggle,id+"-collapse");
+                    toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(350);
+                    if(grid.Children.Count!=4||!Equals(toggle.Content,"\u67e5\u770b\u66f4\u591a")||draft.Text!="Draft 157")throw new Exception("Return");
+                    Save(w,id+"-returned");
+                  }
+                }
+                var absent=json.Deserialize(json.Serialize(new{chat=room}),receiptType);
+                apply.Invoke(w,new object[]{thread,absent});await Task.Delay(400);
+                checkText();Save(w,"cleared");
+                if(Tree(history).OfType<TextBlock>().Any(x=>x.Text=="\u6797\u6653")||Tree(history).OfType<Button>().Any(x=>Equals(x.Content,"\u67e5\u770b\u66f4\u591a")))throw new Exception("Stale roster");
+                Console.WriteLine("ROSTER_SCOPE_OK");
+                File.WriteAllText("evidence/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              w=(Window)Activator.CreateInstance(t,true);
+              w.MaxWidth=1276;w.MaxHeight=874;w.Width=1276;w.Height=874;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
+          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          foreach($key in @('1276-0-expanded','1276-1-expanded','868-0-expanded','868-1-expanded')){
+            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: roster-messages-${{ matrix.app }}
+          path: evidence/*.png
+          retention-days: 7
