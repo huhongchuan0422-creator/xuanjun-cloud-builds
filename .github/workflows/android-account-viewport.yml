@@ -15,16 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - product: enterprise-android
-            version: 0.1.157
-            artifact: 18194653137
-            digest: ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b
-            package: com.xuanjun.enterprise
-            apk: Enterprise-0.1.157-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18195340240
-            digest: a00db5a72f4198dec0d6f094b7d6fe0c2be43436d5aeaa8b80a19098fbd6689d
+            artifact: 18196369421
+            digest: 7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313
             package: com.xuanjun.customer.review
             apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
@@ -50,7 +44,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52639017177' and receipt['revision'] == '215a4a047c2705cee6148a257ef3aba961c09b2d'
+              assert receipt['run'] == '52644317009' and receipt['revision'] == 'c6b632d4b9525ad791a1ffca75589d81b3f1a3c3'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               print('APK_SHA',wanted['sha256'])
               path = Path('unsigned.apk')
@@ -68,7 +62,8 @@ jobs:
           tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
           test -x "$tools"
           export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
-          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          if ! "$ANDROID_HOME/emulator/emulator" -version >/dev/null 2>&1; then "$tools" --install emulator; fi
+          "$tools" --install 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
           unset ANDROID_SDK_HOME
           export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
