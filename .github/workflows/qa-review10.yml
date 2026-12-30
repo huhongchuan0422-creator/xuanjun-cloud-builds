@@ -1,0 +1,96 @@
+name: D7 page independent
+on:
+  push:
+    branches: ['qa/bid-d7-independent-10']
+    paths: ['.github/workflows/qa-review10.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 81cc386c6dcab01c7608d71cef27f9db3a5e2094
+          persist-credentials: false
+          sparse-checkout: jobs/bid-design
+      - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
+      - run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib, traceback, datetime
+          src=Path('jobs/bid-design/review10.html')
+          print('PIN',src.stat().st_size,hashlib.sha256(src.read_bytes()).hexdigest())
+          Path('proof').mkdir()
+          failed=[]
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(channel='chrome')
+           for w in [1366,390,320]:
+            p=b.new_page(viewport=dict(width=w,height=850))
+            p.set_default_timeout(3000)
+            events=[]
+            def block(r):
+             events.append('external');r.abort()
+            p.route('https://**/*',block);p.route('http://**/*',block)
+            p.on('pageerror',lambda _:events.append('error'))
+            p.clock.set_fixed_time(datetime.datetime(2026,12,30,tzinfo=datetime.timezone.utc))
+            p.goto(src.resolve().as_uri())
+            def act(a):p.locator('[data-action="'+a+'"]').first.click()
+            def key(k):return p.locator('[data-key="'+k+'"]')
+            def text():return p.locator('#body').inner_text()
+            def snap(name):
+             p.screenshot(path=f'proof/{w}-{name}.png',full_page=True)
+             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+             print('PASS',w,name,flush=True)
+            try:
+             snap('home')
+             p.locator('#company').click()
+             assert not key('visible').is_checked()
+             key('name').fill('合成勘察甲')
+             act('savecompany');act('pick0');act('method2');act('route')
+             assert '暂无可展示' in text()
+             snap('match')
+             act('go2');act('go0')
+             assert '企业资料未公开' in text()
+             p.locator('#company').click();key('visible').check()
+             assert not key('contact').is_checked()
+             act('savecompany')
+             assert '不公开联系方式' in p.locator('#dd').inner_text()
+             p.locator('#ok').click();p.locator('#company').click();key('contact').check()
+             key('person').fill('合成乙');key('phone').fill('00001000');act('savecompany')
+             assert '已认证企业' in p.locator('#dd').inner_text() and '00001000' in p.locator('#dd').inner_text()
+             p.locator('#ok').click();assert '00001000' in text()
+             p.locator('#company').click();act('revoke')
+             assert not key('visible').is_checked()
+             p.locator('nav [data-go="0"]').click()
+             assert '00001000' not in text() and '企业资料未公开' in text()
+             snap('revoke')
+             act('pick1');assert '不接受联合体' in text() and p.locator('[data-action=method1],[data-action=method2]').count()==0
+             snap('second')
+             act('go0');act('pick0');act('method1');act('route')
+             for k in ['partner','proof','work','other']:key(k).fill('合成合作乙'+k)
+             act('lead1');key('checked').check();act('team')
+             assert '联合投标' in text()
+             snap('joint')
+             act('go2');act('method0');act('route')
+             for i in range(5):p.locator(f'[data-q="{i}"]').select_option(label='具备')
+             act('savecompany');act('route');assert '独立投标' in text()
+             key('file').fill('A-1');key('obtained').check();act('price')
+             assert '月价待定' in text()
+             act('plan');assert '不扣款' in p.locator('#dd').inner_text()
+             p.locator('#ok').click();act('open0');act('draft');act('price')
+             assert '未付款' in text() and p.locator('[data-action=open0]').count()==1 and not p.locator('[data-action=plan]').count()
+             assert not events
+             snap('plan')
+            except Exception:
+             traceback.print_exc(limit=2);print('AT',w,p.locator('h1').inner_text(),text()[-110:]);failed.append(w)
+            finally:p.close()
+           b.close()
+          assert not failed,failed
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review10-proof
+          path: proof/
