@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   review:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -26,6 +26,13 @@ jobs:
                   p.set_default_timeout(3500)
                   p.on('pageerror',lambda err:print('JSERROR',str(err)))
                   p.goto(Path('jobs/saas-supplier-chat/index.html').resolve().as_uri())
+                  cdp=p.context.new_cdp_session(p)
+                  cdp.send("DOM.enable");cdp.send("CSS.enable")
+                  node=cdp.send('DOM.querySelector',{'nodeId':cdp.send('DOM.getDocument')['root']['nodeId'],'selector':'nav button'})['nodeId']
+                  fonts=cdp.send('CSS.getPlatformFontsForNode',{'nodeId':node})['fonts']
+                  print("NAV_FONT",fonts)
+                  assert any("YaHei" in font["familyName"] and font["glyphCount"]>0 for font in fonts)
+                  assert p.evaluate("""()=>{const c=document.createElement('canvas'),ctx=c.getContext('2d');c.width=64;c.height=64;ctx.font='32px "Microsoft YaHei"';return new Set(Array.from('任务协作用量费用',x=>{ctx.clearRect(0,0,64,64);ctx.fillText(x,2,44);return c.toDataURL()})).size===7}""")
                   assert p.locator('header').is_hidden()
                   assert p.locator('nav').evaluate("e=>getComputedStyle(e).top==='0px'")
                   def shot(key):
