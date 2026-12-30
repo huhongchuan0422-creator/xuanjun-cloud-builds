@@ -29,7 +29,15 @@ jobs:
                   def click(s): p.get_by_role('button',name=s,exact=True).click()
                   def shot(s):
                       assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                      p.evaluate('window.scrollTo(0,0)')
+                      p.wait_for_timeout(100)
                       p.screenshot(path=str(out/f'{width}-{s}.png'),full_page=True)
+                      if s=='create':
+                          p.screenshot(path=str(out/f'{width}-first.png'))
+                          p.evaluate('window.scrollTo(0,document.body.scrollHeight)')
+                          p.wait_for_timeout(100)
+                          p.screenshot(path=str(out/f'{width}-last.png'))
+                          p.evaluate('window.scrollTo(0,0)')
                   assert p.locator('nav button').count()==5
                   click('发布任务')
                   p.fill('#limit','600')

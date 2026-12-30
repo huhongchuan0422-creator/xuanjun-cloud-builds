@@ -317,7 +317,7 @@ function accessForm(){
  return '<b>可使用的成员或部门</b>'+choices('users',state.users)+'<b>可读取的企业资料与工作权限</b>'+choices('rights',state.rights)+inputField('每月预算上限（元）','cap','number')+inputField('每月用量上限（百万 Token）','quota','number')
 }
 function addFiles(){
- return '<label>岗位资料（可多选）<input type="file" accept=".doc,.docx,.xls,.xlsx,.pdf,.png,.jpg,.jpeg" multiple onchange="editor.files.push(...this.files);render()"></label>'+
+ return '<label>岗位资料（可多选）　<span class="tag" style="cursor:pointer">选择文件</span><input hidden type="file" accept=".doc,.docx,.xls,.xlsx,.pdf,.png,.jpg,.jpeg" multiple onchange="editor.files.push(...this.files);render()"></label>'+
  editor.files.map((f,i)=>'<div class="spread">'+esc(f.name)+button('移除','editor.files.splice('+i+',1);render()')+'</div>').join('')
 }
 function saveEmployee(){
@@ -356,7 +356,7 @@ function manageEmployee(){
    (docs?box('<div class="form">'+addFiles()+button('上传资料',"if(editor.files.length)adminAction('upload',{files:editor.files.slice()});else error('请先选择资料。')",'primary')+'</div>')+note('回答时只引用有权限且已完成索引的资料。'):note('仅已确认的经验可供后续任务引用。'))+
    (list?.length?list.map((x,i)=>box('<div class="spread"><b>'+esc(x.name)+'</b>'+tag(x.status)+'</div><p>'+esc(x.source)+'　'+esc(x.version)+'</p><p>'+esc(x.text)+'</p>'+
     (x.confirmable&&!docs?button('确认经验',"recordAction("+i+",'confirm')"):'')+
-    (docs&&x.replaceable?'<label>更新资料<input type="file" onchange="if(this.files.length)replaceFile('+i+',this.files[0])"></label>':'')+
+    (docs&&x.replaceable?'<label><span class="tag" style="cursor:pointer">更新资料</span><input hidden type="file" onchange="if(this.files.length)replaceFile('+i+',this.files[0])"></label>':'')+
     (x.removable?button(docs?'移除资料':'移除记忆',"recordAction("+i+",'remove')"):'')+
     (editor.remove===i?button('确认移除',"recordAction("+i+",'commit')",'primary'):'')
    )).join(''):note(list?'暂无记录。':'未取得记录，请返回列表刷新。'))
