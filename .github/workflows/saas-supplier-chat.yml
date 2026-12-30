@@ -45,16 +45,23 @@ jobs:
                   assert p.locator('textarea').count()==0
                   p.locator('article .line button').nth(1).click()
                   click('核对价格与用量');shot('price');click('进入对话')
-                  assert p.evaluate('jobs.length===0 && cap===1000')
+                  assert p.evaluate('jobs.length===0 && cap===1000') and p.locator('nav .on').inner_text()=='找 Token'
                   p.check('#consent');click('进入对话')
                   assert '推理模型 B' in p.inner_text('.supplier-chat') and '¥30.00' in p.inner_text('.meter')
                   assert p.inner_text('#token-count')=='0' and p.inner_text('#used-fee')=='¥0.00'
+                  assert p.locator('nav .on').inner_text()=='我的协作'
+                  assert '待发起' in p.inner_text('.supplier-chat')
+                  assert p.locator('nav .on').evaluate('el=>el.getBoundingClientRect().right<=innerWidth+1')
                   shot('empty-chat')
+                  click('返回列表');assert '待发起' in p.inner_text('#view');click('继续对话')
+                  assert p.evaluate('jobs.length===1 && cap===700')
                   p.fill('#supplier-input','请汇总产品规格');click('发送')
                   assert p.inner_text('#used-fee')=='¥0.30'
                   p.fill('#supplier-input','交付为表格');p.press('#supplier-input','Enter')
                   assert p.inner_text('#used-fee')=='¥0.60' and p.inner_text('#token-count')=='20,000'
                   assert p.locator('.meter').bounding_box()['y']>=0
+                  assert '进行中' in p.inner_text('.supplier-chat')
+                  assert p.locator('nav .on').inner_text()=='我的协作'
                   shot('chat')
                   p.fill('#supplier-input','未发出的草稿');click('我的协作')
                   click('找 Token');p.get_by_role('button',name='选择模型').nth(1).click()
@@ -73,7 +80,7 @@ jobs:
                   p.check('#sel2');shot('publish');click('核对发布内容');click('确认发布')
                   click('发布任务');p.fill('#jobtitle','核对目录');p.fill('#detail','交付清单');click('核对发布内容');click('确认发布');shot('requests')
                   click('查看任务');assert '本人' in p.inner_text('#error')
-                  p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier')
+                  p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier');assert p.locator('nav .on').inner_text()=='我的协作'
                   click('填写成果');p.fill('#out','型号 A · 来源产品说明第 2 页');click('提交成果');shot('delivery')
                   assert '确认验收' not in p.inner_text('body')
                   click('找任务');assert '已接取' in p.inner_text('body')
