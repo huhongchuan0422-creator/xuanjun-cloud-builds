@@ -1,0 +1,42 @@
+name: Verify Android order requests without payments
+on:
+  push:
+    paths: [.github/workflows/android-pack-5c28366fa6.yml]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /jobs/admin-wallet/pack-checks/
+      - name: Compile and run Android checkout requests
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/pack"
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/huhongchuan0422-creator/xuanjun-cloud-builds/215a4a047c2705cee6148a257ef3aba961c09b2d/work/mobile-shell-1219-next/WalletOrder.java -o WalletOrder.java
+          python3 -IB - <<'PY'
+          import hashlib,os,sys
+          from pathlib import Path
+          source=Path(os.environ['GITHUB_WORKSPACE'])/'jobs/admin-wallet/pack-checks'
+          for leaf,digest in {'android_pack_contract.py': '4261a2ac0d12cf122901dbcb936be473db8522a88f791dc0c0e63c358f58b7a5', 'CheckAndroidPack.java': '54ecc191a4a4f49503a5225892e7fd823dacda721dc81ef80d00708d6f282533'}.items():
+              data=(source/digest[:12]/leaf).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==digest
+              Path(leaf).write_bytes(data)
+          sys.path.insert(0,os.getcwd())
+          from android_pack_contract import project
+          java=Path('WalletOrder.java')
+          java.write_text(project(java.read_bytes().decode('utf-8-sig').replace('\r\r\n','\n').replace('\r\n','\n')))
+          print('ANDROID_PROJECTION',hashlib.sha256(java.read_bytes()).hexdigest())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libandroid-json-java
+          j=/usr/share/java/com.android.json.jar
+          javac --release 8 -cp "$j" -d . WalletOrder.java CheckAndroidPack.java
+          java -ea -cp ".:$j" com.xuanjun.customer.review.CheckAndroidPack
