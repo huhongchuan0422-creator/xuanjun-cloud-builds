@@ -17,6 +17,8 @@ public static class OrbitIssued
         public DateTime BeijingDate { get; internal set; }
         public long Registered, Running, Completed, Held, Waiting, Failed, Closed;
         public long CompletedToday, CompletedYesterday, Issued1, Issued7, Issued30, Completed7, Completed30;
+        public long[] DailyIssued { get; internal set; }
+        public long[] DailyCompleted { get; internal set; }
         public long? DeliveryN;
         public long? ClaimN, WorkbenchResolved;
         public double? ClaimMedianSeconds, ClaimP90Seconds;
@@ -156,6 +158,8 @@ public static class OrbitIssued
             output.CompletedToday = completed[29];
             output.CompletedYesterday = completed[28];
             output.Completed7 = completed.Skip(23).Sum();
+            output.DailyIssued = issued.ToArray();
+            output.DailyCompleted = completed.ToArray();
 
             if (c.Element("workbenchResolved") != null)
             {

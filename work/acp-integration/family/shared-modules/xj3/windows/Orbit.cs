@@ -77,18 +77,25 @@ partial class Workspace{
    }
   }
  }
- static string[] ReadOrbit(string pending,string locale,out DateTime expires){
+ static string[] ReadOrbit(string pending,string locale,out DateTime expires,out OrbitIssued.Statistics series){
+  series=null;
+  string[] overview=null;
   expires=DateTime.MinValue;
   try{
    var full=OrbitValues(OrbitBytes(OrbitUrl,16384),pending);
    DateTime at=DateTime.ParseExact(full[0],"yyyy-MM-dd HH:mm:ss 'UTC'",CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal);
    if(at<=DateTime.UtcNow.AddMinutes(1)&&at>DateTime.UtcNow.AddMinutes(-2)){
-    expires=at.AddMinutes(2);return full;
+    expires=at.AddMinutes(2);overview=full;
    }
   }catch(WebException ex){if(ex.Response!=null)ex.Response.Dispose();}
   catch(InvalidDataException){}catch(XmlException){}
   OrbitIssued.Statistics x;
-  if(!OrbitIssued.TryRead(OrbitBytes("https://xuanjunai.xin/api/public/task-center/issued/v1",32768),DateTime.UtcNow,out x))return null;
+  try{
+   if(!OrbitIssued.TryRead(OrbitBytes("https://xuanjunai.xin/api/public/task-center/issued/v1",32768),DateTime.UtcNow,out x))return overview;
+  }catch(WebException ex){if(ex.Response!=null)ex.Response.Dispose();return overview;}
+  catch(InvalidDataException){return overview;}
+  series=x;
+  if(overview!=null)return overview;
   expires=x.GeneratedAtUtc.AddSeconds(120);
   bool zh=locale.StartsWith("zh");
   var values=Enumerable.Repeat(pending,11).ToArray();
@@ -103,6 +110,46 @@ partial class Workspace{
   if(x.DeliveryN.HasValue)values[9]="P50 "+x.MedianSeconds+"s · P90 "+x.P90Seconds+"s · n="+x.DeliveryN;
   if(x.ConsultationN.HasValue)values[10]="P50 "+x.ConsultationMedianSeconds+"s · P90 "+x.ConsultationP90Seconds+"s · n="+x.ConsultationN;
   return values;
+ }
+ static void ShowOrbitSeries(Border panel,OrbitIssued.Statistics stats,bool cumulative,string locale,UIElement empty){
+  if(panel==null)return;
+  panel.Child=empty;
+  panel.ToolTip=null;
+  System.Windows.Automation.AutomationProperties.SetHelpText(panel,"");
+  if(stats==null||stats.GeneratedAtUtc.AddSeconds(120)<=DateTime.UtcNow)return;
+  bool zh=locale.StartsWith("zh");
+  bool trad=locale=="zh-hant";
+  string scope=zh?(trad?"本發布方":"本发布方"):"Issuer";
+  string done=zh?"完成":"Done";
+  string issued=zh?(trad?"簽發":"签发"):"Issued";
+  var values=stats.DailyCompleted.Select(n=>(double)n).ToArray();
+  if(cumulative){
+   long total=stats.Completed-stats.Completed30;
+   for(int i=0;i<30;i++){total+=stats.DailyCompleted[i];values[i]=total;}
+  }
+  string line=cumulative?
+   String.Format("{0} · {1} {2:N0}   7d +{3:N0}   30d +{4:N0}",scope,done,stats.Completed,stats.Completed7,stats.Completed30):
+   String.Format("{0} · 30d   {1} {2:N0}    {3} {4:N0}",scope,issued,stats.Issued30,done,stats.Completed30);
+  var graph=new DockPanel{Margin=new Thickness(6,2,6,2)};
+  var title=new TextBlock{Text=line,FontSize=11,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center};
+  var header=new Viewbox{StretchDirection=StretchDirection.DownOnly,Child=title,MaxHeight=16};
+  DockPanel.SetDock(header,Dock.Top);graph.Children.Add(header);
+  var canvas=new Canvas{Width=290,Height=64};
+  double high=cumulative?values.Max():Math.Max(values.Max(),stats.DailyIssued.Max());
+  double low=cumulative?values.Min():0;
+  Action<double[],Color> plot=(rows,tone)=>{
+   var curve=new System.Windows.Shapes.Polyline{Stroke=new SolidColorBrush(tone),StrokeThickness=2.5,StrokeLineJoin=PenLineJoin.Round};
+   for(int i=0;i<30;i++)curve.Points.Add(new Point(2+286.0*i/29,high==low?32:61-58*(rows[i]-low)/(high-low)));
+   canvas.Children.Add(curve);
+  };
+  if(!cumulative)plot(stats.DailyIssued.Select(n=>(double)n).ToArray(),Color.FromRgb(98,185,255));
+  plot(values,Color.FromRgb(87,230,209));
+  graph.Children.Add(new Viewbox{Child=canvas,Stretch=Stretch.Fill});
+  string detail=line+" · UTC+8\n"+String.Join("\n",Enumerable.Range(0,30).Select(i=>
+   stats.BeijingDate.AddDays(i-29).ToString("MM-dd")+"  "+(cumulative?(zh?(trad?"累計":"累计"):"Total")+ " "+values[i].ToString("N0"):
+   issued+" "+stats.DailyIssued[i]+"   "+done+" "+stats.DailyCompleted[i])));
+  panel.ToolTip=detail;panel.Child=graph;
+  System.Windows.Automation.AutomationProperties.SetHelpText(panel,detail);
  }
  StackPanel personalTasks;
  long dispatchExpiry;
@@ -506,6 +553,9 @@ partial class Workspace{
   var completionOffset=landing?new TranslateTransform(-2,0):new TranslateTransform(0,10);
   var completionRule=new TranslateTransform();
   var completionHeading=new TranslateTransform();
+  Border growthPanel=null,workPanel=null;
+  UIElement growthEmpty=null,workEmpty=null;
+  DateTime seriesExpires=DateTime.MinValue;
   Func<string,Border> chart=name=>{
    var slot=new DockPanel();var chartLabel=chartHeading(name);Add(slot,chartLabel,Dock.Top);
    if(!landing){
@@ -548,7 +598,10 @@ partial class Workspace{
 #endif
    {
     var wait=caption(copy[2],14);wait.HorizontalAlignment=HorizontalAlignment.Center;wait.VerticalAlignment=VerticalAlignment.Center;
-    slot.Children.Add(new Border{Background=Ink("#091527"),CornerRadius=new CornerRadius(9),Child=wait});
+    var surface=new Border{Background=Ink("#091527"),CornerRadius=new CornerRadius(9),Child=wait};
+    if(name=="生态增长"){growthPanel=surface;growthEmpty=wait;}
+    if(name=="工作量趋势"){workPanel=surface;workEmpty=wait;}
+    slot.Children.Add(surface);
    }
    if(landing&&name=="自动完成率"){
     // Keep the caption and dial in their measured slots while aligning only the heading and rule.
@@ -795,11 +848,18 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
   int orbitGeneration=0;
   DateTime orbitExpires=DateTime.MinValue;
   var expiryTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+  Action<OrbitIssued.Statistics> applySeries=stats=>{
+   seriesExpires=stats==null?DateTime.MinValue:stats.GeneratedAtUtc.AddSeconds(120);
+   ShowOrbitSeries(growthPanel,stats,true,words[0],growthEmpty);
+   ShowOrbitSeries(workPanel,stats,false,words[0],workEmpty);
+  };
   Action clearMetrics=()=>{
+   applySeries(null);
    ApplyOrbitSummary(label,null,copy[1],copy[3],words[0]);
    for(int i=0;i<10;i++)numbers[i].Text=copy[2];
   };
   expiryTimer.Tick+=(o,e)=>{
+   if(seriesExpires!=DateTime.MinValue&&DateTime.UtcNow>=seriesExpires)applySeries(null);
    if(orbitExpires!=DateTime.MinValue&&DateTime.UtcNow>=orbitExpires){
     orbitExpires=DateTime.MinValue;
     clearMetrics();
@@ -814,13 +874,15 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
    string locale=words[0].ToLowerInvariant();
    busy=true;string[] value=null;
    DateTime expires=DateTime.MinValue;
-   try{value=await Task.Run(()=>ReadOrbit(copy[2],locale,out expires));}
+   OrbitIssued.Statistics series=null;
+   try{value=await Task.Run(()=>ReadOrbit(copy[2],locale,out expires,out series));}
    catch(WebException e){if(e.Response!=null)e.Response.Dispose();}
    catch(Exception e){System.Diagnostics.Trace.WriteLine(e.GetType().Name);}
    finally{if(request==orbitGeneration)busy=false;}
    if(!active||request!=orbitGeneration||currentView!=(landing?"工作台":"任务调度中心"))return;
    if(value==null||expires<=DateTime.UtcNow){orbitExpires=DateTime.MinValue;clearMetrics();return;}
    orbitExpires=expires;
+   applySeries(series);
    ApplyOrbitSummary(label,value[0],copy[1],copy[3],locale);
    for(int i=0;i<10;i++)numbers[i].Text=value[i+1];
   };
