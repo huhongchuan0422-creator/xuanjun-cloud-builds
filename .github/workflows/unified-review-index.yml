@@ -1,0 +1,45 @@
+name: Preserve verified unified preview frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/unified-review-index.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  save:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: evidence/unified-d11a53f1
+      - shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          from pathlib import Path
+          import io,subprocess,zipfile,hashlib,json,re
+          blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18252047706/zip'])
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          assert sha(blob)=='0f40b12040f6efdb11aff9de2f5f2258a030713ca87c498adb3c994412a1892f'
+          z=zipfile.ZipFile(io.BytesIO(blob))
+          manifest=z.read('manifest.json')
+          m=json.loads(manifest)
+          assert m['revision']=='d11a53f1278bb1c2614b4b13bc9a7933314463fc' and str(m['run'])=='52777130291' and not any(c['errors'] for c in m['cases'])
+          out=Path('evidence/unified-d11a53f1')
+          out.mkdir(parents=True,exist_ok=True)
+          for f in m['frames']:
+              name=f['name']
+              assert re.fullmatch(r'[a-z0-9-]+[.]png',name)
+              data=z.read(name)
+              assert sha(data)==f['sha256']
+              (out/name).write_bytes(data)
+          (out/'manifest.json').write_bytes(manifest)
+          print('INDEX',len(m['frames']),sha(manifest),sum(f['bytes'] for f in m['frames']))
+      - run: |
+          git add -f -- evidence/unified-d11a53f1
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain verified unified UI preview images'
+          git fetch --no-tags origin codex/ui-native-1229
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' rebase --onto FETCH_HEAD HEAD^
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
