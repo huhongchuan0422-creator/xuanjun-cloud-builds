@@ -5,7 +5,6 @@ on:
     paths: ['jobs/unified-review/**', '.github/workflows/unified-review.yml']
 permissions:
   contents: read
-  actions: read
 jobs:
   merged:
     runs-on: windows-2022
@@ -22,7 +21,6 @@ jobs:
       - shell: python
         env:
           PYTHONUTF8: '1'
-          GH_TOKEN: ${{ github.token }}
         run: |
           import json, hashlib, os, pathlib, zipfile
           from playwright.sync_api import sync_playwright
@@ -39,12 +37,9 @@ jobs:
           with sync_playwright() as pw:
               b=pw.chromium.launch(channel='chrome')
               failed=[]
-              import io,subprocess
-              raw=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18263627294/zip'])
-              with zipfile.ZipFile(io.BytesIO(raw)) as prev:
-                  img=prev.read('knowledge-390-list.png')
-                  assert img.startswith(b'\x89PNG')
-                  (report/'before-390.png').write_bytes(img)
+              import io,base64
+              zipbuffer=io.BytesIO()
+              with zipfile.ZipFile(zipbuffer,'w') as tmp:tmp.writestr('example.txt','preview only')
               for w,h in [(1366,900),(390,844),(320,720)]:
                   p=b.new_page(viewport={'width':w,'height':h},offline=True)
                   p.set_default_timeout(4000)
@@ -65,31 +60,40 @@ jobs:
                       p.fill('#agentUnit','合同组')
                       p.click('dialog [data-do=policies]')
                       with p.expect_file_chooser() as fc:p.click('#choosePolicy')
-                      fc.value.set_files([dict(name='合同条款补充资料第'+str(i)+'份.txt',mimeType='text/plain',buffer=b'illustrative document') for i in range(6)])
-                      assert p.locator('.kb-row').count()==6
-                      p.screenshot(path=report/f'{case}-list.png')
-                      print('BOX',w,p.locator('.kb-row').first.evaluate("e=>[e,e.parentElement,...e.querySelectorAll('*')].map(x=>[x.className||x.tagName,x.clientWidth,x.scrollWidth,Math.round(x.getBoundingClientRect().right)]).filter(([n,c,s,r])=>s>c+1||r>innerWidth)"))
-                      for selector in ['.kb-row','.kb-file','#choosePolicy','#savePolicy']:
-                          assert p.locator(selector).first.evaluate("e=>{const r=e.getBoundingClientRect(); return r.left>=-1&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1}"),selector
-                      p.click('[data-preview="0"]')
-                      p.locator('dialog[open]').last.get_by_text('illustrative document').wait_for()
-                      p.locator('dialog[open]').last.get_by_text('关闭',exact=True).click()
-                      p.check('[data-all="0"]')
+                      def pic(x,y):
+                          encoded=p.evaluate("""([x,y])=>{let c=document.createElement('canvas');c.width=x;c.height=y;let ctx=c.getContext('2d');ctx.fillStyle='#ebf3ff';ctx.fillRect(0,0,x,y);ctx.strokeStyle='#155bbc';ctx.lineWidth=12;ctx.strokeRect(6,6,x-12,y-12);ctx.font='34px sans-serif';ctx.fillStyle='#155bbc';ctx.fillText('U1 '+x+'x'+y,16,52);return c.toDataURL().split(',')[1]}""",[x,y])
+                          return base64.b64decode(encoded)
+                      wide=pic(1200,500)
+                      tall=pic(450,1200)
+                      fc.value.set_files([dict(name=f'示例图片-{i}.png',mimeType='image/png',buffer=(wide if i%2==0 else tall)) for i in range(6)])
+                      assert p.locator('.kb-thumb img').count()==6
+                      for i in [0,1]:
+                          p.click(f'.kb-row .outline[data-preview="{i}"]')
+                          preview=p.locator('dialog[open]').last
+                          im=preview.locator('img')
+                          im.evaluate('e=>e.decode()')
+                          assert im.evaluate("e=>{let r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&Math.abs(r.width/r.height-e.naturalWidth/e.naturalHeight)<0.02}")
+                          p.screenshot(path=report/f'{case}-image-{i}.png')
+                          preview.get_by_text('关闭',exact=True).click()
+                      with p.expect_file_chooser() as fc:p.click('#choosePolicy')
+                      fc.value.set_files([dict(name='资料.zip',mimeType='application/zip',buffer=zipbuffer.getvalue())]+[dict(name=f'产品知识-{i}.txt',mimeType='text/plain',buffer=b'content') for i in range(93)])
+                      assert p.locator('.kb-row').count()==100
+                      p.click('.kb-row .outline[data-preview="0"]')
+                      preview=p.locator('dialog[open]').last
+                      assert '未解压' in preview.inner_text()
+                      preview.get_by_text('关闭',exact=True).click()
+                      p.locator('.kb-row').last.scroll_into_view_if_needed()
+                      for s in ['.kb-thumb','.outline[data-replace]']:
+                          button=p.locator('.kb-row').last.locator(s)
+                          button.click(trial=True)
+                      p.screenshot(path=report/f'{case}-last.png')
+                      p.locator('dialog[open]').last.locator('[type=search]').fill('产品知识-88')
+                      assert p.locator('.kb-row').count()==1
                       p.click('#savePolicy')
-                      p.click('[data-save-agent]')
+                      assert p.locator('[data-grant]').count()==100
+                      p.click('dialog[open] [data-do=close]')
                       p.click('[data-edit="-1"]')
-                      p.locator('[data-grant="0"]').wait_for()
-                      assert p.locator('[data-grant]').count()==6
-                      assert p.is_checked('[data-grant="0"]') and p.is_disabled('[data-grant="0"]')
-                      assert not p.is_checked('[data-grant="1"]')
-                      p.fill('#agentName','资料助理')
-                      p.locator('[data-grant="1"]').check()
-                      p.click('dialog [data-do=policies]')
-                      assert p.locator('[data-units="1"]').count()==1
-                      p.locator('[data-units="1"]').check()
-                      p.click('#savePolicy')
-                      assert p.is_checked('[data-grant="1"]')
-                      p.screenshot(path=report/f'{case}-reuse.png')
+                      assert p.locator('[data-grant]').count()==0
                       print('PASS',case)
                   except Exception as e:
                       print('GAP',case,str(e)[:150])
