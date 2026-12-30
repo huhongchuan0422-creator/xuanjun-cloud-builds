@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d11a53f1278bb1c2614b4b13bc9a7933314463fc
+          ref: b3bf59f2a847bdfb028291b3ed3ec2b1a7441632
           persist-credentials: false
           sparse-checkout: jobs/unified-review
       - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
@@ -27,7 +27,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ['draft','join','many','staff','wallet','revoke']:
+            for case in ['forward','reverse','personal','mute']:
              page=b.new_page(viewport={'width':w,'height':850})
              page.set_default_timeout(2000)
              page.route('https://**/*',lambda r:r.abort())
@@ -42,39 +42,38 @@ jobs:
              def body():return L('#body').inner_text()
              try:
               click('#login')
-              if case=='join':
-               go('settings');act('join');act('joinok');go('chat');print('OBS joined before new',w,sender());click('#new');assert '云桥' in sender()
-              if case=='many':
-               click('#identity');assert L('dialog [data-org]').count()==21
-               L('#orgsearch').fill('示例企业 20');click('[data-org="20"]')
-               go('wallet');assert '余额不足' in body();act('order');assert not L('dialog [data-do=preview]').count()
-              if case=='draft':
-               switch(1);chat(1);L('#draft').fill('甲草稿');switch(2)
-               assert '甲草稿'==L('#draft').input_value() and '云桥' in sender()
-               go('messages');L('#search').fill('产品方案讨论')
-               assert L('#body [data-record]').count()==3 and all(k in body() for k in ['个人','云桥','远山'])
-               switch(1);assert L('#search').input_value()=='产品方案讨论'
-               click('[data-record="1"]');assert L('#draft').input_value()=='甲草稿'
-               switch(2);click('#new');assert '远山' in sender() and not L('#draft').input_value()
-               chat(1);assert L('#draft').input_value()=='甲草稿' and '云桥' in sender()
-              if case=='staff':
-               switch(1);go('staff');click('[data-agent]');assert '云桥' in sender()
-               switch(2);assert '云桥' in sender();go('staff');assert '远山' in body() and '财务助理' not in body()
-               click('[data-agent]');assert '远山' in sender()
-              if case=='wallet':
-               switch(1);go('wallet');act('order');assert '云桥' in L('dialog').inner_text();act('preview')
-               assert body().count('待支付')==1
-               switch(2);assert '无付款权限' in body() and '待支付' not in body()
-               act('order');assert not L('dialog [data-do=preview]').count();act('close')
-               switch(1);assert body().count('待支付')==1
-               act('order');act('preview');print('OBS repeated preview pending count',w,body().count('待支付'))
-              if case=='revoke':
-               switch(1);chat(1);L('#draft').fill('甲独有')
-               go('settings');click('#revoke');click('#confirm');go('messages')
-               assert '云桥' not in body() and '远山' in body()
+              if case=='mute':
+               switch(1);chat(1);go('settings');click('#revoke');click('#confirm');go('messages')
                act('notify');assert not L('dialog [data-mute="1"]').count()
-               click('dialog [data-mute="2"]');assert L('dialog [data-mute="2"]').get_attribute('aria-pressed')=='true'
+               click('dialog [data-mute="2"]')
+               assert L('#body [data-mute="2"]').get_attribute('aria-pressed')=='true'
+               act('notify');assert L('dialog [data-mute="2"]').get_attribute('aria-pressed')=='true'
                act('close');go('projects');assert '云桥' not in body()
+              else:
+               x,y={'forward':(1,2),'reverse':(2,1),'personal':(0,2)}[case]
+               names=['个人','云桥科技','远山科技']
+               chat(x);switch(y)
+               L('#draft').fill('标记草稿')
+               if case=='forward':
+                page.keyboard.press('Alt+n')
+                assert L('[data-alert]').is_visible() and L('#draft').evaluate('el=>document.activeElement===el')
+                print('OBS',w,'alert',L('[data-alert]').inner_text())
+                click('[data-alert]');chat(x)
+               assert names[x] in sender() and L('#draft').input_value()=='标记草稿'
+               act('conversationOrder')
+               assert L('#payer').inner_text()==names[x]
+               page.screenshot(path=f'proof/{w}-{case}-confirm.png')
+               if x==2:
+                assert '无付款权限' in L('dialog').inner_text() and not L('dialog [data-do=preview]').count()
+               else:
+                act('preview')
+                assert '退款去向 · '+names[x] in L('dialog').inner_text()
+               click('dialog [data-do=close]');go('wallet');assert '待支付' not in body()
+               act('order');assert L('#payer').inner_text()==names[y]
+               assert L('dialog [data-do=preview]').count()==int(y!=2)
+               click('dialog [data-do=close]');switch(x)
+               assert body().count('待支付')==int(x!=2)
+               chat(x);assert L('#draft').input_value()=='标记草稿'
               assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
               print('PASS',w,case)
              except Exception as exc:
