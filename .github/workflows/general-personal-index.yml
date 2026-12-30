@@ -1,0 +1,60 @@
+name: Archive general desktop personalization UI frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-personal-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-personal-ef296c38
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52680574180","18211917098","3c2d7137435728b2ba42c7b7ad92a71b69f05ef597ccd0154bd91f8bc53206a4"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-personal-ef296c38')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              root.mkdir(parents=True,exist_ok=True)
+              wanted=[f'{width}-{phase}.png' for width in (1276,868) for phase in ('tab-0','tab-1','tab-2','tab-3','tab-4','selection-0','selection-1','selection-2','selection-3','selection-4','bottom','back-icons','back-navigation')]
+              from PIL import ImageChops
+              for width in (1276,868):
+                  def view(phase):
+                      entry,=[p for p in z.namelist() if p.endswith('/'+str(width)+'-'+phase+'.png')]
+                      return Image.open(io.BytesIO(z.read(entry))).convert('RGB')
+                  for a,b in [('selection-0','selection-4'),('tab-0','back-icons'),('tab-4','back-navigation'),('tab-4','bottom')]:
+                      print('DELTA',width,a,b,ImageChops.difference(view(a),view(b)).getbbox())
+              for name in wanted:
+                  path,=[k for k in z.namelist() if k.split('/')[-1]==name]
+                  frame=z.read(path)
+                  img=Image.open(io.BytesIO(frame))
+                  w,h=img.size
+                  assert img.format=='PNG'
+                  img.verify()
+                  (root/name).write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-personal-ef296c38
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native enterprise optimization comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
