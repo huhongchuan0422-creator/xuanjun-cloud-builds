@@ -118,6 +118,32 @@ jobs:
               p.wait_for_timeout(280)
               assert p.locator('#pages button.on').get_attribute('data-id')=='messages'
               p.close()
+              for narrow in (320,390):
+                  p=b.new_page(viewport=dict(width=1320,height=940),offline=True)
+                  p.set_default_timeout(3500)
+                  p.goto(root.joinpath('preview.html').resolve().as_uri()+'#'+str(narrow))
+                  frame=p.frame_locator('iframe').first
+                  frame.locator('#login').wait_for()
+                  buttons=p.locator('#pages [data-id^="general-app"],#pages [data-id^="enterprise-app"]')
+                  assert buttons.count()==126
+                  for button in buttons.all():
+                      route=button.get_attribute('data-id')
+                      button.scroll_into_view_if_needed()
+                      y=p.locator('#pages').evaluate('e=>e.scrollTop')
+                      button.click()
+                      p.wait_for_timeout(120)
+                      active=p.locator('#pages button.on').get_attribute('data-id')
+                      assert active==route,(route,active)
+                      assert abs(p.locator('#pages').evaluate('e=>e.scrollTop')-y)<2,route
+                      assert not frame.locator('#originalView').count(),route
+                      if route.endswith('applogin'):assert frame.locator('#login').is_visible(),route
+                      elif frame.locator('#mobileAccount').count():
+                          assert not frame.locator('#shell').count(),route
+                      else:
+                          assert frame.locator('.dock button:visible').count()==5,route
+                          assert frame.locator('#mobileOriginal,#mobileTasks,#draft').count()==1,route
+                  print('PASS phone directory routes only',narrow,buttons.count())
+                  p.close()
               b.close()
           (report/'checks.json').write_text(json.dumps(results))
           if any(r[-1] for r in results):raise SystemExit(1)

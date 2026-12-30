@@ -7,6 +7,15 @@ window.mobileUnified=(()=>{
  style.textContent='@media(max-width:760px){#shell:has(#mobileOriginal){grid-template-rows:minmax(0,1fr)}#shell:has(#mobileOriginal)>header{display:none}#mobileOriginal{border:0;display:block;width:100%;height:100%;min-height:0;background:#fff}}';
  document.head.append(style);
  let previous='chat',credentialScope=0,subpage='',walletOrigin='chat';
+ function accountPage(product,key){
+   if(!narrow.matches||!['general-app','enterprise-app'].includes(product)||!['register','forgot','first-password','reset','reset-done','login-help'].includes(key))return false;
+   closeOriginal();dialog.close();
+   const account=document.createElement('iframe');
+   account.id='mobileAccount';account.title=reviewCatalog[product].find(a=>a[0]===key)?.[1]||'账号';
+   account.style.cssText='display:block;width:100%;height:100dvh;border:none';
+   account.src=(product==='enterprise-app'?'mobile-enterprise.html':'mobile-general.html')+'#'+key;
+   app.replaceChildren(account);markPage(product+key);return true
+ }
  function enter(dest,route=''){
    closeOriginal();
    if(dialog.open)dialog.close();
@@ -18,6 +27,7 @@ window.mobileUnified=(()=>{
    if((dest==='mobileGeneral'||dest==='tasks')&&who)switchTo(0,false);
    if(dest==='wallet'&&view!=='wallet')walletOrigin=view;
    subpage=route;
+   if(route)credentialScope=who;
    page(dest)
  }
  function dock(){
@@ -66,8 +76,12 @@ window.mobileUnified=(()=>{
    const routes=product==='enterprise-app'?{project:'mobileCompany',chat:'chat',wallet:'wallet',settings:'settings'}:
      product==='general-app'?{home:'mobileGeneral',chat:'chat',wallet:'wallet',settings:'settings',share:'share',collab:'tasks'}:
      product===''?{personal:'mobileGeneral',company:'mobileCompany',settings:'settings',wallet:'wallet',staff:'staff'}:null;
-   if(!routes||!Object.hasOwn(routes,key))return;
+   if(!routes)return;
+   const direct=product&&reviewCatalog[product]?.some(([id])=>id===key);
+   if(!direct&&!Object.hasOwn(routes,key))return;
+   if(direct&&accountPage(product,key)){event.stopImmediatePropagation();return}
    event.stopImmediatePropagation();
+   if(key==='login'){closeOriginal();dialog.close();login();markPage(product+key);return}
    if(!document.getElementById('shell'))shell();
    if(product==='enterprise-app'&&!who){
      const id=orgs.findIndex((_,i)=>i>0&&allowed(i));
@@ -75,10 +89,20 @@ window.mobileUnified=(()=>{
      switchTo(id,false)
    }
    if(product==='general-app'&&who&&key!=='wallet')switchTo(0,false);
-   enter(routes[key])
+   const mapped=Object.hasOwn(routes,key);
+   const dest=mapped?routes[key]:product==='enterprise-app'?'mobileCompany':'mobileGeneral';
+   enter(dest,mapped?'':key);
+   if(direct)markPage(product+key)
  },true);
  window.addEventListener('message',e=>{
-   if(!narrow.matches||!document.getElementById('shell'))return;
+   if(!narrow.matches)return;
+   const account=document.getElementById('mobileAccount');
+   if(account&&e.source===account.contentWindow&&e.data?.type==='unified-mobile'){
+     if(e.data.action==='ready')account.contentWindow.postMessage({type:'unified-mobile-view',accountOnly:true,threads:[]},'*');
+     else if(e.data.action==='login')login();
+     return
+   }
+   if(!document.getElementById('shell'))return;
    const frame=document.getElementById('mobileOriginal');
    if(!frame||e.source!==frame.contentWindow||credentialScope!==who||!allowed(who))return;
    const m=e.data||{};
@@ -97,9 +121,10 @@ window.mobileUnified=(()=>{
    else if(m.action==='login')login();
  });
  narrow.addEventListener('change',()=>{
+   if(!narrow.matches&&document.getElementById('mobileAccount'))return login();
    if(!document.getElementById('shell'))return;
    if(!narrow.matches&&['mobileGeneral','mobileCompany'].includes(view))page('chat');
    else if(narrow.matches)paint(document.getElementById('body'))
  });
- return {paint,enter,dock}
+ return {paint,enter,dock,accountPage}
 })();

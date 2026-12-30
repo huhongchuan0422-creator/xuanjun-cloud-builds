@@ -57,6 +57,7 @@ function closeOriginal(){
 }
 let catalogSource='';
 function showOriginal(product,key,fromCatalog=false){
+ if(window.mobileUnified?.accountPage(product,key))return;
  const row=reviewCatalog[product]?.find(a=>a[0]===key);
  if(!row)return;
  closeOriginal();
