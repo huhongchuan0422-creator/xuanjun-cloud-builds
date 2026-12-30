@@ -90,7 +90,7 @@ export function mountBid(view,scope,call,initial,bridge){
    o('qual','审查方式','资格预审|资格后审')+(d.qual==='资格预审'?o('pre','预审结果','待申请|已申请|已通过|未通过'):'')+f('qualification','企业、人员和业绩要求','area')+f('proof','对应证明、原文页码及复核理由','area')+o('eligibility','逐项核对结论','符合|待补充|不符合')
   }
   if(step===3)html=f('deadline','递交截止（北京时间）','datetime-local')+f('opening','开标时间（北京时间）','datetime-local')+f('terms','必须响应的要求','area')+f('scoring','评分办法','area')+f('changes','答疑及变更','area')+o('bondRule','保证金','需要提供|无需提供')+(d.bondRule==='需要提供'?f('bondProof','保证金凭证及时间'):'')+f('destination','递交平台或地点')+o('channel','递交方式','电子递交|现场递交|邮寄递交')+o('sign','签章','需要签章|无需签章')+o('unlock','开标解密','需要解密|无需解密')+wide(btn('confirmChanges',d.checkedChanges?'已确认最新文件':'确认文件与补遗'))
-  if(step===4)html=o('annex','另册图纸和清单','齐全|待补|无另册')+f('materials','证明材料和附件目录','area')+wide(btn('outline','插入响应提纲')+(ctx.assistant?btn('compose','按条款起草'):'')+(offer?'<p>'+esc(offer)+'</p>'+btn('adopt','追加到正文'):''))+f('response','逐项响应','area')+wide(btn('review',d.reviewed?'已核对正文与附件':'确认正文与附件'))
+  if(step===4)html=o('annex','另册图纸和清单','齐全|待补|无另册')+f('materials','证明材料和附件目录','area')+wide(btn('outline','插入响应提纲')+(ctx.assistant?btn('compose','按条款起草'):'')+(offer?'<div id="proposal"><p>'+esc(offer)+'</p>'+btn('adopt','追加到正文')+'</div>':''))+f('response','逐项响应','area')+wide(btn('review',d.reviewed?'已核对正文与附件':'确认正文与附件'))
   if(step===5){
    html=roles('quote')?f('limit','最高限价（元）')+f('risk','风险警戒值（元）')+(d.lines||[]).map((a,i)=>'<div class="cost" data-i="'+i+'">'+field(a,'line','清单项目')+field(a,'unit','单位')+field(a,'qty','数量')+field(a,'price','含税单价')+'<b id="sub'+i+'"></b>'+btn('del:'+i,'删除此项')+'</div>').join('')+wide(btn('add','添加报价明细')+'<p id="total"></p>'+btn('price',d.priceChecked?'已核价':'确认按原清单核价')):wide('无核价权限')
   }
@@ -185,6 +185,15 @@ export function mountBid(view,scope,call,initial,bridge){
   }
   if(step===2&&k!=='eligibility')delete d.eligibility
   if(step===3)d.checkedChanges=false
+  if(step<=4&&offer){
+   offer=''
+   $('#proposal')?.remove()
+  }
+  const reset={3:['confirmChanges','确认文件与补遗'],4:['review','确认正文与附件'],5:['price','确认按原清单核价']}[step]
+  if(reset){
+   const button=grid.querySelector('[data-act="'+reset[0]+'"]')
+   if(button)button.textContent=reset[1]
+  }
   if(step<=4)d.reviewed=false
   if(step<=5)d.priceChecked=false
   change();prices()
@@ -305,18 +314,33 @@ export function mountBid(view,scope,call,initial,bridge){
   if(cmd==='next'){
    if(step===9){await run('jobs');return}
    if(!locked()&&step===1&&(!d.title?.trim()||!d.origin?.trim()))throw new BidMessage('请填写项目名称和公告来源')
-   if(!locked()&&step===4&&(!d.reviewed||!d.response||d.response.includes('【待补')||/响应措施[：:]\s*(?:证明[：:]|$)/.test(d.response)))throw new BidMessage('请逐条补齐响应措施并复核附件')
+   if(!locked()&&step===4){
+    checkResponse()
+    if(!d.reviewed)throw new BidMessage('请确认正文与附件')
+   }
    if(!locked()&&step===6&&!d.approval){await run('check');msg('待复核');return}
    if(!locked()&&step===7&&job.state!=='frozen')throw new BidMessage('待核对回执')
    move(step+1);return
   }
   if(cmd==='add'||cmd==='del'){d.lines??=[];if(cmd==='add')d.lines.push({});else d.lines.splice(n,1);d.priceChecked=false;change()}
-  if(cmd==='outline'||cmd==='adopt'){d.response=(d.response||'')+'\n'+(cmd==='adopt'?offer:(d.terms||'')+'\n响应措施：\n证明：'+(d.materials||''));d.reviewed=false;offer='';change()}
+  if(cmd==='review')checkResponse()
+  if(cmd==='adopt'&&!offer)throw new BidMessage('请重新起草')
+  if(cmd==='outline'||cmd==='compose'){
+   if(!d.terms?.trim()){move(3);throw new BidMessage('请填写必须响应的要求')}
+   if(cmd==='compose'&&!d.materials?.trim())throw new BidMessage('请填写证明材料和附件目录')
+  }
+  if(cmd==='outline'||cmd==='adopt'){d.response=(d.response||'')+'\n'+(cmd==='adopt'?offer:(d.terms||'')+'\n响应措施：\n证明：'+(d.materials||''));d.reviewed=false;d.priceChecked=false;offer='';change()}
   if(['review','price','confirmChanges'].includes(cmd)){d[{review:'reviewed',price:'priceChecked',confirmChanges:'checkedChanges'}[cmd]]=true;change()}
   if(cmd==='save'){await save();draw();msg('草稿已保存');return}
   if(['compose','export','check','approve'].includes(cmd)){
    if(dirty||!job.rev)await save()
-   if(cmd==='compose')offer=(await api('compose',identify())).text
+   if(cmd==='compose'){
+    offer='';$('#proposal')?.remove()
+    const r=await api('compose',identify())
+    if(r.tooLong)throw new BidMessage('材料过长，请按条款逐项填写响应')
+    if(!r.text?.trim())throw new BidMessage('未生成正文，请重新起草')
+    offer=r.text
+   }
    if(cmd==='export'){
     const r=await api('export',identify()),url=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0))],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}))
     const el=document.createElement('a');el.href=url;el.download='投标草稿.docx';el.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return
@@ -340,6 +364,11 @@ export function mountBid(view,scope,call,initial,bridge){
    accept(await write('event',{...identify(),event}));move(cmd==='return'?6:step);return
   }
   draw()
+ }
+ function checkResponse(){
+  if(!['齐全','无另册'].includes(d.annex))throw new BidMessage('请核对另册图纸和清单')
+  if(!d.materials?.trim())throw new BidMessage('请填写证明材料和附件目录')
+  if(!d.response?.trim()||d.response.includes('【待补')||/响应措施[：:]\s*(?:证明[：:]|$)/.test(d.response))throw new BidMessage('请补齐逐项响应')
  }
  root.addEventListener('input',ev=>input(ev.target))
  root.addEventListener('change',ev=>{if(['file','supplement'].includes(ev.target.id))guard(()=>upload(ev.target.files[0],ev.target.id==='supplement'))})
