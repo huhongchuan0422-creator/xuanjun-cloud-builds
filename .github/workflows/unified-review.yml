@@ -78,11 +78,20 @@ jobs:
                                   assert active.evaluate('e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1}')
                                   assert f.locator('.supplier-chat textarea').evaluate('e=>e===document.activeElement')
                               else:
+                                  f.get_by_text('发布任务',exact=True).click()
+                                  assert '未接入账本' in f.locator('#view').inner_text()
+                                  assert '5%' not in f.locator('#view').inner_text()
                                   f.get_by_text('发布 Token',exact=True).click()
                                   f.get_by_text('OpenAI',exact=True).click()
                                   f.get_by_text('工作账号 · 01',exact=True).click()
                                   assert f.locator('.line input[type=checkbox]:enabled').count()==3
                                   assert '5%' in f.locator('#view').inner_text()
+                                  f.get_by_text('项目账号 · 02',exact=True).click()
+                                  assert f.locator('.line input[type=checkbox]:enabled').count()==0
+                                  f.get_by_text('通义千问',exact=True).click()
+                                  f.get_by_text('工作账号 · 03',exact=True).click()
+                                  assert f.locator('.line input[type=checkbox]:enabled').count()==3
+                                  print('PASS quota positive negative',w)
                           p.wait_for_timeout(450)
                           assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
                       except Exception as e:errors.append(str(e)[:185])

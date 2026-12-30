@@ -87,7 +87,7 @@ function posting(){
  fields+='<b>模型厂商</b>'+(providers?.length?'<input type="search" placeholder="搜索厂商" oninput="filterVendors(this.value)"><div class="tags" id="vendors">'+providers.map((v,i)=>button(esc(v.name),'selectVendor('+i+')',v===c?'on':'')).join('')+'</div>':unavailable('已授权模型目录'));
  if(c&&sell)fields+='<b>已绑定账号</b>'+(c.accounts?.length?'<div class="tags">'+c.accounts.map((v,i)=>button(esc(v.label),'selectAccount('+i+')',a===v?'on':'')).join('')+'</div>'+stockRows(a):unavailable('绑定账号'));
  if(c&&!sell)fields+='<b>任务模型</b><div class="tags">'+c.models.map((m,i)=>button(esc(m.name),'post.model=vendor().models['+i+'].id;post.rate=\'\';render()',post.model===m.id?'on':'')).join('')+'</div>';
- if(!sell)fields+='<label>单价（元 / 每百万 Token）<input type="number" id="rate" value="'+esc(post.rate)+'" oninput="post.rate=this.value"></label><label>预算上限（元）<input type="number" min="0.01" step="0.01" id="limit" value="'+esc(post.budget)+'" oninput="post.budget=this.value;previewFee()"></label><div id="estimate"></div><span>钱包可用 '+yuan(state.balanceFen)+'</span>';
+ if(!sell)fields+='<label>单价（元 / 每百万 Token）<input type="number" id="rate" value="'+esc(post.rate)+'" oninput="post.rate=this.value"></label><label>预算上限（元）<input type="number" min="0.01" step="0.01" id="limit" value="'+esc(post.budget)+'" oninput="post.budget=this.value;previewFee()"></label><div id="estimate"></div><span>钱包可用 '+(Number.isSafeInteger(state.balanceFen)?yuan(state.balanceFen):'—（未接入账本）')+'</span>';
  return head(tasksNav[page],sell?'选择同一账号下至少三个可用模型，分别标价。':'选择任务要求的厂商和模型，确认发布时预留预算。')+box('<div class="form">'+fields+'</div>'+terms()+button('核对发布内容','reviewPost()','primary'))
 }
 function filterVendors(q){document.querySelectorAll('#vendors button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q.trim().toLowerCase()))}
@@ -217,7 +217,7 @@ function market(){
  if(page<4)return posting();
  if(sub)return work(order());
  const list=state.orders;
- return head('我的协作','钱包可用 '+yuan(state.balanceFen))+(list?.length?list.map((r,i)=>box('<div class="spread"><b>'+esc(r.title||r.supplier)+' · '+esc(r.id)+'</b>'+tag(esc(r.status))+button('查看协作','openOrder('+i+')')+'</div>')).join(''):list?note('暂无协作。'):unavailable('协作记录'))
+ return head('我的协作','钱包可用 '+(Number.isSafeInteger(state.balanceFen)?yuan(state.balanceFen):'—（未接入账本）'))+(list?.length?list.map((r,i)=>box('<div class="spread"><b>'+esc(r.title||r.supplier)+' · '+esc(r.id)+'</b>'+tag(esc(r.status))+button('查看协作','openOrder('+i+')')+'</div>')).join(''):list?note('暂无协作。'):unavailable('协作记录'))
 }
 
 
