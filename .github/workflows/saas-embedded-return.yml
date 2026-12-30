@@ -1,0 +1,72 @@
+name: Check state retention in the two embedded desktop content areas
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/saas-embedded-return.yml']
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: jobs/saas-embedded-review
+          persist-credentials: false
+      - run: python -m pip install -q playwright
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          folder=Path('jobs/saas-embedded-review')
+          shell=folder/'isolation.html'
+          shell.write_text("""<!doctype html><meta charset="utf-8"><style>*{margin:0;border:0}iframe{width:100vw;height:100vh;display:block} [hidden]{display:none!important}</style><section id="tasks"><iframe src="index.html#tasks"></iframe></section><iframe id="employees" hidden></iframe><script>
+          let tasks=document.querySelector('#tasks'), emp=document.querySelector('#employees');
+          function select(id){tasks.hidden=id!=='tasks';emp.hidden=id!=='employees';if(!emp.hidden&&!emp.hasAttribute('src'))emp.src='index.html#employees'}
+          </script>""",encoding='utf8')
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for width,height in [(1060,740),(894,742),(560,480),(390,844),(320,720)]:
+                  page=browser.new_page(viewport=dict(width=width,height=height))
+                  page.set_default_timeout(5000)
+                  errors=[]
+                  page.on('pageerror',lambda err:errors.append(str(err)))
+                  page.goto(shell.resolve().as_uri())
+                  task=page.frame_locator('#tasks iframe')
+                  emp=page.frame_locator('#employees')
+                  def select(id):
+                      page.evaluate('v=>select(v)',id)
+                  def click(frm,name):
+                      frm.get_by_role('button',name=name,exact=True).first.click()
+                  click(task,'发布任务')
+                  task.locator('#jobtitle').fill('核对目录')
+                  task.locator('#detail').fill('表格和说明')
+                  select('employees')
+                  click(emp,'单独对话')
+                  emp.locator('#message').fill('仅在私聊中')
+                  select('tasks')
+                  assert task.locator('#jobtitle').input_value()=='核对目录'
+                  assert task.locator('#detail').input_value()=='表格和说明'
+                  click(task,'核对发布内容')
+                  select('employees')
+                  assert emp.locator('#message').input_value()=='仅在私聊中'
+                  click(emp,'邀请成员')
+                  emp.get_by_label('林经理').check()
+                  emp.get_by_label('销售 AI').check()
+                  emp.locator('input[type=number]').fill('5')
+                  select('tasks')
+                  assert task.get_by_role('button',name='确认发布').is_visible()
+                  select('employees')
+                  assert emp.get_by_label('林经理').is_checked() and emp.get_by_label('销售 AI').is_checked()
+                  assert emp.locator('input[type=number]').input_value()=='5'
+                  click(emp,'核对邀请')
+                  emp.locator('#grant').check()
+                  click(emp,'确认并进入')
+                  select('tasks')
+                  select('employees')
+                  assert emp.get_by_role('button',name='撤销邀请').is_visible()
+                  assert '仅在私聊中' not in emp.locator('#view').inner_text()
+                  assert not errors,errors
+                  print('RETURN_OK',width)
+                  page.close()
+              browser.close()
