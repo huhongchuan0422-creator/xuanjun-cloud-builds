@@ -86,11 +86,14 @@ jobs:
                   p.goto(Path('jobs/saas-workspace-ui/index.html').resolve().as_uri()+'#employees')
                   p.wait_for_selector('text=我的对话')
                   shot('roles')
+                  p.goto(Path('jobs/saas-workspace-ui/index.html').resolve().as_uri()+'#employee-admin')
+                  p.wait_for_selector('text=创建数字员工')
+                  click('返回数字员工')
                   click('数字员工管理')
                   click('创建数字员工')
                   shot('create-empty')
                   p.evaluate("""()=>{
-                      const employee={id:'a',name:'财务助理',role:'财务',enabled:true,canChat:true,modelId:'m',duties:'核对已授权报表',limitTokens:2000000,budgetFen:10000,documents:[{name:'岗位说明',version:'1',status:'已索引',removable:true,id:'d'}],memories:[{name:'复核顺序',text:'先按日期检查',source:'工作记录',confirmable:true,id:'t',status:'待确认'}]};
+                      const employee={id:'a',name:'财务助理',role:'财务',enabled:true,canChat:true,modelId:'m',duties:'核对已授权报表',limitTokens:2000000,budgetFen:10000,documents:[{name:'岗位说明',version:'1',status:'已索引',replaceable:true,removable:true,id:'d'}],memories:[{name:'复核顺序',text:'先按日期检查',source:'工作记录',confirmable:true,id:'t',status:'待确认'}]};
                       window.fixture={canManageEmployees:true,employees:[employee,{...employee,id:'b',name:'复核助理',canReceive:true}],models:[{id:'m',name:'测试模型',enabled:true}],users:[{name:'财务部',id:'u'}],rights:[{name:'读取报表',id:'r'}]};
                       window.handler=async(action,data)=>{window.sent={action,data};return {ok:false,message:'无回执'}};
                       mountWorkspace(fixture,handler)
@@ -115,6 +118,9 @@ jobs:
                   for label,key,action,expected in [('编辑','edit','保存修改','edit'),('权限配置','permissions','保存修改','access'),('知识库','knowledge','移除资料','remove_document'),('工作记忆','memory','确认经验','confirm_memory'),('停用','disable','确认停用','disable')]:
                       manage(label)
                       shot(key)
+                      if key=='knowledge':
+                          p.set_input_files('input[type=file]:last-of-type >> nth=1',dict(name='岗位说明.pdf',mimeType='application/pdf',buffer=b'UI'))
+                          assert p.evaluate("sent.action==='employee_replace_document' && sent.data.version==='1'")
                       click(action)
                       if key=='knowledge': click('确认移除')
                       assert p.evaluate('sent.action')=='employee_'+expected
@@ -139,10 +145,11 @@ jobs:
                   assert p.evaluate("sent.action==='employee_enable'")
                   p.evaluate('mountWorkspace({...fixture,canManageEmployees:false},handler)')
                   assert '数字员工管理' not in p.inner_text('#view')
-                  p.evaluate("""mountWorkspace({rooms:[{allowed:true,id:'2',title:'R',joined:3,actions:['invite'],members:[],candidates:[{name:'Finance',kind:'ai'},{name:'Member',kind:'human'}],messages:[{seq:2,text:'EARLY'},{seq:4,text:'LATE'}]}]},null)""")
+                  p.evaluate("""mountWorkspace({rooms:[{allowed:true,id:'2',title:'R',joined:3,actions:['invite'],members:[],candidates:[{name:'Finance',kind:'ai'},{name:'Member',kind:'human'}],messages:[{seq:2,text:'EARLY'},{seq:4,text:'LATE',sources:[{name:'已授权资料',visible:true,version:'2',location:'第 3 页'},{name:'拒绝引用',visible:false}]}]}]},null)""")
                   click('我的对话')
                   click('打开')
                   assert 'LATE' in p.inner_text('#view') and 'EARLY' not in p.inner_text('#view')
+                  assert '已授权资料' in p.inner_text('#view') and '拒绝引用' not in p.inner_text('#view')
                   click('邀请与权限')
                   assert 'Finance' in p.inner_text('#view')
                   click('本企业成员')

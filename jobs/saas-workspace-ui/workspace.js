@@ -11,7 +11,7 @@ function splitFee(fen){
  const charge=Math.round(fen*5/100);
  return '<div class="note">按全额成交估算<div class="spread"><span>平台手续费（5%）</span><b>'+yuan(charge)+'</b></div><div class="spread"><span>供应方实收</span><b>'+yuan(fen-charge)+'</b></div></div>'
 }
-let staff=location.hash==='#employees',page=0,sub='',state={},active=null,sendRequest=null,epoch=0,pending=false;
+let staff=['#employees','#employee-admin'].includes(location.hash),page=0,sub='',state={},active=null,sendRequest=null,epoch=0,pending=false;
 let posts={},drafts={},post={},pick=null,qty='',budget='',lower=false,quoted=null,files=[],targets=[],invite=null;
 const vendor=()=>state.providers?.find(x=>x.id===post.vendor),account=()=>vendor()?.accounts?.find(x=>x.id===post.account);
 const order=()=>state.orders?.find(x=>x.id===active);
@@ -204,7 +204,7 @@ function chat(r,top){
  d.targets=d.targets.filter(id=>members.some(m=>m.id===id&&m.accepted));
  const to=members.map((m,i)=>m.accepted?button('@'+esc(m.name),'target('+i+')',d.targets.includes(m.id)?'on':''):'').join('');
  const messages=(r.messages||[]).filter(m=>!staff||Number.isInteger(r.joined)&&m.seq>r.joined);
- return '<section class="supplier-chat">'+top+'<div class="thread">'+messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'"><b>'+esc(m.author)+'</b><br>'+esc(m.text)+'</div>').join('')+'</div>'+
+ return '<section class="supplier-chat">'+top+'<div class="thread">'+messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'"><b>'+esc(m.author)+'</b><br>'+esc(m.text)+(staff?(m.sources||[]).filter(x=>x.visible===true).map(x=>'<p>依据　'+esc(x.name)+' · '+esc(x.version)+'　'+esc(x.location)+'</p>').join(''):'')+'</div>').join('')+'</div>'+
  '<div class="files">'+d.files.map((f,i)=>button(esc(f.name)+' ×','draft().files.splice('+i+',1);render()')).join('')+'</div>'+
  (to?'<div class="tools">发言对象 '+to+'</div>':'')+
  '<textarea placeholder="输入消息" oninput="draft().text=this.value">'+esc(d.text)+'</textarea><div class="tools"><input hidden multiple type="file" id="attach" onchange="upload(this)">'+button('＋',"document.getElementById('attach').click()")+
@@ -356,6 +356,7 @@ function manageEmployee(){
    (docs?box('<div class="form">'+addFiles()+button('上传资料',"if(editor.files.length)adminAction('upload',{files:editor.files.slice()});else error('请先选择资料。')",'primary')+'</div>')+note('回答时只引用有权限且已完成索引的资料。'):note('仅已确认的经验可供后续任务引用。'))+
    (list?.length?list.map((x,i)=>box('<div class="spread"><b>'+esc(x.name)+'</b>'+tag(x.status)+'</div><p>'+esc(x.source)+'　'+esc(x.version)+'</p><p>'+esc(x.text)+'</p>'+
     (x.confirmable&&!docs?button('确认经验',"recordAction("+i+",'confirm')"):'')+
+    (docs&&x.replaceable?'<label>更新资料<input type="file" onchange="if(this.files.length)replaceFile('+i+',this.files[0])"></label>':'')+
     (x.removable?button(docs?'移除资料':'移除记忆',"recordAction("+i+",'remove')"):'')+
     (editor.remove===i?button('确认移除',"recordAction("+i+",'commit')",'primary'):'')
    )).join(''):note(list?'暂无记录。':'未取得记录，请返回列表刷新。'))
@@ -367,11 +368,20 @@ function manageEmployee(){
  (editor.recipient!=null?button('确认移交',"adminAction('transfer',{recipient:editor.recipient})",'primary'):note('请选择有权接收的数字员工。')):
  '<label><input type="checkbox" id="confirmDelete"> 确认删除该数字员工</label>'+button('确认删除',"if(document.getElementById('confirmDelete').checked)adminAction('delete');else error('请确认删除。')"))+backAdmin())
 }
+function replaceFile(i,file){
+ const x=employee()?.documents?.[i];
+ if(x?.replaceable)adminAction('replace_document',{recordId:x.id,version:x.version,file})
+}
 function recordAction(i,op){
  const doc=sub==='knowledge',x=(doc?employee().documents:employee().memories)[i];
  if(op==='remove'){editor.remove=i;render();return}
  if(op==='commit'&&editor.remove===i&&x.removable)adminAction(doc?'remove_document':'remove_memory',{recordId:x.id,version:x.version});
  if(op==='confirm'&&!doc&&x.confirmable)adminAction('confirm_memory',{recordId:x.id,version:x.version})
 }
-window.onhashchange=()=>{staff=location.hash==='#employees';mount({},null)};
-render();
+function openWorkspaceRoute(){
+ staff=['#employees','#employee-admin'].includes(location.hash);
+ mount({},null);
+ if(location.hash==='#employee-admin'){sub='admin';render()}
+}
+window.onhashchange=openWorkspaceRoute;
+openWorkspaceRoute();
