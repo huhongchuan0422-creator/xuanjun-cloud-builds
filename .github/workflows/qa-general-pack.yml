@@ -73,8 +73,13 @@ jobs:
             sleep 2
           done
           test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          for n in {1..50}; do
+            if adb shell service check connectivity | grep -q ': found'; then break; fi
+            sleep 2
+          done
+          adb shell cmd connectivity airplane-mode enable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
           adb shell svc wifi disable
-          adb shell svc data disable
           adb shell settings put system screen_off_timeout 1800000
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
