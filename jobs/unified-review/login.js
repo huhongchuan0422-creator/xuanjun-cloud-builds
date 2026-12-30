@@ -69,7 +69,7 @@ function generalLogin(root, enter, go) {
         <label for="u-mail">邮箱</label><input id="u-mail" type="email" autocomplete="off" placeholder="请输入邮箱地址">
         <label for="u-pass">密码</label><div class="u-secret"><input id="u-pass" type="password" autocomplete="new-password" placeholder="请输入密码，至少 8 位"><button class="u-phone" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
         <button class="u-phone" data-account="forgot">忘记密码？</button>
-        <button id="login">登录</button>
+        <div role="alert" style="color:#b2252c"></div><button id="login">登录</button>
         <div class="u-links"><span class="u-phone">还没有账号？</span><button data-account="register">注册账号</button><button data-account="forgot">忘记密码</button></div>
       </div></div>
       <div class="u-legal"><a target="_blank" rel="noopener noreferrer" href="https://xuanjunai.xin/zh-cn/terms">用户协议</a><a target="_blank" rel="noopener noreferrer" href="https://xuanjunai.xin/zh-cn/privacy">隐私政策</a></div>
@@ -86,14 +86,28 @@ function generalLogin(root, enter, go) {
   place();
   const observer=new ResizeObserver(()=>{if(!panel.isConnected)observer.disconnect();else place()});
   observer.observe(panel);
-  panel.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))panel.querySelector('#login').click()};
+  panel.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))panel.querySelector('#login,[data-code]').click()};
   panel.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
     e.stopPropagation();
-    if(b.id==='login'){observer.disconnect();return enter()}
+    if(b.id==='login'){
+      const mail=panel.querySelector('#u-mail'),error=panel.querySelector('[role=alert]');
+      if(!mail.value.trim()||!mail.validity.valid){error.textContent='请输入有效的邮箱地址';return mail.focus()}
+      if(secret.value.length<8){error.textContent='请输入至少 8 位密码';return secret.focus()}
+      secret.value='';observer.disconnect();return enter()
+    }
     if(b.dataset.p)return go('general-desktop',b.dataset.p);
-    if(b.dataset.account)return go('general-app',b.dataset.account);
+    if(b.dataset.account){
+      if(mobile.matches)return go('general-app',b.dataset.account);
+      const register=b.dataset.account==='register',form=panel.querySelector('.u-form');
+      form.innerHTML='<h1>'+(register?'注册账号':'忘记密码')+'</h1><label for="u-mail">邮箱</label><input id="u-mail" type="email" required autocomplete="off">'+(register?'<label for="u-reg">密码</label><input id="u-reg" type="password" autocomplete="new-password" placeholder="至少 8 位">':'')+'<div role="alert"></div><button data-code class="main">发送验证码</button><button data-back>返回登录</button>';
+      return
+    }
+    if(b.hasAttribute('data-back')){observer.disconnect();return generalLogin(root,enter,go)}
+    if(b.hasAttribute('data-code')){
+      panel.querySelector('[role=alert]').textContent=!panel.querySelector('#u-mail').validity.valid?'请输入有效的邮箱地址':(panel.querySelector('#u-reg')?.value.length<8?'请输入至少 8 位密码':'预览中不发送验证码');return
+    }
     if(b.hasAttribute('data-focus'))return panel.querySelector('#u-mail').focus();
     const visible=secret.type==='password';
     secret.type=visible?'text':'password';

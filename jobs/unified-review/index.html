@@ -46,7 +46,7 @@ function showOriginal(product,key){
  if(dialog.open)dialog.close();
  const box=document.createElement('div');
  box.id='originalView';
- box.innerHTML='<div class="spread"><button id="backUnified">返回合并版</button><b class="cut">'+esc(row[1])+'</b><a target="_blank" rel="noopener">单独打开</a></div><iframe></iframe>';
+ box.innerHTML='<div class="spread"><button id="backUnified">返回合并版</button><b class="cut">'+"原版参考 · "+esc(row[1])+'</b><a target="_blank" rel="noopener">单独打开</a></div><iframe></iframe>';
  const url=reviewUrl(product,key);
  box.querySelector('a').href=url;box.querySelector('iframe').src=url;box.querySelector('iframe').title=row[1];
  box.querySelector('button').onclick=closeOriginal;document.body.append(box);markPage(product+key)
@@ -219,7 +219,10 @@ document.addEventListener('click',event=>{
  }
  if(d.info&&view==='share')return showOriginal(innerWidth<=760?'general-app':'general-desktop',innerWidth<=760?({'推荐收益':'share','新人权益':'newcomer','生态权益值':'benefits','邀请好友':'invite','明细':'share-records'})[d.info]:'p7');
  if(k==='call'&&innerWidth<=760)return showOriginal((room().owner?'enterprise':'general')+'-app','meeting');
- if(d.info||['screen','voice','call','language'].includes(k))return say('页面预览，未连接实际服务')
+ if(k==='language')return showOriginal(productForView(),who?'settings':'p9');
+ if(k==='screen'&&innerWidth<=760&&room().owner)return showOriginal('enterprise-app','screen-assist');
+ if(k==='screen'||k==='voice'||k==='call')return sheet({screen:'看屏协助',voice:'语音转文字',call:'会议通话'}[k],pill(room().owner)+'<p>未授权，未开启屏幕或麦克风。</p>'+action('返回对话','close'));
+ if(d.info)return say('页面预览，未连接实际服务')
 });
 function notify(){sheet('消息通知','<div class="options">'+orgs.map((name,i)=>allowed(i)?'<div class="option">'+pill(i)+'<div class="spacer"></div>'+btn(mute.has(i)?'已静音':'静音','data-mute="'+i+'" aria-pressed="'+mute.has(i)+'"')+'</div>':'').join('')+'</div>')}
 document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='n'&&$('#draft')&&!dialog.open){e.preventDefault();const other=records().find(r=>r.owner!==who&&!mute.has(r.owner));if(!other)return;clearTimeout(say.t);$('.toast').innerHTML=btn(esc(orgs[other.owner])+' · '+esc(other.title)+'　查看','data-alert="'+other.id+'"')}});

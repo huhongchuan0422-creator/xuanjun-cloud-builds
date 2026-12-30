@@ -227,6 +227,21 @@ jobs:
                       try:
                           p.goto(source.as_uri()+'?orgs='+str(n))
                           if case==first_screen: shot('login')
+                          if case==first_screen:
+                              click('#login')
+                              assert '邮箱' in visible('[role=alert]').inner_text()
+                              if width==1366:
+                                  click('[data-account=register]')
+                                  shot('register')
+                                  click('[data-back]')
+                                  click('[data-account=forgot]')
+                                  shot('forgot')
+                                  click('[data-back]')
+                          p.fill('#u-mail','preview@example.invalid')
+                          p.fill('#u-pass','short')
+                          click('#login')
+                          assert '8' in visible('[role=alert]').inner_text()
+                          p.fill('#u-pass','preview-only')
                           click('#login')
                           case()
                           assert not errors,errors
@@ -240,7 +255,8 @@ jobs:
                           p.close()
               page=browser.new_page(viewport=dict(width=1440,height=1000),offline=True)
               page.goto(source.with_name('preview.html').resolve().as_uri())
-              page.frame_locator('iframe').locator('#login').click()
+              page.locator('[data-id=personal]').click()
+              page.frame_locator('iframe').locator('#draft').wait_for()
               for size in [390,320,1366]:
                   page.locator(f'[data-width="{size}"]').click()
                   page.wait_for_timeout(350)
@@ -248,6 +264,10 @@ jobs:
                   assert page.evaluate('document.querySelector("iframe").width')==str(size)
                   assert page.locator('#pages button').count() >= (80 if size==1366 else 135)
                   page.locator('button[data-id="company"]').click()
+                  page.wait_for_timeout(350)
+                  file=out/f'{size}-directory.png'
+                  page.screenshot(path=file)
+                  manifest['frames'].append(dict(name=file.name,bytes=file.stat().st_size,sha256=digest(file),width=1440,height=1000))
                   inner=page.frame_locator('iframe')
                   inner.locator('[data-go=staff]:visible').first.wait_for()
                   page.locator('button[data-id="staff"]').click()
