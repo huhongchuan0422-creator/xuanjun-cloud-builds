@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           sparse-checkout: |
-            evidence/android-account-type-eed30d1a
+            evidence/android-general-d6eb308c
       - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
@@ -22,9 +22,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52672684280","18207903307","c8bb092d80f253fbe32a0ccf62cc5a14e98b0c2718e85239624782348783dafa"]]
+          sources=[["52673533971","18209490503","8aed071f58af96c046ae40888a1e49be3e60470ba82d5408dcb79fc6626c1b1b"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/android-account-type-eed30d1a')
+          root=pathlib.Path('evidence/android-general-d6eb308c')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
@@ -46,7 +46,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/android-account-type-eed30d1a
+          git add -f -- evidence/android-general-d6eb308c
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native typography comparisons from hosted offline installations'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
