@@ -100,7 +100,14 @@ def handle(handler,app,center,workspace,accounts,services,configuration):
     request_services={}
     def customer_factory():
         if 'customer' not in request_services:
-            request_services['customer']=customer_context(center,workspace,app.workspace_sources)
+            sources=app.workspace_sources
+            if sources.get('saas_factory') is not None:
+                if sources.get('saas') is not None or sources.get('customer_saas') is not None:
+                    raise PermissionError()
+                sources=app.bound_workspace_sources(center)
+                if not sources.get('saas') or not callable(sources.get('resolve')):
+                    raise PermissionError()
+            request_services['customer']=customer_context(center,workspace,sources)
         return request_services['customer']
     def binding(channel,uid,org):
         # Each lookup revalidates the current grant, including changes mid-request.

@@ -46,7 +46,8 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
 
     sources_for_host = getattr(app, 'workspace_sources', {})
     make_saas = sources_for_host.get('customer_saas')
-    if make_saas is None or not getattr(workspace, 'PATH', None):
+    if (make_saas is None or sources_for_host.get('saas_factory') is not None
+            or not getattr(workspace, 'PATH', None)):
         return handler(app, base), detach
 
     def connection(request, address, server):
@@ -140,7 +141,12 @@ def _handler(app, base, config, workspace, accounts, services, enterprise_path):
             except (ValueError, KeyError, TypeError):
                 return super().reply(400, {'error': '请核对请求。'})
             finally:
-                center.db.close()
+                try:
+                    if getattr(center, '_saas_request', None) is not None:
+                        from scripts.saas_controlled_factory import release
+                        release(center)
+                finally:
+                    center.db.close()
 
         def reply(self, status, value, *args, **kwargs):
             if (limited and self.path == getattr(workspace, 'PATH', '/customer/center/api/workspace')
