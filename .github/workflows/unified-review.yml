@@ -299,6 +299,7 @@ jobs:
                       assert not p.is_checked('[data-grant="2"]')
                       p.fill('#agentUnit','编辑组')
                       assert not p.is_checked('[data-grant="1"]')
+                      assert p.locator('dialog[open] [data-do=policies]').evaluate("e=>e.offsetWidth>0 && e.offsetWidth<130 && e.previousElementSibling.getBoundingClientRect().height<30")
                       p.screenshot(path=report/f'{case}-scope.png')
                       p.click('dialog[open] [data-do=close]')
                       p.click('#identity')
