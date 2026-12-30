@@ -1,0 +1,244 @@
+name: Independent native pack states with inert callbacks
+on:
+  push:
+    branches: [qa/general-pack-985c]
+    paths: ['.github/workflows/qa-general-pack.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18202031665
+            digest: 4619a22cac33369e2870a67d0f7275fd012c414d943abc88c7d46878633e7e44
+            package: com.xuanjun.customer.nativeqa
+            apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          unzip -p candidate.zip "$APK" > unsigned.apk
+          echo "118399203ca39179e8cc36a05f986a2ce991a6f32241e870efb1818c09fc115e  unsigned.apk" | sha256sum -c
+          test "$(stat -c %s unsigned.apk)" = 7824339
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Check original installed APK classes with synthetic page replies
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          rm -f isolated.p12
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          PACKAGE=$("$bt/aapt" dump badging unsigned.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test -n "$PACKAGE" && test "$PACKAGE" != com.xuanjun.customer.nativeqa
+          adb install signed-test.apk
+          trap 'adb uninstall "$PACKAGE" >/dev/null' EXIT
+          filepath=$(adb shell pm path "$PACKAGE" | tr -d '\r' | sed 's/^package://')
+          test -n "$filepath"
+          adb pull "$filepath" readback.apk >/dev/null
+          python - <<'PY'
+          from zipfile import ZipFile
+          from hashlib import sha256
+          with ZipFile('unsigned.apk') as a,ZipFile('readback.apk') as b:
+              dex=[x for x in a.namelist() if x.endswith('.dex')]
+              assert dex and all(a.read(x)==b.read(x) for x in dex)
+              print("Installed DEX",[(x,sha256(b.read(x)).hexdigest()) for x in dex])
+          PY
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          mkdir -p assets classes dex
+          unzip -p unsigned.apk assets/review-icons.ttf > assets/review-icons.ttf
+          cat > AndroidManifest.xml <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.rocheck">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+            <queries><package android:name="$PACKAGE"/></queries>
+            <application android:theme="@android:style/Theme.Material.Light.NoActionBar">
+             <activity android:name=".Check" android:exported="true"/>
+            </application>
+          </manifest>
+          EOF
+          cat > Check.java <<'JAVA'
+          package org.example.rocheck;
+          import android.app.*;
+          import android.os.*;
+          import android.widget.*;
+          import android.view.*;
+          import java.lang.reflect.*;
+          import org.json.*;
+          public class Check extends Activity {
+           static final String A="sampleA", B="sampleB", R="11111111111111111111111111111111", V="55555555555555555555555555555555";
+           ClassLoader cl;Object pages;int units,attempts,reads;
+           Class<?> type(String s)throws Exception{return cl.loadClass("com.xuanjun.customer.review."+s);}
+           Object blank(String s)throws Exception{Constructor c=type(s).getDeclaredConstructor();c.setAccessible(true);return c.newInstance();}
+           Object call(Object o,String k,Object... args)throws Exception{
+            Class<?> t=o instanceof Class?(Class)o:o.getClass();
+            for(Method m:t.getDeclaredMethods())if(m.getName().equals(k)&&m.getParameterCount()==args.length){
+             m.setAccessible(true);return m.invoke(o instanceof Class?null:o,args);
+            }throw new Error("missing "+k);
+           }
+           Object field(Object o,String n)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);}
+           void failUnless(boolean b,String s){if(!b)throw new AssertionError(s);}
+           void pass(String s){android.util.Log.i("PackProbe","PASS "+s);}
+           void rejected(Object o,String method,Class<?> cause,Object... args)throws Exception{
+            try{call(o,method,args);throw new AssertionError("not rejected "+method);}catch(InvocationTargetException e){if(!cause.isInstance(e.getCause()))throw e;}
+           }
+           <T extends View>T find(View root,Class<T> cls,String label){
+            if(cls.isInstance(root)&&(label==null||(root instanceof TextView&&((TextView)root).getText().toString().startsWith(label))))return cls.cast(root);
+            if(root instanceof ViewGroup){ViewGroup group=(ViewGroup)root;for(int i=0;i<group.getChildCount();i++){T c=find(group.getChildAt(i),cls,label);if(c!=null)return c;}}
+            return null;
+           }
+           Object order()throws Exception{
+            Object o=call(type("WalletOrder"),"pack",A,3);
+            JSONObject req=(JSONObject)call(o,"prepare");
+            JSONArray a=req.getJSONArray("items");
+            failUnless(a.getJSONObject(0).getInt("units")==3,"quantity not bound");
+            JSONObject q=new JSONObject().put("user_id",A).put("request_id",req.get("request_id")).put("reference",R).put("version",V).put("items",a)
+              .put("currency","CNY").put("state","pending").put("grossFen",6000).put("eligibleFen",0).put("discountFen",0).put("dueFen",6000)
+              .put("benefit","none").put("availableBenefits",new JSONArray().put("none"));
+            call(o,"accept",q,"none");return o;
+           }
+           Object preview(Object o,Object balance)throws Exception{
+            Object action=call(o,"packPreview",A);
+            call(action,"body");
+            JSONObject data=new JSONObject().put("reference",R).put("version",V).put("state","QUOTED").put("units",3).put("dueFen",6000).put("faceFen",30000).put("storedFen",balance);
+            return call(o,"acceptPack",A,action,data);
+           }
+           View sheet(Object receipt)throws Exception{
+            call(pages,"presentPack",receipt,(Runnable)()->attempts++,(Runnable)()->reads++);
+            return ((Dialog)field(pages,"overlay")).getWindow().getDecorView();
+           }
+           void readonly(Object r,String k)throws Exception{
+             View v=sheet(r);
+             failUnless(!find(v,TextView.class,"确认支付").isEnabled()&&find(v,CheckBox.class,"我已阅读")==null,k);
+             int before=reads;find(v,TextView.class,"查询原单").performClick();failUnless(reads==before+1&&attempts==0,"only query");pass(k);
+           }
+           void check()throws Exception{
+            call(pages,"open","packages");
+            View v=getWindow().getDecorView();EditText n=find(v,EditText.class,null);TextView buy=find(v,TextView.class,"去付款");
+            for(String s:new String[]{"","0","101","1","100","3"}){
+              n.setText(s);boolean ok=s.equals("1")||s.equals("100")||s.equals("3");
+              failUnless(buy.isEnabled()==ok,"quantity "+s);
+              if(ok){units=0;buy.performClick();failUnless(units==Integer.parseInt(s),"units "+s);}
+            }pass("quantity 0 1 100 101 empty and 3");
+            for(Object b:new Object[]{JSONObject.NULL,0,5999}){
+              Object o=order();Object r=preview(o,b);
+              rejected(o,"packPay",IllegalArgumentException.class,A,true);readonly(r,"no funds "+b);
+            }
+            Object o=order(),r=preview(o,6000);
+            rejected(o,"packPreview",SecurityException.class,B);
+            rejected(o,"packRead",SecurityException.class,B);
+            rejected(o,"packPay",SecurityException.class,B,true);
+            rejected(o,"packPay",IllegalArgumentException.class,A,false);pass("account mismatch and no consent");
+            View d=sheet(r);CheckBox agree=find(d,CheckBox.class,"我已阅读");TextView pay=find(d,TextView.class,"确认支付");
+            failUnless(!agree.isChecked()&&!pay.isEnabled(),"default");
+            agree.performClick();failUnless(pay.isEnabled(),"check");
+            agree.performClick();failUnless(!pay.isEnabled(),"uncheck");
+            agree.performClick();
+            long visit=(Long)call(pages,"packVisit");
+            call(pages,"open","orders");
+            failUnless(!(Boolean)call(pages,"activePackVisit",visit),"old visit");
+            pay.performClick();failUnless(attempts==0,"stale payment");
+            call(pages,"open","packages");
+            failUnless(!(Boolean)call(pages,"activePackVisit",visit),"reopened");
+            pass("consent toggle and stale callback after page switch");
+            Object payment=call(o,"packPay",A,true);
+            JSONObject local=(JSONObject)call(payment,"body");
+            failUnless(local.getLong("expectedFen")==6000&&local.getBoolean("termsAccepted"),"request");
+            rejected(o,"packPay",IllegalArgumentException.class,A,true);
+            Object query=call(o,"packRead",A);
+            JSONObject read=(JSONObject)call(query,"body");
+            failUnless("pack_read".equals(read.getString("op"))&&R.equals(read.getString("reference"))&&V.equals(read.getString("version")),"original query");
+            readonly(null,"lost receipt read only");
+            failUnless(attempts==0,"no live pay");
+            pass("all");
+           }
+           public void onCreate(Bundle b){super.onCreate(b);try{
+            String apk=getPackageManager().getApplicationInfo(getIntent().getStringExtra("source"),0).sourceDir;
+            cl=new dalvik.system.PathClassLoader(apk,getClassLoader());
+            Object data=blank("WalletViewData");
+            Class<?> host=type("WorkspacePages$Host");
+            Object cb=Proxy.newProxyInstance(cl,new Class[]{host},(p,m,args)->{
+              if(m.getName().equals("walletData"))return data;
+              if(m.getName().equals("pack"))units=(Integer)args[0];
+              if(m.getReturnType()==boolean.class)return false;
+              return null;
+            });
+            Constructor c=type("WorkspacePages").getDeclaredConstructor(Activity.class,host,type("WorkspaceState"));c.setAccessible(true);
+            pages=c.newInstance(this,cb,blank("WorkspaceState"));
+            getWindow().getDecorView().post(()->{try{check();}catch(Throwable e){android.util.Log.e("PackProbe","assertion",e);}});
+           }catch(Throwable e){android.util.Log.e("PackProbe","setup",e);}}
+          }
+          JAVA
+          javac -encoding UTF-8 --release 8 -cp "$jar" -d classes Check.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/rocheck/Check.class
+          "$bt/aapt2" link -A assets -I "$jar" --manifest AndroidManifest.xml -o checker.apk
+          zip -qj checker.apk dex/classes.dex
+          keytool -genkeypair -alias probe -keystore probe.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=OfflineProbe -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks probe.p12 --ks-pass pass:isolated --out probe.apk checker.apk
+          adb install probe.apk
+          adb shell am start -W -n org.example.rocheck/.Check --es source "$PACKAGE"
+          sleep 9
+          adb logcat -d -s PackProbe:I | tee result.log
+          grep -q 'PASS all' result.log
