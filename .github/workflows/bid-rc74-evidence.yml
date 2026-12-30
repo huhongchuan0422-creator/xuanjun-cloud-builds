@@ -1,0 +1,43 @@
+name: Preserve RC7.4 isolated QA evidence
+on:
+  push:
+    branches: [archive/bid-rc74-evidence]
+    paths: ['.github/workflows/bid-rc74-evidence.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          repo=os.environ['GITHUB_REPOSITORY']
+          def get(route,raw=False):
+              headers=['-H','Accept: application/octet-stream'] if raw else []
+              b=subprocess.check_output(['gh','api',*headers,'repos/'+repo+'/'+route])
+              return b if raw else json.loads(b)
+          tag='archive-bid-rc74-61214606200a'
+          draft=next(r for r in get('releases?per_page=100') if r['tag_name']==tag)
+          assert draft['draft'] and draft['target_commitish']=='61214606200a9ffa4e22d75805fd2284874d1bc4'
+          ident=draft['id']
+          for rid,sha,aid,name,size,digest in [[52667121304,"957e87ae64667f3ad2585af3eb05d1ede1a0c1f0",18206442364,"offline-install-enterprise-android",21856,"a4700a6d0797dea67173eb5f99c8e22420c8c85a4ba8ce95217ac5c19569b188"],[52667121304,"957e87ae64667f3ad2585af3eb05d1ede1a0c1f0",18205003743,"offline-install-general-android",49333,"f9469830dd45b2a52a264386c53258025685b2e680ee9b76de3d8c8eae9d0ea1"],[52666338803,"97c708aec0010a1b710e2a72ea0f835806601e2a",18206131888,"d6-rc74-proof",3234654,"cff7633a995ea1641390f6f647ce65b1c2d6feb0738fe4b33d82001b79fe75bd"]]:
+              run=get(f'actions/runs/{rid}')
+              assert run['conclusion']=='success' and run['head_sha']==sha and run['head_repository']['full_name']==repo
+              meta=get(f'actions/artifacts/{aid}')
+              assert meta['workflow_run']['id']==rid and meta['name']==name and meta['digest']=='sha256:'+digest
+              data=get(f'actions/artifacts/{aid}/zip',True)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==digest
+              path=pathlib.Path(name+'.zip')
+              path.write_bytes(data)
+              assert get(f'releases/{ident}')['draft']
+              if not any(a['name']==path.name for a in get(f'releases/{ident}/assets')):
+                  subprocess.run(['gh','release','upload',tag,str(path),'--repo',repo],check=True)
+              asset=next(a for a in get(f'releases/{ident}/assets') if a['name']==path.name)
+              assert get('releases/assets/'+str(asset['id']),True)==data
+              print('VERIFIED',aid,asset['id'],size,digest)
+          assert get(f'releases/{ident}')['draft']
+          PY
