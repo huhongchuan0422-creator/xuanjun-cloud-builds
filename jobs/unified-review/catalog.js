@@ -21,7 +21,7 @@ const reviewCatalog = {
     ["p22","个性化服务 · 图标与配色"],
     ["p24","服务包 · 选份数与价格"],
     ["p11","设置 · 交付备份"],
-    ["p16","桌面工具"],
+
     ["p19","编辑正文"],
     ["p20","我的权益"],
     ["p23","个性化服务 · 导航与其他功能"]
@@ -209,5 +209,6 @@ const reviewCatalog = {
 
 function reviewUrl(product,key) {
   if (!Object.hasOwn(reviewCatalog,product) || !reviewCatalog[product].some(([id])=>id===key)) return '';
+  if((product==='general-desktop'&&key==='p13')||(product==='general-app'&&key==='collab'))return '../saas-workspace-review/embedded.html#tasks';
   return '../product-requirements/approved-ui/four-clients-20261227-0052/snapshot/outputs/'+product+'-review-current/index.html#'+key;
 }

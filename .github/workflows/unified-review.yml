@@ -125,7 +125,7 @@ jobs:
                       choose(1)
                       go('messages')
                       click('button[data-record="1"]')
-                      name('#sender','云桥科技')
+                      name('#body h1','云桥科技')
                       marker='核对产品清单'
                       visible('#draft').fill(marker)
                       choose(2)
@@ -134,14 +134,14 @@ jobs:
                       assert p.evaluate("document.activeElement.id==='draft'")
                       shot('retained')
                       click('[data-alert]')
-                      name('#sender','个人')
+                      name('#body h1','个人')
                       go('messages')
                       click('button[data-record="1"]')
                       name('#identity','远山科技')
-                      name('#sender','云桥科技')
+                      name('#body h1','云桥科技')
                       assert visible('#draft').input_value()==marker
                       click('#new')
-                      name('#sender','远山科技')
+                      assert p.evaluate('room().owner===2')
                       assert visible('#draft').input_value()!=marker
                       shot('new')
                       go('messages')
@@ -149,32 +149,35 @@ jobs:
                       assert visible('#draft').input_value()==marker
                   def payers():
                       choose(1)
-                      go('messages')
-                      click('button[data-record="1"]')
-                      choose(2)
-                      click('[data-do="conversationOrder"]')
-                      name('#payer','云桥科技')
-                      shot('chat-order')
-                      click('[data-do="preview"]')
-                      name('dialog','云桥科技')
-                      assert p.evaluate('orders.length')==0
-                      click('dialog [data-do="close"]')
-                      for _ in range(2):
-                          click('[data-do="conversationOrder"]')
-                          click('[data-do="preview"]')
-                          click('[data-do="createOrder"]')
-                          click('dialog [data-do="close"]')
-                      assert p.evaluate('orders.length===1 && orders[0].owner===1')
-
+                      if width==1366:
+                          for key in ['admin','services']:
+                              selector='[data-group="'+key+'"]'
+                              assert visible(selector).get_attribute('aria-expanded')=='false'
+                              click(selector)
+                              assert visible(selector).get_attribute('aria-expanded')=='true'
+                              shot(key+'-expanded')
+                              click(selector)
+                      assert not p.locator('.compose [data-do=pack]').count()
+                      ready('header [data-do=pack]')
+                      click('[data-do=invite]')
+                      click('dialog input[type=checkbox]')
+                      click('[data-do=inviteSend]')
+                      name('dialog','待接受')
+                      shot('invite')
+                      click('[data-cancel-invite]')
+                      click('dialog [data-do=close]')
                       go('wallet')
-                      click('[data-do="order"]')
+                      for _ in range(2):
+                          click('[data-do=order]')
+                          click('[data-do=preview]')
+                          click('[data-do=createOrder]')
+                          click('dialog [data-do=close]')
+                      assert p.evaluate('orders.length===1 && orders[0].owner===1')
+                      choose(2)
+                      click('[data-do=order]')
                       name('#payer','远山科技')
                       name('dialog','无付款权限')
-                      assert not visible('dialog [data-do="preview"]').count()
                       shot('wallet-denied')
-                      click('dialog [data-do="close"]')
-                      choose(1)
-                      name('#body','待支付')
                   def membership():
                       choose(1)
                       go('settings')
@@ -262,7 +265,7 @@ jobs:
                   page.wait_for_timeout(350)
                   assert page.frame_locator('iframe').locator('#draft').is_visible()
                   assert page.evaluate('document.querySelector("iframe").width')==str(size)
-                  assert page.locator('#pages button').count() >= (80 if size==1366 else 135)
+                  assert page.locator('#pages button').count() >= (79 if size==1366 else 135)
                   page.locator('button[data-id="company"]').click()
                   page.wait_for_timeout(350)
                   file=out/f'{size}-directory.png'

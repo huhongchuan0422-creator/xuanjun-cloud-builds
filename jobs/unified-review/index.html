@@ -46,7 +46,7 @@ function showOriginal(product,key){
  if(dialog.open)dialog.close();
  const box=document.createElement('div');
  box.id='originalView';
- box.innerHTML='<div class="spread"><button id="backUnified">返回合并版</button><b class="cut">'+"原版参考 · "+esc(row[1])+'</b><a target="_blank" rel="noopener">单独打开</a></div><iframe></iframe>';
+ box.innerHTML='<div class="spread"><button id="backUnified">返回合并版</button><b class="cut">'+(['collab','p13'].includes(key)?'':'原版参考 · ')+esc(row[1])+'</b><a target="_blank" rel="noopener">单独打开</a></div><iframe></iframe>';
  const url=reviewUrl(product,key);
  box.querySelector('a').href=url;box.querySelector('iframe').src=url;box.querySelector('iframe').title=row[1];
  box.querySelector('button').onclick=closeOriginal;document.body.append(box);markPage(product+key)
@@ -82,11 +82,16 @@ function links(keys,cl='outline'){
  const rows=reviewCatalog[productForView()];
  return keys.map(key=>rows.find(([k])=>k===key)).filter(Boolean).map(([key,name])=>btn(esc(name),'data-original="'+key+'"',cl)).join('')
 }
+const collapsed=new Set(['services','admin']);
+function groupNav(k){
+ const visible=!collapsed.has(k);
+ return btn(labels[k],'aria-expanded="'+visible+'" data-group="'+k+'"','groupHead')+(visible?'<div>'+links(k==='services'?services:management.slice(0,4),'subitem')+'</div>':'')
+}
 function refreshShell(){
  const corp=who>0;
- $('header').innerHTML='<div class="row"><img class="logo" src="'+logo+'" alt="玄钧AI新">'+btn(icon(corp?'org':'person')+'<span>'+esc(orgs[who])+'</span>'+icon('switch'),'id="identity"')+'</div><div class="row tools">'+nav('wallet')+nav('rights')+btn('体验账号','data-go="settings"','desktop')+btn('简体中文','data-do="language"','desktop')+'</div>';
+ $('header').innerHTML='<div class="row"><img class="logo" src="'+logo+'" alt="玄钧AI新">'+btn(icon(corp?'org':'person')+'<span>'+esc(orgs[who])+'</span>'+icon('switch'),'id="identity"')+'</div><div class="row tools">'+btn('服务包','data-do="pack"')+nav('wallet')+nav('rights')+btn('体验账号','data-go="settings"','desktop')+btn('简体中文','data-do="language"','desktop')+'</div>';
  const aside=$('.side'),recent=aside.querySelector('.recent')?.scrollTop||0;
- aside.innerHTML=nav('chat','对话')+(corp?['staff','services','admin','projects','messages']:['home','center','tasks','ops','shop','apps','projects','messages']).map(k=>nav(k,labels[k])+(k==='services'?links(services,'subitem'):k==='admin'?links(management.slice(0,4),'subitem'):'')).join('')+action('全部功能','allPages')+'<h3>我的聊天</h3>'+btn(icon('add')+'新建聊天','data-do="new"','quiet')+'<div class="recent">'+records().map(r=>btn('<span class="cut">'+esc(r.title)+'</span><small>'+esc(orgs[r.owner])+'</small>','data-room="'+r.id+'"',view==='chat'&&current===r.id?'active':'')).join('')+'</div><footer>'+nav('share')+nav('settings')+'</footer>';
+ aside.innerHTML=nav('chat','对话')+(corp?['staff','services','admin','projects','messages']:['home','center','tasks','ops','shop','apps','projects','messages']).map(k=>k==='services'||k==='admin'?groupNav(k):nav(k,labels[k])).join('')+action('全部功能','allPages')+'<h3>我的聊天</h3>'+btn(icon('add')+'新建聊天','data-do="new"','quiet')+'<div class="recent">'+records().map(r=>btn('<span class="cut">'+esc(r.title)+'</span><small>'+esc(orgs[r.owner])+'</small>','data-room="'+r.id+'"',view==='chat'&&current===r.id?'active':'')).join('')+'</div><footer>'+nav('share')+nav('settings')+'</footer>';
  aside.querySelector('.recent').scrollTop=recent;
  $('.dock').innerHTML=five.map(k=>k==='chat'?btn('<span class="orb">'+icon('chat')+'</span><label>'+labels[k]+'</label>','data-go="chat"','ai '+(view==='chat'?'active':'')):nav(k)).join('');
 }
@@ -96,9 +101,9 @@ function paint(){
  refreshShell();const b=$('#body');
  if(view==='chat'){
  const r=room(),empty=!r.lines.length;
- b.innerHTML=header(r.title,btn(icon('add')+'新建','id="new"','outline')+(who?btn('数字员工','data-go="staff"','outline'):'')+action('邀请成员','invite'))+
- '<div class="scroll" id="messages">'+(empty?'<div class="welcome"><img class="logo" src="'+logo+'" alt="玄钧AI新"><h1>今天想做点什么？</h1><p class="sub">'+(r.owner?esc(orgs[r.owner])+' · 企业工作区':'个人工作区')+'</p><div class="row" style="justify-content:center">'+['整理资料','撰写方案','分析数据'].map(x=>btn(x,'data-quick="'+x+'"','outline')).join('')+'</div></div>':r.lines.map((s,i)=>'<div class="bubble '+(i||r.own?'mine':'')+'"><b>'+(i||r.own?'我':esc(r.agent||'玄钧AI新'))+'　'+esc(orgs[r.owner])+'</b>'+esc(s)+'</div>').join(''))+'</div>'+
- '<div class="compose"><div class="spread"><span id="sender" class="scope">发送身份 · '+esc(orgs[r.owner])+'</span>'+'<div class="row">'+(typeof r.id==='string'?action('更换','owner','quiet'):'')+action('服务包','conversationOrder','quiet')+'</div>'+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
+ b.innerHTML=header(r.title+(typeof r.id==='number'?' · '+orgs[r.owner]:''),btn(icon('add')+'新建','id="new"','outline')+(who?btn('数字员工','data-go="staff"','outline'):'')+action('邀请成员','invite'))+
+ '<div class="scroll" id="messages">'+(empty?'<div class="welcome"><img class="logo" src="'+logo+'" alt="玄钧AI新"><h1>今天想做点什么？</h1><div class="row" style="justify-content:center">'+['整理资料','撰写方案','分析数据'].map(x=>btn(x,'data-quick="'+x+'"','outline')).join('')+'</div></div>':r.lines.map((s,i)=>'<div class="bubble '+(i||r.own?'mine':'')+'"><b>'+(i||r.own?'我':esc(r.agent||'玄钧AI新'))+'　'+esc(orgs[r.owner])+'</b>'+esc(s)+'</div>').join(''))+'</div>'+
+ '<div class="compose"><div class="spread"><span id="sender" hidden>'+esc(orgs[r.owner])+'</span>'+'<div class="row">'+(typeof r.id==='string'?action('更换企业','owner','quiet'):'')+'</div>'+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
  $('#draft').oninput=e=>r.draft=e.target.value;$('#attach').onchange=e=>{if(r!==room()||!allowed(r.owner))return;r.files.push(...[...e.target.files].map(f=>f.name));paint()};
  const m=$('#messages');m.scrollTop=r.scroll??m.scrollHeight;m.onscroll=()=>r.scroll=m.scrollTop;return
  }
@@ -134,6 +139,7 @@ function switchTo(id,forChat){
  if(!allowed(id))return;
  if(forChat){if(typeof room().id==='string'){fresh(id);paint()}return}
  who=id;const n=lastUsed.indexOf(id);if(n>=0)lastUsed.splice(n,1);lastUsed.unshift(id);
+ if(view==='chat'&&typeof room().id==='string'&&!room().draft&&!room().files.length){fresh(id);paint();return}
  if(['chat','messages','projects'].includes(view)){refreshShell();if(view==='chat'){const toolbar=$('.pagehead .row');toolbar.querySelector('[data-go="staff"]')?.remove();if(who)toolbar.querySelector('#new').insertAdjacentHTML('afterend',btn('数字员工','data-go="staff"','outline'))}return}
  if(!id&&['admin','staff','services'].includes(view))view='settings';if(id&&['tasks','ops','center','home','shop','apps'].includes(view))view='settings';paint()
 }
@@ -168,6 +174,7 @@ document.addEventListener('click',event=>{
  const el=event.target.closest('button');if(!el||el.disabled)return;
  const d=el.dataset,id=el.id,k=d.do;
  if(d.pin!=null)return;
+ if(d.group){if(collapsed.has(d.group))collapsed.delete(d.group);else collapsed.add(d.group);return refreshShell()}
  if(dialog.open){dialog.close();if(k!=='preview'&&k!=='createOrder')orderDraft=null}
  if(k==='allPages')return originalMenu();
  if(d.original)return showOriginal(productForView(),d.original);
@@ -198,11 +205,23 @@ document.addEventListener('click',event=>{
  if(id==='revoke')return sheet('退出当前企业',pill(who)+'<p>退出后将清除本企业的记录、草稿和资料访问权限。</p>'+btn('确认退出','id="confirm"','danger'));
  if(id==='confirm')return revoke(who);
  if(k==='permissions')return sheet('资料与工作记忆',pill(who)+'<p>仅可访问当前企业授权的岗位资料和已确认经验。</p>');
- if(k==='invite')return sheet('邀请成员',pill(room().owner)+'<p>对话归属不随工作区切换。</p>'+['本企业成员','数字员工','外部专家'].filter(x=>room().owner||x==='外部专家').map(x=>btn(x,'data-info="'+x+'"','outline')).join(''));
- if(k==='order'||k==='conversationOrder'){
-  const inside=k==='conversationOrder',owner=inside?room().owner:who;
+ if(k==='invite')return invitePeople();
+ if(k==='inviteSend'){
+ const selected=[...dialog.querySelectorAll('input:checked')].map(x=>x.value);
+ const email=dialog.querySelector('#external');
+ if(email.value.trim()&&!email.validity.valid)return invitePeople('请检查邮箱地址');
+ if(email.value.trim())selected.push(email.value.trim().toLowerCase());
+ const r=room();r.invites??=new Set();
+ if(!selected.length)return invitePeople('请选择成员或输入邮箱');
+ for(const name of selected)r.invites.add(name);
+ return invitePeople()
+ }
+ if(d.cancelInvite!=null){room().invites.delete(d.cancelInvite);return invitePeople()}
+ if(k==='pack')return showOriginal(innerWidth<=760?'general-app':'general-desktop',innerWidth<=760?'packages':'p8');
+ if(k==='order'){
+  const owner=who;
   if(!allowed(owner))return say('当前无权访问');
-  orderDraft={owner,title:'平台服务包',origin:inside?room().title:'钱包',status:'待支付'};
+  orderDraft={owner,title:'平台服务包',origin:'钱包',status:'待支付'};
   return sheet('确认订单','<div class="note">发起位置 · '+esc(orderDraft.origin)+'</div><div class="spread">业务归属'+pill(owner)+'</div><div class="spread">付款方<b id="payer">'+esc(orgs[owner])+'</b></div><p>平台服务包 · 1 份</p>'+(owner===2?noteText('无付款权限，请联系本企业管理员。'):owner>2?noteText('余额不足，请在本企业钱包核对。'):action('预览订单','preview','main'))+'<small>仅展示流程，不发起扣款</small>');
  }
  if(k==='preview'&&orderDraft&&allowed(orderDraft.owner)&&orderDraft.owner<2){
@@ -224,6 +243,11 @@ document.addEventListener('click',event=>{
  if(k==='screen'||k==='voice'||k==='call')return sheet({screen:'看屏协助',voice:'语音转文字',call:'会议通话'}[k],pill(room().owner)+'<p>未授权，未开启屏幕或麦克风。</p>'+action('返回对话','close'));
  if(d.info)return say('页面预览，未连接实际服务')
 });
+function invitePeople(error=''){
+ const r=room(),pending=[...(r.invites||[])];
+ const people=(label,items)=>'<h3>'+label+'</h3>'+items.map(n=>'<label class="option"><input type="checkbox" style="width:18px;height:18px;margin-right:10px" value="'+n+'" '+(pending.includes(n)?'disabled':'')+'>'+n+'</label>').join('');
+ sheet('邀请成员','<div class="options">'+people('联系人',['陈晨','张宁'])+(r.owner?people('本企业成员 · '+esc(orgs[r.owner]),['林晓','李明'])+people('数字员工',r.owner===2?['运营助理','销售助理']:['财务助理','销售助理','运营助理']):'')+'<h3>外部联系人</h3><input id="external" type="email" placeholder="输入邮箱地址">'+(error?'<p>'+error+'</p>':'')+(pending.length?'<h3>待接受 · 仅预览，未实际发送</h3>'+pending.map(n=>'<div class="spread"><span class="cut">'+esc(n)+'</span>'+btn('撤销','data-cancel-invite="'+esc(n)+'"')+'</div>').join(''):'')+'</div>'+action('发送邀请','inviteSend','main'))
+}
 function notify(){sheet('消息通知','<div class="options">'+orgs.map((name,i)=>allowed(i)?'<div class="option">'+pill(i)+'<div class="spacer"></div>'+btn(mute.has(i)?'已静音':'静音','data-mute="'+i+'" aria-pressed="'+mute.has(i)+'"')+'</div>':'').join('')+'</div>')}
 document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='n'&&$('#draft')&&!dialog.open){e.preventDefault();const other=records().find(r=>r.owner!==who&&!mute.has(r.owner));if(!other)return;clearTimeout(say.t);$('.toast').innerHTML=btn(esc(orgs[other.owner])+' · '+esc(other.title)+'　查看','data-alert="'+other.id+'"')}});
 login()

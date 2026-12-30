@@ -14,7 +14,7 @@ function generalLogin(root, enter, go) {
   .u-rail svg{stroke:#3464b3}
   .u-rail b{margin:17px 8px}.u-rail span{margin:4px auto auto 4px;color:#526783;padding-bottom:25px}
   .u-work{overflow:auto;padding:20px 30px;display:flex;flex-direction:column}
-  .u-work>h1{font-size:20px;margin-bottom:13px}
+  @media(min-width:761px){.u-work:before{content:"";flex:1;min-height:36px}.u-work .u-box{width:100%;max-width:1100px;margin:0 auto}.u-work .u-legal{flex:1;align-items:end;min-height:36px}}
   .u-box{display:grid;grid-template-columns:44% 1fr;border:1px solid #d8e6fa;border-radius:20px;overflow:hidden;background:white;min-height:382px;flex:none;margin-bottom:22px}
   .u-art{position:relative;background:linear-gradient(#fff 17%,#c9e1ff);padding:12px 22px;overflow:hidden}
   .u-brand{width:42%;max-width:165px}
@@ -57,11 +57,11 @@ function generalLogin(root, enter, go) {
       <button data-p="p8" class="u-gift"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 12h30v6H3zM6 18v15h24V18M18 12C1 11 12-5 18 12C24-5 35 11 18 12V33" /></svg>平台服务包<br>查看服务包权益</button>
       <button data-p="p6">钱包</button><button data-p="p20">我的权益</button><button data-focus>登录</button><button data-p="p9">简体中文</button>
     </div>
-    <aside class="u-rail">${nav([['p3','home','工作台'],['p4','center','调度中心'],['p13','tasks','任务协作'],['p14','ops','经营助手'],['p15','shop','SaaS超市'],['p17','apps','我的应用'],['p16','screen','桌面工具']])}
+    <aside class="u-rail">${nav([['p3','home','工作台'],['p4','center','调度中心'],['p13','tasks','任务协作'],['p14','ops','经营助手'],['p15','shop','SaaS超市'],['p17','apps','我的应用']])}
       <b>我的项目</b><span>登录后按授权显示</span>
       ${nav([['p22','settings','个性化服务'],['p7','share','共建共享'],['p21','settings','设置']])}
     </aside>
-    <div class="u-work"><h1>工作台</h1><div class="u-box">
+    <div class="u-work"><div class="u-box">
       <div class="u-art"><div class="u-brand"><img src="${logo}" alt="玄钧AI新"><div>连接你的未来</div></div>
         <img class="u-letter" src="../../work/acp-integration/family/shared-modules/xj3/windows/login-letter.png" alt=""></div>
       <div class="u-form">
