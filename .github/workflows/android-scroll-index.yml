@@ -64,5 +64,7 @@ jobs:
         run: |
           git add -f -- evidence/android-scroll-92379c0a
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain scroll comparisons from hosted offline installations'
+          git fetch --no-tags origin codex/ui-native-1229
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' rebase --onto FETCH_HEAD HEAD^
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
