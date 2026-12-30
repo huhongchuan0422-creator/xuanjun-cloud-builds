@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           sparse-checkout: |
-            evidence/employee-admin-45cb07cb
+            evidence/employee-admin-f95e87ab
       - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
@@ -22,9 +22,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52671296811","18207641914","ce5f06a369ebc52b776f7bfb52ec504bb9f6bcb216ae388d1151bdcc3c211928"]]
+          sources=[["52671658858","18206634178","74b3ae34af058e79dd5c8ca6a5fd051fc89f5027a63095aaf9c24dd0b2e86c6d"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/employee-admin-45cb07cb')
+          root=pathlib.Path('evidence/employee-admin-f95e87ab')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
@@ -33,7 +33,7 @@ jobs:
               from PIL import Image
               root.mkdir(parents=True,exist_ok=True)
               for width in [1060,894,560,390,320]:
-                for state in "admin create-empty create edit permissions knowledge memory transfer disable delete external".split():
+                for state in "admin create-empty create first last edit permissions knowledge memory transfer disable delete external".split():
                   name=str(width)+'-'+state+'.png'
                   frame=z.read(name)
                   img=Image.open(io.BytesIO(frame))
@@ -47,7 +47,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/employee-admin-45cb07cb
+          git add -f -- evidence/employee-admin-f95e87ab
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain management view comparisons from hosted offline installations'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
