@@ -1,0 +1,69 @@
+name: Retain verified RC7.4 bid candidates
+on:
+  push:
+    branches: [archive/bid-rc74-61214606]
+    paths: ['.github/workflows/retain-bid-rc74.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: retain-bid-rc74-61214606
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify all receipts and re-read draft assets
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import os, subprocess, json, hashlib, zipfile, pathlib
+          repo = os.environ['GITHUB_REPOSITORY']
+          assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+          rev='61214606200a9ffa4e22d75805fd2284874d1bc4'
+          tag='archive-bid-rc74-'+rev[:12]
+          pins=[["bid-enterprise-android",52665655683,18204728873,181326520,"sha256:c9fd1618b5d244deee572f6ab9a86ac37ea2b0269e6fee3ab2d5b5c34942e6df"],["bid-general-android",52665650383,18206300639,15744416,"sha256:c68825aa9375845ed5ca6024fb059240736c7a8d68847c6ea86f450686a8c70d"],["bid-enterprise-windows",52665645716,18204678706,4287025,"sha256:8fa5f8473916a6c37735ca4648363f6e50478e605cbce122c8d41904d123d86a"],["bid-general-windows",52665641463,18206405234,2697608,"sha256:f8136bd5d15a69e5290341f5475212f10b0bbb0b2e840289fcc88485e4f67e64"],["bid",52665636582,18206430159,63858,"sha256:1d09ddfebf809e76084da54185b1f146108ba02f09cdb701b5bf8dd98b86deaa"],["bid-center",52665631272,18206335431,67403,"sha256:0eede0dc67a331c925ccd239f29781dd66ded227b9b373cde28f292f5f37715b"]]
+          def api(route):
+              return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+route]))
+          def download(route, path, length, digest):
+              with path.open('wb') as out:
+                  headers=['-H','Accept: application/octet-stream'] if route.startswith('releases/') else []
+                  subprocess.run(['gh','api',*headers,'repos/'+repo+'/'+route],stdout=out,check=True)
+              with path.open('rb') as src:
+                  assert path.stat().st_size==length and 'sha256:'+hashlib.file_digest(src,'sha256').hexdigest()==digest
+          def draft():
+              return next((r for r in api('releases?per_page=100') if r['tag_name']==tag),None)
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for product,rid,aid,size,digest in pins:
+              run=api(f'actions/runs/{rid}')
+              assert run['head_sha']==rev and run['conclusion']=='success' and run['head_repository']['full_name']==repo
+              meta=api(f'actions/artifacts/{aid}')
+              assert meta['workflow_run']['id']==rid and meta['digest']==digest and meta['size_in_bytes']==size and not meta['expired']
+              path=root/(product+'.zip')
+              download(f'actions/artifacts/{aid}/zip',path,size,digest)
+              with zipfile.ZipFile(path) as z:
+                  receipt=json.loads(z.read('receipt.json'))
+                  assert (receipt['product'],receipt['revision'],str(receipt['run']))==(product,rev,str(rid))
+                  assert len(z.infolist())==len(receipt['items'])+1
+                  assert set(z.namelist())=={'receipt.json'}|{i['file'] for i in receipt['items']}
+                  for i in receipt['items']:
+                      assert z.getinfo(i['file']).file_size==i['bytes']
+                      with z.open(i['file']) as src:
+                          assert hashlib.file_digest(src,'sha256').hexdigest()==i['sha256']
+                  print('INNER',product,json.dumps(receipt['items']))
+          release=draft()
+          if not release:
+              out=subprocess.check_output(['gh','api','repos/'+repo+'/releases','--method','POST','--input','-'],input=json.dumps(dict(tag_name=tag,target_commitish=rev,name=tag,draft=True,prerelease=True,body='Build retention only. Not for distribution.')).encode())
+              release=json.loads(out)
+          assert release['draft'] and release['target_commitish']==rev
+          ident=release['id']
+          for product,rid,aid,size,digest in pins:
+              name=product+'.zip'
+              if not any(a['name']==name for a in api(f'releases/{ident}/assets')):
+                  subprocess.run(['gh','release','upload',tag,str(root/name),'--repo',repo],check=True)
+              a=next(a for a in api(f'releases/{ident}/assets') if a['name']==name)
+              assert a['digest']==digest and a['state']=='uploaded' and a['size']==size
+              download('releases/assets/'+str(a['id']),root/('readback-'+name),size,digest)
+              print('RETAINED',ident,product,a['id'],size,digest)
+          assert api(f'releases/{ident}')['draft']
