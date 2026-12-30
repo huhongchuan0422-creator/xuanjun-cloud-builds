@@ -54,7 +54,8 @@ function closeOriginal(){
  document.getElementById('originalView')?.remove();
  markPage($('#shell')?view==='chat'?who?'company':'personal':view:'login')
 }
-function showOriginal(product,key){
+let catalogSource='';
+function showOriginal(product,key,fromCatalog=false){
  const row=reviewCatalog[product]?.find(a=>a[0]===key);
  if(!row)return;
  closeOriginal();
@@ -76,7 +77,7 @@ function showOriginal(product,key){
  switchTo(id,false)
  }else if(!corp&&who&&['p13','p3','p4','p5','p14','p15','p17'].includes(key))switchTo(0,false);
  const dest=(corp?{wallet:'wallet',chat:'chat',settings:'settings'}:{p2:'chat',p6:'wallet',p7:'share',p13:'tasks',p21:'settings'})[key];
- if(dest)return page(dest);
+ if(dest)return page(dest,fromCatalog?product+key:'');
  if(corp){enterpriseKey=key;return page("enterpriseContent")}
  if(product==='general-desktop'){generalKey=key;return page('generalContent')}
  }
@@ -106,7 +107,7 @@ window.addEventListener('message',e=>{
  if(!who)switchTo(target,false);
  collapsed.delete('staff');page('staff');return
  }
- if(product&&Object.hasOwn(reviewCatalog,product))return showOriginal(product,key);
+ if(product&&Object.hasOwn(reviewCatalog,product))return showOriginal(product,key,true);
  if(!['login','personal','company','staff','messages','projects','wallet','share','settings'].includes(key))return;
  closeOriginal();dialog.close();
  if(key==='login'){login();return}
@@ -119,6 +120,7 @@ window.addEventListener('message',e=>{
  }else page(key)
 });
 function shell(){
+ catalogSource='';
  document.getElementById('originalView')?.remove();
  app.innerHTML='<main id="shell"><header></header><aside class="side"></aside><section id="body"></section><nav class="mobile dock"></nav></main>';
  paint()
@@ -323,7 +325,7 @@ window.addEventListener('message',event=>{
  if(['wallet','chat','login','settings','reset','reset-new','reset-done','reset-code'].includes(target))showOriginal('enterprise-desktop',target)
 });
 function paint(){
- markPage(view==='staff'&&innerWidth>760?'enterprise-desktopemployees':view==='chat'?who?'company':'personal':view);
+ markPage(catalogSource||(view==='staff'&&innerWidth>760?'enterprise-desktopemployees':view==='chat'?who?'company':'personal':view));
  refreshShell();const b=$('#body');
  if(window.mobileUnified?.paint(b))return;
  if(innerWidth>760&&view==='tasks'&&!who){
@@ -392,7 +394,7 @@ function list(){
  }).join('')||'<p class="sub">没有匹配的记录</p>';s.scrollTop=scrolls[key]||0;s.onscroll=()=>scrolls[key]=s.scrollTop
 }
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if((view==='settings'||view==='share'||view==='wallet'||view==='staff'||view==='tasks')&&$('#shell'))paint()});
-function page(k){if(k==='staff'&&!who)return;view=k;paint()}
+function page(k,source=''){if(k==='staff'&&!who)return;catalogSource=source;view=k;paint()}
 function openChat(id){const r=sessions.get(id);if(!r||!allowed(r.owner))return say('无访问权限');current=id;page('chat')}
 function selectOrg(forChat=false){
  sheet(forChat?'更换企业':'切换身份','<input id="orgsearch" placeholder="搜索企业"><div class="options"></div>'+(!forChat?action('加入企业','join'):''));

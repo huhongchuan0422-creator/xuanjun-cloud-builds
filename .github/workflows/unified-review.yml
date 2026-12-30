@@ -90,6 +90,25 @@ jobs:
                       print('GAP' if errors else 'PASS',w,test,errors)
                       p.screenshot(path=report/f'{w}-{test}.png')
                       p.close()
+              p=b.new_page(viewport=dict(width=1540,height=1000),offline=True)
+              p.set_default_timeout(4500)
+              p.goto(root.joinpath('preview.html').resolve().as_uri()+'#1366')
+              frame=p.frame_locator('iframe')
+              frame.locator('#login').wait_for()
+              for route in ['general-desktopp2','personal','enterprise-desktopchat','company','general-desktopp13','general-desktopp2']:
+                  item=p.locator('button[data-id="'+route+'"]')
+                  item.scroll_into_view_if_needed()
+                  before=p.locator('#pages').evaluate('e=>e.scrollTop')
+                  item.click()
+                  p.wait_for_timeout(400)
+                  assert p.locator('#pages button.on').get_attribute('data-id')==route,route
+                  assert abs(p.locator('#pages').evaluate('e=>e.scrollTop')-before)<2
+                  print('PASS catalog',route)
+              p.screenshot(path=report/'desktop-p2.png')
+              frame.locator('.side [data-go=messages]').click()
+              p.wait_for_timeout(280)
+              assert p.locator('#pages button.on').get_attribute('data-id')=='messages'
+              p.close()
               b.close()
           (report/'checks.json').write_text(json.dumps(results))
           if any(r[-1] for r in results):raise SystemExit(1)
