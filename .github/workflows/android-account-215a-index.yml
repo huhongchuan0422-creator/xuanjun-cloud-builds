@@ -1,0 +1,85 @@
+name: Keep 215a4a04 login content captures and compare same-install return states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-account-215a-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/android-batch-215a4a04
+            evidence/android-account-215a4a04
+          sparse-checkout-cone-mode: false
+      - run: python -m pip install pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          from PIL import Image,ImageChops
+          sources=[["52641527555","18195587708","55ebd8c5e89c8b3733492fa2731701d4cbbdb8390336ab668fef8fe5600176ff","zh-install-enterprise-android"],["52641527555","18194108829","83e45edee507d57f39ae0699cfcbf4fafe86e72908dc81dbcc55a1809a174fd4","zh-install-general-android"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/android-account-215a4a04')
+          previous=pathlib.Path('evidence/android-batch-215a4a04')
+          products={"18194467692":"zh-install-general-android","18193619147":"zh-install-enterprise-android"}
+          index=[]
+          ref={}
+          original={}
+          for origin,aid,file,w,h,digest,size in json.loads((previous/'index.json').read_text()):
+              if aid not in products:continue
+              ref[products[aid],file]=digest
+              original[products[aid],file]=previous/aid/file
+          for run,ident,digest,product in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              names={file for prod,file in ref if prod==product}
+              if product=='zh-install-general-android':
+                  names.add('password-visible-empty.png')
+                  ref[product,'password-visible-empty.png']=None
+              assert names and names<=set(z.namelist()),sorted(names-set(z.namelist()))[:12]
+              changed=[]
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if 'android' in product: assert (w,h)==(780,1688)
+                  full=Image.open(io.BytesIO(z.read('full-'+name)))
+                  assert full.size==(780,1784)
+                  img=Image.open(io.BytesIO(frame)).convert('RGB')
+                  assert img.tobytes()==full.convert('RGB').crop((0,48,780,1736)).tobytes()
+                  if name=='login.png':
+                      print('BANDS',product,[(y,full.convert('RGB').crop((0,y,780,y+1)).getcolors(780).__len__()) for y in (12,30,48,1689,1737,1758,1772)])
+                  if ref[product,name]!=None and sha(frame)!=ref[product,name]:
+                      changed.append(name)
+                      old=original[product,name].read_bytes()
+                      assert sha(old)==ref[product,name]
+                      diff=ImageChops.difference(Image.open(io.BytesIO(old)).convert('RGB'),Image.open(io.BytesIO(frame)).convert('RGB'))
+                      print('REGION',product,name,diff.getbbox())
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('CHANGED',product,len(changed),changed[:3])
+              for name in sorted(n for n in names if n.startswith('after-')):
+                  a,b=[Image.open(io.BytesIO(z.read(p))).convert('RGB') for p in ('login.png',name)]
+                  print('BACK',product,name,ImageChops.difference(a,b).getbbox())
+              print('VIEWS',run,ident,len(names))
+          assert len(index)==len(ref)
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/android-account-215a4a04
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Archive Android app UI evidence from the 215a4a04 builds'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
