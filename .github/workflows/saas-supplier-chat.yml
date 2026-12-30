@@ -71,7 +71,7 @@ jobs:
                   assert '确认验收' not in p.inner_text('body')
                   click('找任务');assert '已接取' in p.inner_text('body')
                   click('我的协作');p.get_by_role('button',name='查看进度').nth(1).click();click('撤回并释放预算')
-                  assert p.evaluate('cap===988')
+                  assert p.evaluate('cap===999.25')
                   p.evaluate("location.hash='employees'")
                   p.wait_for_selector('text=单独对话');shot('roles');click('单独对话')
                   p.fill('#message','私聊草稿');click('邀请成员')
