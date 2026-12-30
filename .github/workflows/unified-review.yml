@@ -144,6 +144,62 @@ jobs:
                           assert frame.locator('#mobileOriginal,#mobileTasks,#draft').count()==1,route
                   print('PASS phone directory routes only',narrow,buttons.count())
                   p.close()
+              for w,h in [(1366,900),(390,844),(320,720)]:
+                  for count in [0,1,2,20]:
+                      p=b.new_page(viewport={'width':w,'height':h},offline=True)
+                      p.set_default_timeout(4000)
+                      case=f'identity-{w}-{count}'
+                      try:
+                          p.goto(root.joinpath('index.html').resolve().as_uri()+f'?orgs={count}')
+                          p.fill('#u-mail','preview@example.invalid')
+                          p.fill('#u-pass','preview-only')
+                          p.click('#login')
+                          p.wait_for_selector('#draft')
+                          assert p.locator('.compose [data-do=owner]:visible').count()==int(count>1)
+                          if count>1:
+                              p.click('.compose [data-do=owner]')
+                              assert p.locator('[data-org]').count()==count
+                              assert not p.locator('[data-org="0"]').count()
+                              p.click('dialog [data-do=close]')
+                          if count:
+                              p.click('#identity')
+                              p.click(f'button[data-org="{count}"]')
+                              company=p.locator('#identity').inner_text().strip()
+                              assert company and company!='通用区'
+                              p.fill('#draft',case)
+                              p.click('#identity')
+                              p.click('button[data-org="0"]')
+                              assert p.input_value('#draft')==case
+                              assert p.locator('#sender').text_content().strip()==company
+                              p.click('#new')
+                              assert p.input_value('#draft')==''
+                              assert p.locator('#sender').text_content().strip()=='通用区'
+                          p.click('.dock [data-go=messages]' if w<760 else '.side [data-go=messages]')
+                          assert p.locator('button[data-record]').count()==count+1
+                          p.locator('button[data-record]').last.click()
+                          assert p.locator('#draft').is_visible()
+                          if w==1366:
+                              p.fill('#draft','keep-original')
+                              p.click('[data-project-nav]')
+                              p.click('[data-folder="0"]')
+                              assert p.input_value('#draft')=='keep-original'
+                              p.click('[data-thread="0"]')
+                              p.fill('#draft','draft-one')
+                              p.click('[data-thread="0"]')
+                              p.fill('#draft','draft-two')
+                              p.locator('.threads [data-room]').nth(1).click()
+                              assert p.input_value('#draft')=='draft-one'
+                              p.locator('.threads [data-room]').nth(2).click()
+                              assert p.input_value('#draft')=='draft-two'
+                          else:
+                              assert p.locator('.dock [aria-current=page]').inner_text().strip()=='玄钧AI新'
+                          print('PASS',case)
+                      except Exception as e:
+                          print('GAP',case,str(e)[:140])
+                          failed.append(case)
+                      finally:
+                          p.screenshot(path=report/(case+'.png'))
+                          p.close()
               b.close()
           (report/'checks.json').write_text(json.dumps(results))
           if any(r[-1] for r in results):raise SystemExit(1)
