@@ -1,0 +1,89 @@
+name: Compare original Android installations and preserve the c6b632d4 views
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-general-c6b6-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/android-batch-215a4a04
+            evidence/android-account-215a4a04
+            evidence/android-general-c6b632d4
+          sparse-checkout-cone-mode: false
+      - run: python -m pip install pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          from PIL import Image,ImageChops
+          sources=[["52656970245","18202530673","e093df45d05c8b186bc36fb3eb1be769ac8c8fa36ed99ec3d19149e0dbed5faa","client-viewport-general-android"],["52656976206","18202481406","90ca5eeaffa7014e363a6a72540985fb31cc75518fa71dae6c422d84c724a170","zh-install-general-android"],["52657422001","18202252531","14fc76dd5f9193a6c07718283dc11a531878db905013554daa2f50fbed901b0f","orbit-general-android"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/android-general-c6b632d4')
+          previous=pathlib.Path('evidence/android-batch-215a4a04')
+          products={"18194712782":"client-viewport-general-android","18194108829":"zh-install-general-android"}
+          index=[]
+          ref={}
+          original={}
+          for previous in [previous,pathlib.Path('evidence/android-account-215a4a04')]:
+           for origin,aid,file,w,h,digest,size in json.loads((previous/'index.json').read_text()):
+              if aid not in products:continue
+              ref[products[aid],file]=digest
+              original[products[aid],file]=previous/aid/file
+          for run,ident,digest,product in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              if product=='orbit-general-android':
+                  for view in ['overview','empty-home']:
+                      for state in ['zero','valid','absent','expired']:
+                          name=view+'-'+state+'.png'
+                          frame=z.read(name)
+                          img=Image.open(io.BytesIO(frame))
+                          w,h=img.size
+                          assert w==780 and h>1688
+                          dest=root/ident/name
+                          dest.parent.mkdir(exist_ok=True,parents=True)
+                          dest.write_bytes(frame)
+                          index.append([run,ident,name,w,h,sha(frame),len(frame)])
+                          print('CONTROL',name,w,h)
+                  continue
+              names={file for prod,file in ref if prod==product}
+              assert names and names<=set(z.namelist()),sorted(names-set(z.namelist()))[:12]
+              changed=[]
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  if 'android' in product: assert (w,h)==(780,1688)
+                  if sha(frame)!=ref[product,name]:
+                      changed.append(name)
+                      old=original[product,name].read_bytes()
+                      assert sha(old)==ref[product,name]
+                      diff=ImageChops.difference(Image.open(io.BytesIO(old)).convert('RGB'),Image.open(io.BytesIO(frame)).convert('RGB'))
+                      print('REGION',product,name,diff.getbbox())
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('CHANGED',product,len(changed),changed[:3])
+              print('VIEWS',run,ident,len(names))
+          assert len(index)==len(ref)+8
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/android-general-c6b632d4
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Archive Android app UI evidence from the c6b632d4 build'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
