@@ -118,7 +118,7 @@ window.mobileUnified=(()=>{
    else if(m.action==='thread'&&Number.isInteger(m.id))openChat(m.id);
    else if(m.action==='new'){fresh(who);enter('chat')}
    else if(['chat','messages','projects','settings','wallet','mobileGeneral','mobileCompany'].includes(m.action))enter(m.action);
-   else if(m.action==='login')login();
+   else if(m.action==='login')logout();
  });
  narrow.addEventListener('change',()=>{
    if(!narrow.matches&&document.getElementById('mobileAccount'))return login();

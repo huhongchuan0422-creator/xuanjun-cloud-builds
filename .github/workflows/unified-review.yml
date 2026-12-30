@@ -90,6 +90,24 @@ jobs:
                                   assert f.locator('.supplier-chat').inner_text()==before
                                   assert active.inner_text()=='我的协作'
                                   print('PASS task resume',w)
+                                  p.screenshot(path=report/f'{w}-tasks.png')
+                                  f.locator('#attach').set_input_files(dict(name='draft-only.txt',mimeType='text/plain',buffer=b'test'))
+                                  assert 'draft-only.txt' in f.locator('.files').inner_text()
+                                  p.click('.dock [data-go=chat]' if w<760 else '.side [data-go=chat]')
+                                  p.fill('#draft','session-only')
+                                  with p.expect_navigation():
+                                      p.evaluate('logout()')
+                                  p.fill('#u-mail','second@example.invalid')
+                                  p.fill('#u-pass','preview-only')
+                                  p.click('#login')
+                                  assert p.input_value('#draft')==''
+                                  assert not p.locator('[data-task-panel]').count()
+                                  if w>760:p.click('.side [data-go=tasks]')
+                                  else:p.evaluate("mobileUnified.enter('tasks')")
+                                  f.get_by_text('我的协作',exact=True).click()
+                                  assert '暂无协作。' in f.locator('#view').inner_text()
+                                  assert not f.locator('.supplier-chat,#attach').count()
+                                  print('PASS task logout',w)
                               else:
                                   f.get_by_text('发布任务',exact=True).click()
                                   assert '未接入账本' in f.locator('#view').inner_text()
@@ -110,7 +128,7 @@ jobs:
                       except Exception as e:errors.append(str(e)[:185])
                       results.append([w,test,errors])
                       print('GAP' if errors else 'PASS',w,test,errors)
-                      p.screenshot(path=report/f'{w}-{test}.png')
+                      if test!='tasks' or errors:p.screenshot(path=report/f'{w}-{test}.png')
                       p.close()
               p=b.new_page(viewport=dict(width=1540,height=1000),offline=True)
               p.set_default_timeout(4500)

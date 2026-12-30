@@ -42,6 +42,7 @@ const nav=(k,text=labels[k])=>btn((paths[k]?icon(k):'')+text,'data-go="'+k+'"',v
 const action=(label,key,cl='outline')=>btn(label,'data-do="'+key+'"',cl);
 function say(s){$('.toast').textContent=s;clearTimeout(say.t);say.t=setTimeout(()=>$('.toast').textContent='',2200)}
 function sheet(title,body){dialog.innerHTML='<div class="sheet"><div class="spread"><h2>'+esc(title)+'</h2>'+action(icon('close'),'close','')+'</div>'+body+'</div>';if(!dialog.open)dialog.showModal()}
+function logout(){location.reload()}
 function login(){
  catalogSource='';markPage('login');
  desktopWallet=null;
