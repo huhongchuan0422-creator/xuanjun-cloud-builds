@@ -10,6 +10,11 @@ if sys.argv[1]=="build":
   OrbitIssued.Statistics x;
   var raw=File.ReadAllBytes("fixture.json");
   if(!OrbitIssued.TryRead(raw,DateTime.UtcNow,out x)||x.DailyIssued.Length!=30||x.Completed7!=7||x.Completed30!=30)throw new Exception("series");
+  var stamp=x.GeneratedAtUtc;
+  foreach(int ms in new[]{-1,0,59000,59999,60000,119999}){
+   OrbitIssued.Statistics check;
+   if(OrbitIssued.TryRead(raw,stamp.AddMilliseconds(ms),out check)!=(ms>=0&&ms<60000))throw new Exception("expiry "+ms);
+  }
   foreach(var locale in new[]{"zh-cn","zh-hant","en"})foreach(bool cumulative in new[]{true,false}){
    var blank=new TextBlock();var panel=new Border{Child=blank};
    ShowOrbitSeries(panel,x,cumulative,locale,blank);
@@ -30,7 +35,7 @@ if sys.argv[1]=="build":
   ShowOrbitSeries(b,x,false,"en",empty);
   var line=(System.Windows.Shapes.Polyline)((Canvas)((Viewbox)((DockPanel)b.Child).Children[1]).Child).Children[0];
   if(line.Points.Any(pt=>pt.Y!=32))throw new Exception("zero");
-  x.GeneratedAtUtc=DateTime.UtcNow.AddSeconds(-121);
+  x.GeneratedAtUtc=DateTime.UtcNow.AddSeconds(-60);
   ShowOrbitSeries(b,x,true,"en",empty);
   if(b.Child!=empty||b.ToolTip!=null)throw new Exception("expired");
   Console.WriteLine("WPF_ISSUED_OK");
