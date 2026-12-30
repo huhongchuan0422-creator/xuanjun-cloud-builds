@@ -1,0 +1,138 @@
+{
+  "revision": "d248b5ca69935673fe67268a9b31bf51a3b27f3a",
+  "run": 52807860347,
+  "frames": [
+    {
+      "name": "knowledge-1366-image-0.png",
+      "bytes": 94466,
+      "sha256": "727868a57744f84a6b9b0e574a3448280bc61b66a1b689e439adcc2f3c03134f"
+    },
+    {
+      "name": "knowledge-1366-image-1.png",
+      "bytes": 70067,
+      "sha256": "5d800a84bef93f6d525f186364d58751fc00be265a86ba113b716460ab7638dc"
+    },
+    {
+      "name": "knowledge-1366-last.png",
+      "bytes": 121087,
+      "sha256": "fc76d72ddd3b8af259e0006993760d77dba472bbbaedc73a6408cff1e48da67a"
+    },
+    {
+      "name": "knowledge-1366-names.png",
+      "bytes": 119675,
+      "sha256": "06760964fdddcea59384f491caa1163dd4b3863cd99190ed98557bf04777a316"
+    },
+    {
+      "name": "knowledge-1366-replace.png",
+      "bytes": 122361,
+      "sha256": "8f855ffaa4f146f2dc0026941c24468e13277962555b380470f675b46f92b1cc"
+    },
+    {
+      "name": "knowledge-320-image-0.png",
+      "bytes": 51196,
+      "sha256": "5c10df9b30464bc078d589289b45bf8e5457c54e5e18a92587dfa3506b81de00"
+    },
+    {
+      "name": "knowledge-320-image-1.png",
+      "bytes": 34345,
+      "sha256": "d54c79f9945b7c61de3f19c7a221ff1a91f3341ef7033d447b4c2d88a7d48b79"
+    },
+    {
+      "name": "knowledge-320-last.png",
+      "bytes": 49759,
+      "sha256": "b27a4d656a7041d00a56681197765d5a310b13488f357b852b5637c06997ca96"
+    },
+    {
+      "name": "knowledge-320-names.png",
+      "bytes": 49377,
+      "sha256": "be485da5dc5262079835e50b30bcf12d844a6b8111966618ed976883e4c4fffd"
+    },
+    {
+      "name": "knowledge-320-replace.png",
+      "bytes": 52140,
+      "sha256": "915124778ab5f3aaca5dbb0095773bca56fddbacb221073d664c2b93b4f90ae0"
+    },
+    {
+      "name": "knowledge-390-image-0.png",
+      "bytes": 61307,
+      "sha256": "c29570dd5c42cc5a95d754e570385fc58a7492e8ff18bf3ff855470cbad126b4"
+    },
+    {
+      "name": "knowledge-390-image-1.png",
+      "bytes": 39563,
+      "sha256": "ab6e7d726bbf342c942b3d169fc8900c9df7d2b4175b0e378ed3da155c616f4e"
+    },
+    {
+      "name": "knowledge-390-last.png",
+      "bytes": 63615,
+      "sha256": "12317220bc45593ec6497317128e9a332f05a8546a093ea31513214dec22c943"
+    },
+    {
+      "name": "knowledge-390-names.png",
+      "bytes": 62994,
+      "sha256": "3126e75937d70a232ace5f5d54015f8f3c9b5f767a1b390072e2c04470c2232d"
+    },
+    {
+      "name": "knowledge-390-replace.png",
+      "bytes": 64705,
+      "sha256": "f98772d7ccc17321d326731870bbb92531aa0d64806b5046bd15459ee04f9839"
+    }
+  ],
+  "checks": [],
+  "source": {
+    "commit": "d248b5ca69935673fe67268a9b31bf51a3b27f3a",
+    "inputs": [
+      [
+        "jobs\\unified-review\\index.html",
+        63356,
+        "f2a56978d70b5b910039bb6ec2345a3974c2ffa6aff6d107e6f4c004c7fdebd6"
+      ],
+      [
+        "jobs\\unified-review\\preview.html",
+        4965,
+        "9cf9c5abd551b81c78959078942cbea5c345974000595682529cd4e265dd9887"
+      ],
+      [
+        "jobs\\unified-review\\catalog.js",
+        7965,
+        "b8a04cbf73b13a5e7a7256da14e9d44ef5f3495d76cd4274ce8c23045005b676"
+      ],
+      [
+        "jobs\\unified-review\\login.js",
+        12921,
+        "84dd435acd9fcacbeaea3dd70853fad2415f4cfef1c33f7cb1b07fefdcf5cec0"
+      ],
+      [
+        "jobs\\unified-review\\mobile.js",
+        7678,
+        "7e7e5f87bef6f56b22edd660a8f5c82eff1317be0bdc8d7bbd07bbcd3ce03b1a"
+      ],
+      [
+        "jobs\\unified-review\\task-workspace.js",
+        37635,
+        "9a71ab0e28a0657f641167029567df167aa3f5dc11d14655f72a1e8088d1777b"
+      ],
+      [
+        "jobs\\unified-review\\task-desktop.html",
+        10093,
+        "7ec94f31af56ee567c57bd5b8c2063ce842d241fd87add1c2ef83ac5cd0dc2f6"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\brand\\xuanjun-ai-xin.png",
+        1382785,
+        "4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\xj3\\windows\\login-letter.png",
+        209239,
+        "a23d23a1edb8e23bcc889f8302fb3d04a00eab406de88773a11113378f5b2cd7"
+      ]
+    ],
+    "candidate": [
+      "report\\U1-public-components.zip",
+      1393905,
+      "292d70263da2deb5821b0f1e8cee93c6b6d062e2574d6165211436a974229bd3"
+    ]
+  },
+  "scope": "U1 public scope only; no native acceptance"
+}
