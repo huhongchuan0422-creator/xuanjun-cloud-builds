@@ -1,5 +1,6 @@
 """Public customer-center integration. The caller supplies the existing host."""
 from copy import copy
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from bid.customer_host import applications, handle
@@ -11,8 +12,26 @@ def connect(app, *, query, active_member, **options):
     return bind(app, directory=BidDirectory(query, active_member), **options)
 
 
+def connect_limited(app, *, query, active_member, allowed, isolated_root, **options):
+    """The host supplies a private data directory and live account assignments."""
+    root = Path(isolated_root)
+    if not root.is_absolute() or root.resolve() != root or not root.is_dir():
+        raise ValueError('Independent data directory required')
+    database = root / 'bid-pilot.sqlite3'
+    if database.is_symlink() or (database.exists() and database.stat().st_nlink != 1):
+        raise ValueError('Independent database required')
+
+    def member(tenant, company, project, user):
+        key = (tenant, company, project, user)
+        return allowed(*key) is True and active_member(*key) is True
+
+    return bind(app, directory=BidDirectory(query, member), limited=True,
+                database=str(database), **options)
+
+
 def bind(app, *, full_profile, workspace, accounts, services, directory,
-         database, sources=None, assistant=None, enterprise_path='/customer/center/api/enterprise'):
+         database, sources=None, assistant=None, enterprise_path='/customer/center/api/enterprise',
+         limited=False):
     """Return (request handler, detach). Call before the existing listener starts."""
     base = app.handler()
     if app.deployment_profile != full_profile:
@@ -20,6 +39,8 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
     detach = attach(app.providers, directory=directory, database=database,
                     sources=sources, assistant=assistant)
     config = app.providers.bid_configuration
+    if limited:
+        config['limited_directory'] = directory
     def handler(host, parent):
         return _handler(host, parent, config, workspace, accounts, services, enterprise_path)
 
@@ -59,6 +80,31 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
 
 
 def _handler(app, base, config, workspace, accounts, services, enterprise_path):
+    limited = config.get('limited_directory')
+
+    def assignment(channel, user, company=None):
+        if getattr(app.providers, 'bid_configuration', None) is not config:
+            return None
+        try:
+            return limited.resolve(channel, user, company)
+        except Exception:
+            # A directory outage must not take unrelated applications offline.
+            return None
+
+    def enterprise_rows(center, token, value):
+        with center.tx():
+            member = accounts.current(center, accounts.digest(token.encode()))
+            grant = None if member['initial'] else assignment('enterprise', member['id'], member['org'])
+            catalog = services.application_catalog(center.db)
+            rows = []
+            for row in value['applications']:
+                item = catalog.get(row.get('subject')) or {}
+                if item.get('product') == 'bid':
+                    if grant and item.get('org') == member['org'] and grant['subject'] == row['subject']:
+                        rows.append(dict(row, product='bid'))
+                elif row.get('product') != 'bid':
+                    rows.append(row)
+            return dict(value, applications=rows)
 
     class BidHandler(base):
         def end_headers(self):
@@ -97,16 +143,26 @@ def _handler(app, base, config, workspace, accounts, services, enterprise_path):
                 center.db.close()
 
         def reply(self, status, value, *args, **kwargs):
+            if (limited and self.path == getattr(workspace, 'PATH', '/customer/center/api/workspace')
+                    and status == 200 and isinstance(value, dict)
+                    and isinstance(value.get('purchases'), list)
+                    and any(p.get('key') == 'bid' for p in value['purchases'])):
+                grant = assignment('customer', value.get('user_id'))
+                if not grant or not any(p.get('id') == grant['project'] and
+                                        p.get('revision') == grant['revision']
+                                        for p in value.get('projects', [])):
+                    value = dict(value, purchases=[p for p in value['purchases'] if p.get('key') != 'bid'])
             # Only extend the original authenticated list; never add an app.
             if (self.path == enterprise_path and self.command == 'POST' and status == 200
                     and isinstance(value, dict) and isinstance(value.get('applications'), list)
-                    and getattr(app.providers, 'bid_configuration', None) is config):
+                    and (limited or getattr(app.providers, 'bid_configuration', None) is config)):
                 scheme, _, token = self.headers.get('Authorization', '').partition(' ')
                 if scheme.lower() != 'bearer' or not token:
                     return super().reply(403, {'error': '请重新登录企业。'})
                 center = app.factory()
                 try:
-                    value = applications(center, accounts, services, token, value)
+                    value = (enterprise_rows(center, token, value) if limited else
+                             applications(center, accounts, services, token, value))
                 finally:
                     center.db.close()
             return super().reply(status, value, *args, **kwargs)
