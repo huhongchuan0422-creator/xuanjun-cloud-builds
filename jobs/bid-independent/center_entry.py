@@ -20,7 +20,9 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
         z.extract(path,root)
 print('PIN',sha(raw),len(raw),len(files))
 import subprocess
-subprocess.run([sys.executable,'-m','pip','install','defusedxml==0.7.1','-q','-r',str(root/'bid/requirements.txt')],check=True)
+subprocess.run([sys.executable,'-m','pip','install','-q','-r',str(root/'bid/requirements.txt')],check=True)
+import site
+site.addsitedir(site.getusersitepackages())
 sys.path.insert(0,str(root))
 from bid_center import bind
 from bid_provider import BidDirectory
