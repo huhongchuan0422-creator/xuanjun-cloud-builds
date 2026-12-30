@@ -84,7 +84,9 @@ def req(path,expect=200,**kw):
     h.update(kw)
     con.request('POST',path,b'{}',h)
     r=con.getresponse()
-    body=json.loads(r.read())
+    raw=r.read()
+    assert r.status==expect,(path,r.status,expect)
+    body=json.loads(raw)
     assert r.status==expect,(path,r.status,expect,body)
     if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
     return body
@@ -108,18 +110,22 @@ req(e,403)
 catalog['s']['product']='bid'
 req(c,403,**{'X-CSRF-Token':'wrong'})
 req(e,403,Origin='https://invalid.example')
+con.close()
 print('PASS boundaries wrong catalog product, csrf and origin')
 req(e)
 req(c)
+first=con.sock
 detach()
 assert providers.enterprise_application_mount is original
 req(e,503)
+assert con.sock is first
+con.close()
 req(c,503)
+con.close()
 handler2,undo=bind(app,full_profile='full',**kwargs)
 detach()
 assert providers.bid_configuration
 req(e,503)
-assert con.sock is first
 undo()
 con.close()
 server.shutdown()
