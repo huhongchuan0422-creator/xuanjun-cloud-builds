@@ -14,7 +14,9 @@ dest = Path(os.environ['XJ_EXTRACT'])
 archive = out / 'bid-design-d7.zip'
 phase = sys.argv[1]
 if phase == 'build':
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'playwright==1.55.0'], check=True)
+    deps = Path(os.environ['XJ_WORK']) / 'page-deps'
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--target', str(deps), 'playwright==1.55.0'], check=True)
+    sys.path.insert(0, str(deps))
     subprocess.run(['sudo', 'apt-get', 'install', '-y', 'fonts-noto-cjk'], check=True)
     from playwright.sync_api import sync_playwright
     with ZipFile(archive, 'w', ZIP_DEFLATED) as z, sync_playwright() as pw:
