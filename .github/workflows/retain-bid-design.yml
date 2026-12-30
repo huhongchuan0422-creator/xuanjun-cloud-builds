@@ -1,0 +1,45 @@
+name: Retain bid design and extract its approved review views
+on:
+  push:
+    branches: [archive/bid-design-81cc386c]
+    paths: ['.github/workflows/retain-bid-design.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,hashlib,base64,zipfile,io
+          repo='repos/'+os.environ['GITHUB_REPOSITORY']+'/'
+          def api(path,body=None,method='POST',raw=False):
+              cmd=['gh','api',repo+path]
+              if body:cmd+=['--method',method,'--input','-']
+              data=subprocess.check_output(cmd,input=json.dumps(body).encode() if body else None)
+              return data if raw else json.loads(data)
+          run=api('actions/runs/52774786567')
+          assert run['head_sha']=='81cc386c6dcab01c7608d71cef27f9db3a5e2094' and run['conclusion']=='success'
+          raw=api('actions/artifacts/18251246274/zip',raw=True)
+          assert len(raw)==1567708 and hashlib.sha256(raw).hexdigest()=='62e5c3293c38de68dfdd4155799bbf48f2359641c14d95d67a410bc87cbecbff'
+          bundle=zipfile.ZipFile(io.BytesIO(raw)).read('bid-design-d7.zip')
+          page=zipfile.ZipFile(io.BytesIO(bundle))
+          names=[f'{w}-{i}.png' for w in (1366,390,320) for i in range(7)]
+          assert set(page.namelist())==set(names+['review10.html'])
+          assert page.read('review10.html')==base64.b64decode(api('contents/jobs/bid-design/review10.html?ref=81cc386c6dcab01c7608d71cef27f9db3a5e2094')['content'])
+          files={'bid-design-d7.zip':bundle, **{n:page.read(n) for n in names}}
+          entries=[]
+          for n,data in files.items():
+              sha=api('git/blobs',dict(content=base64.b64encode(data).decode(),encoding='base64'))['sha']
+              entries.append(dict(path='review-d7/'+n,mode='100644',type='blob',sha=sha))
+          head=os.environ['GITHUB_SHA']
+          tree=api('git/trees',dict(base_tree=api('git/commits/'+head)['tree']['sha'],tree=entries))
+          commit=api('git/commits',dict(tree=tree['sha'],parents=[head],message='Retain D7 design and three viewport sets'))['sha']
+          api('git/refs/heads/'+os.environ['GITHUB_REF_NAME'],dict(sha=commit),'PATCH')
+          blob=api('git/blobs/'+entries[0]['sha'])
+          assert base64.b64decode(blob['content'])==bundle
+          print('ARCHIVED',commit,len(bundle),hashlib.sha256(bundle).hexdigest())
+          PY
