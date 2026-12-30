@@ -1,0 +1,260 @@
+name: RC7.8 image-only readFile QA
+on:
+  push:
+    branches: ['qa/bid-center-rc6-entry']
+    paths: ['.github/workflows/bid-ocr-78.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/rc7qa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - uses: actions/checkout@v4
+        with:
+          ref: db13064d5ca0041f92b80ed73da729355ba1cc6e
+          path: pins
+          sparse-checkout: jobs/bid-runtime
+          persist-credentials: false
+      - name: Verify exact inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,zipfile,json,subprocess,os,io,pathlib,platform,sys
+          assert sys.version_info[:2]==(3,11) and platform.machine()=='x86_64' and platform.system()=='Linux'
+          for run,aid,ref,name,folder,pin,size in [
+              (52675459800,18209831912,'db13064d5ca0041f92b80ed73da729355ba1cc6e','bid-runtime-linux-cp311-rc7.8.zip','wheels','3324fa7a5102e0eb6c9cc40848ebc7a1cce5306080201c2d4912d2bb443ae261',22128014),
+              (52676281321,18208679275,'cbe89f37808c30667bb460c14890f5ce61051961','bid-center-rc7.8.zip','center',None,None),
+              (52676288354,18210690463,'cbe89f37808c30667bb460c14890f5ce61051961','bid-0.1.0-rc7.8.zip','service',None,None)]:
+              def api(path):return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/'+path])
+              meta=json.loads(api('artifacts/'+str(aid)))
+              assert meta['workflow_run']['id']==run and meta['workflow_run']['head_sha']==ref
+              blob=api('artifacts/'+str(aid)+'/zip')
+              assert meta['digest']=='sha256:'+hashlib.sha256(blob).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  n,=[x for x in z.namelist() if x.split('/')[-1]==name]
+                  data=z.read(n)
+              if pin:assert len(data)==size and hashlib.sha256(data).hexdigest()==pin
+              print('PIN',name,len(data),hashlib.sha256(data).hexdigest())
+              with zipfile.ZipFile(io.BytesIO(data)) as z:z.extractall(folder)
+          for module in ('center','service'):
+              folder=pathlib.Path(module)
+              manifest=json.loads((folder/'manifest.json').read_bytes())
+              assert manifest['commit']==ref
+              for name,pin in manifest['files'].items():
+                  assert hashlib.sha256((folder/'bid'/name).read_bytes()).hexdigest()==pin
+                  assert (folder/'bid'/name).read_bytes()==(pathlib.Path('service/bid')/name).read_bytes()
+          p=pathlib.Path('wheels')
+          assert len(list(p.glob('*.whl')))==8
+          lock=p/'linux-cp311.lock'
+          assert lock.read_bytes()==pathlib.Path('pins/jobs/bid-runtime/linux-cp311.lock').read_bytes()
+          assert sorted(line.split('sha256:')[1] for line in lock.read_text().splitlines() if line)==sorted(hashlib.sha256(i.read_bytes()).hexdigest() for i in p.glob('*.whl'))
+          PY
+      - name: Stage pinned public PDF before offline test
+        run: |
+          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
+      - name: Install local OCR binaries and browser driver
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+          tesseract --list-langs | grep -x chi_sim
+          tesseract --list-langs | grep -x eng
+          python3 -m pip install -q playwright
+      - name: Clean install and exercise original loopback service
+        run: |
+          set -euo pipefail
+          python3 -m venv isolated
+          export PIP_CONFIG_FILE=/dev/null PIP_DISABLE_PIP_VERSION_CHECK=1
+          isolated/bin/python -I -m pip install --no-cache-dir --only-binary=:all: --no-index --find-links wheels --require-hashes -r wheels/linux-cp311.lock
+          isolated/bin/python -I -m pip check
+          cat > serve.py <<'PY'
+          import os,sys,hashlib,tempfile,zlib
+          from pathlib import Path
+          from wsgiref.simple_server import make_server,WSGIRequestHandler
+          import pypdfium2 as pdf
+          root=Path(os.environ['MODULE']).resolve()
+          sys.path.insert(0,str(root))
+          from bid import BidService,Store,make_app
+          trace=[]
+          class Quiet(WSGIRequestHandler):
+              def log_message(self,*args):pass
+          
+          holder=dict(active=True)
+          scope=dict(tenant="synthetic",company="fixture",project="D6",user="internal",roles=["admin"],version=1)
+          host="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>body{margin:0}#view{height:100dvh}</style><div id="view"></div>
+          <script type="module">
+          import {withBid} from '/bid/host/entry.js'
+          const scope=Object.freeze({feature:'bid',project:'D6',version:'1'})
+          const view=document.querySelector('#view')
+          const instance=withBid({authorize:s=>s===scope})(view,scope,()=>false)
+          window.addEventListener('pagehide',()=>instance.dispose())
+          </script></html>"""
+          def app(env,start):
+              path=env["PATH_INFO"]
+              if path.startswith("/api/bid/"):
+                  env["bid.origin"]=origin
+                  def capture(status,headers):
+                      trace.append((path.split("/")[-1],int(status.split()[0])))
+                      return start(status,headers)
+                  return api(env,capture)
+              files={"/bid/host/entry.js":"text/javascript","/bid/bid.js":"text/javascript","/bid/bid.css":"text/css"}
+              if path=="/":
+                  data=host.encode()
+                  kind="text/html"
+              elif path in files:
+                  data=(root/path[1:]).read_bytes()
+                  kind=files[path]
+              else:
+                  start("404 Not Found",[])
+                  return [b""]
+              start("200 OK",[("Content-Type",kind+"; charset=utf-8"),("Cache-Control","no-store")])
+              return [data]
+          
+          
+          def pure():
+              src=Path('notice.pdf').read_bytes()
+              assert hashlib.sha256(src).hexdigest()=='58919ef3f0f8a1ad68bf9eaca87184572846b7996b7085f7df7b9ff322083f4f'
+              obj=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>']
+              original=pdf.PdfDocument(src)
+              assert len(original)==100
+              for idx in (5,8):
+                  page=original[idx]
+                  w,h=page.get_size()
+                  bm=page.render(scale=3,grayscale=True)
+                  assert bm.n_channels==1
+                  buf=bytes(bm.buffer)
+                  pixels=zlib.compress(b''.join(buf[i*bm.stride:i*bm.stride+bm.width] for i in range(bm.height)))
+                  draw=f'q {w:.5f} 0 0 {h:.5f} 0 0 cm /Image1 Do Q'.encode()
+                  k=len(obj)+1
+                  obj.append(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.5f} {h:.5f}] /Resources << /XObject << /Image1 {k+1} 0 R >> >> /Contents {k+2} 0 R >>'.encode())
+                  obj.append(f'<< /Type /XObject /Subtype /Image /Width {bm.width} /Height {bm.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {len(pixels)} >>\nstream\n'.encode()+pixels+b'\nendstream')
+                  obj.append(f'<< /Length {len(draw)} >>\nstream\n'.encode()+draw+b'\nendstream')
+                  bm.close();page.close()
+              original.close()
+              d=bytearray(b'%PDF-1.5\n')
+              offsets=[]
+              for i,x in enumerate(obj,1):
+                  offsets.append(len(d))
+                  d.extend(f'{i} 0 obj\n'.encode()+x+b'\nendobj\n')
+              offset=len(d)
+              d.extend(f'xref\n0 {len(obj)+1}\n0000000000 65535 f \n'.encode())
+              for at in offsets:d.extend(f'{at:010d} 00000 n \n'.encode())
+              d.extend(f'trailer\n<< /Size {len(obj)+1} /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF\n'.encode())
+              scan=pdf.PdfDocument(bytes(d))
+              chars=[]
+              for i in range(len(scan)):
+                  page=scan[i];tp=page.get_textpage()
+                  chars.append(tp.count_chars())
+                  tp.close();page.close()
+              scan.close()
+              assert chars==[0,0]
+              Path('scan.pdf').write_bytes(d)
+              print('SCAN',len(d),hashlib.sha256(d).hexdigest(),'chars',chars,flush=True)
+          if os.environ['BID_OCR']=='0':pure()
+          with tempfile.TemporaryDirectory() as td:
+              api=make_app(BidService(Store(str(Path(td)/'case.sqlite')),lambda _:scope.copy()),lambda env:'fixture')
+              server=make_server('127.0.0.1',0,app,handler_class=Quiet)
+              origin='http://127.0.0.1:'+str(server.server_port)
+              print(origin,flush=True)
+              server.serve_forever()
+          
+          PY
+          cat > evaluate.py <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import sys,os,subprocess,json,hashlib
+          from decimal import Decimal
+          def info(d,kind):
+              return [(x['page'],x['value']) for x in d['findings'] if x['kind']==kind]
+          def read(browser,origin,file):
+              p=browser.new_page(viewport={'width':1366,'height':768},service_workers='block')
+              p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
+              p.goto(origin+'/')
+              with p.expect_response(lambda r:r.url.endswith('/readFile'),timeout=120000) as pending:
+                  p.locator('#file').set_input_files(file)
+              response=pending.value
+              assert response.status==200
+              data=response.json()
+              assert data['sha256']==hashlib.sha256(Path(file).read_bytes()).hexdigest()
+              d=info(data,'deadline')
+              m=info(data,'limit')
+              if file=='notice.pdf':
+                  p.close()
+                  return d,m
+              p.wait_for_selector('#app:not([inert])')
+              text=p.locator('#app').inner_text()
+              p.locator('nav [data-act="step:3"]').click()
+              date=p.locator('[data-k="deadline"]').input_value()
+              p.locator('nav [data-act="step:5"]').click()
+              cap=p.locator('[data-k="limit"]').input_value()
+              p.locator('nav [data-act="step:6"]').click()
+              allowed=p.locator('[data-act="approve"]:enabled').count()>0
+              p.close()
+              w=' '.join(data['warnings'])
+              return dict(pages=data['pages'],sha=data['sha256'],date_pages=[x[0] for x in d],cap_pages=[x[0] for x in m],
+                date_exact=(1,expected) in d,cap_exact=(2,amount) in m,
+                scanned=all(x.get('scanned') is True for x in data['findings'] if x['kind'] in ('deadline','limit')),
+                warning='扫描件文字待核实' in w,disabled='暂不支持扫描件识别' in w,
+                both_pages='第 1、2 页' in w,visible_warning='扫描件文字待核实' in text,
+                date_filled=bool(date),cap_filled=bool(cap),date_correct=date==expected,cap_correct=cap==amount,
+                approval_button=allowed)
+          results=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for mode in ('off','bundled','system'):
+                  flag='0' if mode=='off' else '1'
+                  env=dict(os.environ,BID_OCR=flag)
+                  env.pop('BID_TESSDATA',None)
+                  if mode=='bundled':env['BID_TESSDATA']=str(Path('wheels/tessdata').resolve(strict=True))
+                  proc=subprocess.Popen(['isolated/bin/python','-IB','serve.py'],env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
+                  try:
+                      if flag=='0':
+                          pin=proc.stdout.readline()
+                          assert pin.startswith('SCAN ')
+                          print(pin.strip())
+                      base=proc.stdout.readline().strip()
+                      assert base.startswith('http://127.0.0.1:')
+                      if flag=='0':
+                          dates,caps=read(browser,base,'notice.pdf')
+                          expected='2024-10-30T14:00'
+                          assert (6,expected) in dates
+                          choices={v for pg,v in caps if pg==9}
+                          assert len(choices)==1
+                          amount=choices.pop()
+                          print('BASELINE date p6 cap p9 verified',flush=True)
+                          off=read(browser,base,'scan.pdf')
+                          print('OFF',json.dumps(off),flush=True)
+                      else:
+                          on=read(browser,base,'scan.pdf')
+                          print(mode,json.dumps(on),flush=True)
+                          results.append(on)
+                  finally:
+                      proc.terminate()
+                      proc.wait(8)
+              browser.close()
+          assert on['sha']==off['sha'] and off['pages']==on['pages']==2
+          assert off['disabled'] and off['both_pages'] and not off['date_filled'] and not off['cap_filled']
+          assert on['sha']=='ce3a861ddbd311ecb04f4294d2506f8904de0eca3f63c289f9e86fa4cd8e49c1'
+          assert len(results)==2
+          for row in results:
+              assert row['date_exact'] and row['cap_exact'] and row['scanned'] and row['warning'] and row['visible_warning'] and row['both_pages']
+              assert row['sha']==off['sha'] and not row['date_filled'] and not row['cap_filled'] and not row['approval_button']
+          
+          PY
+          rc=0
+          for mod in center service; do
+            echo "MODULE $mod"
+            MODULE="$mod" python3 -B evaluate.py || rc=1
+          done
+          exit "$rc"
