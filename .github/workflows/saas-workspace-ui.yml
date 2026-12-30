@@ -73,6 +73,13 @@ jobs:
                   click('发送')
                   assert p.input_value('textarea')=='test' and not p.locator('.bubble').count()
                   shot('chat')
+                  for code,url,show in [('OVERSEAS_MODEL_CONNECTION_FAILED','',False),('BUDGET_EXCEEDED','https://example.invalid/',False),('OVERSEAS_MODEL_CONNECTION_FAILED','https://example.invalid/',True)]:
+                      p.evaluate("([code,url])=>{state.networkHelpUrl=url;sendRequest=async()=>({ok:false,code})}",[code,url])
+                      click('发送')
+                      assert p.locator('#error a').count()==int(show)
+                      assert p.input_value('textarea')=='test'
+                  assert p.locator('#error a').get_attribute('href')=='https://example.invalid/'
+                  shot('network-help')
                   click('查看交接')
                   assert '暂停接续' in p.inner_text('#view')
                   p.goto(Path('jobs/saas-workspace-ui/index.html').resolve().as_uri()+'#employees')

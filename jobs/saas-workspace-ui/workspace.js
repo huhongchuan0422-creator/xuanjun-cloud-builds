@@ -27,7 +27,22 @@ async function ask(action,params,done){
  try{
   const reply=await sendRequest(action,params);
   if(id!==epoch)return;
-  if(!reply?.ok)return error(reply?.message||'未取得确认，请核对原记录。');
+  if(!reply?.ok){
+   if(!staff&&reply?.code==='OVERSEAS_MODEL_CONNECTION_FAILED'&&['quote','accept','send'].includes(action)){
+    error('海外模型连接失败，请检查网络后重试。');
+    try{
+     const url=new URL(state.networkHelpUrl);
+     if(url.protocol==='https:'&&!url.username&&!url.password){
+      const link=document.createElement('a');
+      link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent='推荐 VPN 工具';
+      $('#error').append(' ',link);
+     }
+    }catch{}
+    return
+   }
+   return error(reply?.message||'未取得确认，请核对原记录。')
+  }
   if(reply.view)state=reply.view;
   pending=false;done(reply)
  }catch(e){if(id===epoch)error('未取得回执，请先查询原记录。')}
