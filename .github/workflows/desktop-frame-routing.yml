@@ -1,0 +1,21 @@
+name: Native desktop evidence route mapping only
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/desktop-frame-routing.yml','jobs/desktop-frame-routing/check.cjs']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: jobs/desktop-frame-routing
+          persist-credentials: false
+      - run: node jobs/desktop-frame-routing/check.cjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: version-route-counts
+          path: counts.json
