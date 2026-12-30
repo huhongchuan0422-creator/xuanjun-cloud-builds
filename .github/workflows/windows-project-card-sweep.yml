@@ -1,0 +1,216 @@
+name: Installed general desktop project cards, expansion and return
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/windows-project-card-sweep.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  account:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: general
+            asset: 18196973414
+            archive: 1127b0bb3bcaf04ab47cf3cf7a0fca3e731713cfbf4a55ae9f902d2efd966997
+            msi: cdbffeb5028f23b77fef6c942075faef764ace5acaeb924aac95efebb818030f
+            exe: XuanjunNativePreview/Xuanjun.exe
+    steps:
+      - name: Require wide virtual screen on ephemeral hosted VM
+        shell: powershell
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+          Get-DisplayResolution
+      - name: Verify and install the archived MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, subprocess, zipfile
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          def digest(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+          with open('candidate.zip','xb') as out:
+              subprocess.run(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/${{ matrix.asset }}/zip'], stdout=out, check=True)
+          assert digest(Path('candidate.zip')) == '${{ matrix.archive }}'
+          with zipfile.ZipFile('candidate.zip') as archive:
+              import json
+              attestation=json.loads(archive.read('fresh-install.json').decode('utf-8-sig'))
+              assert attestation['sourceRevision']=='457f1bf2323c108d9edd5219b0d1c46b021136a6'
+              assert {x['name'] for x in attestation['uiInputs']}=={'NativeChat.cs','AccountAccess.cs','Language.cs','CenterSession.cs','Wallet.cs','Orbit.cs','OrbitIssued.cs'}
+              print('UI_SOURCES',len(attestation['uiInputs']))
+              name, = [n for n in archive.namelist() if n.endswith('.msi')]
+              assert Path(name).name == name
+              msi = Path(archive.extract(name))
+          assert digest(msi) == '${{ matrix.msi }}'
+          subprocess.run(['msiexec.exe','/i',str(msi),'/qn','/norestart'],check=True)
+      - name: Verify installed binary
+        id: ready
+        shell: powershell
+        run: |
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          $hash=(Get-FileHash $exe).Hash.ToLowerInvariant()
+          Write-Host "INSTALLED $hash"
+          if($hash -ne 'ddd649898941883615ad91a637ff877f5e26a970d29685d06ca92c0b027dbb67'){throw 'Installed host differs from MSI receipt'}
+          New-Item -ItemType Directory -Path windows-general-views,windows-settings-feedback,windows-general-personal,windows-general-directory,windows-backup-panel,windows-backup-artboard,windows-empty-apps,windows-roster,windows-chooser,windows-account,windows-selector-pointer,windows-language-shared,windows-roster-messages,windows-chat-highlight,windows-statement | Out-Null
+      - name: windows-general-directory
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        working-directory: windows-general-directory
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item evidence -ItemType Directory | Out-Null
+          $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
+          Get-FileHash $exe | Format-List
+          @'
+          using System;
+          using System.IO;
+          using System.Net;
+          using System.Reflection;
+          using System.Windows;
+          using System.Windows.Controls;
+          using System.Windows.Media;
+          using System.Windows.Media.Imaging;
+          using System.Windows.Threading;
+          using System.Collections.Generic;
+          using System.Linq;
+          using System.Threading.Tasks;
+          using System.Text;
+          using System.Web.Script.Serialization;
+          class Views:IWebRequestCreate {
+            static Window w;
+            static string loop;static byte[] catalogue=Encoding.UTF8.GetBytes("{}");
+            public WebRequest Create(Uri uri){
+              if(uri.AbsolutePath!="/api/public/saas/catalog/v1")throw new InvalidOperationException("unexpected route");
+              return WebRequest.CreateDefault(new Uri(loop));
+            }
+            static async Task Data(HttpListener l){
+              while(true){
+                var c=await l.GetContextAsync();
+                byte[] b=catalogue;
+                c.Response.ContentType="application/json";c.Response.ContentLength64=b.Length;c.Response.Close(b,false);
+              }
+            }
+            static IEnumerable<DependencyObject> Tree(DependencyObject root){
+              yield return root;
+              for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)foreach(var d in Tree(VisualTreeHelper.GetChild(root,i)))yield return d;
+            }
+            static void Save(Window win,string key){
+              win.UpdateLayout();
+              var bmp=new RenderTargetBitmap((int)Math.Ceiling(win.ActualWidth),(int)Math.Ceiling(win.ActualHeight),96,96,PixelFormats.Pbgra32);
+              bmp.Render(win);
+              var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(bmp));
+              using(var f=File.Create("evidence/"+key+".png"))enc.Save(f);
+              var labels=Tree(win).OfType<Button>().Where(x=>x.IsVisible).Select(x=>Convert.ToString(x.Content)).ToArray();
+              Console.WriteLine("VIEW "+key+" "+bmp.PixelWidth+"x"+bmp.PixelHeight+" "+string.Join("|",labels));
+              File.WriteAllLines("evidence/"+key+".txt",labels);
+            }
+            static Button Find(string text){return Tree(w).OfType<Button>().First(b=>b.IsVisible&&b.IsEnabled&&Convert.ToString(b.Content).Contains(text));}
+            static void Click(string text){Find(text).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+            static void Hit(FrameworkElement x,string key){
+              var center=x.TranslatePoint(new Point(x.ActualWidth/2,x.ActualHeight/2),w);
+              var h=w.InputHitTest(center) as DependencyObject;
+              bool ok=h==x || (h!=null && x.IsAncestorOf(h));
+              Console.WriteLine("HIT "+key+" "+center+" "+ok);
+              if(!ok)throw new Exception("Covered: "+key);
+            }
+            static async void Run(){
+              try{
+                await Task.Delay(400);
+                var t=w.GetType();
+                var flags=BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Public;
+                Func<string,object> get=k=>t.GetField(k,flags).GetValue(w);
+                var sf=t.GetField("session",flags);
+                var st=sf.FieldType;
+                var session=Activator.CreateInstance(st,true);
+                st.GetProperty("Label",flags).SetValue(session,"\u793a\u4f8b\u8d26\u53f7",null);
+                var ap=st.GetProperty("Applications",flags);
+                ap.SetValue(session,new JavaScriptSerializer().Deserialize("{\"projects\":[],\"sources\":{\"projects\":\"ready\"}}",ap.PropertyType),null);
+                sf.SetValue(w,session);
+                var labels=(System.Collections.IDictionary)get("labels");
+                var links=(System.Collections.IDictionary)get("links");
+                var scroll=(ScrollViewer)get("scroll");
+                Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var view=t.GetMethod("ShowView",flags);
+                Action<string> page=k=>view.Invoke(w,new object[]{k});
+                st.GetProperty("Id",flags).SetValue(session,"sample",null);
+                st.GetField("marketProof",flags).SetValue(session,Guid.NewGuid().ToString("N"));
+                page("\u5de5\u4f5c\u53f0");await Task.Delay(1100);Save(w,"p12");
+                page("\u6211\u7684\u5e94\u7528");await Task.Delay(650);Save(w,"p17");
+                var set=t.GetMethod("SetProjects",flags);
+                var ft=set.GetParameters()[3].ParameterType.GetElementType();
+                var features=Array.CreateInstance(ft,4);
+                for(int i=0;i<4;i++)features.SetValue(Activator.CreateInstance(ft,new object[]{"p"+i,"1","edit","\u9879\u76ee "+(i+1),"\u5185\u5bb9\u521b\u4f5c","\u7f16\u8f91\u6b63\u6587"}),i);
+                var predicate=System.Linq.Expressions.Expression.Lambda(set.GetParameters()[4].ParameterType,System.Linq.Expressions.Expression.Constant(true),System.Linq.Expressions.Expression.Parameter(ft,"f")).Compile();
+                set.Invoke(w,new object[]{"isolated","sample","offline",features,predicate});
+                long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var projects=Enumerable.Range(0,4).Select(i=>new{id="p"+i,title="\u9879\u76ee "+(i+1),draft_scope="1",
+                  operations=new{asOf=now-600,expires=now+300,period="\u8fd17\u5929",comparison="\u524d7\u5929",
+                    metrics=Enumerable.Range(1,12).Select(j=>new{label=j==1?"\u8bbf\u95ee\u6b21\u6570":"\u5206\u9879 "+j,value=j+10,previous=j+9,delta="+1%"}).ToArray(),
+                    trend=new{metric="\u8bbf\u95ee\u6b21\u6570",points=Enumerable.Range(1,7).Select(j=>new{label="\u7b2c"+j+"\u5929",value=j+10,previous=10,delta="+1%"}).ToArray()},
+                    composition=new{metric="\u8bbf\u95ee\u6b21\u6570",points=new[]{new{label="\u76f4\u63a5",value=7},new{label="\u641c\u7d22",value=4}}},
+                    insights=new[]{"\u793a\u4f8b\u9879\u76ee\u8bbf\u95ee\u8d8b\u52bf"}}}).ToArray();
+                var snapshot=new{projects,sources=new{projects="ready"}};
+                var json=new JavaScriptSerializer();
+                ap.SetValue(session,json.Deserialize(json.Serialize(snapshot),ap.PropertyType),null);
+                var sections=(System.Collections.IDictionary)get("sections");
+                foreach(Expander box in sections.Values)box.IsExpanded=false;
+                page("\u5de5\u4f5c\u53f0");await Task.Delay(1250);Save(w,"p3");
+                var homeButtons=Tree(w).OfType<Button>().Count(x=>x.IsVisible&&Equals(x.Content,"\u8fdb\u5165\u9879\u76ee"));
+                Console.WriteLine("PROJECTS "+homeButtons);
+                if(homeButtons!=4)throw new Exception("project data missing");
+                var cards=Tree(w).OfType<Expander>().Where(x=>x.IsVisible && Convert.ToString(x.Header).Contains("\u67e5\u770b\u5176\u4f59 5")).ToArray();
+                Console.WriteLine("CARDS "+cards.Length);
+                if(cards.Length!=4)throw new Exception("Missing cards");
+                var panel=Tree(w).OfType<ScrollViewer>().First(x=>x.IsAncestorOf(cards[0]) && x.IsAncestorOf(cards[3])&&x.ScrollableHeight>0);
+                cards[0].IsExpanded=true;await Task.Delay(350);Save(w,"p3-open");
+                if(cards.Skip(1).Any(x=>x.IsExpanded))throw new Exception("Card state leaked");
+                ((FrameworkElement)cards[0].Content).BringIntoView();await Task.Delay(350);Save(w,"p3-extra");
+                panel.ScrollToEnd();await Task.Delay(400);Save(w,"p3-last");
+                Console.WriteLine("BOTTOM "+panel.VerticalOffset+" max "+panel.ScrollableHeight);
+                if(Math.Abs(panel.ScrollableHeight-panel.VerticalOffset)>1)throw new Exception("Did not reach end");
+                cards[0].IsExpanded=false;panel.ScrollToTop();await Task.Delay(400);Save(w,"p3-restored");
+                ((Expander)sections["p0"]).IsExpanded=true;await Task.Delay(350);Save(w,"p18");
+                ((Expander)sections["p0"]).IsExpanded=false;await Task.Delay(350);Save(w,"p3-sidebar-restored");
+                File.WriteAllText("evidence/completed","ok");
+                Environment.Exit(0);
+              }catch(Exception e){Console.WriteLine(e);Environment.Exit(2);}
+            }
+            [STAThread] static void Main(string[] args){
+              Console.OutputEncoding=new UTF8Encoding(false);
+              loop="http://127.0.0.1:38386/";
+              var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
+              Task.Run(()=>Data(listener));
+              if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
+              var a=Assembly.LoadFrom(args[0]);var app=new Application();
+              var t=a.GetTypes().Single(x=>x.Name=="Workspace");
+              w=(Window)Activator.CreateInstance(t,true);
+              w.MaxWidth=1276;w.MaxHeight=874;w.Width=1276;w.Height=874;
+              w.ContentRendered+=delegate{if(w.Tag==null){w.Tag="started";Run();}};
+              app.Run(w);
+            }
+          }
+          '@ | Set-Content -Encoding utf8 Views.cs
+          $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fx\csc.exe" /nologo /r:System.Web.Extensions.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" /r:System.Xaml.dll "/r:$fx\WPF\UIAutomationTypes.dll" "/r:$fx\WPF\UIAutomationProvider.dll" Views.cs
+          if($LASTEXITCODE){throw 'compile'}
+          $p=Start-Process .\Views.exe -ArgumentList @($exe) -PassThru -RedirectStandardOutput evidence/log.txt -RedirectStandardError evidence/error.txt
+          if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
+          Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
+          if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
+          foreach($key in @('p12','p17','p3','p18','p3-open','p3-extra','p3-last','p3-restored','p3-sidebar-restored')){
+            if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
+          }
+          if($p.ExitCode){throw 'workspace capture failed'}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: project-card-views
+          path: windows-*/evidence/*.png
+          retention-days: 7
