@@ -1,0 +1,71 @@
+name: RC7.7 cp311 offline QA
+on:
+  push:
+    branches: ['qa/bid-center-rc6-entry']
+    paths: ['.github/workflows/bid-offline-77.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/rc7qa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b23e5b0faf6d07574c0c5613961989c4b6d84c0
+          path: pins
+          sparse-checkout: jobs/bid-runtime
+          persist-credentials: false
+      - name: Verify exact inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,zipfile,json,subprocess,os,io,pathlib,platform,sys
+          assert sys.version_info[:2]==(3,11) and platform.machine()=='x86_64' and platform.system()=='Linux'
+          for run,aid,ref,name,folder,pin,size in [
+              (52674040640,18209450520,'7b23e5b0faf6d07574c0c5613961989c4b6d84c0','bid-runtime-linux-cp311-rc7.7.zip','wheels','d6959590bfe842d5bc38390ddf7a796ea44f60658e1e80ee9aa855b1a5d2441a',9893050),
+              (52672950210,18209116112,'007dad58447babc63e903896905d9ba9565afd13','bid-center-rc7.7.zip','center','bb70e6ccf940d449ef1f1d379198d56d86dfcd5f34def57881931bb199b6025a',68171)]:
+              def api(path):return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/'+path])
+              meta=json.loads(api('artifacts/'+str(aid)))
+              assert meta['workflow_run']['id']==run and meta['workflow_run']['head_sha']==ref
+              blob=api('artifacts/'+str(aid)+'/zip')
+              assert meta['digest']=='sha256:'+hashlib.sha256(blob).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  n,=[x for x in z.namelist() if x.split('/')[-1]==name]
+                  data=z.read(n)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==pin
+              print('PIN',name,len(data),pin)
+              with zipfile.ZipFile(io.BytesIO(data)) as z:z.extractall(folder)
+          p=pathlib.Path('wheels')
+          lock=p/'linux-cp311.lock'
+          assert lock.read_bytes()==pathlib.Path('pins/jobs/bid-runtime/linux-cp311.lock').read_bytes()
+          assert sorted(line.split('sha256:')[1] for line in lock.read_text().splitlines() if line)==sorted(hashlib.sha256(i.read_bytes()).hexdigest() for i in p.glob('*.whl'))
+          PY
+      - name: Stage pinned public PDF before offline test
+        run: |
+          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
+      - name: Clean install and exercise original loopback service
+        run: |
+          set -euo pipefail
+          python3 -m venv isolated
+          export PIP_CONFIG_FILE=/dev/null PIP_DISABLE_PIP_VERSION_CHECK=1
+          isolated/bin/python -I -m pip install --no-cache-dir --only-binary=:all: --no-index --find-links wheels --require-hashes -r wheels/linux-cp311.lock
+          isolated/bin/python -I -m pip check
+          isolated/bin/python -I - <<'PY'
+          from pathlib import Path
+          q=Path('jobs/rc7qa/service.py').read_text().replace('f568a64e0e5f42eda0243963552fefbafeea9e44','007dad58447babc63e903896905d9ba9565afd13')
+          q=q.replace('    def approve(self):',"    @staticmethod\n    def line(q,p):\n        return dict(line='核验件',unit='套',qty=q,price=p)\n\n    def quote_doc(self,rev):\n        from io import BytesIO\n        from docx import Document\n        result=self.call('export',dict(**pack,rev=rev))\n        doc=Document(BytesIO(base64.b64decode(result['base64'],validate=True)))\n        return [p.text for p in doc.paragraphs],[[[c.text for c in r.cells] for r in t.rows] for t in doc.tables]\n\n    def test_quote_half_cent(self):\n        lines=[self.line('0.125','4.04'),self.line('0.125','4.04'),self.line('1','999.03')]\n        self.seed(dict(body,lines=lines,limit='1000.05'))\n        checked=self.call('check',dict(**pack,rev=1))\n        self.assertEqual(checked,dict(total='1000.05',issues=[]))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(len(tables),1)\n        self.assertEqual(tables[0][0],['名称','单位','数量','含税单价（元）','含税金额（元）'])\n        self.assertEqual(tables[0][1:],[['核验件','套',a['qty'],a['price'],v] for a,v in zip(lines,['0.51','0.51','999.03'])])\n        self.assertIn('含税合计（元）1,000.05',paras)\n        self.assertIn('人民币大写　壹仟元零伍分',paras)\n        print('DOCX two half-cent ties 0.51 + 0.51 + 999.03 = 1,000.05')\n\n    def test_quote_case_text(self):\n        for i,(price,total,upper) in enumerate([('1001.00','1,001.00','壹仟零壹元整'),('2030.50','2,030.50','贰仟零叁拾元伍角'),('3050.09','3,050.09','叁仟零伍拾元零玖分')]):\n            draft=dict(body,lines=[self.line('1',price)],limit=price)\n            if not i:self.seed(draft)\n            else:self.call('save',request(**pack,rev=i,body=draft))\n            paras,_=self.quote_doc(i+1)\n            print('DOCX',total,[s for s in paras if s.startswith('人民币')])\n            with self.subTest(price=price):\n                self.assertIn('含税合计（元）'+total,paras)\n                self.assertIn('人民币大写　'+upper,paras)\n\n    def test_quote_missing_table(self):\n        self.seed(dict(body,lines=[]))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(tables,[])\n        self.assertFalse(any(s.startswith(('分项报价','人民币大写','含税合计')) for s in paras))\n\n    def test_quote_missing_details(self):\n        good=self.line('2','4.11')\n        for i,bad in enumerate([dict(good,line=''),{k:v for k,v in good.items() if k!='unit'},dict(good,unit='　 '),dict(good,price='0'),dict(good,price='0.005'),dict(good,qty='0.0001'),self.line('0.001','0.10')]):\n            draft=dict(body,lines=[good,bad])\n            if not i:self.seed(draft)\n            else:self.call('save',request(**pack,rev=i,body=draft))\n            with self.subTest(idx=i):\n                paras,tables=self.quote_doc(i+1)\n                self.assertEqual(tables[0][1][-1],'8.22')\n                self.assertFalse(any(s.startswith(('人民币大写','含税合计')) for s in paras))\n                self.assertTrue(any(x['step']==5 for x in self.call('check',dict(**pack,rev=i+1))['issues']))\n                self.call('save',request(**pack,rev=i+1,body=dict(draft,approval=True)),400)\n\n    def test_quote_upper_limit(self):\n        self.seed(dict(body,lines=[self.line('100000000','100000000.01')],limit='20000000000000000'))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(tables[0][1][-1],'10000000001000000.00')\n        self.assertIn('含税合计（元）10,000,000,001,000,000.00',paras)\n        self.assertIn('请核对人民币大写金额',paras)\n        self.assertFalse(any(s.startswith('人民币大写') for s in paras))\n\n    def test_quote_limit_role(self):\n        draft=dict(body,lines=[self.line('1','100.01')],limit='100.00')\n        self.seed(draft)\n        self.assertTrue(any('限价' in x['message'] for x in self.call('check',dict(**pack,rev=1))['issues']))\n        self.call('save',request(**pack,rev=1,body=dict(draft,approval=True)),400)\n        self.scope['roles']=['read','edit','submit']\n        self.assertEqual(self.call('list')['items'],[])\n        for op in ('export','check'):\n            self.call(op,dict(**pack,rev=1),403)\n        self.call('save',request(**pack,rev=1,body=draft),403)\n        self.scope['roles'].append('quote')\n        self.quote_doc(1)\n"+'    def approve(self):')
+          q=q.replace('    def approve(self):',"    def test_original_pdf(self):\n        raw=Path(\"notice.pdf\").read_bytes()\n        pin=\"58919ef3f0f8a1ad68bf9eaca87184572846b7996b7085f7df7b9ff322083f4f\"\n        self.assertEqual(hashlib.sha256(raw).hexdigest(),pin)\n        data=self.call(\"readFile\",dict(filename=\"notice.pdf\",base64=base64.b64encode(raw).decode()))\n        self.assertEqual((data[\"pages\"],data[\"sha256\"]),(100,pin))\n        self.assertTrue(any(x[\"page\"]==6 and x[\"kind\"]==\"deadline\" and x[\"value\"]==\"2024-10-30T14:00\" for x in data[\"findings\"]))\n        self.assertTrue(any(x[\"page\"]==9 and x[\"kind\"]==\"limit\" for x in data[\"findings\"]))\n        print('PASS 100 pages deadline p6 and cap p9',pin)\n    def test_docx_bid(self):\n        from docx import Document\n        from io import BytesIO\n        doc=Document()\n        doc.add_heading('原材料检测项目招标文件',0)\n        doc.add_paragraph('递交投标文件截止时间：2094年04月11日14时00分')\n        doc.add_paragraph('最高投标限价：1300.26元')\n        raw=BytesIO()\n        doc.save(raw)\n        raw=raw.getvalue()\n        out=self.call('readFile',dict(filename='qa.docx',base64=base64.b64encode(raw).decode()))\n        self.assertEqual(out['sha256'],hashlib.sha256(raw).hexdigest())\n        self.assertTrue(any(x[\"kind\"]==\"deadline\" and x[\"value\"]==\"2094-04-11T14:00\" for x in out[\"findings\"]))\n        self.assertTrue(any(x[\"kind\"]==\"limit\" and Decimal(x[\"value\"])==Decimal(\"1300.26\") for x in out[\"findings\"]))\n        self.seed(dict(body,lines=[self.line('2','650.13')],limit='1300.26'))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(tables[0][1][-1],'1300.26')\n        self.assertIn('人民币大写　壹仟叁佰元贰角陆分',paras)\n        self.assertIn('含税合计（元）1,300.26',paras)\n        print('PASS docx input, original service export 1,300.26 壹仟叁佰元贰角陆分')\n"+'    def approve(self):')
+          Path('suite.py').write_text(q)
+          PY
+          isolated/bin/python -IB suite.py center Business.test_docx_bid Business.test_original_pdf Business.test_quote_half_cent Business.test_quote_case_text
