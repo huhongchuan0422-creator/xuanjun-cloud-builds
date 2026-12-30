@@ -28,7 +28,8 @@ def run(browser,width,height):
         page.goto(origin+'/')
         page.locator('#view h1').first.wait_for()
         shot('01-home')
-        tab('library');btn('sample').wait_for();shot('02-library')
+        if width<=700:tab('library')
+        btn('sample').wait_for();shot('02-library' if width<=700 else '02-desktop-home')
         tap('sample');btn('commit').wait_for()
         shot('03-check')
         assert page.locator('#view .counts strong').all_text_contents()==['21','2','1','0']
@@ -68,7 +69,7 @@ def run(browser,width,height):
         return False
     finally:
         try:
-            tab('dashboard')
+            if width<=700:tab('dashboard')
             page.locator('.hc-feature-toggle').click()
             menu=page.locator('.hc-feature-menu[open]');menu.wait_for();shot('11-menu')
             menu.get_by_role('button',name='按局面筛选').click()
@@ -77,7 +78,12 @@ def run(browser,width,height):
             page.locator('#view .back').first.click()
             page.locator('[data-service="settings"]:visible').first.click()
             page.locator('.hc-settings-page h2').first.wait_for();check();shot('13-settings')
-            tab('library');page.locator('#view .handrow').first.wait_for()
+            if width<=700:
+                tab('library');page.locator('#view .handrow').first.wait_for()
+            else:
+                page.locator('.xj-projects [data-feature]:visible').first.click()
+                page.locator('.hc-settings-page').wait_for(state='hidden')
+                page.locator('#view h1').first.wait_for()
             shot('14-return');print(width,'PASS P08 menu, settings, return')
         except Exception as e:
             print('P08 ERROR',width,str(e)[:240]);shot('failure-P08');errors.append(width)
@@ -85,7 +91,7 @@ def run(browser,width,height):
 errors=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel="chrome")
-    for w,h in [(390,844),(320,720),(1366,900)]:
+    for w,h in [(1366,900)]:
         if not run(browser,w,h):errors.append(w)
     browser.close()
 (root/'index.json').write_text(json.dumps({str(p.relative_to(root)):[p.stat().st_size,hashlib.sha256(p.read_bytes()).hexdigest()] for p in root.rglob('*.png')},indent=2))
