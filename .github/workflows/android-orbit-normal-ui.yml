@@ -1,0 +1,200 @@
+name: Verify installed regular OrbitPanel chart rendering offline without attaching a network listener
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-orbit-normal-ui.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: general-android
+            version: 0.1.82
+            artifact: 18196369421
+            digest: 7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313
+            package: com.xuanjun.customer.review
+            apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52644317009' and receipt['revision'] == 'c6b632d4b9525ad791a1ffca75589d81b3f1a3c3'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              print('APK',wanted['sha256'],wanted['bytes'])
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          adb install signed-test.apk
+          adb shell wm density 320
+          adb shell wm size 780x1784
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.ledgerprobe">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:testOnly="true"/>
+            <instrumentation android:name=".Sample" android:targetPackage="com.xuanjun.customer.review"/>
+          </manifest>
+          EOF
+          cat > Sample.java <<'EOF'
+          package org.example.ledgerprobe;
+          import android.app.*;
+          import android.os.*;
+          import android.view.*;
+          import android.content.*;
+          import android.graphics.*;
+          import java.io.*;
+          import java.lang.reflect.*;
+          import org.json.*;
+          public class Sample extends Instrumentation{
+           Throwable problem;
+           public void onCreate(Bundle b){super.onCreate(b);start();}
+           static Field field(Class<?> c,String n)throws Exception{Field f=c.getDeclaredField(n);f.setAccessible(true);return f;}
+           static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);}
+           static String fixture(long at,int unit)throws Exception{
+            JSONObject counts=new JSONObject().put("registered",100).put("completed",95).put("failed",1).put("closed",1).put("running",1).put("held",1).put("waiting",1);
+            JSONArray a=new JSONArray(),b=new JSONArray();
+            for(int i=0;i<30;i++){a.put(unit*(i%3+1));b.put(unit*(i%3));}
+            return new JSONObject().put("schemaVersion",1).put("scope","issued-tickets").put("coverageVerified",false).put("timezone","UTC+08:00").put("generatedAt",java.time.Instant.ofEpochMilli(at).toString()).put("counts",counts).put("issued",a).put("completed",b).toString();
+           }
+           void inspect()throws Exception{
+            Context app=getTargetContext();ClassLoader loader=app.getClassLoader();
+            Class<?> panel=loader.loadClass("com.xuanjun.customer.review.OrbitPanel"),data=loader.loadClass(panel.getName()+"$ChartData"),issued=loader.loadClass(panel.getName()+"$Issued");
+            Constructor<?> make=panel.getDeclaredConstructor(Context.class,boolean.class,data),parse=issued.getDeclaredConstructor(String.class,long.class);
+            make.setAccessible(true);parse.setAccessible(true);
+            long now=System.currentTimeMillis();
+            for(long age:new long[]{-1,0,59000,59999,60000,119999}){
+             boolean accepted=false;
+             try{parse.newInstance(fixture(now-age,1),now);accepted=true;}catch(InvocationTargetException e){if(!(e.getCause() instanceof IOException))throw e;}
+             check(accepted==(age>=0&&age<60000),"age "+age);
+            }
+            for(boolean full:new boolean[]{false,true}){
+             View v=(View)make.newInstance(app,full,null);
+             field(panel,"playing").setBoolean(v,false);
+             v.measure(View.MeasureSpec.makeMeasureSpec(780,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+             v.layout(0,0,780,v.getMeasuredHeight());
+             int y=Math.round(field(panel,"chartTop").getFloat(v)*2);
+             Bitmap baseline=null,zero=null;
+             for(String label:new String[]{"absent","zero","valid","expired"}){
+              long t=System.currentTimeMillis();
+              Object item=label.equals("absent")?null:parse.newInstance(fixture(t-(label.equals("expired")?60001:0),label.equals("zero")?0:1),label.equals("expired")?t-60001:t);
+              field(panel,"issued").set(v,item);
+              if(label.equals("valid")){
+               long[] totals=(long[])field(issued,"cumulative").get(item);
+               check(totals.length==30&&totals[29]==95&&field(issued,"sent30").getLong(item)==60&&field(issued,"done30").getLong(item)==30,"series totals");
+              }
+              Bitmap b=Bitmap.createBitmap(780,v.getHeight(),Bitmap.Config.ARGB_8888);v.draw(new Canvas(b));
+              Bitmap band=Bitmap.createBitmap(b,0,y,780,650);
+              if(label.equals("absent"))baseline=band;
+              else if(label.equals("zero")){zero=band;check(!zero.sameAs(baseline),"zero missing");}
+              else if(label.equals("valid"))check(!band.sameAs(zero)&&!band.sameAs(baseline),"chart missing");
+              else check(band.sameAs(baseline),"stale pixels");
+              try(FileOutputStream o=new FileOutputStream(new File(app.getExternalFilesDir(null),(full?"overview-":"empty-home-")+label+".png"))){b.compress(Bitmap.CompressFormat.PNG,100,o);}
+              b.recycle();
+             }
+            }
+           }
+           public void onStart(){
+            Bundle out=new Bundle();
+            runOnMainSync(()->{try{inspect();}catch(Throwable e){problem=e;}});
+            if(problem!=null)out.putString("error",android.util.Log.getStackTraceString(problem));else out.putString("result","NATIVE_ORBIT_OK");
+            finish(Activity.RESULT_OK,out);
+           }
+          }
+          EOF
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          javac --release 8 -encoding UTF-8 -cp "$jar" -d classes Sample.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/ledgerprobe/*.class
+          "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
+          zip -qj probe.apk dex/classes.dex
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated probe.apk
+          rm -f isolated.p12
+          adb install -t probe.apk
+          adb shell am instrument -w org.example.ledgerprobe/.Sample | tee result.txt
+          adb pull "/sdcard/Android/data/$PACKAGE/files/." evidence/
+          grep -F NATIVE_ORBIT_OK result.txt
+          test "$(find evidence -name '*.png' | wc -l)" -eq 8
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: success() || failure()
+        with:
+          name: orbit-${{ matrix.product }}
+          path: ${{ runner.temp }}/evidence/*.png
+          retention-days: 7
