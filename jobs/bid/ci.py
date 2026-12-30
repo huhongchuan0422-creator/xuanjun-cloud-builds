@@ -12,7 +12,7 @@ if os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':
 source=Path(__file__).parent
 out=Path(os.environ['XJ_OUT'])
 dest=Path(os.environ['XJ_EXTRACT'])
-artifact=out/'bid-0.1.0-rc6.zip'
+artifact=out/'bid-0.1.0-rc7.zip'
 files=["__init__.py","bid.css","bid.js","eligibility.py","http_app.py","reader-requirements.txt","reader.py","requirements.txt","service.py","sources.py","store.py","host/entry.js","host/screen.html","host/screen.js","host/BidPane.cs","host/BidPane.java","ocr-requirements.txt","ocr.py","host/overlay.py","center.py","monitor.py","collaboration.py","customer_host.py"]
 if sys.argv[1]=='build':
     manifest={}

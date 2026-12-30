@@ -12,7 +12,7 @@ async function post(path, data, {signal}) {
     body:JSON.stringify(data)
   })
   if (!res.ok) {
-    const error = new Error('投标服务暂不可用，请核对原记录')
+    const error = new Error('投标服务暂不可用')
     error.status = res.status
     try {
       const problem = await res.json()
@@ -39,7 +39,7 @@ export function withBid({mount, authorize, request = post, onDenied}) {
     function deny() {
       if (closed) return
       dispose()
-      ;(view.shadowRoot || view).textContent='授权已变化，请从工作区重新打开项目。'
+      ;(view.shadowRoot || view).textContent='授权已变更'
       onDenied?.(scope)
     }
     function check() {
@@ -47,7 +47,7 @@ export function withBid({mount, authorize, request = post, onDenied}) {
         try { if (authorize(scope) === true) return } catch {}
         deny()
       }
-      throw new DOMException('请重新打开已授权的项目','AbortError')
+      throw new DOMException('请重新打开项目','AbortError')
     }
     async function bridge(action, data = {}, {signal} = {}) {
       check()
@@ -80,7 +80,7 @@ export function withBid({mount, authorize, request = post, onDenied}) {
     check()
     try {
       screen = mountBid(view,scope,call,initial,bridge)
-      if (!screen || typeof screen.then === 'function') throw new TypeError('需同步挂载投标视图')
+      if (!screen || typeof screen.then === 'function') throw new TypeError('项目打开失败')
       // No personal data, file contents or prices in the router's text cache.
       return {dispose}
     } catch (e) { dispose(); throw e }

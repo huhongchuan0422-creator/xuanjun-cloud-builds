@@ -95,7 +95,7 @@ def _check(text, records, cutoff):
         if not expiry:
             unclear.append("未确认有效期，请补充有效期或长期有效证明。")
             continue
-        return "匹配", f"同名证照覆盖 {cutoff}，有效期至 {expiry}。仅比对登记字段，仍须核验原件。"
+        return "匹配", f"有效期至 {expiry}"
     if unclear:
         return pending, unclear[0]
     return "不符合", failures[0]

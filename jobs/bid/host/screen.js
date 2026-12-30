@@ -45,7 +45,7 @@ function close(){
   port?.close()
   screen?.dispose()
   pending.clear()
-  ;(view.shadowRoot||view).textContent='请从当前工作区重新打开有权办理的项目。'
+  ;(view.shadowRoot||view).textContent='请重新打开项目'
 }
 window.addEventListener('pagehide',close,{once:true})
 async function start(){

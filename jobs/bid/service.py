@@ -88,7 +88,10 @@ def inspect_bid(body, profile):
             and get('sign') in ('需要签章','无需签章','单位签章','电子签章','签字盖章','加盖公章')
             and get('unlock') in ('需要解密','无需解密','限时解密','在线解密','现场解密')
             and evidence_text(get('destination')),3,'确认递交地点、方式、签章与解密要求')
-    require(str(get('materials') or '').strip() and str(get('response') or '').strip() and '【待补' not in get('response','') and get('reviewed') is True,4,'补全响应措施、附件，核对原件')
+    response=str(get('response') or '').strip()
+    require(str(get('materials') or '').strip() and response and '【待补' not in response
+            and not re.search(r'响应措施[：:]\s*(?:证明[：:]|$)',response)
+            and get('reviewed') is True,4,'请补齐响应措施及附件')
     require(get('annex') in ('齐全','无另册'),4,'核对清单、图纸和其他另册附件')
     total = Decimal('0')
     lines = get('lines',[])
@@ -191,8 +194,8 @@ class BidService:
             else:
                 from docx import Document
                 doc=Document()
-                doc.add_heading(str(b.get('title',''))+' · 内部核对稿',0)
-                doc.add_paragraph(f"第 {job['edition']} 版 · 请按原招标格式复核，勿直接递交")
+                doc.add_heading(str(b.get('title',''))+' · 草稿',0)
+                doc.add_paragraph(f"第 {job['edition']} 版")
                 for key,title in [('lot','标包'),('qualification','资格要求'),('proof','证明'),('terms','条款'),('materials','附件'),('response','逐项响应')]:
                     doc.add_heading(title,1)
                     doc.add_paragraph(str(b.get(key) or '待补'))

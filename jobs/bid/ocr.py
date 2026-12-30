@@ -61,11 +61,11 @@ class OfflineOCR:
 
     def extract(self, data, page):
         if not self.enabled or not os.access(_ENGINE, os.X_OK):
-            return self._note("服务端未启用离线 OCR 或缺少识别组件，请核对原件。", page)
+            return self._note("暂不支持扫描件识别，请核对原件。", page)
         if self.end is None:
             self.end = monotonic() + _DOCUMENT_SECONDS
         if self.attempts >= _MAX_PAGES or monotonic() >= self.end:
-            return self._note("已达到本次 OCR 页数或时间上限，请分册识别。", page)
+            return self._note("未完成识别，请分册上传。", page)
         self.attempts += 1
         end = min(self.end, monotonic() + _PAGE_SECONDS)
 
@@ -84,12 +84,12 @@ class OfflineOCR:
             text = run([_ENGINE, "stdin", "stdout", "-l", "chi_sim+eng", "--dpi", "200"],
                        raster).decode("utf-8").strip()
         except subprocess.TimeoutExpired:
-            return self._note("离线 OCR 超时，请人工核对。", page)
+            return self._note("识别超时，请核对原件。", page)
         except (OSError, subprocess.CalledProcessError, UnicodeError):
-            return self._note("离线 OCR 失败，请核查原件及服务端中文语言包。", page)
+            return self._note("扫描件识别失败，请核对原件。", page)
         if not text or len(text) > 100_000:
-            return self._note("离线 OCR 无有效结果，请人工核对。", page)
-        self._note("使用离线 OCR，识别文字待核实，请逐项比对原图中的日期、金额和资格要求。", page)
+            return self._note("未识别出有效文字，请核对原件。", page)
+        self._note("扫描件文字待核实，请核对原件中的日期、金额和资格要求。", page)
         return text
 
 

@@ -14,7 +14,7 @@ MAX_PAGES = 1200
 def _pdf(data):
     import pypdfium2
     if b"%PDF-" not in data[:1024]:
-        raise ValueError("PDF 文件头无效。")
+        raise ValueError("请上传有效的 PDF 文件。")
     with _PDF_LOCK:
         doc = pypdfium2.PdfDocument(data)
         try:
@@ -67,7 +67,7 @@ def _text(data):
         if re.search(r"[\0-\x08\x0e-\x1f]", text):
             break
         return text.split("\f")
-    raise ValueError("文本编码无法识别，请另存为 UTF-8。")
+    raise ValueError("文字无法识别，请改传 Word 文件。")
 
 
 _DATES = {
@@ -189,9 +189,9 @@ def _scan(page, raw, add, warn):
                         if prev.lastgroup in _DATES and re.fullmatch(r"(?:和|及|与|、|暨|即|[（(]){1,3}", joiner):
                             add(prev.lastgroup, _DATES[prev.lastgroup][0], value, page, quote)
                     if re.search(r"更正为|现改为|调整为|变更为|延期至|延至|修改为", tail[date.end():]):
-                        warn(f"第 {page} 页可能同时列有新旧时间，请回查变更前后原文。")
+                        warn(f"第 {page} 页请核实变更后的时间。")
                 elif re.search(r"\d{4}年|\d{1,2}[:：]\d{2}|年月日|年_+月", tail):
-                    warn(f"第 {page} 页{label}不完整或存在歧义，请核查日期、时刻和补遗。")
+                    warn(f"第 {page} 页{label}不明确，请核对原文和补遗。")
                     add("date_terms", label + "待核", fragment, page, quote)
     return title
 
@@ -199,9 +199,9 @@ def _scan(page, raw, add, warn):
 def analyze(filename: str, content: bytes) -> dict:
     """Return candidates only. No network, credentials or inferred acceptance."""
     if not isinstance(filename, str) or not isinstance(content, bytes):
-        raise ValueError("请提供有效文件名和二进制内容。")
+        raise ValueError("请选择有效文件。")
     if not content or len(content) > 32 * 1024 * 1024:
-        raise ValueError("文件为空或超过 32 MiB，请分册上传。")
+        raise ValueError("文件为空或超过 32 MB，请更换文件或分册上传。")
     basename = re.split(r"[/\\]", filename)[-1]
     stem, _, ext = basename.rpartition(".")
     ext = ext.lower()
@@ -220,14 +220,14 @@ def analyze(filename: str, content: bytes) -> dict:
         if key in seen:
             return
         if len(findings) >= 1800:
-            warn("条款过多，未展示全部证据，请按章节分别读取。")
+            warn("部分条款未显示，请分章上传。")
             return
         seen.add(key)
         values.setdefault(kind, set()).add(value)
         findings.append(dict(kind=kind, label=label, value=value, page=page, quote=quote))
 
     if ext != "pdf":
-        warn("页码按正文显式分页符划分，可能与打印页不同。请按引文定位，图片及页眉页脚需另查。")
+        warn("页码可能有差异，请按引文核对原件，另查图片和页眉页脚。")
     ocr = None
     try:
         for pages, raw in enumerate(read(content), 1):
@@ -250,22 +250,22 @@ def analyze(filename: str, content: bytes) -> dict:
             if not title and pages <= 10:
                 title = found
     except ImportError:
-        raise RuntimeError("文件解析组件未安装。") from None
+        raise RuntimeError("暂时无法读取此类文件。") from None
     except Exception:
-        raise ValueError("无法读取，请检查文件格式、密码保护、文件损坏或分册大小。") from None
+        raise ValueError("无法读取，请检查文件格式、大小、完整性及密码保护。") from None
     if ocr:
         for message in ocr.warnings():
             warn(message)
     if blank:
-        warn("第 " + "、".join(map(str, blank[:12])) + f" 等共 {len(blank)} 页未识别有效文字，可能是扫描件，请先做 OCR 或人工核对。")
+        warn("第 " + "、".join(map(str, blank[:12])) + f" 页（共 {len(blank)} 页）未识别出文字，请核对原件。")
     for kind, (label, _) in {**_DATES, **_MONEY}.items():
         if len(values.get(kind, ())) > 1:
-            warn(label + "有多个值，请区分标包、版本和补遗，不能自动选用。")
+            warn(label + "有多个值，请核对标包、版本和补遗。")
     if "deadline" not in values:
-        warn("未提取到明确的递交截止日期和时刻，请核查最新文件。")
+        warn("递交截止时间待核实，请查最新公告。")
     if any("另册" in r["value"] or "另行提供" in r["value"] for r in findings):
-        warn("存在另册或另行提供的资料，请核实原清单与附件后再编制报价。")
-    warn("仅列原文候选，未核实企业资格、全部附件或最新公告。风险值不代表自动否决。")
+        warn("报价前请核对另册清单和附件。")
+    warn("企业资格、附件及最新公告待核实。")
     # Keep dated and monetary evidence ahead of descriptive text in bounded
     # assistant context windows. This does not select a preferred candidate.
     findings.sort(key=lambda r: r["kind"] not in _DATES and r["kind"] not in _MONEY)

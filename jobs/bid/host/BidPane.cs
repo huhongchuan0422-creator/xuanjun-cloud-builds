@@ -80,7 +80,7 @@ internal static class BidPane {
                 };
                 core.Navigate(Start);
             }catch{
-                if(live&&valid())System.Windows.MessageBox.Show("无法打开投标视图，请检查客户端更新。");
+                if(live&&valid())System.Windows.MessageBox.Show("投标项目打开失败");
             }
         };
         return view;
