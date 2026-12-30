@@ -84,6 +84,17 @@ jobs:
                   p.wait_for_selector('text=单独对话');shot('roles');click('单独对话')
                   p.fill('#message','私聊草稿');click('邀请成员')
                   p.get_by_label('销售 AI').check();p.get_by_label('林经理').check();p.locator('input[type=number]').fill('0.002')
+                  field=p.locator('input[type=number]')
+                  for bad in ('','0','-1','0.0001','0.0015','10.001'):
+                      field.fill(bad);click('核对邀请')
+                      assert '0.001 至 10 百万 Token' in p.inner_text('#error') and p.locator('#grant').count()==0
+                  for good in ('0.001','0.06','1.001','10'):
+                      field.fill(good);click('核对邀请')
+                      assert good+' 百万 Token 上限' in p.inner_text('#view')
+                      click('返回')
+                      assert field.input_value()==good
+                  field.fill('0.002')
+                  print('LIMITS_OK',width)
                   shot('invite');click('核对邀请');shot('scope');p.check('#grant');click('确认并进入')
                   assert not p.input_value('#message')
                   assert p.evaluate('!chats[room].people.length')
@@ -97,7 +108,10 @@ jobs:
                   p.fill('#message','再来一次');click('发送');assert '额度不足' in p.inner_text('#error')
                   assert '0.002 / 0.002 百万 Token' in p.inner_text('#view')
                   assert '千 Token' not in p.inner_text('#view')
-                  click('管理权限');p.get_by_label('林经理').uncheck();p.get_by_label('销售 AI').uncheck();click('核对邀请');p.check('#grant');click('确认并进入')
+                  click('管理权限')
+                  field.fill('0.001');click('核对邀请')
+                  assert '上限不得低于已用额度' in p.inner_text('#error')
+                  field.fill('0.002');p.get_by_label('林经理').uncheck();p.get_by_label('销售 AI').uncheck();click('核对邀请');p.check('#grant');click('确认并进入')
                   assert p.evaluate('chats.length===2 && room===1 && chats[room].used===2 && !chats[room].people.length && !target.includes(1)')
                   shot('removed')
                   click('我的对话');click('进入对话');assert p.input_value('#message')=='私聊草稿'
