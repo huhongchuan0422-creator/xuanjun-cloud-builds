@@ -31,7 +31,7 @@ async function run(browser,makeServer,name,width){
  const privateUI='.pot,.community,.handrow,.counts,[data-do=commit],#upload,#notes';
  const cleared=async()=>{
    await p.waitForSelector('.expired',{visible:true,timeout:19000});
-   assert.equal((await p.$(privateUI)).length,0);
+   assert.equal((await p.$$(privateUI)).length,0);
    assert.doesNotMatch(await p.evaluate(()=>document.body.innerText),/Study-6|demo\.phhs|#0\d\d/);
  };
  try{
@@ -90,7 +90,7 @@ async function run(browser,makeServer,name,width){
    current=user('beta');
    await p.reload();
    await p.waitForSelector('[data-do=file]');
-   assert.equal((await p.$('.handrow,.pot,[data-do=draft],[data-do=commit]')).length,0);
+   assert.equal((await p.$$('.handrow,.pot,[data-do=draft],[data-do=commit]')).length,0);
    await shot(phase);
    assert.deepEqual(failures,[]);
    console.log('PASS',label,'cleared, fresh beta empty');
