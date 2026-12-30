@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>玄钧AI新 · 任务协作</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#18324f;background:#f3f7fd;font:14px/1.65 "Microsoft YaHei",system-ui,sans-serif}button,input,textarea{font:inherit;color:inherit;border:1px solid #c5d8ef;border-radius:8px;background:white;padding:8px 13px;min-width:0}button{cursor:pointer;color:#124f9e;font-weight:500}button:hover{background:#edf5ff}button:focus-visible,input:focus,textarea:focus{outline:2px solid #5a9afb;outline-offset:1px}button.primary,.primary:hover{background:#1356b5;color:white;border-color:#1356b5}button:disabled{opacity:.5;cursor:default}header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 26px;height:64px;background:white;border-bottom:1px solid #dae6f5}header b{font-size:18px;color:#102956}header strong{color:#1659b9}header small{margin-left:14px}small,.sub{color:#526b87;font-size:13px}main{display:grid;grid-template-columns:205px minmax(0,1fr);min-height:calc(100dvh - 64px)}nav{background:#f1f6fc;padding:18px 10px;border-right:1px solid #dbe6f5;position:sticky;top:64px;height:calc(100dvh - 64px);overflow:auto}nav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px 14px;margin-bottom:4px;color:#18324f}nav .on,.on{background:#dfecfd;color:#1056b4;font-weight:700}nav .on{box-shadow:inset 3px 0 #145cc7}nav small{display:block;padding:10px 13px 8px}article{width:min(100%,1080px);margin:0 auto;padding:26px 32px 70px;min-width:0}h1,h2,h3,p{margin:0}h1{font-size:23px}h2{font-size:17px}h3{font-size:15px}p{white-space:pre-wrap;overflow-wrap:anywhere}h1,h2,h3{overflow-wrap:anywhere;color:#142b49}.row,.spread,.tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{justify-content:space-between}.card{border-radius:14px;background:white;padding:19px 22px;margin-top:15px;border:1px solid #dae6f5;box-shadow:0 3px 12px #15336304;min-width:0}.tabs{display:flex;gap:20px;border-bottom:1px solid #d9e5f5;margin:14px 0 4px}.tabs button{border:0;background:transparent;padding:10px 2px;border-radius:0;color:#526b87}.tabs .on{box-shadow:inset 0 -3px #1356b5;color:#1356b5}.tag,.badge{background:#eef5ff;color:#1558ad;padding:3px 9px;border-radius:6px;font-size:13px}.good{background:#e7f7f3;color:#0b6a56}.price{font-size:19px;color:#1356b5;font-weight:700}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.line{padding:13px 0;border-bottom:1px solid #e8eff7}.line:last-child{border:0}.form{display:grid;gap:12px;margin-top:14px}label{display:block;min-width:0}label input:not([type=checkbox]),textarea{display:block;width:100%;margin-top:5px}input[type=checkbox]{width:17px;height:17px;accent-color:#1356b5;vertical-align:middle}textarea{min-height:88px;resize:vertical}.note{background:#f2f7fe;color:#345a86;border-radius:9px;padding:12px 15px;margin:14px 0}.warn{color:#994413;font-size:13px}.actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:17px}.avatar{display:inline-grid;place-items:center;width:39px;height:39px;border-radius:13px;background:#e7f1ff;color:#1255b0;font-weight:bold;flex-shrink:0}.avatar.a1{color:#147465;background:#e3f5f2}.avatar.a2{background:#f1edff;color:#6043ae}.mini{padding:5px 10px}.space{margin-top:12px}.bubble{padding:12px 16px;background:#f1f5fa;border-radius:4px 15px 15px 15px;max-width:85%;width:fit-content;margin:6px 0 16px}.mine{margin-left:auto;border-radius:15px 4px 15px 15px;background:#e5efff}.thread{min-height:175px;padding:16px 0;max-height:45vh;overflow:auto}.costrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px;gap:14px;align-items:center}.costrow input[type=number]{width:100%}.dim{color:#536b89}progress{width:100%;accent-color:#1356b5;height:8px}.ghost{border:0;background:transparent;padding:4px 0}.title{margin-bottom:4px}.compact{max-width:755px;margin:auto}#error{color:#a44710;position:sticky;bottom:5px;z-index:4}#error:not(:empty){background:#fff5e6;padding:10px 15px;border-radius:9px;border:1px solid #ffce8d;margin-top:12px}a{color:#1356b5;text-decoration:none}
+@media(max-width:780px){header{padding:0 12px;height:54px}header b{font-size:15px}header small{display:none}header .tag{font-size:11px}main{display:block}nav{display:flex;padding:6px;top:54px;height:auto;width:100%;z-index:3;border-bottom:1px solid #dae6f5;overflow:auto}nav small{display:none}nav button{white-space:nowrap;text-align:center;padding:9px 8px;width:auto;flex:1 0 auto;margin:0;font-size:13px}nav .on{box-shadow:inset 0 -2px #145cc7}article{padding:16px 12px 50px}.grid{grid-template-columns:1fr;gap:0}.card{padding:15px 13px;margin-top:12px}.row,.spread{gap:8px}.costrow{grid-template-columns:minmax(0,1fr) 65px 65px;gap:5px}.costrow input{padding:7px 3px}h1{font-size:20px}.tabs{gap:13px}.actions button{flex:1}button{padding:8px 10px}.thread{max-height:36vh}.price{font-size:17px}.note{padding:10px}.bubble{max-width:96%}}
+/* 桌面宿主提供品牌栏和产品目录。此处只保留业务页签。 */
+header,nav small{display:none}
+body{background:#fff}
+main{display:block;min-height:100dvh}
+nav{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:5;height:auto;width:100%;background:#fff;padding:12px 24px;border:0;border-bottom:1px solid #dbe6f5;overflow-x:auto}
+nav button{flex:0 0 auto;white-space:nowrap;width:auto;text-align:center;padding:8px 14px;margin:0}
+nav .on{box-shadow:none}
+article{padding:20px 24px 48px}
+@media(max-width:780px){nav{padding:8px;gap:2px}nav button{padding:8px 10px}article{padding:16px 12px 40px}}
+.supplier-chat{display:flex;flex-direction:column;height:calc(100dvh - var(--chat-offset,64px));min-height:400px;padding:16px 20px;max-width:1080px;margin:auto;background:#fff}
+.supplier-chat .meter{display:flex;flex-wrap:wrap;gap:6px 22px;border-bottom:1px solid #dbe6f5;padding:10px 0 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.supplier-chat .meter b{color:#1356b5}
+.supplier-chat .thread{flex:1;min-height:72px;max-height:none;overflow:auto;padding:14px 4px}
+.supplier-chat .bubble{white-space:pre-wrap;overflow-wrap:anywhere}
+.supplier-chat textarea{resize:none;min-height:60px;height:72px;margin:0}
+.supplier-chat .actions{margin-top:9px;align-items:center}
+.supplier-chat .actions button{flex:none}
+.supplier-chat .actions small{margin-right:auto;color:#536986}
+article:has(.supplier-chat){padding:0}
+@media(max-width:780px){.supplier-chat{padding:10px 12px;height:calc(100dvh - var(--chat-offset,110px))}.supplier-chat .meter{gap:3px 12px}.supplier-chat .actions{gap:6px}.supplier-chat button{padding:7px 10px}.supplier-chat .actions small{font-size:11px}}
+</style>
+<header><b>玄钧<strong>AI新</strong>　<span id="app"></span><small id="owner"></small></b><span class="tag">交互样稿 · 不扣费</span></header>
+<main><nav></nav><article><div id="view"></div><div id="error" role="alert"></div></article></main>
+<script>
+const $=s=>document.querySelector(s),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),money=n=>'¥'+Number(n).toFixed(2);
+const button=(t,a,c='')=>'<button class="'+c+'" onclick="'+a+'">'+t+'</button>',tag=t=>'<span class="tag">'+esc(t)+'</span>',box=h=>'<div class="card">'+h+'</div>',head=(a,b)=>'<h1 class="title">'+a+'</h1><p class="sub">'+b+'</p>',note=t=>'<p class="note">'+t+'</p>',actions=(back,ok,act)=>'<div class="actions">'+button('返回',back)+button(ok,act,'primary')+'</div>',error=t=>$('#error').textContent=t;
+let staff=location.hash==='#employees',page=0,sub='',pick=0,model=0,task='',budget=300,cap=1000,record=null,results=[],draft={},jobs=[],posted=null;
+const names=['通用模型 A','推理模型 B','长文模型 C','代码模型 D'];
+let offers=[{name:'云桥智能',rates:[12,30,18],stock:[280,120,180]},{name:'星澜科技',rates:[15,26,20],stock:[160,350,90]}],requests=[{title:'整理产品资料并生成对照表',detail:'按型号整理 30 份公开产品说明，交付一份带来源的表格。',budget:300,rate:15,model:0},{title:'核对服务合同的版本差异',detail:'按条款编号列出两版文件的差异，标记需要人工复核的内容。',budget:600,rate:30,model:1}];
+const roles=['财务','销售','运营'],people=['林经理','周主管'],tasksNav=['找 Token','找任务','发布任务','发布 Token','我的协作'],aiNav=['数字员工','我的对话','用量与权限'];
+let chats=[],room=-1,roster=[0],humans=[],target=[0],scope='仅本次对话',limit=60,used=0,inviting=false;
+function go(n){page=n;sub='';render()}
+function render(){document.title=staff?'玄钧AI新 · 数字员工':'玄钧AI新 · 任务协作';let n=$('nav'),y=n.scrollLeft,t=n.scrollTop;$('#app').textContent=staff?'企业版':'通用版';$('#owner').textContent=staff?'示例科技 · 管理员':'个人工作区';n.innerHTML='<small>'+(staff?'企业管理':'任务协作')+'</small>'+(staff?aiNav:tasksNav).map((v,i)=>button(v,'go('+i+')',i===page?'on':'')).join('');n.scrollLeft=y;n.scrollTop=t;$('#error').textContent='';$('#view').innerHTML=staff?employee():market();if(sub==='confirm')document.querySelectorAll('article textarea,article input[type=number],article .line button').forEach(x=>x.disabled=true);if($('.supplier-chat'))$('.supplier-chat').style.setProperty('--chat-offset',($('nav').offsetHeight*+(getComputedStyle($('main')).display!=='grid')+$('header').offsetHeight)+'px');if($('.thread'))$('.thread').scrollTop=$('.thread').scrollHeight;window.scrollTo(0,0)}
+function choose(i){if((page?requests:offers)[i].mine)return error("本人发布的广告不能自行接入。");if(page&&requests[i].taken)return error('该任务已接取。');pick=i;model=page?requests[i].model:offers[i].rates.findIndex(r=>r>0);budget=page?requests[i].budget:300;task=page?requests[i].detail:'';sub='configure';render()}
+function price(){return page?requests[pick].rate:offers[pick].rates[model]}
+function amount(){return Math.floor(budget/price()*100)/100}
+function proceed(){if((page&&!task.trim())||!Number.isFinite(budget)||budget<=0||budget>100000||Math.round(budget*100)/100!==budget)return error('请填写有效的预算金额。');if(!page&&budget>cap)return error('示例钱包余额不足，请降低预算。');if(!page&&amount()>offers[pick].stock[model])return error('供应量不足，请降低预算或选择其他模型。');if(amount()<=0)return error('预算不足以覆盖最小用量，请调整预算。');sub='confirm';render()}
+function accept(){if(sub!=='confirm'||!$('#consent').checked)return error('请先核对单价、预算和接入范围。');if(page){let a=requests[pick];if(a.taken||a.mine)return error('该任务不可重复接取。');a.taken=true}record={id:jobs.length+1,versions:[],name:page?requests[pick].title:offers[pick].name,model,task,rate:price(),budget,q:amount(),buyer:!page,state:1};jobs.unshift(record);if(!page){record.supply=offers[pick];record.dialog=[];record.tokens=0;record.spent=0;record.draft='';record.supply.stock[model]=+(record.supply.stock[model]-record.q).toFixed(2)}if(!page)cap=+(cap-budget).toFixed(2);sub='job';render()}
+function fee(r){return Math.round(r.tokens*Math.round(r.rate*100)/1000000)/100}
+function tokenChat(r){
+ const live=r.state===1,limit=Math.round(r.q*1000000),left=limit-r.tokens;
+ const messages=r.dialog.map(m=>'<div class="bubble'+(m.mine?' mine':'')+'"><b>'+esc(m.mine?'我':r.name+' AI')+'</b>\n'+esc(m.text)+'</div>').join('');
+ const intro='<div class="bubble"><b>'+esc(r.name)+' AI</b>\n你想让我完成什么任务？可以直接告诉我，也可以分几次补充要求。</div>';
+ const meter='<div class="meter"><span>单价 <b>'+money(r.rate)+'</b> / 100 万 Token</span><span>已用 <b id="token-count">'+r.tokens.toLocaleString('zh-CN')+'</b> Token</span><span>已消耗 <b id="used-fee">'+money(fee(r))+'</b></span><span>预算上限 '+money(r.budget)+'</span></div>';
+ let footer=live?'<textarea id="supplier-input" aria-label="给供应方 AI 发消息" placeholder="输入任务或继续补充要求" oninput="record.draft=this.value" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendSupplier()}">'+esc(r.draft)+'</textarea><div class="actions"><small>示例回复和用量 · 不扣费</small>'+(r.versions.length?button('查看交付',"sub='receipt';render()"):'')+button('停止任务','finish(3)')+button('发送','sendSupplier()','primary')+'</div>':note((r.state===4?'已验收':left===0?'用量已达上限':'任务已停止')+' · 已释放 '+money(r.release)+' · 对话可回看');
+ return '<section class="supplier-chat"><div class="spread"><div><b>'+esc(r.name)+' AI</b>　'+tag(names[r.model])+'</div>'+button('我的协作','go(4)')+'</div>'+meter+'<div class="thread" role="log">'+intro+messages+'</div>'+footer+'</section>'
+}
+function sendSupplier(){
+ const r=record;
+ if(sub!=='job'||!r?.supply||r.state!==1)return;
+ const text=$('#supplier-input').value.trim();if(!text)return $('#supplier-input').focus();
+ const limit=Math.round(r.q*1000000);
+ r.dialog.push({mine:true,text});r.draft='';
+ const steps=r.dialog.filter(m=>m.mine).map(m=>m.text);
+ r.task=steps[0];
+ const reply=steps.length===1?'我先按这个目标整理。你希望用什么格式交付？':'我已将补充要求合并到这一版。还需要调整哪一项？';
+ r.dialog.push({text:reply+'\n\n任务清单 · 第 '+steps.length+' 版\n'+steps.map((v,i)=>(i?('补充 '+i):'目标')+'：'+v).join('\n')});
+ r.versions.push(r.dialog.at(-1).text.slice(reply.length+2));
+ r.tokens=Math.min(limit,r.tokens+10000);
+ r.spent=r.tokens/1000000;
+ if(r.tokens===limit)return finish(3);
+ render();$('#supplier-input').focus({preventScroll:true})
+}
+function previewSupplier(){
+ const r=record;
+ return head('交付预览',esc(r.name)+' AI · '+names[r.model])+box('<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.versions.at(-1))+'</p>'+note('本页以任务清单演示交付流程，不代表模型实际完成任务。')+actions("sub='job';render()",'确认验收','acceptSupplier()'))
+}
+function acceptSupplier(){
+ const r=record;
+ if(!r?.supply||sub!=='receipt'||r.state!==1||!r.versions.length)return;
+ r.state=2;sub='job';finish(4)
+}
+function market(){
+if(sub==='postcheck')return head('核对发布内容','确认后仅在本页生成示例广告')+box(posted.preview+actions('sub=\'\';render()','确认发布','publish()'));
+if(sub==='receipt'&&record.supply)return previewSupplier();
+if(sub==='job'&&record.supply)return tokenChat(record);
+if(sub==='job'||sub==='deliver')return progress(record);
+if(sub){let a=page?requests[pick]:offers[pick];return head(sub==='confirm'?'确认接入':page?'接取任务':'选择对话模型',esc(page?a.title:a.name))+box((page?'<p>'+esc(a.detail)+'</p>':'')+'<div class="line"><b>模型单价 · 每 100 万 Token</b></div>'+ (page?'<p>'+names[model]+'　'+money(price())+'</p>':a.rates.map((r,i)=>r>0?'<div class="spread line"><span>'+names[i]+'　'+money(r)+'</span>'+button('余 '+a.stock[i]+' 百万','model='+i+';render()',i===model?'on':'')+'</div>':'').join(''))+'<label class="space">任务预算上限（元）<input id="budget" type="number" min="0.01" step="0.01" value="'+budget+'" '+(page?'readonly':'')+' oninput="budget=+this.value;sub=\'configure\';estimate()"></label><p id="estimate" class="sub">最多 '+amount()+' 百万 Token</p>'+note(page?'按发布价提供 AI 服务，需求方已预存预算。':'钱包可用 '+money(cap)+'。仅为本任务预留预算，用量达到上限即停。')+(sub==='confirm'?'<label><input type="checkbox" id="consent"> 我接受 '+names[model]+' 单价 '+money(price())+'，预算上限 '+money(budget)+(page?'，由我提供服务':'，进入该模型的对话后再发送任务')+'</label>':'')+actions(sub==='confirm'?'sub=\'configure\';render()':'go(page)',sub==='confirm'?(page?'确认接入':'进入对话'):'核对价格与用量',sub==='confirm'?'accept()':'proceed()'))}
+if(page===4)return head('我的协作','示例钱包可用 '+money(cap))+(!jobs.length?box('暂无进行中的协作'):jobs.map((r,i)=>box('<div class="spread"><b>'+esc(r.name)+(r.supply?' · #'+r.id+' · '+names[r.model]+' · '+(r.task?esc(r.task.slice(0,22)):'新对话'):'')+' · '+statusOf(r)+'</b>'+button(r.supply?(r.state===1?'继续对话':'查看对话'):'查看进度','record=jobs['+i+'];sub=\'job\';render()')+'</div>')).join(''));
+if(page===2||page===3)return posting();
+return head('任务协作',page?'按需求方标价接取任务，无须私聊议价。':'选择供应商和模型，核对预算后直接接入。')+'<div class="tabs">'+[0,1].map(i=>button(tasksNav[i],'go('+i+')',i===page?'on':'')).join('')+'</div>'+ (page?requests.map((r,i)=>box('<div class="spread"><h2>'+esc(r.title)+'</h2>'+tag(names[r.model])+'</div><p class="space">'+esc(r.detail)+'</p><div class="spread line"><span>预算 '+money(r.budget)+' · '+money(r.rate)+' / 百万 Token</span>'+(r.taken?tag('已接取'):button('查看任务','choose('+i+')','primary'))+'</div>')).join(''):offers.map((a,i)=>box('<div class="spread"><h2>'+esc(a.name)+'</h2>'+button('选择模型','choose('+i+')','primary')+'</div>'+a.rates.map((v,j)=>v?'<div class="spread line"><b>'+names[j]+'</b><span class="dim">供应 '+a.stock[j]+' 百万</span><b>'+money(v)+' / 百万 Token</b></div>':'').join(''))).join(''))}
+function estimate(){$('#estimate').textContent='最多 '+amount()+' 百万 Token'}
+function statusOf(r){return r.state===-1?'等待接取':['已撤回','执行中','待验收','已停止','已验收'][r.state]}
+function usage(r){return r.spent??(r.state===1?Math.min(1,r.q):0)}
+function finish(state){
+ let r=record;if(sub!=='job')return;
+ if(state===0&&r.state===-1&&!r.ad.taken)requests=requests.filter(a=>a!==r.ad);
+ else if(!(state===3&&r.state===1||state===4&&r.state===2&&r.buyer))return;
+ r.spent=usage(r);r.state=state;r.release=+(r.budget-(r.supply?fee(r):r.spent*r.rate)).toFixed(2);
+ if(r.supply)r.supply.stock[r.model]=+(r.supply.stock[r.model]+r.q-r.spent).toFixed(2);
+ if(r.buyer)cap=+(cap+r.release).toFixed(2);render()
+}
+function deliver(){
+ let r=record;if(sub!=='deliver'||r.state!==1)return;
+ let v=$('#out').value.trim();if(!v||v===r.task.trim()||v===r.versions.at(-1))return error('请填写本次实际完成的成果。');
+ r.versions.push(v);r.spent=Math.min(r.q,1+r.versions.length);r.state=2;sub='job';render()
+}
+function progress(r){
+ let writing=sub==='deliver',s=r.state;
+ if(writing)return head('供应方提交成果','协作单 '+r.id+(r.buyer?' · 供应方视角示例':''))+box(note(r.task)+'<label>交付内容<textarea id="out">'+esc(r.versions.at(-1)||'')+'</textarea></label>'+actions("sub='job';render()",'提交成果','deliver()'));
+ let buttons=button('我的协作','go(4)');
+ if(s===-1)buttons+=button('撤回并释放预算','finish(0)');
+ if(s===1)buttons+=button('停止任务','finish(3)')+button(r.buyer?'模拟供应方交付':'填写成果',"sub='deliver';render()",'primary');
+ if(s===2&&r.buyer)buttons+=button('退回修改','if(record.buyer&&record.state===2){record.state=1;render()}')+button('确认验收','finish(4)','primary');
+ return head(esc(r.name),'协作单 '+r.id+' · '+(r.buyer?'需求方':'供应方')+' · '+statusOf(r))+box(tag(names[r.model])+' '+money(r.rate)+' / 百万 Token<p class="space">'+esc(r.task)+'</p>'+note('预算 '+money(r.budget)+' · 示例用量 '+usage(r)+' 百万 Token · 计费 '+money(usage(r)*r.rate))+r.versions.map((v,i)=>'<h3>交付版本 '+(i+1)+'</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(v)+'</p>').join('')+(r.release!=null?note('已释放 '+money(r.release)+' 至需求方钱包'):s===2&&!r.buyer?note('等待需求方验收'):'')+'<div class="actions">'+buttons+'</div>')
+}
+function posting(){let sell=page===3,d=draft[page]??={};return head(tasksNav[page],sell?'至少同时发布三个模型，按每百万 Token 标价。':'约定交付要求、单价和预算。确认发布时预留预算。')+box('<div class="form">'+(sell?'<b>供应量和价格</b><div class="costrow"><span>模型</span><span>供应量<br>百万</span><span>单价<br>元 / 百万</span></div>'+names.map((n,i)=>'<div class="costrow"><label><input id="sel'+i+'" type="checkbox" '+((d.sel?.[i]??i<3)?'checked':'')+'> '+n+'</label><input aria-label="供应量'+i+'" id="stock'+i+'" type="number" value="'+(d.stock?.[i]??100)+'"><input aria-label="单价'+i+'" id="rate'+i+'" type="number" value="'+(d.rate?.[i]??[12,18,24,30][i])+'"></div>').join(''):'<label>任务名称<input id="jobtitle" value="'+esc(d.title)+'"></label><label>交付与验收要求<textarea id="detail">'+esc(d.detail)+'</textarea></label><b>选择模型</b><div class="tags">'+names.map((n,i)=>button(n,'selectModel('+i+')',i===(d.model||0)?'on':'')).join('')+'</div><label>单价（元 / 每 100 万 Token）<input id="rate" type="number" value="'+(d.rate??15)+'"></label><label>预算上限（元）<input id="limit" type="number" value="'+(d.budget??300)+'"></label><p>钱包可用 '+money(cap)+'</p>')+'</div><div class="actions">'+button('核对发布内容','checkPost()','primary')+'</div>')}
+function readTask(){return {title:$('#jobtitle').value.trim(),detail:$('#detail').value.trim(),rate:+$('#rate').value,budget:+$('#limit').value,model:draft[2].model||0}}
+function selectModel(i){draft[2]={...readTask(),model:i};render()}
+function checkPost(){let valid=n=>n>0&&n<1e7&&Math.round(n*100)/100===n;
+if(page===3){let ids=[0,1,2,3],sel=ids.map(i=>$('#sel'+i).checked),stock=ids.map(i=>+$('#stock'+i).value),rate=ids.map(i=>+$('#rate'+i).value);draft[3]={sel,stock,rate};if(sel.filter(Boolean).length<3)return error('请至少选择三个模型。');if(ids.some(i=>sel[i]&&(!valid(stock[i])||!valid(rate[i]))))return error('请为每个已选模型填写有效价格和供应量。');posted={data:{name:'我的供应',stock,rates:rate.map((v,i)=>sel[i]?v:0)},preview:ids.map(i=>sel[i]?'<p class="line">'+names[i]+' · '+stock[i]+' 百万 · '+money(rate[i])+' / 百万 Token</p>':'').join('')}}
+else{let d=draft[2]=readTask();if(!d.title||!d.detail||!valid(d.rate)||!valid(d.budget))return error('请补齐任务、交付要求和有效金额。');if(d.budget>cap)return error('钱包可用预算不足，请调整金额。');posted={data:d,preview:'<h2>'+esc(d.title)+'</h2><p>'+esc(d.detail)+'</p>'+note(names[d.model]+' · '+money(d.rate)+' / 百万 Token · 预留 '+money(d.budget))}}
+sub='postcheck';render()}
+function publish(){if(sub!=='postcheck')return;if(page===2){cap=+(cap-posted.data.budget).toFixed(2);let a={...posted.data,mine:true};requests.unshift(a);jobs.unshift({...a,id:jobs.length+1,name:a.title,task:a.detail,ad:a,state:-1,buyer:true,versions:[]})}else offers.unshift({...posted.data,mine:true});delete draft[page];posted=null;go(page===2?1:0)}
+function badge(i){return '<span class="avatar a'+i+'">'+roles[i].slice(0,1)+'</span>'}
+function openRoom(i){room=i;page=1;sub='chat';target=[chats[i].roles[0]];render()}
+function start(i){let found=chats.findIndex(c=>!c.group&&c.roles.length===1&&!c.people.length&&c.roles[0]===i);if(found<0){chats.push({roles:[i],people:[],scope:'仅本次对话',limit:60,used:0,msg:[],draft:''});found=chats.length-1}openRoom(found)}
+function invite(){let c=chats[room];roster=[...c.roles];humans=people.map((_,i)=>i).filter(i=>c.people.includes(i)||c.inv?.[i]==='待接受');limit=c.limit;scope=c.scope;sub='invite';render()}
+function toggle(a,i){if(a.includes(i))a.splice(a.indexOf(i),1);else a.push(i);render()}
+function confirmRoom(){if(!roster.length)return error('请保留至少一名数字员工。');if(!Number.isSafeInteger(limit)||limit<1||limit>10000)return error('请填写 1 至 10000 的整数额度。');if(!newGroup(chats[room])&&limit<chats[room].used)return error('上限不得低于已用额度。');sub='review';render()}
+function newGroup(c){return !c.group&&(humans.length||roster.length!==1||roster[0]!==c.roles[0])}
+function applyRoom(){
+ if(sub!=='review'||!$('#grant').checked)return error('请先确认成员和授权范围。');
+ let c=chats[room];if(newGroup(c)){c={group:true,roles:[],people:[],used:0,msg:[],draft:''};room=chats.push(c)-1}
+ c.inv??={};c.roles=[...roster];c.limit=limit;c.scope=scope;
+ people.forEach((_,i)=>{if(humans.includes(i)){if(!c.people.includes(i))c.inv[i]='待接受'}
+ else if(c.people.includes(i)||c.inv[i]==='待接受'){c.inv[i]=c.people.includes(i)?'已移除':'已撤销';c.people=c.people.filter(x=>x!==i)}});
+ openRoom(room)
+}
+let guest;
+function decide(i,v){
+ let c=chats[room];if(c.inv?.[i]!=='待接受'||(v==='已撤销'?sub!=='chat':sub!=='guest'||guest!==i))return;
+ c.inv[i]=v;if(v==='已加入'){c.people.push(i);c.joined??={};c.joined[i]=c.msg.length}
+ openRoom(room)
+}
+function invitations(c){return Object.entries(c.inv||{}).map(([i,v])=>'<div class="line spread"><span>'+people[i]+' · '+v+'</span>'+(v==='待接受'?button('受邀人视角',"guest="+i+";sub='guest';render()")+button('撤销邀请',"decide("+i+",'已撤销')"):v==='已加入'||v==='已移除'?button('查看成员视角',"guest="+i+";sub='member';render()"):'')+'</div>').join('')}
+function change(c){return people.map((n,i)=>humans.includes(i)?n+(c.people.includes(i)?' · 保留':' · 待本人接受'):c.people.includes(i)?n+' · 立即移除':c.inv?.[i]==='待接受'?n+' · 撤销邀请':'').filter(Boolean).join('，')}
+function roomName(c){return (c.group?'群聊 · ':'')+c.roles.map(i=>roles[i]+' AI').concat(c.people.map(i=>people[i])).join('、')}
+function memberView(c,i){
+ const since=c.joined?.[i],allowed=c.inv?.[i]==='已加入'&&c.people.includes(i)&&Number.isInteger(since)&&since>=0&&since<=c.msg.length;
+ const visible=allowed?c.msg.slice(since):[];
+ return head(people[i]+' · 成员视角',allowed?'只读 · 仅显示本次加入后的发言':'已移除 · 无权查看本群消息')+box((allowed?'<div class="thread">'+(visible.map(m=>'<div><small>'+esc(m.name)+'</small><p class="bubble">'+esc(m.text)+'</p></div>').join('')||'<p class="sub">加入后暂无新消息</p>')+'</div>':'')+button('返回管理视角',"sub='chat';render()"))
+}
+function employee(){let c=chats[room];if(sub==='member')return memberView(c,guest);if(sub==='guest')return head(people[guest]+' · 邀请确认','受邀人视角 · 仅可见加入后的发言')+box('<h2>'+roomName(c)+'</h2>'+note('不共享历史消息和原始资料。')+button('返回','openRoom(room)')+button('拒绝',"decide(guest,'已拒绝')")+button('接受邀请',"decide(guest,'已加入')",'primary'));
+if(!page)return head('数字员工','选择一个角色开始对话，或从对话里邀请更多成员。')+roles.map((r,i)=>box('<div class="spread"><div class="row">'+badge(i)+'<div><h2>'+r+' AI</h2><p class="sub">'+['核对收支、整理应收账款','整理客户跟进、汇总销售机会','跟踪项目进度、分析运营指标'][i]+'</p></div></div>'+button('单独对话','start('+i+')','primary')+'</div>')).join('')+note('数字员工仅能使用你已授权的资料。邀请成员时可核对可见范围和用量上限。');
+if(!sub)return head(page===1?'我的对话':'用量与权限',page===1?'每个会话的成员和历史独立保留。':'每次发言按被点名的 AI 分别计入本会话。')+(chats.length?chats.map((x,i)=>box('<div class="spread"><h2>'+esc(roomName(x))+'</h2>'+button(page===1?'进入对话':'管理权限',page===1?'openRoom('+i+')':'room='+i+';invite()')+'</div><p class="sub">'+x.scope+' · '+x.used+' / '+x.limit+' 千 Token</p>')).join(''):box('还没有对话。 '+button('选择数字员工','go(0)')));
+if(sub==='invite')return head('邀请成员','可邀请真人和多个数字员工，保留原来的对话。')+box('<h2>数字员工</h2>'+roles.map((r,i)=>'<label class="spread line"><span class="row">'+badge(i)+r+' AI</span><input type="checkbox" '+(roster.includes(i)?'checked':'')+' onchange="toggle(roster,'+i+')"></label>').join('')+'<h2 class="space">本企业成员</h2><p class="line">我 · 管理员</p>'+people.map((r,i)=>'<label class="spread line">'+r+'<input type="checkbox" '+(humans.includes(i)?'checked':'')+' onchange="toggle(humans,'+i+')"></label>').join(''))+box('<h2>本次授权</h2><div class="tags space">'+['仅本次对话','本次对话和选定资料'].map((x,i)=>button(x,'scope=\''+x+'\';render()',scope===x?'on':'')).join('')+'</div>'+note(scope==='仅本次对话'?'不读取业务系统、旧会话或其他项目。':'只读《本月经营摘要》示例文件，不允许写入或外发。')+'<label>会话总上限（千 Token）<input type="number" value="'+limit+'" oninput="limit=+this.value"></label>'+actions('openRoom(room)','核对邀请','confirmRoom()'));
+if(sub==='review')return head('核对邀请与权限',newGroup(c)?'新建群聊，保留原私聊及草稿。':'修改当前会话，移除后立即失去访问权限。')+box('<h2>我、'+roomName({roles:roster,people:[]})+'</h2>'+note(change(c)||'无真人邀请')+note('移除 AI · '+(c.roles.filter(i=>!roster.includes(i)).map(i=>roles[i]).join('、')||'无'))+note((scope==='仅本次对话'?scope:'列出的 AI 只读《本月经营摘要》')+' · '+limit+' 千 Token 上限')+'<p>真人可看到群内发言。只有被点名的数字员工回答，其他 AI 不自动接话。每名 AI 的回复单独计量。</p><label class="line"><input id="grant" type="checkbox"> 确认上述范围和用量</label>'+actions('sub=\'invite\';render()','确认并进入','applyRoom()'));
+return '<div class="spread"><h1>'+roomName(c)+'</h1>'+button('邀请成员','invite()')+'</div><div class="row space">'+tag(c.scope)+tag('我和 '+c.people.length+' 名同事 · '+c.roles.length+' 名 AI')+'</div>'+invitations(c)+box('<div class="spread"><small>本会话用量　'+c.used+' / '+c.limit+' 千 Token</small>'+button('管理权限','invite()','ghost')+'</div><progress value="'+c.used+'" max="'+c.limit+'"></progress><div class="thread">'+(c.msg.length?c.msg.map(m=>'<div class="'+(m.me?'mine':'')+'"><small>'+esc(m.name)+'</small><p class="bubble">'+esc(m.text)+'</p></div>').join(''):'<p class="sub">请点名本轮要回答的数字员工。发送后全体会话成员可见。</p>')+'</div><div class="tags"><b>本轮回答</b>'+c.roles.map(i=>button('@'+roles[i],'toggle(target,'+i+')',target.includes(i)?'on':'')).join('')+'</div><textarea id="message" class="space" oninput="chats[room].draft=this.value" placeholder="输入工作要求">'+esc(c.draft)+'</textarea><div class="spread"><small>示例用量 '+target.length+' 千 Token · 不自动互答</small>'+button('发送','speak()','primary')+'</div>')}
+function speak(){let c=chats[room];if(!target.length||!c.draft.trim())return error('请选择发言对象并输入要求。');if(c.used+target.length>c.limit)return error('剩余额度不足，已停止。请减少回答人数或调整上限。');c.msg.push({me:true,name:'我 → '+target.map(i=>'@'+roles[i]).join(' '),text:c.draft});for(let i of target)c.msg.push({name:roles[i]+' AI · 示例回复 · 1 千 Token',text:['我会先列出待核对的应收款，确认后再汇总。','我会按客户和下一次跟进时间整理销售机会。','我会列出本周进度和仍需协调的事项。'][i]});c.draft='';c.used+=target.length;render()}
+window.onhashchange=()=>{staff=location.hash==='#employees';go(0)};render()
+</script></html>
