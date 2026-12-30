@@ -168,6 +168,20 @@ jobs:
                               company=p.locator('#identity').inner_text().strip()
                               assert company and company!='通用区'
                               p.fill('#draft',case)
+                              if w<760:
+                                  dock=p.locator('.dock button[data-go]')
+                                  assert dock.evaluate_all('els=>els.map(e=>e.dataset.go)')==['mobileGeneral','mobileCompany','chat','messages','settings']
+                                  for target in ('mobileGeneral','mobileCompany','settings','messages','chat'):
+                                      p.click(f'.dock [data-go="{target}"]')
+                                      assert p.locator('.dock [aria-current=page]').get_attribute('data-go')==target,target
+                                      if target in ('mobileGeneral','mobileCompany','settings'):
+                                          expected={'mobileGeneral':'mobile-general.html#home','mobileCompany':'mobile-enterprise.html#project','settings':'mobile-general.html#settings'}
+                                          assert p.locator('#mobileOriginal').get_attribute('src')==expected[target]
+                                      if target=='messages':assert p.locator('button[data-record]').count()==count+1
+                                  assert p.input_value('#draft')==case
+                                  assert p.locator('#identity').inner_text().strip()==company
+                                  assert p.locator('#sender').text_content().strip()==company
+                                  print('PASS dock routes and draft',w,count)
                               p.click('#identity')
                               p.click('button[data-org="0"]')
                               assert p.input_value('#draft')==case
