@@ -1,0 +1,90 @@
+name: D7 page independent
+on:
+  push:
+    branches: ['qa/bid-d7-independent-10']
+    paths: ['.github/workflows/qa-review11.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c9ff77f6500b94c4a3a6a60d80e9cbe252537d78
+          persist-credentials: false
+          sparse-checkout: jobs/bid-design
+      - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
+      - run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          import hashlib,traceback
+          f=Path('jobs/bid-design/review11.html').resolve()
+          print('PIN',f.stat().st_size,hashlib.sha256(f.read_bytes()).hexdigest())
+          Path('proof').mkdir()
+          failed=[]
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(channel='chrome')
+           for w in (1366,390,320):
+            for case in ('route','share','ban'):
+             p=b.new_page(viewport=dict(width=w,height=844))
+             p.set_default_timeout(2500)
+             alerts=[]
+             p.on('dialog',lambda d:(alerts.append(d.message),d.accept()))
+             p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else r.abort())
+             p.goto(f.as_uri())
+             L=p.locator
+             def a(k):L('[data-act="'+k+'"]:visible').first.click()
+             def t(k):return L('dialog [data-toggle="'+k+'"]')
+             def txt():return L('#bid').inner_text()
+             def snap(tag):
+              p.screenshot(path=f'proof/{w}-{tag}.png')
+              print('OBS',w,tag)
+             def pick(i=0):a('hit:'+str(i));a('next')
+             def co():a('company')
+             def name(n):L('dialog [data-k=name]').first.fill(n)
+             def back(i):co();a('owner:'+str(i))
+             try:
+              co();name('合成甲');a('profile')
+              pick(int(case=='ban'))
+              if case=='ban':
+               assert '不接受联合体' in txt() and not L('[data-act=self],[data-act=platform]').count()
+               snap('ban')
+              elif case=='route':
+               assert '丙级' in txt()
+               a('self');snap('self');a('collapse');a('platform');snap('platform');a('collapse')
+               a('next');a('next');a('piece');assert '999' in L('dialog').inner_text()
+               a('addPlan');a('piece');assert '¥0' in L('dialog').inner_text();a('close')
+               a('step:2');a('self');a('next');a('next');a('piece');assert '¥0' in L('dialog').inner_text();a('close')
+               a('step:6');a('check');assert '复核资格' in txt() and '补齐联合体资料' in txt();snap('final')
+              else:
+               co();a('addOwner');name('合成乙')
+               assert not t('visible').is_checked()
+               a('cert');L('.cert [data-k=name]').fill('工程勘察');L('.cert [data-k=grade]').fill('综合资质');t('permanent:0').check()
+               t('visible').check()
+               assert not t('share:0').is_checked() and not t('contact').is_checked()
+               t('share:0').check();a('profile');assert '不公开电话' in alerts[-1]
+               back(1);pick();a('platform');assert not L('a.contact').count()
+               back(2);co();t('contact').check();L('dialog [data-k=phone]').fill('00000000');a('profile')
+               back(1);pick()
+               if not L('a.contact').count():a('platform')
+               assert L('a.contact').count()==1 and '合成乙' in txt();snap('match')
+               back(2);co();a('revoke')
+               if L('dialog:visible').count():a('close')
+               back(1);pick()
+               if '暂无已公开' not in txt():a('platform')
+               assert not L('a.contact').count() and '00000000' not in txt();snap('withdraw')
+              print('PASS',w,case)
+             except Exception as e:
+              print('ERROR',w,case,traceback.extract_tb(e.__traceback__)[0].lineno,str(e)[:160],txt()[-120:])
+              failed.append((w,case));snap('fail-'+case)
+             p.close()
+           b.close()
+          assert not failed,failed
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review11-proof
+          path: proof/
