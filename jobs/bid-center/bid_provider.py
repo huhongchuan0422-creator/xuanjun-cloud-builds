@@ -5,6 +5,8 @@ The source owns membership and grant changes. This module cannot issue grants.
 """
 import json
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -14,9 +16,18 @@ class RegisteredPilot:
     """Read the operator's limited rollout and recheck live project membership."""
     def __init__(self, factory, policy_path):
         self.factory = factory
+        self._current = ContextVar('bid_request_center', default=None)
         self.path = Path(policy_path)
         if not self.path.is_absolute():
             raise ValueError('A server-managed policy path is required')
+
+    @contextmanager
+    def using(self, center):
+        token = self._current.set(center)
+        try:
+            yield
+        finally:
+            self._current.reset(token)
 
     def _rows(self):
         if not self.path.is_file() or self.path.resolve() != self.path:
@@ -48,7 +59,10 @@ class RegisteredPilot:
         if len(rows) != 1:
             return False
         row = rows[0]
-        center = self.factory()
+        center = self._current.get()
+        owned = center is None
+        if owned:
+            center = self.factory()
         try:
             owner = user
             if row['channel'] == 'enterprise':
@@ -68,7 +82,8 @@ class RegisteredPilot:
         except Exception:
             return False
         finally:
-            center.db.close()
+            if owned:
+                center.db.close()
 
 
 @dataclass(frozen=True)

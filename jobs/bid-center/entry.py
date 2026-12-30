@@ -1,5 +1,6 @@
 """Public customer-center integration. The caller supplies the existing host."""
 from copy import copy
+from contextlib import nullcontext
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,7 +19,8 @@ def connect_registered(app, *, policy_path, isolated_root, **options):
     if Path(isolated_root).resolve() in policy.path.resolve().parents:
         raise ValueError('Operator policy must be outside the writable bid directory')
     return connect_limited(app, query=policy.query, active_member=policy.active_member,
-                           allowed=policy.allowed, isolated_root=isolated_root, **options)
+                           allowed=policy.allowed, isolated_root=isolated_root,
+                           request_scope=policy.using, **options)
 
 
 def connect_limited(app, *, query, active_member, allowed, isolated_root, **options):
@@ -40,7 +42,7 @@ def connect_limited(app, *, query, active_member, allowed, isolated_root, **opti
 
 def bind(app, *, full_profile, workspace, accounts, services, directory,
          database, sources=None, assistant=None, enterprise_path='/customer/center/api/enterprise',
-         limited=False):
+         limited=False, request_scope=nullcontext):
     """Return (request handler, detach). Call before the existing listener starts."""
     base = app.handler()
     if app.deployment_profile != full_profile:
@@ -48,6 +50,7 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
     detach = attach(app.providers, directory=directory, database=database,
                     sources=sources, assistant=assistant)
     config = app.providers.bid_configuration
+    config['request_scope'] = request_scope
     if limited:
         config['limited_directory'] = directory
     def handler(host, parent):
@@ -102,7 +105,7 @@ def _handler(app, base, config, workspace, accounts, services, enterprise_path):
             return None
 
     def enterprise_rows(center, token, value):
-        with center.tx():
+        with config['request_scope'](center), center.tx():
             member = accounts.current(center, accounts.digest(token.encode()))
             grant = None if member['initial'] else assignment('enterprise', member['id'], member['org'])
             catalog = services.application_catalog(center.db)
@@ -144,7 +147,8 @@ def _handler(app, base, config, workspace, accounts, services, enterprise_path):
                 return super().reply(403, {'error': '工作区不匹配。'})
             center = app.factory()
             try:
-                return handle(self, app, center, workspace, accounts, services, config)
+                with config['request_scope'](center):
+                    return handle(self, app, center, workspace, accounts, services, config)
             except PermissionError:
                 return super().reply(403, {'error': '请重新核对项目授权。'})
             except (ValueError, KeyError, TypeError):
