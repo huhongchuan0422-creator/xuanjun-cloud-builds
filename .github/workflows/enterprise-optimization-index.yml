@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           sparse-checkout: |
-            evidence/enterprise-optimization-0d0cd9cb
+            evidence/enterprise-optimization-4661f881
       - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
@@ -22,9 +22,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52675163086","18209428200","a2735bbbe2498f46728c5d86dd307e3c56b9de68fbdfc26fec5f803c90e4334a"]]
+          sources=[["52675476691","18210125584","3cc092a777d65acb432e072ca5c39d7707407b353acc44991917993f525d4970"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/enterprise-optimization-0d0cd9cb')
+          root=pathlib.Path('evidence/enterprise-optimization-4661f881')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
@@ -47,7 +47,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/enterprise-optimization-0d0cd9cb
+          git add -f -- evidence/enterprise-optimization-4661f881
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native enterprise optimization comparisons from hosted offline installations'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
