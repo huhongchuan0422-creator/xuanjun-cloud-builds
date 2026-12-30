@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能投标 · 玄钧AI新</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152a48;background:#f4f7fc;font:15px/1.6 "Microsoft YaHei",sans-serif;display:grid;grid-template-columns:232px minmax(0,1fr);height:100dvh}aside,header,article{background:white}aside{border-right:1px solid #e1e9f5;padding:24px 14px;display:flex;flex-direction:column;min-height:0}aside strong{font-size:22px;color:#2155d9;margin:0 10px}aside small{margin:0 10px 22px}nav{overflow:auto;flex:1}main{overflow:auto}header{padding:16px 4%;border-bottom:1px solid #e1e9f5}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}section{max-width:1170px;margin:auto;padding:26px 4% 48px}h1,h2,h3,p{margin:0}h1{font-size:26px;line-height:1.35}h2{font-size:19px}h3{font-size:16px}small,.muted{color:#556c87;font-size:13px}button,input,select,textarea{font:inherit;color:inherit;max-width:100%;background:white;border:1px solid #ccdbef;padding:9px 14px;border-radius:9px}button,a{cursor:pointer;color:#2155d9;text-decoration:none}button:hover{background:#eff5ff}button.primary{background:#2155d9;color:white;border-color:#2155d9}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #94b9fa}nav button,aside>button{display:flex;align-items:center;text-align:left;gap:13px;border:none;width:100%;padding:13px;margin:4px 0;color:#395477}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}button.on{background:#eaf2ff;color:#164acb;border-color:#477ce5;font-weight:600}article,.tip{padding:21px;border:1px solid #dfE8f5;border-radius:15px;margin-top:16px;overflow-wrap:anywhere}article>*+*,form>*+*{margin-top:15px}.tip{background:#eaf2ff;color:#16449c;border:0;padding:16px 20px}.pill{display:inline-block;background:#eaf2ff;color:#2155d9;border-radius:6px;padding:4px 9px;font-size:13px}.green{color:#087558;background:#e5f6ef}.amber{color:#925215;background:#fff2df}.cols,.grid,.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.cols{grid-template-columns:minmax(0,1.55fr) minmax(275px,1fr);gap:20px}.options{grid-template-columns:repeat(3,minmax(0,1fr))}.options button{text-align:left;padding:15px}.options small{display:block;margin-top:6px;font-weight:400}.row.start{justify-content:flex-start}.rule{padding:12px 0;border-bottom:1px solid #e7eef8;display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0}.rule>div{flex:1}.rule small{display:block}.rule select{width:120px}.money{font-size:25px;color:#164acb;font-weight:650;font-variant-numeric:tabular-nums}input:not([type=checkbox]),textarea,select{display:block;width:100%;margin-top:6px;padding:9px 10px}input[type=checkbox]{width:17px;height:17px;accent-color:#2155d9;vertical-align:middle;margin:0 9px 2px 0}textarea{min-height:108px;resize:vertical}label{display:block}footer{border-top:1px solid #e5edf7;padding-top:18px;margin-top:18px}.side{align-self:start}.lead{font-weight:600;color:#2155d9}a:hover{text-decoration:underline}#note:not(:empty){padding:12px 16px;color:#884708;background:#fff2df;border-radius:9px;margin-top:14px}dialog{border:0;border-radius:14px;padding:24px;width:min(470px,94vw);color:inherit}dialog::backdrop{background:#152a4866}dialog p{margin:12px 0;overflow-wrap:anywhere}.list{border-left:3px solid #497be4;padding-left:12px}.fine{line-height:1.8}.block{width:100%}.card{transition:border-color .15s}.card:hover{border-color:#91b4f5}.line{flex:1;min-width:150px}.card h2{max-width:100%}article p{white-space:pre-line}.search{display:flex;gap:10px;align-items:end;margin-top:18px}.search label{flex:1;min-width:0}.search button{flex-shrink:0}
+@media(max-width:1050px){.cols{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(max-width:800px){body{grid-template-columns:78px minmax(0,1fr);font-size:14px}aside{padding:14px 4px}aside strong{font-size:13px;text-align:center;margin:0 0 18px}aside small{display:none}nav button,aside>button{font-size:12px;flex-direction:column;gap:4px;padding:9px 0;text-align:center}header,section{padding:12px 10px}article,.tip{padding:14px 11px}h1{font-size:21px}h2{font-size:17px}.grid,.options{grid-template-columns:minmax(0,1fr)}.row,.search{gap:8px}.rule{flex-wrap:wrap;gap:6px}.rule>div{min-width:128px}.rule select{width:100%}footer button{width:100%}button{padding:9px 10px}.money{font-size:21px}.options button{padding:12px}.options small{margin-top:2px}header b{font-size:13px}}
+</style></head><body>
+<aside><strong>玄钧AI新</strong><small>智能投标</small><nav></nav><button data-go="6">设置</button></aside>
+<main><header><b>智能投标</b><button id="company" data-go="1">完善公司资料</button></header>
+<section><div class="row"><h1></h1><button data-go="5" id="fee">商机月订阅</button></div><div id="note" role="status"></div><div id="body"></div></section></main>
+<dialog aria-labelledby="dt"><h2 id="dt"></h2><p id="dd"></p><footer><button onclick="this.closest('dialog').close()">返回</button><button id="ok" class="primary"></button></footer></dialog>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const titles=['商机中心','公司资料','资格核对','联合体合作','标书制作','服务费用','设置']
+const paths=['M3 5h18v15H3zM7 5V2h10v3M3 11h18M10 11v3h4v-3','M4 21V3h11v18M15 9h5v12M2 21h20M8 7h3M8 12h3M8 17h3','M4 4h16v17H4zM8 3h8v3H8zM8 13l3 3 6-6','M15 20v-2a6 5 0 0 0-12 0v2M9 10a4 4 0 1 0 0-8 4 4 0 1 0 0 8M17 4a3 3 0 0 1 0 6M18 14q4 1 3 6','M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h5','M3 5h18v14H3zM3 10h18M7 15h4']
+const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
+const btn=(label,a,kind='')=>'<button type="button" data-action="'+a+'" class="'+kind+'">'+esc(label)+'</button>'
+const go=(i,t=titles[i],p='')=>btn(t,'go'+i,p), field=(k,t,v='',type='text')=>'<label>'+t+'<input data-key="'+k+'" type="'+type+'" value="'+esc(v)+'"></label>'
+const chip=(s,c='')=>'<span class="pill '+c+'">'+esc(s)+'</span>'
+const org='广东电力交易中心有限责任公司',src='https://www.bidding.csg.cn/zbgg/1200456603.jhtml'
+const source='<a href="'+src+'" target="_blank" rel="noopener noreferrer">南网公告原文 ↗</a>'
+const req=[['建筑咨询备案','全国投资项目在线审批监管平台已公示建筑专业'],['工程勘察','综合资质，或水文地质勘察和工程测量专业均为丙级及以上'],['建筑设计','综合设计资质、建筑行业乙级及以上或建筑工程专业丙级及以上'],['项目负责人','本单位注册的有效二级及以上注册建筑师'],['电子认证服务','电子认证服务许可证、电子认证服务密码许可证或有效 CA 机构授权书之一']]
+const lots=[{title:'2027 年技改修理项目可研编制、勘察设计服务',amount:'97.88',needs:[0,1,2,3],joint:true},{title:'2027–2028 年电子签章服务',amount:'158.024',needs:[4],joint:false}]
+const cases=lots.map(()=>({method:0,partner:'',lead:'',work:'',other:'',proof:'',doc:'',file:'',obtained:false,checked:false,plan:false}))
+let page=0,index=0,search='',filter=0,profile={name:'',region:'',qual:[],details:'',visible:false,contact:false,person:'',phone:''},edit,settings={region:'',keyword:'',buyer:''},tab=0,from=0
+const lot=()=>lots[index], item=()=>cases[index], short=i=>'标的 '+(i+1),due=Date.parse('2027-01-20T09:00:00+08:00'),closed=()=>Date.now()>=due
+const lacks=l=>l.needs.filter(i=>profile.qual[i]!=='具备'),names=a=>a.map(i=>req[i][0]).join('、')
+const match=l=>!profile.name?'待补资料':!lacks(l).length?'专项条件已勾选':lacks(l).some(i=>profile.qual[i]==='缺少')?'有缺项':'待核实'
+const tip=t=>'<div class="tip"><b>玄钧AI新</b>　'+esc(t)+'</div>'
+function note(t){$('#note').textContent=t;$('#note').scrollIntoView({block:'nearest'})}
+function popup(title,text,yes,fn){$('#dt').textContent=title;$('#dd').innerText=text;$('#ok').textContent=yes;$('#ok').onclick=()=>{$('dialog').close();fn()};$('dialog').showModal()}
+function overview(){return '<article><div class="row">'+chip(short(index))+(lot().joint?chip('允许联合体 · 最多 2 家','green'):chip('不接受联合体','amber'))+'</div><h2>'+esc(lot().title)+'</h2><div class="row"><small>递交截止　2027-01-20 09:00</small>'+source+'</div></article>'}
+function render(next=page,keep=false){
+ const main=$('main'),pos=main.scrollTop
+ if(next===1&&page!==1){from=page;edit={...profile,qual:[...profile.qual]}}
+ if(next===3&&lot().joint&&!item().method)item().method=1
+ page=next
+ if(!document.querySelector('nav button'))$('nav').innerHTML=titles.slice(0,6).map((s,i)=>'<button data-go="'+i+'">'+icon(i)+s+'</button>').join('')
+ document.querySelectorAll('aside button').forEach(b=>b.classList.toggle('on',+b.dataset.go===page))
+ $('h1').textContent=titles[page];$('#company').textContent=profile.name||'完善公司资料';$('#fee').hidden=page===5;$('#note').textContent=''
+ $('#body').innerHTML=[market,company,qualify,join,make,fees,prefs][page]()
+ main.scrollTop=keep?pos:0
+}
+function market(){
+ const hits=lots.map((l,i)=>({...l,i})).filter(l=>[search,settings.keyword,settings.region,settings.buyer].every((q,i)=>!q||(i===2?'广东广州':i===3?org:[org,l.title,'广东广州',names(l.needs)].join(' ')).includes(q.trim()))&&(!filter||(filter===1?l.joint:!l.joint)))
+ return '<div class="search"><label><input id="find" aria-label="搜索商机" placeholder="地区、项目或采购单位" value="'+esc(search)+'"></label>'+btn('搜索','search','primary')+'</div><div class="row start" style="margin-top:14px">'+['全部标的','允许联合体','仅限独立'].map((t,i)=>btn(t,'filter'+i,filter===i?'on':'')).join('')+go(6,'订阅条件')+'</div>'+
+ tip(closed()?'本项目已截止，可查阅文件及资格要求。':profile.name?'先核对每个标的的专项条件，再选择投标方式。':'填写公司资质后，可逐项查看本企业符合和欠缺的条件。')+
+ '<div class="cols"><div>'+(hits.map(l=>'<article class="card"><div class="row">'+chip(short(l.i)) +chip(match(l),lacks(l).length?'amber':'green')+'</div><h2>'+l.title+'</h2><p class="muted">'+org+' · 广州</p><div class="row"><div><small>预计采购金额</small><div class="money">'+l.amount+' 万元</div></div>'+chip(l.joint?'允许联合体 · 最多 2 家':'不接受联合体',l.joint?'green':'')+'</div><div class="list">'+esc(profile.name?(lacks(l).length?'需核对　'+names(lacks(l)):'待核通用资格及证明'):names(l.needs))+'</div><footer>'+source+btn('核对资格','pick'+l.i,'primary')+'</footer></article>').join('')||'<article><h2>没有符合条件的标的</h2>'+btn('清除筛选','clear')+'</article>')+'</div><div class="side"><article><h2>项目时间</h2><small>南方电网 · CG0300022002488540</small>'+[['获取文件截止','01-04 23:59:59'],['澄清截止','01-10 09:00'],['投标截止','01-20 09:00']].map(x=>'<div class="rule"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')+'<small>2027 年 · 北京时间</small></article><article><h2>合作名片</h2>'+card(profile)+go(1,'管理公司资料')+'</article><article><h2>服务费用</h2><div class="rule">商机订阅<b>按月</b></div><div class="rule">辅助制标<b>¥999 / 件</b></div>'+go(5,'查看计费明细')+'</article></div></div>'
+}
+function card(p){return !p.visible?'<p class="muted">企业资料未公开</p>':'<p class="fine">'+esc([p.name,p.region,names(req.map((_,i)=>i).filter(i=>p.qual[i]==='具备')),p.contact?p.person+'　'+p.phone:'联系方式未公开'].filter(Boolean).join('\n'))+'</p>'}
+function company(){return '<article><h2>企业信息</h2><div class="grid">'+field('name','公司全称',edit.name)+field('region','所在地区',edit.region)+'</div>'+field('details','资质证书、等级及有效期',edit.details)+'<h2>专项资质</h2>'+req.map(([t,s],i)=>'<label class="rule"><div><b>'+t+'</b><small>'+s+'</small></div><select aria-label="'+t+'" data-q="'+i+'">'+['待核实','具备','缺少'].map(x=>'<option '+(x===edit.qual[i]?'selected':'')+'>'+x+'</option>').join('')+'</select></label>').join('')+'</article><article><h2>联合体合作意向</h2><label><input type="checkbox" data-key="visible" '+(edit.visible?'checked':'')+'>允许其他企业找到我</label><p class="muted">向已认证企业展示公司名称、地区和已勾选的资质类别。证书原件、编号及项目资料不公开。</p>'+(edit.visible?'<label><input type="checkbox" data-key="contact" '+(edit.contact?'checked':'')+'>同时公开业务联系方式</label>'+(edit.contact?'<div class="grid">'+field('person','业务联系人',edit.person)+field('phone','业务电话',edit.phone,'tel')+'</div>':'')+'<div class="tip"><b>名片预览</b><div id="preview">'+card(edit)+'</div></div>':'')+'<footer>'+(profile.visible?btn('撤回公开','revoke'):go(from,'返回'))+btn('保存公司资料','savecompany','primary')+'</footer></article>'}
+function qualify(){
+ const l=lot(),m=lacks(l),s=item()
+ return overview()+tip(!profile.name?'先完善公司资料，核对本标的的专项资质。':m.length?(l.joint?'先确认缺项，再按分工寻找合作企业。':'该标的不接受联合体，请核实本企业的证明材料。'):'专项资质已自查，仍需核对公告通用条件与证书原件。')+
+ '<article><div class="row"><h2>专项条件 · '+(l.needs.length-m.length)+' / '+l.needs.length+'</h2>'+go(1,'修改资质')+'</div>'+l.needs.map(i=>'<div class="rule"><div><b>'+req[i][0]+'</b><small>'+req[i][1]+'</small></div>'+chip(profile.qual[i]||'待核实',profile.qual[i]==='具备'?'green':'amber')+'</div>').join('')+'<small>依据　招标公告第 3 条 · 专用资格</small></article>'+
+ '<article><h2>参与方式</h2><div class="options">'+(l.joint?['独立投标','自找伙伴','平台匹配']:['独立投标']).map((t,i)=>'<button data-action="method'+i+'" class="'+(s.method===i?'on':'')+'">'+t+'<small>'+['核对本企业资质','登记已有合作企业','按缺项找互补企业'][i]+'</small></button>').join('')+'</div>'+(s.method===0&&m.length?'<p class="muted">仍需核实　'+names(m)+'</p>':'')+'<footer>'+go(0,'返回商机')+btn(s.method?'核对合作条件':m.length?'补充公司资料':'进入标书制作','route','primary')+'</footer></article>'
+}
+function join(){
+ const s=item(),m=lacks(lot())
+ if(!lot().joint)return overview()+tip('本标的不接受联合体，需由本企业独立满足资格条件。')+ '<article>'+go(2,'核对独立资格','primary')+'</article>'
+ return overview()+tip('设计方牵头并承担设计，项目负责人须在牵头单位注册。两家合计须覆盖咨询、勘察和设计。')+
+ '<article><div class="row start">'+btn('自行寻找','self',s.method===1?'on':'')+btn('平台匹配','auto',s.method===2?'on':'')+'</div><h3>需核对的条件</h3><p>'+esc(names(m)||'已勾选全部专项条件')+'</p>'+
+ (s.method===2?'<div class="list"><h3>合作方向</h3><p>'+esc(m.includes(2)||m.includes(3)?'寻找具备设计和项目负责人条件的牵头单位':m.length?'寻找具备'+names(m)+'条件的合作单位':'核对能承担部分工作的企业')+'</p></div><p class="muted">暂无可展示的互补企业</p><footer>'+go(2,'改选参与方式')+btn('登记已有伙伴','self','primary')+'</footer>':
+ '<div class="grid">'+field('partner','合作企业全称',s.partner)+field('proof','合作方资质与证明出处',s.proof)+'</div><h3>牵头单位</h3><div class="row start">'+['本企业','合作企业'].map((t,i)=>btn(t,'lead'+i,s.lead===t?'on':'')).join('')+'</div><div class="grid">'+field('work','本企业分工',s.work)+field('other','合作方分工',s.other)+'</div><label><input data-key="checked" type="checkbox" '+(s.checked?'checked':'')+'>已核对各方资质、牵头条件、项目负责人及联合体协议</label><footer>'+go(2,'改选参与方式')+btn('保存合作安排','team','primary')+'</footer>')+'</article>'
+}
+function make(){const s=item();return overview()+tip(closed()?'已截止，可查看已有记录。':s.plan?'继续编辑当前标书，修改不另计件。':'可自行编写，或选择按件辅助制作。')+'<article><h2>投标文件</h2><p>'+esc(profile.name||'公司资料待填')+' · '+esc(s.method?s.partner?'与 '+s.partner+' 联合投标':'合作方待核对':'独立投标')+'</p>'+field('file','招标文件及版本',s.file)+'<label><input type="checkbox" data-key="obtained" '+(s.obtained?'checked':'')+'>已获取正式文件并核对最新补遗</label><label>响应正文<textarea data-key="doc">'+esc(s.doc)+'</textarea></label><footer>'+go(2,'核对投标条件')+btn('保存正文','draft')+'</footer></article><article><h2>辅助制标</h2><p>按条款起草 · 关联证明 · 检查缺项</p><div class="row"><span class="money">¥999 <small>/ 件</small></span>'+btn(s.plan?'查看本件明细':'核对制标费用','price','primary')+'</div></article>'}
+function fees(){let s=item();return '<article><h2>商机服务</h2><div class="row"><b>按月订阅</b>'+chip('月价待定','amber')+'</div><p>公告筛选、资质比对、自找伙伴和平台匹配</p>'+go(6,'管理订阅条件')+'</article><article><h2>辅助制标</h2><div class="row">'+chip(short(index))+'<b>¥999 / 件</b></div><p>'+lot().title+'</p><div class="rule">计件范围<b>本标包 · 一份标书</b></div><div class="rule">同份修改、重开、重新生成<b>不另收费</b></div><div class="rule">本次估算<span class="money">¥'+(s.plan?'0':'999')+'</span></div><p class="muted">'+(s.plan?'已列入制标计划，未付款':'确认后列入制标计划，不扣款')+'</p><footer>'+go(0,'选择其他标的')+(s.plan?go(4,'返回本件','primary'):btn('加入制标计划','plan','primary'))+'</footer></article><article><h2>制标计划</h2>'+(cases.map((c,i)=>c.plan?'<div class="rule">'+short(i)+' · 1 件'+btn('重新打开','open'+i)+'</div>':'').join('')||'<p class="muted">暂无制标计划</p>')+'</article>'}
+function prefs(){return '<article><h2>商机订阅条件</h2>'+field('keyword','产品或服务',settings.keyword)+field('region','地区',settings.region)+field('buyer','采购单位',settings.buyer)+'<footer>'+go(1,'公司资料与公开范围')+btn('保存并查看商机','prefs','primary')+'</footer></article>'}
+function saveProfile(){
+ const changed=profile.name!==edit.name||JSON.stringify(profile.qual)!==JSON.stringify(edit.qual)||profile.details!==edit.details
+ if(changed)cases.forEach(s=>s.checked=false)
+ profile=edit;render(from);note('公司资料已更新')
+}
+function eligible(){
+ const s=item()
+ if(closed())return '项目已截止'
+ if(!profile.name)return '请先填写公司资料'
+ if(!s.method&&lacks(lot()).length)return '请核对本企业专项条件'
+ if(s.method===2)return '请先选择合作企业或登记已有伙伴'
+ if(s.method&&s.partner.trim()===profile.name)return '合作方不能是本企业'
+ if(s.method&&(!lot().joint||!s.checked||!s.lead||![s.partner,s.work,s.other,s.proof].every(v=>v.trim())))return '请核对联合体分工、证明及协议'
+ if(s.method&&s.lead==='本企业'&&[2,3].some(i=>profile.qual[i]!=='具备'))return '本企业牵头须先核对设计及项目负责人条件'
+ return ''
+}
+document.addEventListener('input',e=>{
+ const el=e.target,k=el.dataset.key,q=el.dataset.q
+ if(q!==undefined)edit.qual[q]=el.value
+ if(k){
+  const target=page===1?edit:page===6?settings:item()
+  target[k]=el.type==='checkbox'?el.checked:el.value
+  if(page===3&&k!=='checked'){target.checked=false;$('[data-key="checked"]').checked=false}
+  if(page===4&&k==='file'){target.obtained=false;$('[data-key="obtained"]').checked=false}
+  if(k==='visible'||k==='contact'){if(!edit.visible)edit.contact=false;render(1,true)}
+ }
+ if(page===1&&$('#preview'))$('#preview').innerHTML=card(edit)
+})
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='find')$('[data-action="search"]').click()})
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return
+ const a=b.dataset.action||'',n=Number(a.slice(-1)),s=item()
+ if(b.dataset.go!==undefined||a.startsWith('go'))return render(b.dataset.go!==undefined?+b.dataset.go:n)
+ if(a==='search'){search=$('#find').value.trim();return render()}
+ if(a==='clear'){settings={region:'',keyword:'',buyer:''};search='';filter=0;return render()}
+ if(a==='prefs'){search='';filter=0;return render(0)}
+ if(a.startsWith('filter')){search=$('#find').value;filter=n;return render()}
+ if(a.startsWith('pick')||a.startsWith('open')){index=n;return render(a.startsWith('pick')?2:4)}
+ if(a==='savecompany'){
+  for(const k of ['name','person','phone','region'])edit[k]=edit[k].trim()
+  if(!edit.name)return note('请填写公司全称')
+  if(edit.contact&&(!edit.person||!edit.phone))return note('请填写业务联系人和电话，或关闭联系方式公开')
+  if(edit.visible)return popup('确认公开范围','可见对象为已认证企业。\n'+[edit.name,edit.region,names(req.map((_,i)=>i).filter(i=>edit.qual[i]==='具备')),edit.contact?edit.person+'　'+edit.phone:'不公开联系方式'].filter(Boolean).join('\n'),'确认范围',saveProfile)
+  return saveProfile()
+ }
+ if(a==='revoke'){profile.visible=profile.contact=false;edit.visible=edit.contact=false;render(1);return note('已撤回公开')}
+ if(a.startsWith('method')){if(s.method!==n)s.checked=false;s.method=n;return render(2,true)}
+ if(a==='route'){if(!profile.name||(!s.method&&lacks(lot()).length))return render(1);return render(s.method?3:4)}
+ if(a==='auto'||a==='self'){s.method=a==='auto'?2:1;s.checked=false;return render(3,true)}
+ if(a.startsWith('lead')){s.lead=n?'合作企业':'本企业';s.checked=false;return render(3,true)}
+ if(a==='team'){
+  for(const k of ['partner','work','other','proof'])s[k]=s[k].trim()
+  if(s.partner===profile.name&&s.partner)return note('合作方不能是本企业')
+  if(eligible())return note(eligible())
+  return render(4)
+ }
+ if(a==='draft')return note('正文已保留在当前页面')
+ if(a==='price'||a==='plan'){
+  if(s.plan)return render(5)
+  if(eligible()){render(!profile.name?1:s.method?3:2);return note(eligible())}
+  if(!s.file.trim()||!s.obtained){render(4);return note('请核对正式文件及补遗')}
+  if(a==='price')return render(5)
+  return popup('确认制标计划',short(index)+' · '+lot().title+'\n辅助制作 1 件 · 预计 ¥999\n本次不扣款。','确认加入',()=>{s.plan=true;render(5);note('已列入制标计划')})
+ }
+})
+render()
+</script></body></html>
