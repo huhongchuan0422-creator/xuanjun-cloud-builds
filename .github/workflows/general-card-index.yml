@@ -1,0 +1,60 @@
+name: Archive general project cards UI frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-card-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-cards-fd69c370
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52676526016","18208923647","e3010fad21270fd4d9a527b2dc73d68e132124096514afdec7b76d5d6d54f33c"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-cards-fd69c370')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              root.mkdir(parents=True,exist_ok=True)
+              wanted=['p3.png','p3-open.png','p3-extra.png','p3-last.png','p3-restored.png','p18.png','p3-sidebar-restored.png']
+              from PIL import ImageChops
+              def pic(name):
+                  path,=[k for k in z.namelist() if k.split('/')[-1]==name]
+                  return Image.open(io.BytesIO(z.read(path))).convert('RGB')
+              before=pic(wanted[0])
+              for name in wanted[1:]:
+                  print('CARD_DIFF',name,ImageChops.difference(before,pic(name)).getbbox())
+              for name in wanted:
+                  path,=[k for k in z.namelist() if k.split('/')[-1]==name]
+                  frame=z.read(path)
+                  img=Image.open(io.BytesIO(frame))
+                  w,h=img.size
+                  assert img.format=='PNG'
+                  img.verify()
+                  (root/name).write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-cards-fd69c370
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native general project card comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
