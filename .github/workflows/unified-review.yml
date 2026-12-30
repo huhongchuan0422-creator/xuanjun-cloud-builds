@@ -104,7 +104,7 @@ jobs:
               p.goto(root.joinpath('preview.html').resolve().as_uri()+'#1366')
               frame=p.frame_locator('iframe')
               frame.locator('#login').wait_for()
-              for route in ['general-desktopp2','personal','enterprise-desktopchat','company','general-desktopp13','general-desktopp2']:
+              for route in ['general-desktopp2','login','personal','enterprise-desktopchat','company','general-desktopp13','general-desktopp2']:
                   item=p.locator('button[data-id="'+route+'"]')
                   item.scroll_into_view_if_needed()
                   before=p.locator('#pages').evaluate('e=>e.scrollTop')
