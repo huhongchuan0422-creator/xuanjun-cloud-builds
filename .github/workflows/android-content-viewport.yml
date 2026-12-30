@@ -10,21 +10,15 @@ jobs:
   startup:
     if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - product: enterprise-android
-            version: 0.1.157
-            artifact: 18194653137
-            digest: ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b
-            package: com.xuanjun.enterprise
-            apk: Enterprise-0.1.157-ui-review-unsigned.apk
           - product: general-android
             version: 0.1.82
-            artifact: 18196369421
-            digest: 7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313
+            artifact: 18207004751
+            digest: 3c7e0041f63c6ca0fdd1efee52f133a1312c279c28620451f79f04ae068f05bd
             package: com.xuanjun.customer.nativeqa
             apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
     defaults:
@@ -50,9 +44,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              expected=('52644317009','c6b632d4b9525ad791a1ffca75589d81b3f1a3c3')
-              if os.environ['PACKAGE']=='com.xuanjun.enterprise':
-                  expected=('52639017177','215a4a047c2705cee6148a257ef3aba961c09b2d')
+              expected=('52673370126','d6eb308c816b12f5a6c674c0d3dcd457b9da3d9b')
               assert (receipt['run'],receipt['revision'])==expected
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               print('APK_SHA',wanted['sha256'])
@@ -135,7 +127,10 @@ jobs:
           from PIL import Image
           report = {}
           (out/'full').mkdir(exist_ok=True)
-          def capture(key):
+          for page in routes:
+              try:
+                  adb('shell','am','start','-W','-n',activity,'--es','page',page)
+                  time.sleep(2 if page=='empty-home' else 1.2)
                   adb("shell","rm","-f","/sdcard/route.xml")
                   for attempt in range(3):
                       try:
@@ -148,44 +143,18 @@ jobs:
                           time.sleep(1)
                   if not any(n.get('package') == package for n in ET.fromstring(xml).iter('node')):
                       raise ValueError('Wrong foreground package')
-                  if not any(n.get('package')==package and n.get('scrollable')=='true' for n in ET.fromstring(xml).iter('node')):
-                      print('NO_SCROLL_NODE',key)
                   png = adb('exec-out','screencap','-p')
                   if not png.startswith(bytes.fromhex('89504e470d0a1a0a')):
                       raise ValueError('Missing PNG')
-                  (out/'full'/(key+'.png')).write_bytes(png)
+                  (out/'full'/(page+'.png')).write_bytes(png)
                   full=Image.open(io.BytesIO(png))
                   assert full.size==(780,1784)
                   buf=io.BytesIO()
                   full.crop((0,48,780,1736)).save(buf,format='PNG')
                   png=buf.getvalue()
-                  (out / (key+'.png')).write_bytes(png)
-                  (out / (key+'.xml')).write_bytes(xml)
-                  report[key] = dict(sha256=hashlib.sha256(png).hexdigest(), bytes=len(png))
-                  return report[key]['sha256']
-          wanted=('project optimization optimization-system optimization-feature saas-quote copyright trademark maintenance wallet bill-detail gift settings staff cert reward help languages' if package=='com.xuanjun.enterprise' else 'project apps catalog saas-detail tasks mytasks collab wallet packages orders share benefits invite share-records settings feedback language appearance nav-settings updates').split()
-          for page in wanted:
-              try:
-                  assert page in routes,page
-                  adb('shell','am','start','-W','-n',activity,'--es','page',page)
-                  time.sleep(1.3)
-                  start=last=capture(page)
-                  stable=False
-                  for step in range(1,7):
-                      adb('shell','input','swipe','386','1420','386','420','460')
-                      time.sleep(.85)
-                      now=capture(page+'-down-'+str(step))
-                      if now==last:
-                          stable=True
-                          break
-                      last=now
-                  if last!=start:
-                      for _ in range(step+1):
-                          adb('shell','input','swipe','386','420','386','1420','460')
-                          time.sleep(.45)
-                      time.sleep(.85)
-                  back=capture(page+'-back')
-                  print('SCROLL',page,step,'changed',start!=last,'stable',stable,'returned',back==start)
+                  (out / (page+'.png')).write_bytes(png)
+                  (out / (page+'.xml')).write_bytes(xml)
+                  report[page] = dict(sha256=hashlib.sha256(png).hexdigest(), bytes=len(png))
               except Exception as exc:
                   report[page] = dict(error=type(exc).__name__)
               print(page,report[page])
