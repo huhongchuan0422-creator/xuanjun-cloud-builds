@@ -9,12 +9,13 @@
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const logo='../../work/acp-integration/family/shared-modules/brand/xuanjun-ai-xin.png';
-const paths={projects:'M2 6h8l2 2h10v12H2z M2 6V4h7l2 2',messages:'M3 4h18v14H9l-5 3v-3H3z M7 9h10M7 13h6',chat:'M8 20l-5 2 1-6a9 9 0 1 1 4 4M8 11h.5m3.5 0h.5m3.5 0h.5',share:'M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5m-9 5v9',settings:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-8 2v4',wallet:'M3 6l14-3v4M3 6v14h18V7H3m18 5h-6v4h6',org:'M3 21V4h12v17M15 10h6v11M1 21h22M7 8h4m-4 4h4m-4 4h4',person:'M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4 21a8 6 0 0 1 16 0',add:'M4 12h16M12 4v16',pin:'M7 3h10l-1 6 4 5H4l4-5zM12 14v7',switch:'M3 8h18l-4-4M21 16H3l4 4',staff:'M4 7h16v13H4zM12 3v4M8 12v1m8-1v1m-7 4h6',mic:'M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0zM5 12a7 7 0 0 0 14 0M12 19v3',screen:'M3 4h18v13H3zM9 21h6m-3-4v4',call:'M5 3h4l1 5-3 2 7 7 2-3 5 1v4q0 4-7 1Q4 15 3 6z',close:'M5 5l14 14M19 5L5 19'};
+const paths={home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',center:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',tasks:'M3 7h17l-4-4M21 17H4l4 4',ops:'M3 3v18h18M6 15l5-6 4 3 6-8',shop:'M4 8h16l2 13H2zM8 9V6a4 4 0 0 1 8 0v3',apps:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',services:'M3 7h18v14H3zM8 7V3h8v4M3 12h18M10 12v2h4v-2',admin:'M4 20V4h16v16zM8 9h8m-8 5h8',projects:'M2 6h8l2 2h10v12H2z M2 6V4h7l2 2',messages:'M3 4h18v14H9l-5 3v-3H3z M7 9h10M7 13h6',chat:'M8 20l-5 2 1-6a9 9 0 1 1 4 4M8 11h.5m3.5 0h.5m3.5 0h.5',share:'M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5m-9 5v9',settings:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-8 2v4',wallet:'M3 6l14-3v4M3 6v14h18V7H3m18 5h-6v4h6',org:'M3 21V4h12v17M15 10h6v11M1 21h22M7 8h4m-4 4h4m-4 4h4',person:'M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4 21a8 6 0 0 1 16 0',add:'M4 12h16M12 4v16',pin:'M7 3h10l-1 6 4 5H4l4-5zM12 14v7',switch:'M3 8h18l-4-4M21 16H3l4 4',staff:'M4 7h16v13H4zM12 3v4M8 12v1m8-1v1m-7 4h6',mic:'M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0zM5 12a7 7 0 0 0 14 0M12 19v3',screen:'M3 4h18v13H3zM9 21h6m-3-4v4',call:'M5 3h4l1 5-3 2 7 7 2-3 5 1v4q0 4-7 1Q4 15 3 6z',close:'M5 5l14 14M19 5L5 19'};
 function icon(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
 const labels={home:'工作台',projects:'项目',messages:'消息',chat:'玄钧AI新',share:'共建共享',settings:'设置',wallet:'钱包',rights:'我的权益',staff:'数字员工',services:'企业服务',admin:'企业管理',tasks:'任务协作',apps:'我的应用',shop:'SaaS超市',ops:'经营助手',center:'调度中心'};
 const app=$('#app'),dialog=$('dialog'),five=['projects','messages','chat','share','settings'];
 let count=Math.min(20,Math.max(0,parseInt(new URLSearchParams(location.search).get('orgs')??'2')||0)),who=0,view='chat',current='new0',seq=30;
 let orgs=['个人','云桥科技','远山科技',...Array.from({length:18},(_,i)=>'示例企业 '+(i+3))].slice(0,count+1);
+let orderDraft=null;
 const pins=new Set(),mute=new Set(),lastUsed=[],scrolls={},filters={messages:'',projects:''},sessions=new Map(),notes=[],orders=[],revoked=new Set();
 const allowed=id=>Number.isInteger(id)&&!!orgs[id]&&!revoked.has(id);
 function seed(id){sessions.set(id,{id,owner:id,title:'产品方案讨论',draft:'',files:[],lines:['产品方案已整理，下一步核对交付时间。']})}
@@ -36,7 +37,7 @@ function shell(){
  paint()
 }
 function records(){return [...sessions.values()].filter(r=>allowed(r.owner)&&typeof r.id==='number')}
-function chrome(){
+function refreshShell(){
  const corp=who>0;
  $('header').innerHTML='<div class="row"><img class="logo" src="'+logo+'" alt="玄钧AI新">'+btn(icon(corp?'org':'person')+'<span>'+esc(orgs[who])+'</span>'+icon('switch'),'id="identity"')+'</div><div class="row tools">'+nav('wallet')+nav('rights')+btn('体验账号','data-go="settings"','desktop')+btn('简体中文','data-do="language"','desktop')+'</div>';
  const aside=$('.side'),recent=aside.querySelector('.recent')?.scrollTop||0;
@@ -46,12 +47,12 @@ function chrome(){
 }
 function header(title,right=''){return '<div class="spread pagehead"><h1>'+esc(title)+'</h1><div class="row">'+right+'</div></div>'}
 function paint(){
- chrome();const b=$('#body');
+ refreshShell();const b=$('#body');
  if(view==='chat'){
  const r=room(),empty=!r.lines.length;
  b.innerHTML=header(r.title,btn(icon('add')+'新建','id="new"','outline')+(who?btn('数字员工','data-go="staff"','outline'):'')+action('邀请成员','invite'))+
- '<div class="scroll" id="messages">'+(empty?'<div class="welcome"><img class="logo" src="'+logo+'" alt="玄钧AI新"><h1>今天想做点什么？</h1><p class="sub">'+esc(orgs[r.owner])+' · '+(r.owner?'企业工作区':'个人工作区')+'</p><div class="row" style="justify-content:center">'+['整理资料','撰写方案','分析数据'].map(x=>btn(x,'data-quick="'+x+'"','outline')).join('')+'</div></div>':r.lines.map((s,i)=>'<div class="bubble '+(i||r.own?'mine':'')+'"><b>'+(i||r.own?'我':esc(r.agent||'玄钧AI新'))+'　'+esc(orgs[r.owner])+'</b>'+esc(s)+'</div>').join(''))+'</div>'+
- '<div class="compose"><div class="spread"><span id="sender" class="scope">发送身份 · '+esc(orgs[r.owner])+'</span>'+(typeof r.id==='string'?action('更换','owner','quiet'):pill(r.owner))+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
+ '<div class="scroll" id="messages">'+(empty?'<div class="welcome"><img class="logo" src="'+logo+'" alt="玄钧AI新"><h1>今天想做点什么？</h1><p class="sub">'+(r.owner?esc(orgs[r.owner])+' · 企业工作区':'个人工作区')+'</p><div class="row" style="justify-content:center">'+['整理资料','撰写方案','分析数据'].map(x=>btn(x,'data-quick="'+x+'"','outline')).join('')+'</div></div>':r.lines.map((s,i)=>'<div class="bubble '+(i||r.own?'mine':'')+'"><b>'+(i||r.own?'我':esc(r.agent||'玄钧AI新'))+'　'+esc(orgs[r.owner])+'</b>'+esc(s)+'</div>').join(''))+'</div>'+
+ '<div class="compose"><div class="spread"><span id="sender" class="scope">发送身份 · '+esc(orgs[r.owner])+'</span>'+'<div class="row">'+(typeof r.id==='string'?action('更换','owner','quiet'):'')+action('服务包','conversationOrder','quiet')+'</div>'+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
  $('#draft').oninput=e=>r.draft=e.target.value;$('#attach').onchange=e=>{if(r!==room()||!allowed(r.owner))return;r.files.push(...[...e.target.files].map(f=>f.name));paint()};
  const m=$('#messages');m.scrollTop=r.scroll??m.scrollHeight;m.onscroll=()=>r.scroll=m.scrollTop;return
  }
@@ -87,9 +88,10 @@ function switchTo(id,forChat){
  if(!allowed(id))return;
  if(forChat){if(typeof room().id==='string'){fresh(id);paint()}return}
  who=id;const n=lastUsed.indexOf(id);if(n>=0)lastUsed.splice(n,1);lastUsed.unshift(id);
- if(['chat','messages','projects'].includes(view)){chrome();if(view==='chat'){const toolbar=$('.pagehead .row');toolbar.querySelector('[data-go="staff"]')?.remove();if(who)toolbar.querySelector('#new').insertAdjacentHTML('afterend',btn('数字员工','data-go="staff"','outline'))}return}
+ if(['chat','messages','projects'].includes(view)){refreshShell();if(view==='chat'){const toolbar=$('.pagehead .row');toolbar.querySelector('[data-go="staff"]')?.remove();if(who)toolbar.querySelector('#new').insertAdjacentHTML('afterend',btn('数字员工','data-go="staff"','outline'))}return}
  if(!id&&['admin','staff','services'].includes(view))view='settings';if(id&&['tasks','ops','center','home','shop','apps'].includes(view))view='settings';paint()
 }
+const noteText=t=>'<p class="note">'+esc(t)+'</p>';
 function business(){
  const org=esc(orgs[who]),menu=keys=>'<div class="card stack">'+keys.map(k=>nav(k)).join('')+'</div>';
  const title=(h,body)=>'<section class="card stack"><h2>'+h+'</h2>'+body+'</section>';
@@ -104,11 +106,12 @@ function business(){
 }
 function revoke(id){
  if(!id||!allowed(id))return;
+ if(orderDraft?.owner===id)orderDraft=null;
  revoked.add(id);mute.delete(id);pins.delete(id);projects=projects.filter(x=>x.owner!==id);
  for(const [k,r] of sessions)if(r.owner===id)sessions.delete(k);
  Object.keys(filters).forEach(k=>filters[k]='');Object.keys(scrolls).forEach(k=>delete scrolls[k]);
  for(let i=orders.length-1;i>=0;i--)if(orders[i].owner===id)orders.splice(i,1);
- if(!room())fresh(0);who=0;$('.toast').textContent='';page('settings')
+ if(!room())fresh(0);who=0;$('.toast').textContent='';dialog.replaceChildren();page('settings')
 }
 function send(){
  const r=room();if(!allowed(r.owner)||(!r.draft.trim()&&!r.files.length))return say('请输入消息或添加附件');
@@ -119,7 +122,7 @@ document.addEventListener('click',event=>{
  const el=event.target.closest('button');if(!el||el.disabled)return;
  const d=el.dataset,id=el.id,k=d.do;
  if(d.pin!=null)return;
- if(dialog.open)dialog.close();
+ if(dialog.open){dialog.close();if(k!=='preview')orderDraft=null}
  if(id==='login')return shell();
  if(id==='identity'||k==='switch'||k==='owner')return selectOrg(k==='owner');
  if(d.org!=null)return switchTo(+d.org,d.mode==='sender');
@@ -136,6 +139,7 @@ document.addEventListener('click',event=>{
  if(k==='at'){room().draft+='@AI ';$('#draft').value=room().draft;return $('#draft').focus()}
  if(d.agent){let a=records().find(x=>x.agent===d.agent&&x.owner===who);if(!a){a={id:seq++,owner:who,title:d.agent,agent:d.agent,draft:'',files:[],lines:[]};sessions.set(a.id,a)}return openChat(a.id)}
  if(k==='notify')return notify();
+ if(d.alert!=null){$('.toast').textContent='';return openChat(+d.alert)}
  if(k==='project')return sheet('新建项目',pill(who)+'<input id="title" placeholder="项目名称">'+action('创建','create','main'));
  if(k==='create'){let t=$('#title').value.trim();if(!t)return say('请输入项目名称');let r={id:seq++,owner:who,title:t,lines:[],files:[],draft:''};sessions.set(r.id,r);projects.unshift({id:r.id,owner:who,title:t});filters.projects='';scrolls.projects=0;return list()}
  if(k==='join')return sheet('加入企业',count>=20?'暂无新邀请':'<p>待接受 · '+(count===0?'云桥科技':count===1?'远山科技':'示例企业 '+(count+1))+'</p>'+action('接受邀请','joinok','main'));
@@ -144,10 +148,20 @@ document.addEventListener('click',event=>{
  if(id==='confirm')return revoke(who);
  if(k==='permissions')return sheet('资料与工作记忆',pill(who)+'<p>仅可访问当前企业授权的岗位资料和已确认经验。</p>');
  if(k==='invite')return sheet('邀请成员',pill(room().owner)+'<p>对话归属不随工作区切换。</p>'+['本企业成员','数字员工','外部专家'].filter(x=>room().owner||x==='外部专家').map(x=>btn(x,'data-info="'+x+'"','outline')).join(''));
- if(k==='order')return sheet('确认订单','<p>业务归属、付款方 · '+esc(orgs[who])+'</p><p>平台服务包 · 1 份</p>'+(who===2?'无付款权限':who>2?'余额不足':action('预览订单','preview','main'))+'<small>仅展示流程，不发起扣款</small>');
- if(k==='preview'&&who<2){orders.push({owner:who,title:'平台服务包',status:'待支付'});paint();return}
+ if(k==='order'||k==='conversationOrder'){
+  const inside=k==='conversationOrder',owner=inside?room().owner:who;
+  if(!allowed(owner))return say('当前无权访问');
+  orderDraft={owner,title:'平台服务包',origin:inside?room().title:'钱包',status:'待支付'};
+  return sheet('确认订单','<div class="note">发起位置 · '+esc(orderDraft.origin)+'</div><div class="spread">业务归属'+pill(owner)+'</div><div class="spread">付款方<b id="payer">'+esc(orgs[owner])+'</b></div><p>平台服务包 · 1 份</p>'+(owner===2?noteText('无付款权限，请联系本企业管理员。'):owner>2?noteText('余额不足，请在本企业钱包核对。'):action('预览订单','preview','main'))+'<small>仅展示流程，不发起扣款</small>');
+ }
+ if(k==='preview'&&orderDraft&&allowed(orderDraft.owner)&&orderDraft.owner<2){
+  const o=orderDraft;orderDraft=null;orders.push(o);
+  if(view==='wallet')paint();
+  return sheet('订单预览',pill(o.owner)+'<p>'+esc(o.title)+' · 待支付</p><p>付款方及退款去向 · '+esc(orgs[o.owner])+'</p>'+action('返回','close'))
+ }
  if(d.info||['screen','voice','call','language'].includes(k))return say('页面预览，未连接实际服务')
 });
 function notify(){sheet('消息通知','<div class="options">'+orgs.map((name,i)=>allowed(i)?'<div class="option">'+pill(i)+'<div class="spacer"></div>'+btn(mute.has(i)?'已静音':'静音','data-mute="'+i+'" aria-pressed="'+mute.has(i)+'"')+'</div>':'').join('')+'</div>')}
+document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='n'&&$('#draft')&&!dialog.open){e.preventDefault();const other=records().find(r=>r.owner!==who&&!mute.has(r.owner));if(!other)return;clearTimeout(say.t);$('.toast').innerHTML=btn(esc(orgs[other.owner])+' · '+esc(other.title)+'　查看','data-alert="'+other.id+'"')}});
 login()
 </script></body></html>

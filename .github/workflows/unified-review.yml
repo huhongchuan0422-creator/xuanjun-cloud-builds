@@ -124,7 +124,14 @@ jobs:
                       marker='核对产品清单'
                       visible('#draft').fill(marker)
                       choose(2)
+                      visible('#draft').focus()
+                      p.keyboard.press('Alt+n')
+                      assert p.evaluate("document.activeElement.id==='draft'")
                       shot('retained')
+                      click('[data-alert]')
+                      name('#sender','个人')
+                      go('messages')
+                      click('button[data-record="1"]')
                       name('#identity','远山科技')
                       name('#sender','云桥科技')
                       assert visible('#draft').input_value()==marker
@@ -135,6 +142,26 @@ jobs:
                       go('messages')
                       click('button[data-record="1"]')
                       assert visible('#draft').input_value()==marker
+                  def payers():
+                      choose(1)
+                      go('messages')
+                      click('button[data-record="1"]')
+                      choose(2)
+                      click('[data-do="conversationOrder"]')
+                      name('#payer','云桥科技')
+                      shot('chat-order')
+                      click('[data-do="preview"]')
+                      name('dialog','云桥科技')
+                      click('dialog [data-do="close"]')
+                      go('wallet')
+                      click('[data-do="order"]')
+                      name('#payer','远山科技')
+                      name('dialog','无付款权限')
+                      assert not visible('dialog [data-do="preview"]').count()
+                      shot('wallet-denied')
+                      click('dialog [data-do="close"]')
+                      choose(1)
+                      name('#body','待支付')
                   def membership():
                       choose(1)
                       go('settings')
@@ -177,7 +204,7 @@ jobs:
                           entries.last.scroll_into_view_if_needed()
                           shot(dest+'-end')
                           entries.last.click(trial=True)
-                  for case,n in [(first_screen,2),(lists,2),(ownership,2),(membership,2),(revoke,2),(no_org,0),(many,20)]:
+                  for case,n in [(first_screen,2),(lists,2),(ownership,2),(membership,2),(payers,2),(revoke,2),(no_org,0),(many,20)]:
                       p=browser.new_page(viewport=dict(width=width,height=height),locale='zh-CN',reduced_motion='reduce',offline=True)
                       p.set_default_timeout(3500)
                       errors=[]
