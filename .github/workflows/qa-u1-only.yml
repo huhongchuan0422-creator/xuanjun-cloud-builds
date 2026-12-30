@@ -1,0 +1,97 @@
+name: Independent merged U1 navigation
+on:
+  push:
+    branches: [qa/unified-u1-38c00a]
+    paths:
+      - '.github/workflows/qa-u1-only.yml'
+      - 'jobs/unified-review/**'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 38c00a87329a5ef5db8e0479723725af477179be
+          sparse-checkout: |
+            jobs/unified-review
+            work/acp-integration/family/shared-modules/brand
+            work/acp-integration/family/shared-modules/xj3/windows
+      - run: python -m pip install -q playwright
+      - name: Inspect full viewports and isolated UI transitions with synthetic identities only
+        shell: python
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright,expect
+          import hashlib
+          src=Path('jobs/unified-review').resolve()
+          print('PIN',hashlib.sha256((src/'index.html').read_bytes()).hexdigest())
+          failures=[]
+          with sync_playwright() as pw:
+              b=pw.chromium.launch(channel='chrome')
+              for width in [1366,390,320]:
+                  p=b.new_page(viewport={'width':1550,'height':1030})
+                  p.set_default_timeout(4000)
+                  p.route('https://**/*',lambda r:r.abort())
+                  p.route('http://**/*',lambda r:r.abort())
+                  p.on('pageerror',lambda e:print('PAGE ERROR',str(e)[:100]))
+                  try:
+                      p.goto((src/'preview.html').as_uri()+'#'+str(width))
+                      f=p.frame_locator('iframe')
+                      def one(q):return f.locator(q)
+                      def tap(q):one(q).first.click()
+                      def catalog(w):
+                          expect(p.locator('iframe')).to_have_attribute('width',str(w))
+                          expect(p.locator('#pages button')).to_have_count(80 if w==1366 else 135)
+                          print('PASS directory',w)
+                      catalog(width)
+                      one('#u-mail').fill('qa@example.invalid')
+                      one('#u-pass').fill('local-preview')
+                      if width!=1366:
+                          tap('button[aria-label="显示密码"]')
+                          expect(one('#u-pass')).to_have_attribute('type','text')
+                      tap('#login')
+                      expect(one('#identity')).to_contain_text('个人')
+                      tap('#identity')
+                      one('#orgsearch').fill('云桥')
+                      tap('[data-pin="1"]')
+                      tap('[data-org="1"]')
+                      expect(one('#identity')).to_contain_text('云桥')
+                      tap('#new')
+                      one('#draft').fill('draft-u1')
+                      print('PASS login switch',width)
+                      if width==1366:
+                          print('ROUTES',one('.side [data-original]').evaluate_all('(a)=>a.map(x=>x.dataset.original)'))
+                          expect(one('.side [data-original]')).to_have_count(10)
+                          for k in ['staff','services','admin','projects','messages','share','settings']:
+                              tap('.side [data-go="'+k+'"]')
+                              print('PANEL',k,one('#body button').count())
+                              tap('.side [data-go="chat"]')
+                              expect(one('#draft')).to_have_value('draft-u1')
+                      else:
+                          tap('.dock [data-go="settings"]')
+                          tap('[data-do="allPages"]:visible')
+                          expect(one('dialog [data-original]')).to_have_count(61)
+                          tap('dialog [data-do="close"]')
+                          tap('.dock [data-go="chat"]')
+                      for w in [390,320,1366]:
+                          p.locator('[data-width="'+str(w)+'"]').click()
+                          catalog(w)
+                          expect(one('#draft')).to_have_value('draft-u1')
+                          expect(one('#identity')).to_contain_text('云桥')
+                      p.locator('[data-id="messages"]').click()
+                      expect(one('#search')).to_be_visible()
+                      p.locator('[data-id="company"]').click()
+                      expect(one('#draft')).to_have_value('draft-u1')
+                      print('PASS reentry',width)
+                  except Exception as e:
+                      failures.append(width)
+                      print('FAIL',width,str(e)[:350])
+                  finally:p.close()
+              b.close()
+          assert not failures, failures
