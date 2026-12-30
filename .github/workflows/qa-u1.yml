@@ -1,0 +1,91 @@
+name: U1 page independent
+on:
+  push:
+    branches: ['qa/unified-u1-original']
+    paths: ['.github/workflows/qa-u1.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d11a53f1278bb1c2614b4b13bc9a7933314463fc
+          persist-credentials: false
+          sparse-checkout: jobs/unified-review
+      - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
+      - run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          import traceback,hashlib
+          f=Path('jobs/unified-review/index.html').resolve()
+          print('PIN',f.stat().st_size,hashlib.sha256(f.read_bytes()).hexdigest())
+          Path('proof').mkdir()
+          failed=[]
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(channel='chrome')
+           for w in (1366,390,320):
+            for case in ['draft','join','many','staff','wallet','revoke']:
+             page=b.new_page(viewport={'width':w,'height':850})
+             page.set_default_timeout(2000)
+             page.route('https://**/*',lambda r:r.abort())
+             page.goto(f.as_uri()+'?orgs='+str({'join':0,'many':20}.get(case,2)))
+             L=page.locator
+             def click(s):L(s+':visible').first.click()
+             def go(k):click(f'[data-go="{k}"]')
+             def act(k):click(f'[data-do="{k}"]')
+             def switch(i):click('#identity');click(f'[data-org="{i}"]')
+             def chat(i):go('messages');click(f'[data-record="{i}"]')
+             def sender():return L('#sender').inner_text()
+             def body():return L('#body').inner_text()
+             try:
+              click('#login')
+              if case=='join':
+               go('settings');act('join');act('joinok');go('chat');print('OBS joined before new',w,sender());click('#new');assert '云桥' in sender()
+              if case=='many':
+               click('#identity');assert L('dialog [data-org]').count()==21
+               L('#orgsearch').fill('示例企业 20');click('[data-org="20"]')
+               go('wallet');assert '余额不足' in body();act('order');assert not L('dialog [data-do=preview]').count()
+              if case=='draft':
+               switch(1);chat(1);L('#draft').fill('甲草稿');switch(2)
+               assert '甲草稿'==L('#draft').input_value() and '云桥' in sender()
+               go('messages');L('#search').fill('产品方案讨论')
+               assert L('#body [data-record]').count()==3 and all(k in body() for k in ['个人','云桥','远山'])
+               switch(1);assert L('#search').input_value()=='产品方案讨论'
+               click('[data-record="1"]');assert L('#draft').input_value()=='甲草稿'
+               switch(2);click('#new');assert '远山' in sender() and not L('#draft').input_value()
+               chat(1);assert L('#draft').input_value()=='甲草稿' and '云桥' in sender()
+              if case=='staff':
+               switch(1);go('staff');click('[data-agent]');assert '云桥' in sender()
+               switch(2);assert '云桥' in sender();go('staff');assert '远山' in body() and '财务助理' not in body()
+               click('[data-agent]');assert '远山' in sender()
+              if case=='wallet':
+               switch(1);go('wallet');act('order');assert '云桥' in L('dialog').inner_text();act('preview')
+               assert body().count('待支付')==1
+               switch(2);assert '无付款权限' in body() and '待支付' not in body()
+               act('order');assert not L('dialog [data-do=preview]').count();act('close')
+               switch(1);assert body().count('待支付')==1
+               act('order');act('preview');print('OBS repeated preview pending count',w,body().count('待支付'))
+              if case=='revoke':
+               switch(1);chat(1);L('#draft').fill('甲独有')
+               go('settings');click('#revoke');click('#confirm');go('messages')
+               assert '云桥' not in body() and '远山' in body()
+               act('notify');assert not L('dialog [data-mute="1"]').count()
+               click('dialog [data-mute="2"]');assert L('dialog [data-mute="2"]').get_attribute('aria-pressed')=='true'
+               act('close');go('projects');assert '云桥' not in body()
+              assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+              print('PASS',w,case)
+             except Exception as exc:
+              failed.append([w,case]);print('ERROR',w,case,traceback.extract_tb(exc.__traceback__)[0].lineno,str(exc)[:110])
+             page.screenshot(path=f'proof/{w}-{case}.png')
+             page.close()
+           b.close()
+          assert not failed,failed
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: U1-proof
+          path: proof/
