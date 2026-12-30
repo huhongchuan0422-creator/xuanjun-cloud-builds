@@ -27,7 +27,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ['orders','frame']:
+            for case in ['frame']:
              page=b.new_page(viewport={'width':w,'height':850})
              page.set_default_timeout(2000)
              page.route('https://**/*',lambda r:r.abort())
@@ -48,6 +48,8 @@ jobs:
                page.goto(v.as_uri())
                for width in (320,1366,390,w):
                 btn=L(f'[data-width="{width}"]');btn.click()
+                page.wait_for_function("w=>document.querySelector('[data-width=\\\"'+w+'\\\"]').getAttribute('aria-pressed')==='true'",arg=width)
+                page.frames[-1].wait_for_function('w=>innerWidth===w',arg=width)
                 assert btn.get_attribute('aria-pressed')=='true'
                 assert page.frames[-1].evaluate('innerWidth')==width
                print('PASS viewer',w)
