@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - app: general
-            asset: 18196973414
-            archive: 1127b0bb3bcaf04ab47cf3cf7a0fca3e731713cfbf4a55ae9f902d2efd966997
-            msi: cdbffeb5028f23b77fef6c942075faef764ace5acaeb924aac95efebb818030f
+            asset: 18213056774
+            archive: 9357d962404915fecdb73bad14535734120b84866b06ab2ecae68b2c2bcffb07
+            msi: e80574cb9cb3b4fd02c2537c7bb9df1ee1ca697f7a012f3f484a7d1322c51589
             exe: XuanjunNativePreview/Xuanjun.exe
     steps:
       - name: Require wide virtual screen on ephemeral hosted VM
@@ -42,8 +42,8 @@ jobs:
           with zipfile.ZipFile('candidate.zip') as archive:
               import json
               attestation=json.loads(archive.read('fresh-install.json').decode('utf-8-sig'))
-              assert attestation['sourceRevision']=='457f1bf2323c108d9edd5219b0d1c46b021136a6'
-              assert {x['name'] for x in attestation['uiInputs']}=={'NativeChat.cs','AccountAccess.cs','Language.cs','CenterSession.cs','Wallet.cs','Orbit.cs','OrbitIssued.cs'}
+              assert attestation['sourceRevision']=='e42ba93b43021ba169b5bedfa4a05d3b234baf57'
+              assert {x['name'] for x in attestation['uiInputs']}=={'Workspace.cs','NativeChat.cs','AccountAccess.cs','Language.cs','CenterSession.cs','Wallet.cs','Orbit.cs','OrbitIssued.cs'}
               print('UI_SOURCES',len(attestation['uiInputs']))
               name, = [n for n in archive.namelist() if n.endswith('.msi')]
               assert Path(name).name == name
@@ -57,7 +57,7 @@ jobs:
           $exe=Join-Path $env:LOCALAPPDATA '${{ matrix.exe }}'
           $hash=(Get-FileHash $exe).Hash.ToLowerInvariant()
           Write-Host "INSTALLED $hash"
-          if($hash -ne 'ddd649898941883615ad91a637ff877f5e26a970d29685d06ca92c0b027dbb67'){throw 'Installed host differs from MSI receipt'}
+          if($hash -ne 'aeb30a774f7c3088d5637a0b182f2f0ba14b0ea6cbc8bc1dd9967e53469418a8'){throw 'Installed host differs from MSI receipt'}
           New-Item -ItemType Directory -Path windows-general-views,windows-settings-feedback,windows-general-personal,windows-general-directory,windows-backup-panel,windows-backup-artboard,windows-empty-apps,windows-roster,windows-chooser,windows-account,windows-selector-pointer,windows-language-shared,windows-roster-messages,windows-chat-highlight,windows-statement | Out-Null
       - name: windows-general-views
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
@@ -149,20 +149,36 @@ jobs:
                   var initial=cards().Length;
                   if(initial<3)throw new Exception("missing cards");
                   Save(w,key+"top");
-                  foreach(var btn in cards().Take(6)){
-                    var stack=(StackPanel)btn.Parent;
-                    foreach(FrameworkElement child in stack.Children){
-                      if(!child.IsVisible)continue;
-                      var pos=child.TranslatePoint(new Point(0,0),w);
-                      string val=child is TextBlock?((TextBlock)child).Text:child.GetType().Name;
-                      if(val.Contains("CNY")){
-                        var tb=(TextBlock)child;
-                        var text=new FormattedText(val,System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface(tb.FontFamily,tb.FontStyle,tb.FontWeight,tb.FontStretch),tb.FontSize,tb.Foreground);
-                        Console.WriteLine("PRICE "+width+" "+pos+" actual="+tb.ActualHeight+" desired="+tb.DesiredSize+" measured="+text.Width+"x"+text.Height+" code="+String.Join(",",val.Select(c=>(int)c)));
-                      }
-                      Console.WriteLine("GEOM "+width+" "+pos+" "+child.ActualWidth+"x"+child.ActualHeight+" m="+child.Margin+" "+val);
-                    }
+                  foreach(var price in Tree(scroll).OfType<TextBlock>().Where(x=>x.Text.StartsWith("CNY "))){
+                    if(price.Text.Contains("\r")||price.Text.Contains("\n")||price.ActualHeight>21)throw new Exception("Price wrapped");
                   }
+                  var first=cards()[0];Hit(first,"first");first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(400);
+                  Save(w,key+"patent");
+                  var closer=Tree(w).OfType<Button>().Single(x=>x.Name=="CloseServiceUsage"&&x.IsVisible);
+                  Hit(closer,"patent close");closer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(300);
+                  scroll.ScrollToEnd();await Task.Delay(400);Save(w,key+"end");
+                  var last=cards().Last();Hit(last,"last");
+                  var offset=scroll.VerticalOffset;
+                  Func<Button> close=()=>Tree(w).OfType<Button>().Single(x=>x.Name=="CloseServiceUsage"&&x.IsVisible);
+                  for(int repeat=0;repeat<2;repeat++){
+                    last.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(450);
+                    var dismiss=close();Hit(dismiss,"dismiss");
+                    if(last.IsEnabled)throw new Exception("Underlying list not disabled");
+                    Save(w,key+"open"+repeat);
+                    var check=Tree(w).OfType<CheckBox>().First(x=>x.IsVisible&&x.IsEnabled);
+                    Hit(check,"last selector");
+                    dismiss.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(350);
+                    if(!last.IsEnabled||Math.Abs(offset-scroll.VerticalOffset)>1)throw new Exception("Return position");
+                  }
+                  Save(w,key+"closed");
+                  scroll.ScrollToTop();await Task.Delay(300);
+                  search.Text="\u8bc4\u8bba\u7ba1\u7406";await Task.Delay(320);Save(w,key+"match");
+                  if(cards().Length!=1)throw new Exception("No unique match");
+                  search.Text="zzzz--no-match";await Task.Delay(300);Save(w,key+"empty");
+                  if(cards().Length!=0)throw new Exception("Not empty");
+                  search.Clear();await Task.Delay(450);Save(w,key+"return");
+                  Console.WriteLine("RESTORED "+width+" "+initial+" "+cards().Length+" "+scroll.VerticalOffset);
+                  if(cards().Length!=initial||scroll.VerticalOffset>0)throw new Exception("Not restored");
                 }
                 File.WriteAllText("evidence/completed","ok");
                 Environment.Exit(0);
@@ -190,7 +206,7 @@ jobs:
           if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
           Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
           if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
-          foreach($key in @('1276-top','868-top')){
+          foreach($key in @('1276-open1','868-return')){
             if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
           }
           if($p.ExitCode){throw 'workspace capture failed'}
