@@ -89,6 +89,10 @@ jobs:
                               node.click(trial=True)
                               order.append(node.bounding_box()['x'])
                           assert order==sorted(order) and len(set(order))==5,order
+                      if width<600:
+                          visible('.dock [data-go="settings"]').hover()
+                          assert p.evaluate("getComputedStyle(document.querySelector('.dock [data-go=settings]')).backgroundColor==='rgba(0, 0, 0, 0)'")
+                          p.mouse.move(1,1)
                       shot('chat')
                       click('#identity')
                       shot('switch')
@@ -152,7 +156,15 @@ jobs:
                       shot('chat-order')
                       click('[data-do="preview"]')
                       name('dialog','云桥科技')
+                      assert p.evaluate('orders.length')==0
                       click('dialog [data-do="close"]')
+                      for _ in range(2):
+                          click('[data-do="conversationOrder"]')
+                          click('[data-do="preview"]')
+                          click('[data-do="createOrder"]')
+                          click('dialog [data-do="close"]')
+                      assert p.evaluate('orders.length===1 && orders[0].owner===1')
+
                       go('wallet')
                       click('[data-do="order"]')
                       name('#payer','远山科技')
@@ -225,6 +237,15 @@ jobs:
                           manifest['cases'].append(dict(name=case.__name__,width=width,companies=n,errors=errors))
                           print('FAIL' if errors else 'PASS',width,case.__name__,errors)
                           p.close()
+              page=browser.new_page(viewport=dict(width=1440,height=1000),offline=True)
+              page.goto(source.with_name('preview.html').resolve().as_uri())
+              page.frame_locator('iframe').locator('#login').click()
+              for size in [390,320,1366]:
+                  page.locator(f'[data-width="{size}"]').click()
+                  page.wait_for_timeout(350)
+                  assert page.frame_locator('iframe').locator('#draft').is_visible()
+                  assert page.evaluate('document.querySelector("iframe").width')==str(size)
+              page.close()
               browser.close()
           (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf8')
           if failed: raise SystemExit('Incomplete preview checks: '+str(failed))
