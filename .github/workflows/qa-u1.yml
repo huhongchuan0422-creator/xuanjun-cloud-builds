@@ -11,83 +11,61 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1e4357a3fbdd6bb63485d528c7eee9a88b51bd93
+          ref: a94f97ec328cd68d08512eb5936aaead40d54ec4
           persist-credentials: false
           sparse-checkout: jobs/unified-review
       - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
       - run: |
           python3 - <<'PY'
           from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          import traceback,hashlib
-          f=Path('jobs/unified-review/index.html').resolve()
-          print('PIN',f.stat().st_size,hashlib.sha256(f.read_bytes()).hexdigest())
+          import hashlib,traceback
+          from playwright.sync_api import sync_playwright,expect
+          f=Path('jobs/unified-review/preview.html').resolve()
+          for name in ['login.js','index.html','catalog.js','preview.html']:
+           raw=(f.parent/name).read_bytes();print('PIN',name,len(raw),hashlib.sha256(raw).hexdigest())
           Path('proof').mkdir()
-          failed=[]
+          errors=[]
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ['frame']:
-             page=b.new_page(viewport={'width':w,'height':850})
-             page.set_default_timeout(2000)
-             page.route('https://**/*',lambda r:r.abort())
-             page.goto(f.as_uri()+'?orgs='+str({'join':0,'many':20}.get(case,2)))
-             L=page.locator
-             def click(s):L(s+':visible').first.click()
-             def go(k):click(f'[data-go="{k}"]')
-             def act(k):click(f'[data-do="{k}"]')
-             def switch(i):click('#identity');click(f'[data-org="{i}"]')
-             def chat(i):go('messages');click(f'[data-record="{i}"]')
-             def sender():return L('#sender').inner_text()
-             def body():return L('#body').inner_text()
+            for mode in (['register','forgot'] if w==1366 else [])+['login','direct']:
+             p=b.new_page(viewport=dict(width=1580,height=1060))
+             p.set_default_timeout(3300)
+             external=[]
+             p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else (external.append(1),r.abort()))
+             p.goto(f.as_uri()+'#'+str(w))
+             L=p.frame_locator('iframe').first.locator
              try:
-              click('#login')
-              if case=='frame':
-               v=f.with_name('preview.html')
-               print('PIN preview',v.stat().st_size,hashlib.sha256(v.read_bytes()).hexdigest())
-               page.goto(v.as_uri())
-               for width in (320,1366,390,w):
-                btn=L(f'[data-width="{width}"]');btn.click()
-                page.wait_for_function("w=>document.querySelector('[data-width=\\\"'+w+'\\\"]').getAttribute('aria-pressed')==='true'",arg=width)
-                page.frames[-1].wait_for_function('w=>innerWidth===w',arg=width)
-                assert btn.get_attribute('aria-pressed')=='true'
-                assert page.frames[-1].evaluate('innerWidth')==width
-               print('PASS viewer',w)
+              m=L('#u-mail');s=L('#u-pass');expect(m).to_be_visible()
+              assert p.frames[1].evaluate('innerWidth')==w
+              if mode in ['register','forgot']:
+               L('[data-account='+mode+']:visible').first.click();expect(L('[data-back]')).to_be_visible()
+               assert len(p.frames)==2
+               m.fill('qa@example.invalid')
+               if mode=='register':L('#u-reg').fill('12345678')
+               m.press('Enter');expect(L('[role=alert]')).to_contain_text('不发送验证码')
+               p.screenshot(path=f'proof/{mode}-before.png')
+               L('[data-back]').click();expect(s).to_be_visible()
+              elif mode=='login':
+               m.fill('invalid');m.press('Enter');expect(m).to_be_focused();expect(L('#shell')).to_have_count(0)
+               m.fill('qa@example.invalid');s.fill('1234567');L('#login').click();expect(s).to_be_focused()
+               s.fill('12345678');s.press('Enter');expect(L('#shell')).to_be_visible()
               else:
-               if w<500:
-                items=L('.dock button:not(.active)')
-                for i in range(items.count()):
-                 target=items.nth(i);target.hover()
-                 assert target.evaluate('el=>getComputedStyle(el).backgroundColor')=='rgba(0, 0, 0, 0)'
-                print('PASS hover',w,items.count())
-               go('wallet')
-               def count(n):assert body().count('待支付')==n,body()
-               def preview():
-                act('order');act('preview');assert '未下单' in L('dialog').inner_text()
-               def close():click('dialog [data-do=close]')
-               for i in range(2):
-                preview();close();count(0)
-               for owner in (0,1):
-                if owner:switch(owner)
-                count(0)
-                for times in range(2):
-                 preview();act('createOrder')
-                 assert ('已有待支付单' if times else '已生成待支付单') in L('dialog').inner_text()
-                 assert '未扣款' in L('dialog').inner_text()
-                 close();count(1)
-               switch(2);count(0);act('order');assert not L('dialog [data-do=preview]').count();close()
-               chat(1);act('conversationOrder');act('preview');act('createOrder');assert '已有待支付单' in L('dialog').inner_text();close()
-               go('wallet');count(0)
-               for owner in (0,1):switch(owner);count(1)
-               print('PASS zero preview and distinct owner reuse',w)
-              if case!="frame":assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-              print('PASS',w,case)
-             except Exception as exc:
-              failed.append([w,case]);print('ERROR',w,case,traceback.extract_tb(exc.__traceback__)[0].lineno,str(exc)[:110])
-             page.screenshot(path=f'proof/{w}-{case}.png')
-             page.close()
+               assert p.locator('#pages h4').all_inner_texts()[1:]==['个人 · 原版页面','企业 · 原版页面']
+               for key,owner in [('company','云桥'),('personal','个人'),('company','云桥')]:
+                item=p.locator(f'#pages [data-id="{key}"]');item.click()
+                expect(L('#identity')).to_contain_text(owner);expect(L('#sender')).to_contain_text(owner)
+                expect(item).to_have_class('on');expect(p.locator('#pages')).to_be_visible()
+               L('#draft').fill('原归属')
+               L('#identity').click();L('[data-org="2"]').click()
+               expect(L('#identity')).to_contain_text('远山');expect(L('#sender')).to_contain_text('云桥');expect(L('#draft')).to_have_value('原归属')
+              assert not external
+              print('PASS',w,mode)
+             except Exception as e:
+              print('ERROR',w,mode,traceback.extract_tb(e.__traceback__)[0].lineno,str(e)[:100]);errors.append((w,mode))
+             p.screenshot(path=f'proof/{w}-{mode}.png');p.close()
            b.close()
-          assert not failed,failed
+          assert not errors,errors
           PY
       - uses: actions/upload-artifact@v4
         if: always()
