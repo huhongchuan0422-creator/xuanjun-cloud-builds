@@ -1,0 +1,85 @@
+name: Independent holdem 68 decision checks
+on:
+  push:
+    branches: ['qa/holdem-68-independent-path']
+permissions:
+  contents: read
+jobs:
+  coaching:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f3ef5561fef989cff0be5885dcadb2c9873cdf9e
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Decision review, training and blind reassessment
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import * as t from './holdem-coach/public/training.mjs'
+          import * as s from './holdem-coach/public/stats.mjs'
+          const results=[]
+          function check(id,f){try{f();results.push([id,'pass'])}catch(e){results.push([id,'fail',e.message.slice(0,250)]);process.exitCode=1}}
+          const hand={cards:['As','Qs'],frames:[{board:['Qh','8s','4c','2d']}]}
+          const decision={index:0,street:'turn',toCall:6,pot:15.5,odds:27.9}
+          const ex=t.createExample(hand,decision)
+          check('P04-price',()=>{assert.equal(t.answers(ex).find(x=>x.key==='right').label,'27.9%');assert.equal(t.createExample(hand,{...decision,odds:38.7}),null)})
+          check('P09-insufficient',()=>{for (const d of [{odds:null},{street:'flop'},{toCall:0}])assert.equal(t.createExample(hand,{...decision,...d}),null)})
+          const records=[],boards=new Set()
+          const key='independent-018'
+          check('P06-P07-blind',()=>{
+          for(const phase of ['practice','retest']){
+           for(let i=0;i<10;i++){
+            let q=t.newQuestion(records,key,phase,ex,0)
+            assert.equal(new Set(q.cards).size,6)
+            const id=q.cards.slice(2).map(c=>c[0]).sort().join('')
+            assert(!boards.has(id));boards.add(id)
+            const label=(100*q.bet/(q.pot+q.bet+q.bet)).toFixed(1)+'%'
+            const ok=i<(phase==='practice'?6:8)
+            const choice=t.answers(q).find(x=>(x.label===label)===ok).key
+            assert.equal(t.grade('odds',q,choice,'call'),ok)
+            let r={handKey:key,decisionIndex:0,phase,topic:'odds',qid:t.pack(q),hinted:false,at:new Date(1760000000000+records.length*1000).toISOString(),choice}
+            records.push(r,{...r,choice:'right'})
+           }
+           assert.equal(t.newQuestion(records,key,phase,ex,0),null)
+          }
+          const a=t.trainingSummary(JSON.parse(JSON.stringify(records)),key,0)
+          assert.deepEqual([a.practice.correct,a.practice.total,a.retest.correct,a.retest.total],[6,10,8,10])
+          })
+          check('P06-no-credit',()=>{
+          assert.equal(records.length,40)
+          for (let change of [{handKey:'other'},{decisionIndex:2},{hinted:true},{topic:'read'},{at:'!'}]){
+           const r=t.trainingSummary(records.map(x=>({...x,...change})),key,0)
+           assert.equal(r.practice.total+r.retest.total,0)
+          }
+          assert.equal(t.trainingSummary(records.slice(20),key,0).retest.total,0)
+          })
+          check('P06-legal-raise',()=>{
+          let q={...ex,min:12,max:25}
+          for(const n of ['11.99','25.01','0','-1','','1e2'])assert.equal(t.legalSize(q,n),false)
+          for(const n of ['12','25'])assert.equal(t.legalSize(q,n),true)
+          assert.equal(t.grade('action',q,null,'call'),null)
+          })
+          function rows(n,k,date){return Array.from({length:n},(_,i)=>({key:date+i,date,completed:true,startEffective:100,mode:'cash',players:Array(6).fill({}),variant:'NT',decisions:[{...decision,isLead:true,action:i<k?'call':'fold'}]}))}
+          check('P05-P07-windows',()=>{
+           const h=[...rows(12,8,'2024-02-29'),...rows(9,5,'2024-03-10'),...rows(1,1,'2024-03-01'),...rows(1,1,'2024-03-02'),...rows(1,1,'2024-03-11'),...rows(1,1,'2024-02-30')]
+           let {before:b,after:a}=s.compare([...h,...structuredClone(h)],'2024-03-01','2024-03-02')
+           assert.deepEqual([b.n,b.hits,a.n,a.hits],[12,8,9,5]);assert.equal(s.pct(b.hits,b.n),'66.7%');assert.equal(s.pct(a.hits,a.n),'55.6%')
+          })
+          check('P05-invalid',()=>{
+          const [h]=rows(1,1,'2024-02-29')
+          for(const bad of [{completed:false},{issues:['missing']},{mode:'tournament'},{startEffective:89.99},{startEffective:110.01},{players:[{}]}])assert.equal(s.candidates([{...h,...bad}]).length,0)
+          assert(!s.pct(0,0).includes('%'))
+          })
+          console.log(JSON.stringify(results))
+          JS
+      - name: Inspect submitted entry dependencies
+        if: always()
+        run: |
+          for f in engine/vendor/smol-toml/dist/index.js engine/vendor/pokersolver.mjs engine/vendor/hhp/pokerstars.mjs server.mjs; do
+            test -f "holdem-coach/$f" || echo "::warning::not in source delivery $f"
+          done
