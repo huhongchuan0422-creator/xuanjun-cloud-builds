@@ -1,0 +1,41 @@
+ .xj-workspace{--xj-blue:#2155d9;display:grid;grid-template-columns:244px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh;background:#f4f7fc;color:#152a48;font:15px/1.55 'Microsoft YaHei',sans-serif}
+.xj-workspace [hidden],.xj-workspace[hidden]{display:none!important}
+.xj-workspace>header,.xj-workspace>nav{background:white;padding:12px;border:1px solid #e1e9f5}
+.xj-workspace>header{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+.xj-workspace button,.xj-workspace summary{color:inherit;font:inherit;border:0;background:transparent;border-radius:9px;cursor:pointer;padding:10px 12px}
+.xj-workspace button:hover,.xj-workspace summary:hover,.xj-workspace [aria-current=page],.xj-workspace [data-service=benefits]{background:#eaf2ff;color:var(--xj-blue)}
+.xj-workspace [data-service=assistant]{margin-right:auto;padding:0 8px}
+.xj-workspace [data-service=assistant] img{display:block;width:102px;height:46px;object-fit:contain}
+.xj-workspace>nav{overflow:auto}
+.xj-workspace>nav details details{padding-left:14px}
+.xj-workspace>nav details button{display:block;padding-left:32px;text-align:left;width:100%}
+.xj-workspace>main{padding:20px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.xj-workspace h1{font-size:19px;margin:0;overflow-wrap:anywhere}
+.xj-workspace .xj-content{padding:20px;overflow:auto;background:white;border-radius:16px;flex:1}
+.xj-workspace>dialog{width:min(550px,90vw);border:0;border-radius:16px;color:inherit;padding:18px;box-sizing:border-box}
+.xj-workspace>dialog::backdrop{background:#0c214759}
+.xj-workspace>dialog>button{float:right}
+.xj-workspace>dialog>h2{display:inline-block;margin:4px 0 18px}
+
+.xj-workspace>nav{display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:0}
+.xj-workspace .xj-projects{min-height:0;overflow:auto;padding:12px;overscroll-behavior:contain}
+.xj-workspace .xj-shortcuts{display:grid;flex:none;border-top:1px solid #dfe7f2;padding:8px 12px;gap:2px}
+.xj-workspace .xj-shortcuts button{text-align:left;font-weight:600}
+.xj-workspace>header [data-service=wallet]{color:var(--xj-blue);border:1px solid #d7e4ff}
+@media(max-width:700px){
+ .xj-workspace{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr)}
+ .xj-workspace>header{gap:6px;padding:8px}
+ .xj-workspace>header button{font-size:14px;padding:9px 8px}
+ .xj-workspace>header [data-service=assistant] img{width:84px;height:40px}
+ .xj-workspace>header [data-service=benefits]{background:#2155d9;color:white}
+ .xj-workspace>nav{grid-row:2;max-height:48dvh}
+ .xj-workspace .xj-shortcuts{grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;order:-1;border-top:0;border-bottom:1px solid #edf2fa}
+ .xj-workspace .xj-shortcuts button{text-align:center;padding:9px 0;font-size:14px}
+ .xj-workspace .xj-shortcuts button:first-child{color:#2155d9;background:#edf4ff}
+ .xj-workspace>main{grid-row:3;padding:12px}
+ .xj-workspace .xj-content{padding:14px}
+}
+
+.xj-workspace .xj-coupon{background:#eaf2ff;color:#1649ad;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;text-align:left}
+.xj-workspace .xj-coupon strong{font-size:16px}
+.xj-workspace .xj-coupon small{color:#365482}

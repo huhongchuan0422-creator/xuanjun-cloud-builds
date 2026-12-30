@@ -1,0 +1,161 @@
+[0]
+variant = 'NT'
+hand = '201'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 11
+time = 19:00:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 Js9s","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db AdQdQh","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 5.5","p6 cc","d db 6h","p2 cc","p6 cc","p2 sm AcTh","p6 sm Js9s"]
+
+[1]
+variant = 'NT'
+hand = '202'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 11
+time = 20:05:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 Ah3h","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db KdJhQc","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 6","p6 cc","d db 7c","p2 cc","p6 cc","p2 sm AsJd","p6 sm Ah3h"]
+
+[2]
+variant = 'NT'
+hand = '203'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 12
+time = 21:10:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 8h8s","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db QsJdQc","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 6.5","p6 cc","d db 7c","p2 cc","p6 cc","p2 sm 2hKd","p6 sm 8h8s"]
+
+[3]
+variant = 'NT'
+hand = '204'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 13
+time = 19:15:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 KcTc","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db JsThJh","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 7","p6 cc","d db 7d","p2 cc","p6 cc","p2 sm 3cAc","p6 sm KcTc"]
+
+[4]
+variant = 'NT'
+hand = '205'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 14
+time = 20:20:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 As7s","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db JcTcJh","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 5","p6 cc","d db 7h","p2 cc","p6 cc","p2 sm 3hAh","p6 sm As7s"]
+
+[5]
+variant = 'NT'
+hand = '206'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 15
+time = 21:25:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 KhQh","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db Tc9dJc","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 5.5","p6 f"]
+
+[6]
+variant = 'NT'
+hand = '207'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 16
+time = 19:30:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 5c6c","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db 9s9dJd","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 6","p6 f"]
+
+[7]
+variant = 'NT'
+hand = '208'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 17
+time = 20:35:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 9h9c","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db 8h8dJc","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 6.5","p6 f"]
+
+[8]
+variant = 'NT'
+hand = '209'
+table = 'Study-6'
+year = 2026
+month = 12
+day = 18
+time = 21:40:00
+players = ['Small', 'Big', 'Early', 'Middle', 'Cutoff', 'Hero']
+seats = [4, 5, 6, 1, 2, 3]
+antes = [0, 0, 0, 0, 0, 0]
+blinds_or_straddles = [0.5, 1, 0, 0, 0, 0]
+min_bet = 1
+starting_stacks = [100, 100, 100, 100, 100, 100]
+_mode = 'cash'
+_rake = 0
+actions = ["d dh p1 ????","d dh p2 ????","d dh p3 ????","d dh p4 ????","d dh p5 ????","d dh p6 Th8c","p3 f","p4 f","p5 f","p6 cbr 2.5","p1 f","p2 cc","d db 7s8dTs","p2 cc","p6 cbr 2","p2 cc","d db 2c","p2 cbr 7","p6 cbr 18","p2 f"]
