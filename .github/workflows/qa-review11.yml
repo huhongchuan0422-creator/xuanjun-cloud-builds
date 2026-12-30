@@ -27,7 +27,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ('route','share','ban'):
+            for case in ('route','share','ban','full'):
              p=b.new_page(viewport=dict(width=w,height=844))
              p.set_default_timeout(2500)
              alerts=[]
@@ -37,7 +37,7 @@ jobs:
              L=p.locator
              def a(k):L('[data-act="'+k+'"]:visible').first.click()
              def t(k):return L('dialog [data-toggle="'+k+'"]')
-             def txt():return L('#bid').inner_text()
+             def txt():return L('#app').inner_text()
              def snap(tag):
               p.screenshot(path=f'proof/{w}-{tag}.png')
               print('OBS',w,tag)
@@ -48,7 +48,14 @@ jobs:
              try:
               co();name('合成甲');a('profile')
               pick(int(case=='ban'))
-              if case=='ban':
+              if case=='full':
+               co()
+               for i,(title,grade) in enumerate([('建筑咨询备案','已公示'),('工程勘察','综合资质'),('建筑设计','工程设计综合'),('项目负责人','二级')]):
+                a('cert');el=L('.cert').last;el.locator('[data-k=name]').fill(title);el.locator('[data-k=grade]').fill(grade);t('permanent:'+str(i)).check()
+               a('profile')
+               assert not L('[data-act=self],[data-act=platform]').count() and '待核原件' in txt()
+               snap('qualified')
+              elif case=='ban':
                assert '不接受联合体' in txt() and not L('[data-act=self],[data-act=platform]').count()
                snap('ban')
               elif case=='route':
