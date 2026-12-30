@@ -62,7 +62,10 @@ jobs:
           tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
           test -x "$tools"
           export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
-          "$tools" --install 'emulator' 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          if ! "$ANDROID_HOME/emulator/emulator" -version >/dev/null 2>&1; then
+            "$tools" --install 'emulator' || { sleep 12; "$tools" --install 'emulator'; }
+          fi
+          "$tools" --install 'platform-tools' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
           unset ANDROID_SDK_HOME
           export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
