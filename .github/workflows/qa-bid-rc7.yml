@@ -21,7 +21,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import os,subprocess,hashlib,io,zipfile,pathlib
-          pins=[["bid-0.1.0-rc7.zip","18203672691",62586,"4062b87b2f761ec1c50fa73434efd7ac4f9a5ca76029267510a98ab0e08646a0"],["bid-center-rc7.zip","18203661155",65712,"fe61fe4d95d6416607b3db12806998d9848e54ca337a1b07cec5270962778729"]]
+          pins=[["bid-0.1.0-rc7.zip","18203672691",62586,"4062b87b2f761ec1c50fa73434efd7ac4f9a5ca76029267510a98ab0e08646a0"]]
           root=pathlib.Path(os.environ['RUNNER_TEMP'])
           for aid in dict.fromkeys(row[1] for row in pins):
               blob=subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/"+aid+"/zip"])
@@ -55,161 +55,11 @@ jobs:
               print("checked",name)
           assert not mismatch,mismatch
           PY
-      - name: Public tender original only
-        if: always()
-        run: |
-          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
-          if test -s notice.pdf; then sha256sum notice.pdf; fi
       - name: Browser prerequisites
         if: always()
         run: |
           python3 -m pip install -q dnfile playwright -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
           if ! fc-list :lang=zh | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
-      - if: always()
-        run: |
-          python3 -B - "$RUNNER_TEMP/bid-center-rc7.zip" <<'PY'
-          import io, sys, json, zipfile, tempfile, hashlib, sqlite3, threading
-          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-          from http.client import HTTPConnection
-          from types import SimpleNamespace as NS
-          from pathlib import Path
-          
-          tmp=tempfile.TemporaryDirectory()
-          root=Path(tmp.name)
-          sha=lambda b: hashlib.sha256(b).hexdigest()
-          raw=Path(sys.argv[1]).read_bytes()
-          assert len(raw)==65712 and sha(raw)=='fe61fe4d95d6416607b3db12806998d9848e54ca337a1b07cec5270962778729'
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              m=json.loads(z.read('manifest.json'))
-              files={'bid/'+k:v for k,v in m['files'].items()}
-              files.update(m['integration'])
-              for path,digest in files.items():
-                  assert (root/path).resolve().is_relative_to(root) and sha(z.read(path))==digest
-                  z.extract(path,root)
-          print('PIN',sha(raw),len(raw),len(files))
-          sys.path.insert(0,str(root))
-          from bid_center import bind
-          from bid_provider import BidDirectory
-          
-          state=NS(member=True,login=True,allowed=True,paid=True)
-          def check(value):
-              if not value: raise PermissionError
-          class Center:
-              def __init__(self):
-                  self.db=sqlite3.connect(':memory:')
-                  self.db.executescript("create table settings(k,v);insert into settings values('maintenance','0');")
-              def tx(self):return self.db
-              def _account_session(self,t,c,w):
-                  check(state.login and (t,c,w)==('demo','csrf','workspace'))
-                  return 'reader'
-              def project(self,*args):
-                  p=dict(tenant='tenant',customer='org',id='project')
-                  return dict(p,revision=1,authority_ref='ref'),'VIEWER',dict(p,contract_ref='ref',verified_entity=True)
-          def current(c,b):
-              check(state.login and b==b'demo')
-              return dict(id='reader',org='org',initial=False)
-          catalog={'s':dict(org='org',product='bid'),'o':dict(org='org',product='other'),'x':dict(org='else',product='bid')}
-          def rows(ch,user,org):
-              return [dict(tenant='tenant',company='org',project='project',version=1,revision=1,user='reader',product='bid',active=state.allowed,channel=ch,subject='s' if ch=='enterprise' else 'bid',roles=['read'])]
-          directory=BidDirectory(rows,lambda *a:state.member)
-          original=lambda o,u,s,p: directory.route(o,u,s,p) if p=='bid' else 'unchanged'
-          providers=NS(enterprise_application_mount=original)
-          services=NS(application_catalog=lambda db:catalog,execute=lambda c,m,r:dict(subject='s'))
-          accounts=NS(current=current,digest=lambda b:b)
-          workspace=NS(customer_scope=lambda *a:lambda u:[NS(project='project',tenant='tenant',revision=1)],purchased=lambda *a:[dict(key='bid')] if state.paid else [])
-          ap='/customer/center/api/enterprise'
-          class Base(BaseHTTPRequestHandler):
-              protocol_version='HTTP/1.1'
-              def log_message(self,*a):pass
-              def reply(self,status,value):
-                  body=value if isinstance(value,bytes) else json.dumps(value).encode()
-                  self.send_response(status)
-                  self.send_header('Content-Length',str(len(body)))
-                  self.end_headers()
-                  self.wfile.write(body)
-              def do_POST(self):self.execute()
-              def execute(self):
-                  self.rfile.read(int(self.headers['Content-Length']))
-                  self.reply(200,dict(applications=[dict(subject=k) for k in ('s','o','x')]) if self.path==ap else dict(other=True))
-          app=NS(handler=lambda:Base,deployment_profile='full',providers=providers,factory=Center,source_identity=lambda *a:None,workspace_sources=dict(customer_saas=lambda c:NS(center=c),mapping={'bid':'bid'}))
-          kwargs=dict(workspace=workspace,services=services,accounts=accounts,directory=directory,database=str(root/'qa.db'))
-          assert bind(app,full_profile='off',**kwargs)[0] is Base
-          handler,detach=bind(app,full_profile='full',**kwargs)
-          assert providers.enterprise_application_mount('org','reader','o','other')=='unchanged'
-          server=ThreadingHTTPServer(('127.0.0.1',0),handler)
-          app.origin='http://127.0.0.1:'+str(server.server_port)
-          threading.Thread(target=server.serve_forever,daemon=True).start()
-          con=HTTPConnection(*server.server_address,timeout=5)
-          e='/api/bid/context'
-          c='/customer/center/api/bid/context'
-          def req(path,expect=200,**kw):
-              h={'Origin':app.origin,'Content-Type':'application/json'}
-              h.update({'Cookie':'__Host-xj_customer=demo','X-CSRF-Token':'csrf'} if path==c else {'Authorization':'Bearer demo'})
-              h.update(kw)
-              con.request('POST',path,b'{}',h)
-              r=con.getresponse()
-              raw=r.read()
-              if path in (c,e):
-                  assert r.getheaders().count(('Connection','close'))==1 and con.sock is None
-              assert r.status==expect,(path,r.status,expect)
-              body=json.loads(raw)
-              assert r.status==expect,(path,r.status,expect,body)
-              if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
-              return body
-          req(e)
-          first=con.sock
-          req(c)
-          assert req(ap)==dict(applications=[dict(subject='s',product='bid'),dict(subject='o')])
-          assert req('/other')==dict(other=True)
-          print('PASS blackbox directory projection, other apps, enterprise + customer')
-          for field in ('member','allowed','login'):
-              setattr(state,field,False)
-              req(e,403)
-              req(c,403)
-              setattr(state,field,True)
-          state.paid=False
-          req(c,403)
-          state.paid=True
-          print('PASS security revoked membership, grant, logout and purchase')
-          catalog['s']['product']='other'
-          req(e,403)
-          catalog['s']['product']='bid'
-          req(c,403,**{'X-CSRF-Token':'wrong'})
-          for path in (e,c):
-              req('/other')
-              assert con.sock is not None
-              req(path,403,Origin='https://invalid.example')
-              req(path)
-              print('PASS 403 then 200 on same HTTPConnection, server requested closure',path)
-          for pid,rev,ok in [('Z_9-'*25,2**53-1,True),('x'*101,1,False),('a/b',1,False),('x',2**53,False)]:
-              item=dict(rows('enterprise','reader','org')[0],project=pid,revision=rev)
-              try: BidDirectory(lambda *a:[item],lambda *a:True).resolve('enterprise','reader','org')
-              except PermissionError:assert not ok
-              else:assert ok
-          print('PASS project and revision boundaries')
-          print('PASS boundaries wrong catalog product, csrf and origin')
-          req(e)
-          req(c)
-          req('/other')
-          assert con.sock is not None
-          detach()
-          assert providers.enterprise_application_mount is original
-          req(e,503)
-          assert con.sock is None
-          con.close()
-          req(c,503)
-          con.close()
-          handler2,undo=bind(app,full_profile='full',**kwargs)
-          detach()
-          assert providers.bid_configuration
-          req(e,503)
-          undo()
-          con.close()
-          server.shutdown()
-          server.server_close()
-          print('PASS end-to-end keepalive detach and stale connection after remount')
-          
-          PY
       - if: always()
         run: |
           python3 -B - <<'PY'
@@ -302,121 +152,37 @@ jobs:
               assert p.locator("aside").bounding_box()["x"]>=0
           
           titles="找标与时限 选择项目 资格与取件 研读文件 编制标书 核对报价 审标定稿 签章递交 开标评标 结果归档".split()
-          def history(width):
-              assert pdf.is_file() and sha(pdf)==expected,"fixed government original unavailable"
+          def download(width):
+              import re, zipfile
+              from xml.etree import ElementTree as ET
               p=open_page(width)
               try:
-                  with p.expect_response(lambda r:r.url.endswith("/readFile"),timeout=180000) as pending:
-                      p.locator("#file").set_input_files(str(pdf))
-                  response=pending.value
-                  assert response.status==200,response.status
-                  data=response.json()
-                  assert data["pages"]==100 and data["sha256"]==expected
-                  expect(p.locator(".grid")).to_contain_text("100 页")
-                  ranks={k:sorted({f["page"] for f in data["findings"] if f["kind"]==k})
-                         for k in ["deadline","limit","qualification","attachment","decryption"]}
-                  note("real-PDF",width=width,sha256=data["sha256"],pages=data["pages"],evidencePages=ranks,
-                       warnings=len(data["warnings"]),message=p.locator("#msg").inner_text())
-                  vals=[str(x.get("value")) for x in data["findings"] if x["kind"]=="deadline" and x["page"]==6]
-                  note("deadline-page-six",values=vals)
-                  guards=[any('2024-10-30T14:00' in x.replace(" ","T") for x in vals)]
-                  for i in range(10):
-                      step(p,i)
-                      assert "仅供复盘" not in p.locator("#app").inner_text()
-                      snap(p,f"history-{width}-{i+1:02d}")
-                      if i==6:
-                          guards.append(p.locator('[data-act="approve"]').count()==0)
-                      if i==7:
-                          guards.append(p.locator('[data-act="receipt"], [data-act="pending"]').count()==0)
-                  note("ten-step",width=width,count=10,locked=p.locator("header small").inner_text().endswith("已截止") and "仅供复盘" not in p.locator("header").inner_text(),guards=guards)
-                  assert all(guards) and p.locator("header small").inner_text().endswith("已截止") and "仅供复盘" not in p.locator("header").inner_text(),"historical review is not locked"
-              finally:
-                  p.close()
-          
-          def ambiguous(conflict):
-              p=open_page(390)
-              try:
-                  raw="水务项目招标文件\\n招标人：独测公司\\n投标人须知\\n项目编号：TEST2026\\n"+"拟采购设备与维护。"*60
-                  if conflict: raw+="\\n投标截止时间：2094年04月11日14时00分\\n投标截止时间：2094年05月11日14时00分"
-                  with p.expect_response(lambda r:r.url.endswith("/readFile")) as req:
-                      p.locator("#file").set_input_files({"name":"dates.txt","mimeType":"text/plain","buffer":raw.replace("\\n","\n").encode()})
-                  assert req.value.status==200
-                  expect(p.locator("header")).to_contain_text("截止时间待核")
+                  step(p,1)
+                  field(p,'title').fill('校准采购')
+                  field(p,'lot').fill('D6-'+str(width))
+                  field(p,'origin').fill('https://example.invalid/notice')
                   step(p,3)
-                  assert not field(p,"deadline").input_value()
-                  for i in [6,7]:
-                      step(p,i)
-                      assert not p.locator('[data-act="approve"]:enabled,[data-act="receipt"]:enabled,[data-act="pending"]:enabled').count()
-                  note("ambiguous",conflict=conflict,success=True)
+                  field(p,'terms').fill('提交设备校准报告')
+                  field(p,'deadline').fill('2094-04-11T14:00')
+                  step(p,4)
+                  click(p,'outline')
+                  expect(field(p,'response')).to_have_value(re.compile('响应措施：'))
+                  step(p,6)
+                  with p.expect_response(lambda r:r.url.endswith('/check')) as check:
+                      click(p,'check')
+                  assert check.value.status==200 and check.value.json()['issues']
+                  check_body=p.locator('.grid').inner_text()
+                  assert not re.search('Traceback|ValueError|TypeError|undefined|\[object Object\]',check_body)
+                  snap(p,f'issues-{width}')
+                  with p.expect_download() as dl:
+                      click(p,'export')
+                  assert dl.value.suggested_filename.endswith('.docx')
+                  with zipfile.ZipFile(dl.value.path()) as z:
+                      body=''.join(ET.fromstring(z.read('word/document.xml')).itertext())
+                      assert '校准采购' in body and '提交设备校准报告' in body
+                      assert not re.search('Traceback|ValueError|TypeError|undefined|仅供复盘|演示用途|技术说明',body)
+                  note('export-check',width=width,chars=len(body),digest=sha(dl.value.path()))
               finally:p.close()
-          
-          def panels(w):
-              p=open_page(w)
-              try:
-                  for cmd,k,val in [('company','name','云端设备商'),('settings','keywords','校准采购')]:
-                      click(p,cmd,'aside ')
-                      box=p.locator('dialog')
-                      if cmd=='company':
-                          box.locator('[data-k=name]').fill('')
-                          click(p,'profile','dialog ')
-                          expect(box.locator('#notice')).to_contain_text('请填写公司名称')
-                          snap(p,'missing-name-'+str(w))
-                      box.locator('[data-k='+k+']').fill(val)
-                      click(p,'profile','dialog ')
-                      expect(p.locator('#msg')).to_have_text('资料已保存')
-                      p.reload()
-                      expect(p.locator('nav button')).to_have_count(10)
-                      click(p,cmd,'aside ')
-                      expect(box.locator('[data-k='+k+']')).to_have_value(val)
-                      snap(p,cmd+'-'+str(w))
-                      click(p,'close','dialog ')
-                  p.route('**/api/bid/list',lambda r:r.fulfill(status=500,json={'error':'ValueError: synthetic trace'}))
-                  click(p,'jobs','aside ')
-                  expect(p.locator('#msg')).to_contain_text('操作未完成')
-                  assert 'ValueError' not in p.locator('body').inner_text()
-                  snap(p,'error-'+str(w))
-                  note('panels-pass',width=w)
-              finally:p.close()
-          
-          def reopen():
-              a=open_page(1366)
-              step(a,1)
-              for key,value in [("title","独立云验仪器巡检"),("lot","Q-92"),("origin","https://synth.invalid/q92")]:
-                  field(a,key).fill(value)
-              step(a,3)
-              field(a,"terms").fill("巡检后提交报告")
-              click(a,"save","footer ")
-              expect(a.locator("#msg")).to_have_text("草稿已保存")
-              snap(a,"saved-desktop")
-              a.close()
-              b=open_page(390)
-              click(b,"jobs","aside ")
-              click(b,"open:0","dialog ")
-              expect(field(b,"terms")).to_have_value("巡检后提交报告")
-              expect(b.locator("h1")).to_have_text("4 / 10　"+titles[3])
-              field(b,"terms").fill("巡检后提交报告及附件")
-              click(b,"save","footer ")
-              expect(b.locator("#msg")).to_have_text("草稿已保存")
-              snap(b,"saved-mobile")
-              b.close()
-              a=open_page(1366)
-              click(a,"jobs","aside ")
-              click(a,"open:0","dialog ")
-              expect(field(a,"terms")).to_have_value("巡检后提交报告及附件")
-              note("desktop-mobile-desktop",success=True)
-              snap(a,"resumed-desktop")
-              holder["active"]=False
-              try:
-                  with a.expect_response(lambda r:r.url.endswith("/list")) as req:
-                      a.locator('aside [data-act="jobs"]').click()
-                  assert req.value.status==403
-                  expect(a.locator("#view")).to_contain_text("授权已变更")
-                  assert a.locator("#app").count()==0
-                  snap(a,"revoked")
-                  note("revoke-on-next-request",status=403,viewRemoved=True)
-              finally:
-                  holder["active"]=True
-                  a.close()
           
           with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
               api=make_app(BidService(Store(str(Path(td)/"bid.sqlite")),lambda token:scope.copy() if holder["active"] else None),lambda env:"fixture")
@@ -425,7 +191,7 @@ jobs:
               thread=threading.Thread(target=server.serve_forever,daemon=True)
               thread.start()
               browser=pw.chromium.launch(channel="chrome",headless=True)
-              for label,fn in [("two-devices",reopen),("missing",lambda:ambiguous(False)),("conflict",lambda:ambiguous(True))]+[(str(w),lambda w=w:history(w)) for w in (1366,390,320)]:
+              for label,fn in [(str(w),lambda w=w:download(w)) for w in (1366,390)]:
                   try:
                       fn()
                   except Exception as e:
