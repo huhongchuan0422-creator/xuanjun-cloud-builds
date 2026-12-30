@@ -1,0 +1,66 @@
+name: Independent U1 desktop navigation
+on:
+  push:
+    branches: [qa/u1-1366-review-566aa607]
+    paths: [.github/workflows/u1-independent-1366.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: 566aa607ed155b1488f6b54efacc988feab09031
+        persist-credentials: false
+        sparse-checkout: |
+          jobs/unified-review
+          work/acp-integration/family/shared-modules/brand
+          work/acp-integration/family/shared-modules/xj3/windows
+    - run: python -m pip install -q playwright
+    - shell: python
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        import pathlib,subprocess
+        from playwright.sync_api import sync_playwright
+        root=pathlib.Path("jobs/unified-review").resolve()
+        dst=pathlib.Path("screens")
+        dst.mkdir()
+        for file,sha in [('index.html','39f6cedcb4c808a628e9f102176ab3ef7fa54c03'),('task-workspace.js','45f86cd34266ad2114fc50d2d6c5976007df4eb0')]:
+            assert subprocess.check_output(['git','rev-parse','HEAD:jobs/unified-review/'+file],text=True).strip()==sha
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel='chrome')
+            p=b.new_page(viewport=dict(width=1366,height=900),locale='zh-CN')
+            p.route('http**://**/*',lambda r:r.abort())
+            p.set_default_timeout(5500)
+            p.goto((root/'preview.html').as_uri()+'#1366')
+            v=p.frame_locator('iframe')
+            v.locator('#login').wait_for()
+            for key in ['personal','general-desktopp2','company','enterprise-desktopchat','personal','general-desktopp13']:
+                btn=p.locator('#pages button[data-id="'+key+'"]')
+                btn.scroll_into_view_if_needed()
+                before=p.locator('#pages').evaluate("e=>e.scrollTop")
+                btn.click()
+                p.wait_for_timeout(700)
+                sel=p.locator('#pages .on').all_text_contents()
+                returned=p.locator('#pages').evaluate("e=>e.scrollTop")
+                print(key,sel,before,returned,v.locator('#identity').inner_text(),flush=True)
+                p.screenshot(path=dst/(key+'.png'))
+                assert 'on' in btn.get_attribute('class').split() and abs(before-returned)<2
+            f=v.frame_locator('#body iframe')
+            f.get_by_text('发布任务',exact=True).click()
+            text=f.locator('#view').inner_text()
+            print(text[:280])
+            assert '未接入账本' in text
+            p.screenshot(path=dst/'ledger.png')
+            v.locator('.side [data-go=chat]').click()
+            v.locator('#draft').wait_for()
+            print("RETURN",p.locator('#pages .on').all_text_contents())
+            b.close()
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: U1-desktop
+        path: screens
