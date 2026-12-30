@@ -17,8 +17,8 @@ jobs:
         include:
           - product: general-android
             version: 0.1.82
-            artifact: 18196369421
-            digest: 7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313
+            artifact: 18207004751
+            digest: 3c7e0041f63c6ca0fdd1efee52f133a1312c279c28620451f79f04ae068f05bd
             package: com.xuanjun.customer.review
             apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
@@ -44,7 +44,7 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52644317009' and receipt['revision'] == 'c6b632d4b9525ad791a1ffca75589d81b3f1a3c3'
+              assert receipt['run'] == '52673370126' and receipt['revision'] == 'd6eb308c816b12f5a6c674c0d3dcd457b9da3d9b'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
               print('APK_SHA',wanted['sha256'])
               path = Path('unsigned.apk')
@@ -195,6 +195,23 @@ jobs:
               find(capture('after-help'),forgot)
           PY
           printf '%s\n' 'Fresh offline emulator install with temporary test signing; no same-sign upgrade or independent acceptance.' > evidence/scope.txt
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: approved-trial
+          ref: 82e521c137544f105bbdad4ae9cf3186b3ffba6e
+          sparse-checkout: evidence/android-account-type-eed30d1a
+          persist-credentials: false
+      - name: Compare to isolated typography trial under identical display configuration
+        shell: python
+        run: |
+          from PIL import Image,ImageChops
+          import os,pathlib,hashlib
+          for name in ['register','recovery','login','after-registration','after-recovery']:
+              path=pathlib.Path(os.environ['RUNNER_TEMP'],'evidence',name+'.png')
+              ref=Image.open('approved-trial/evidence/android-account-type-eed30d1a/'+name+'.png').convert('RGB')
+              diff=ImageChops.difference(ref,Image.open(path).convert('RGB')).getbbox()
+              print('FORM',name,hashlib.sha256(path.read_bytes()).hexdigest(),diff)
+              assert diff is None
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: success() || failure()
         with:
