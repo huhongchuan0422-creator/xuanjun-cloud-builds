@@ -1,0 +1,229 @@
+name: RC7.7 offline OCR layout comparison
+on:
+  push:
+    branches: ['qa/bid-center-rc6-entry']
+    paths: ['.github/workflows/bid-ocr-layout-77.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/rc7qa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b23e5b0faf6d07574c0c5613961989c4b6d84c0
+          path: pins
+          sparse-checkout: jobs/bid-runtime
+          persist-credentials: false
+      - name: Verify exact inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,zipfile,json,subprocess,os,io,pathlib,platform,sys
+          assert sys.version_info[:2]==(3,11) and platform.machine()=='x86_64' and platform.system()=='Linux'
+          for run,aid,ref,name,folder,pin,size in [
+              (52674040640,18209450520,'7b23e5b0faf6d07574c0c5613961989c4b6d84c0','bid-runtime-linux-cp311-rc7.7.zip','wheels','d6959590bfe842d5bc38390ddf7a796ea44f60658e1e80ee9aa855b1a5d2441a',9893050),
+              (52672950210,18209116112,'007dad58447babc63e903896905d9ba9565afd13','bid-center-rc7.7.zip','center','bb70e6ccf940d449ef1f1d379198d56d86dfcd5f34def57881931bb199b6025a',68171)]:
+              def api(path):return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/'+path])
+              meta=json.loads(api('artifacts/'+str(aid)))
+              assert meta['workflow_run']['id']==run and meta['workflow_run']['head_sha']==ref
+              blob=api('artifacts/'+str(aid)+'/zip')
+              assert meta['digest']=='sha256:'+hashlib.sha256(blob).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  n,=[x for x in z.namelist() if x.split('/')[-1]==name]
+                  data=z.read(n)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==pin
+              print('PIN',name,len(data),pin)
+              with zipfile.ZipFile(io.BytesIO(data)) as z:z.extractall(folder)
+          p=pathlib.Path('wheels')
+          lock=p/'linux-cp311.lock'
+          assert lock.read_bytes()==pathlib.Path('pins/jobs/bid-runtime/linux-cp311.lock').read_bytes()
+          assert sorted(line.split('sha256:')[1] for line in lock.read_text().splitlines() if line)==sorted(hashlib.sha256(i.read_bytes()).hexdigest() for i in p.glob('*.whl'))
+          PY
+      - name: Stage pinned public PDF before offline test
+        run: |
+          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
+      - name: Install local OCR binaries and browser driver
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+          tesseract --list-langs | grep -x chi_sim
+          tesseract --list-langs | grep -x eng
+          /usr/bin/tesseract --version | head -1
+      - name: Clean install and exercise original loopback service
+        run: |
+          set -euo pipefail
+          python3 -m venv isolated
+          export PIP_CONFIG_FILE=/dev/null PIP_DISABLE_PIP_VERSION_CHECK=1
+          isolated/bin/python -I -m pip install --no-cache-dir --only-binary=:all: --no-index --find-links wheels --require-hashes -r wheels/linux-cp311.lock
+          isolated/bin/python -I -m pip check
+          cat > serve.py <<'PY'
+          import os,sys,hashlib,tempfile,zlib
+          from pathlib import Path
+          from wsgiref.simple_server import make_server,WSGIRequestHandler
+          import pypdfium2 as pdf
+          root=Path('center').resolve()
+          sys.path.insert(0,str(root))
+          from bid import BidService,Store,make_app
+          trace=[]
+          class Quiet(WSGIRequestHandler):
+              def log_message(self,*args):pass
+          
+          holder=dict(active=True)
+          scope=dict(tenant="synthetic",company="fixture",project="D6",user="internal",roles=["admin"],version=1)
+          host="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <style>body{margin:0}#view{height:100dvh}</style><div id="view"></div>
+          <script type="module">
+          import {withBid} from '/bid/host/entry.js'
+          const scope=Object.freeze({feature:'bid',project:'D6',version:'1'})
+          const view=document.querySelector('#view')
+          const instance=withBid({authorize:s=>s===scope})(view,scope,()=>false)
+          window.addEventListener('pagehide',()=>instance.dispose())
+          </script></html>"""
+          def app(env,start):
+              path=env["PATH_INFO"]
+              if path.startswith("/api/bid/"):
+                  env["bid.origin"]=origin
+                  def capture(status,headers):
+                      trace.append((path.split("/")[-1],int(status.split()[0])))
+                      return start(status,headers)
+                  return api(env,capture)
+              files={"/bid/host/entry.js":"text/javascript","/bid/bid.js":"text/javascript","/bid/bid.css":"text/css"}
+              if path=="/":
+                  data=host.encode()
+                  kind="text/html"
+              elif path in files:
+                  data=(root/path[1:]).read_bytes()
+                  kind=files[path]
+              else:
+                  start("404 Not Found",[])
+                  return [b""]
+              start("200 OK",[("Content-Type",kind+"; charset=utf-8"),("Cache-Control","no-store")])
+              return [data]
+          
+          
+          def pure():
+              src=Path('notice.pdf').read_bytes()
+              assert hashlib.sha256(src).hexdigest()=='58919ef3f0f8a1ad68bf9eaca87184572846b7996b7085f7df7b9ff322083f4f'
+              obj=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>']
+              original=pdf.PdfDocument(src)
+              assert len(original)==100
+              for idx in (5,8):
+                  page=original[idx]
+                  w,h=page.get_size()
+                  bm=page.render(scale=3,grayscale=True)
+                  assert bm.n_channels==1
+                  buf=bytes(bm.buffer)
+                  pixels=zlib.compress(b''.join(buf[i*bm.stride:i*bm.stride+bm.width] for i in range(bm.height)))
+                  draw=f'q {w:.5f} 0 0 {h:.5f} 0 0 cm /Image1 Do Q'.encode()
+                  k=len(obj)+1
+                  obj.append(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.5f} {h:.5f}] /Resources << /XObject << /Image1 {k+1} 0 R >> >> /Contents {k+2} 0 R >>'.encode())
+                  obj.append(f'<< /Type /XObject /Subtype /Image /Width {bm.width} /Height {bm.height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {len(pixels)} >>\nstream\n'.encode()+pixels+b'\nendstream')
+                  obj.append(f'<< /Length {len(draw)} >>\nstream\n'.encode()+draw+b'\nendstream')
+                  bm.close();page.close()
+              original.close()
+              d=bytearray(b'%PDF-1.5\n')
+              offsets=[]
+              for i,x in enumerate(obj,1):
+                  offsets.append(len(d))
+                  d.extend(f'{i} 0 obj\n'.encode()+x+b'\nendobj\n')
+              offset=len(d)
+              d.extend(f'xref\n0 {len(obj)+1}\n0000000000 65535 f \n'.encode())
+              for at in offsets:d.extend(f'{at:010d} 00000 n \n'.encode())
+              d.extend(f'trailer\n<< /Size {len(obj)+1} /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF\n'.encode())
+              scan=pdf.PdfDocument(bytes(d))
+              chars=[]
+              for i in range(len(scan)):
+                  page=scan[i];tp=page.get_textpage()
+                  chars.append(tp.count_chars())
+                  tp.close();page.close()
+              scan.close()
+              assert chars==[0,0]
+              Path('scan.pdf').write_bytes(d)
+              print('SCAN',len(d),hashlib.sha256(d).hexdigest(),'chars',chars,flush=True)
+          pure()
+          from bid import reader
+          from decimal import Decimal
+          import subprocess,json,re,unicodedata
+          src=Path('notice.pdf').read_bytes()
+          image=Path('scan.pdf').read_bytes()
+          assert hashlib.sha256(image).hexdigest()=='ce3a861ddbd311ecb04f4294d2506f8904de0eca3f63c289f9e86fa4cd8e49c1'
+          pages=list(reader._pdf(src))
+          assert len(pages)==100
+          def flat(s):return re.sub(r'\s','',s)
+          def digits(s):return re.sub(r'\D','',s)
+          def scan(i,s,kind):
+              hits=[]
+              reader._scan(i,s,lambda k,label,value,*rest:hits.append(value) if k==kind else None,lambda *a:None)
+              return hits
+          def diff(ref,s):
+              # Minimum edit distance to a contiguous substring; report only coarse counts.
+              costs=[(0,0,0,0)]*(len(s)+1)
+              for a in ref:
+                  new=[(costs[0][0]+1,0,costs[0][2]+1,0)]
+                  for j,b in enumerate(s):
+                      d,x,y,z=costs[j]
+                      candidates=[(d+(a!=b),x+(a!=b),y,z)]
+                      d,x,y,z=costs[j+1];candidates.append((d+1,x,y+1,z))
+                      d,x,y,z=new[j];candidates.append((d+1,x,y,z+1))
+                      new.append(min(candidates))
+                  costs=new
+              return min(costs)
+          def pattern(s):return ''.join(re.escape(x)+r'\s*' for x in s).removesuffix(r'\s*')
+          for i,pg,kind in [(1,6,'deadline'),(2,9,'limit')]:
+              actual=pages[pg-1]
+              baseline=set(scan(pg,actual,kind))
+              assert len(baseline)==1
+              target=baseline.pop()
+              def matches(m):
+                  if kind=='deadline':return reader._time(m)==target
+                  return Decimal(re.sub('[,，]','',m[1]))*reader._MULT[m[2]]==Decimal(target)
+              rx=reader._DATE if kind=='deadline' else reader._PRICE
+              match=next(m for m in rx.finditer(flat(actual)) if matches(m))
+              token=match[0] if kind=='deadline' else match[1]+match[2]
+              needle=digits(token)
+              hdr=reader._DATES[kind][1] if kind=='deadline' else reader._MONEY[kind][1]
+              raster=subprocess.run([sys.executable,'-I',str(root/'bid/ocr.py'),str(i-1)],input=image,capture_output=True,check=True,timeout=12).stdout
+              for mode in ('default','6'):
+                  cmd=['/usr/bin/tesseract','stdin','stdout','-l','chi_sim+eng','--dpi','200']
+                  if mode=='6':cmd+=['--psm','6']
+                  text=subprocess.run(cmd,input=raster,capture_output=True,check=True,timeout=40,env={'LANG':'C.UTF-8','PATH':'/usr/bin:/bin','OMP_THREAD_LIMIT':'1'}).stdout.decode().strip()
+                  norm=unicodedata.normalize('NFKC',text)
+                  n=flat(norm)
+                  pure_token=unicodedata.normalize('NFKC',token)
+                  loc=re.search(pattern(pure_token),norm)
+                  ds=digits(norm)
+                  edit=diff(needle,ds)
+                  hits=scan(i,text,kind)
+                  labels=list(re.finditer(hdr,n))
+                  result=dict(mode=mode,source_page=pg,image_page=i,chars=len(text),compact=len(flat(text)),
+                              spaces=sum(c.isspace() and c not in '\r\n' for c in text),lines=len(text.splitlines()),
+                              headers_compact=len(labels),headers_original=len(re.findall(hdr,text)),
+                              digit_sequence_exact=needle in ds,nearest_digit_edits=edit,
+                              target_present=bool(loc),target_internal_space=bool(loc and re.search(r'[ \t]',loc[0])),
+                              target_linebreak=bool(loc and '\n' in loc[0]),
+                              digit_spaces=len(re.findall(r'(?<=\d)[ \t]+(?=\d)',norm)),
+                              digit_breaks=len(re.findall(r'(?<=\d)\s*\n\s*(?=\d)',norm)),
+                              exact_parsed=target in hits,parsed_count=len(hits),
+                              space_stripped=target in scan(i,re.sub(r'[^\S\n]','',text),kind),
+                              break_stripped=target in scan(i,text.replace('\n',''),kind),
+                              normalized=target in scan(i,norm,kind),known_value_anywhere=any(matches(m) for m in rx.finditer(n)))
+                  if labels:
+                      closest=min(labels,key=lambda m:diff(needle,digits(n[m.end():m.end()+120])))
+                      region=n[closest.end():closest.end()+120]
+                      result['header_window_digit_edits']=diff(needle,digits(region))
+                      result['header_window_digits_match']=needle in digits(region)
+                  print('METRIC',json.dumps(result),flush=True)
+          PY
+          BID_OCR=1 isolated/bin/python -IB serve.py
