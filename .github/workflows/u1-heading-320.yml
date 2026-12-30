@@ -1,0 +1,79 @@
+name: Independent U1 knowledge selections
+on:
+  push:
+    branches: [qa/u1-1366-review-566aa607]
+    paths: [.github/workflows/u1-heading-320.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: 479d8c1f920940d034703e8b1b742e97841fed96
+        persist-credentials: false
+        sparse-checkout: |
+          jobs/unified-review
+          work/acp-integration/family/shared-modules/brand
+          work/acp-integration/family/shared-modules/xj3/windows
+    - run: python -m pip install -q playwright
+    - shell: python
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        import pathlib,subprocess
+        from playwright.sync_api import sync_playwright
+        root=pathlib.Path("jobs/unified-review").resolve()
+        dst=pathlib.Path("screens")
+        dst.mkdir()
+        for file,sha in [('index.html','97070f717b1945d3ed699ec46da2e6743b1122f3')]:
+            assert subprocess.check_output(['git','rev-parse','HEAD:jobs/unified-review/'+file],text=True).strip()==sha
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel='chrome')
+            p=b.new_page(viewport=dict(width=320,height=724),locale='zh-CN')
+            p.route('http**://**/*',lambda r:r.abort())
+            p.set_default_timeout(4500)
+            p.goto((root/'index.html').as_uri())
+            p.fill('#u-mail','qa@example.invalid')
+            p.fill('#u-pass','Synthetic-A1234')
+            p.click('#login')
+            p.click('#identity')
+            p.click('[data-org="1"]')
+            p.evaluate("mobileUnified.enter('staff')")
+            failures=[]
+            for mode in ('create','edit'):
+                try:
+                    if mode=='create':p.click('[data-edit="-1"]')
+                    else:p.locator('[data-edit]:not([data-edit="-1"])').first.click()
+                    a=p.locator('dialog[open] [data-do=policies]')
+                    a.scroll_into_view_if_needed()
+                    p.wait_for_timeout(180)
+                    result=a.evaluate("""a=>{
+                        let h=a.parentElement.querySelector('b'),r=h.getBoundingClientRect(),t=a.getBoundingClientRect()
+                        function lines(n){let q=document.createRange();q.selectNodeContents(n);return q.getClientRects().length}
+                        return {title:h.innerText,label:a.innerText,heading:[r.x,r.y,r.width,r.height],button:[t.x,t.y,t.width,t.height],gap:t.x-r.right,centerDelta:Math.abs(t.y+t.height/2-r.y-r.height/2),lines:[lines(h),lines(a)],fit:r.left>=0&&t.right<=innerWidth&&t.bottom<=innerHeight&&t.top>=0,hit:a.contains(document.elementFromPoint(t.x+t.width/2,t.y+t.height/2))}
+                    }""")
+                    print(mode,result,flush=True)
+                    p.screenshot(path=dst/(mode+'.png'))
+                    a.click()
+                    p.locator('#choosePolicy').wait_for()
+                    p.screenshot(path=dst/(mode+'-open.png'))
+                    with p.expect_file_chooser():p.click('#choosePolicy')
+                    p.click('#cancelPolicy')
+                    a.wait_for()
+                    p.keyboard.press('Escape')
+                    a.wait_for(state='hidden')
+                    print('RETURN',mode,flush=True)
+                    assert result['title']=='企业知识库' and result['label']=='上传资料' and result['lines']==[1,1] and result['centerDelta']<=1 and result['gap']>0 and result['fit'] and result['hit']
+                except Exception as e:
+                    print('FAIL',mode,repr(e)[:240])
+                    failures.append(mode)
+            b.close()
+            assert not failures,failures
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: U1-desktop
+        path: screens
