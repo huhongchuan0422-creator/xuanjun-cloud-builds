@@ -1,0 +1,30 @@
+name: Holdem independent review 68
+on:
+  push:
+    branches: [qa/holdem-ui-68]
+    paths: ['jobs/holdem-ui-68/**','.github/workflows/holdem-ui-68.yml']
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          git diff --exit-code f2dac1454ea2250d1711bff5304dcc89c442d7d3 HEAD -- holdem-coach shared-modules
+          python -m pip install -q playwright
+          if ! fc-list :lang=zh | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
+          python -u jobs/holdem-ui-68/qa.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: holdem-68-ui
+          path: evidence-68
+          retention-days: 7
