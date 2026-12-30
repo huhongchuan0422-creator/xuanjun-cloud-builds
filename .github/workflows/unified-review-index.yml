@@ -12,19 +12,19 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          sparse-checkout: evidence/unified-566aa607
+          sparse-checkout: evidence/unified-233b68bb
       - shell: python
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           from pathlib import Path
           import io,subprocess,zipfile,hashlib,json,re
-          blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18262294092/zip'])
+          blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18261418727/zip'])
           sha=lambda b:hashlib.sha256(b).hexdigest()
-          assert sha(blob)=='4690fef5d2d17e726db528e2165edc5b687d855877ce32b3d7eab734ae97abc8'
+          assert sha(blob)=='cb82cc892a8242077ce2a5fdd279ace850a19b6074c10d705ceea806f8ed7b91'
           z=zipfile.ZipFile(io.BytesIO(blob))
           index=json.loads(z.read('index.json'))
-          assert index['commit']=='566aa607ed155b1488f6b54efacc988feab09031'
+          assert index['commit']=='233b68bb306e34fb9944b88778683381c0267d74'
           checks=json.loads(z.read('checks.json'))
           expected={f'{w}-{k}.png' for w in (320,390,1366) for k in ('chat','employees','tasks','supplier')}
           assert len(checks)==12 and {f'{w}-{k}.png' for w,k,errors in checks if not errors}==expected
@@ -32,9 +32,9 @@ jobs:
           assert [len(data),sha(data)]==index['candidate'][1:]
           expected.add("desktop-p2.png")
           frames=[dict(name=n,bytes=len(z.read(n)),sha256=sha(z.read(n))) for n in sorted(expected)]
-          m=dict(revision=index['commit'],run=52802991349,frames=frames,checks=checks,source=index,scope='U1 public scope only; no native acceptance')
+          m=dict(revision=index['commit'],run=52803523155,frames=frames,checks=checks,source=index,scope='U1 public scope only; no native acceptance')
           manifest=json.dumps(m,indent=2).encode()
-          out=Path('evidence/unified-566aa607')
+          out=Path('evidence/unified-233b68bb')
           out.mkdir(parents=True,exist_ok=True)
           for f in m['frames']:
               name=f['name']
@@ -45,7 +45,7 @@ jobs:
           (out/'manifest.json').write_bytes(manifest)
           print('INDEX',len(m['frames']),sha(manifest),sum(f['bytes'] for f in m['frames']))
       - run: |
-          git add -f -- evidence/unified-566aa607
+          git add -f -- evidence/unified-233b68bb
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain verified unified UI preview images'
           git fetch --no-tags origin codex/ui-native-1229
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' rebase --onto FETCH_HEAD HEAD^
