@@ -144,6 +144,26 @@ jobs:
                           assert frame.locator('.dock button:visible').count()==5,route
                           assert frame.locator('#mobileOriginal,#mobileTasks,#draft').count()==1,route
                   print('PASS phone directory routes only',narrow,buttons.count())
+                  for origin in ('personal','company'):
+                      p.locator(f'#pages [data-id="{origin}"]').click()
+                      dest='home' if origin=='personal' else 'project'
+                      frame.locator(f'#mobileOriginal[src$="#{dest}"]').wait_for()
+                      who=frame.locator('#identity').text_content()
+                      for entry in ('general-appwallet','wallet','top'):
+                          if entry=='top':
+                              frame.locator('.dock [data-go=chat]').click()
+                              frame.locator('#shell>header [data-go=wallet]').click()
+                          else:
+                              p.locator(f'#pages [data-id="{entry}"]').click()
+                          frame.locator('#mobileOriginal[src="mobile-general.html#wallet"]').wait_for()
+                          expected='wallet' if entry=='top' else entry
+                          for delay in (170,850):
+                              p.wait_for_timeout(delay)
+                              assert p.locator('#pages button.on').count()==1
+                              assert p.locator('#pages button.on').get_attribute('data-id')==expected,(entry,origin,narrow)
+                              assert frame.locator('#identity').text_content()==who
+                              assert frame.locator('.dock button:visible').count()==5
+                          print('PASS wallet host only',narrow,origin,entry,flush=True)
                   p.close()
               for w,h in [(1366,900),(390,844),(320,720)]:
                   for count in [0,1,2,20]:
