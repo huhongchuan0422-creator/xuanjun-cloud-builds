@@ -62,7 +62,7 @@ jobs:
                   click('Second')
                   assert not p.locator('.line input:checked').count()
                   shot('account')
-                  p.evaluate("""mountWorkspace({tasks:[{title:'T',provider:'P',model:'M',rateFen:3000,budgetFen:60000}],orders:[{id:'1',model:'M',supplier:'A',status:'进行中',checkpoint:{unknown:true,nextSupplier:'C'}}]},null)""")
+                  p.evaluate("""mountWorkspace({tasks:[{title:'T',provider:'P',model:'M',rateFen:3000,budgetFen:60000}],orders:[{id:'1',model:'M',supplier:'A',actions:['send'],status:'进行中',checkpoint:{unknown:true,nextSupplier:'C'}}]},null)""")
                   click('找任务')
                   click('查看任务')
                   assert '20 百万' in p.inner_text('#view') and not p.locator('input').count()
@@ -79,6 +79,7 @@ jobs:
                       assert p.locator('#error a').count()==int(show)
                       assert p.input_value('textarea')=='test'
                   assert p.locator('#error a').get_attribute('href')=='https://example.invalid/'
+                  assert p.locator('#error a').is_visible()
                   shot('network-help')
                   click('查看交接')
                   assert '暂停接续' in p.inner_text('#view')
