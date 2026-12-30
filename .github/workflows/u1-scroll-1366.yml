@@ -1,0 +1,87 @@
+name: Independent U1 desktop navigation
+on:
+  push:
+    branches: [qa/u1-1366-review-566aa607]
+    paths: [.github/workflows/u1-scroll-1366.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: 156b7811bdaade3682126c15c784aac2f1fcb6b8
+        persist-credentials: false
+        sparse-checkout: |
+          jobs/unified-review
+          work/acp-integration/family/shared-modules/brand
+          work/acp-integration/family/shared-modules/xj3/windows
+    - run: python -m pip install -q playwright
+    - shell: python
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        import pathlib,subprocess
+        from playwright.sync_api import sync_playwright
+        root=pathlib.Path("jobs/unified-review").resolve()
+        dst=pathlib.Path("screens")
+        dst.mkdir()
+        for file,sha in [('index.html','904611e7d4be47f362a770de969fb52938efc2d6')]:
+            assert subprocess.check_output(['git','rev-parse','HEAD:jobs/unified-review/'+file],text=True).strip()==sha
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel='chrome')
+            errors=[]
+            for width,height in [(852,602),(1366,900)]:
+                p=b.new_page(viewport=dict(width=width,height=height),locale='zh-CN')
+                p.route('http**://**/*',lambda r:r.abort())
+                p.set_default_timeout(4500)
+                def hit(e):
+                    return e.evaluate('e=>{const r=e.getBoundingClientRect();return [r.y,r.bottom,r.top>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))]}')
+                def foot():
+                    return [hit(p.locator('.side footer [data-go='+k+']')) for k in ['share','settings']]
+                try:
+                    p.goto((root/'index.html').as_uri())
+                    p.fill('#u-mail','qa@example.invalid')
+                    p.fill('#u-pass','Synthetic-A1234')
+                    p.click('#login')
+                    p.click('[data-project-nav]')
+                    p.click('[data-folder="0"]')
+                    before=foot()
+                    for i in range(20):
+                        p.click('[data-thread="0"]')
+                        p.fill('#draft','draft-'+str(i))
+                    end=p.locator('.threads [data-room]').last
+                    end.scroll_into_view_if_needed()
+                    print(width,'bottom',hit(end),before,foot(),end.inner_text(),flush=True)
+                    p.screenshot(path=dst/f'{width}-bottom.png')
+                    assert hit(end)[2] and before==foot() and all(x[2] for x in foot())
+                    end.click()
+                    assert p.input_value('#draft')=='draft-19'
+                    for k in ['share','settings']:
+                        zone=p.locator('.side footer [data-go='+k+']')
+                        print(width,k,hit(zone),flush=True)
+                        assert hit(zone)[2]
+                        zone.click()
+                        p.wait_for_timeout(300)
+                        print(width,k,'open',p.locator('#body').evaluate('e=>[e.innerText.slice(0,40),e.querySelector("iframe")?.getAttribute("src")]'),foot(),flush=True)
+                        p.screenshot(path=dst/f'{width}-{k}.png')
+                        if not p.locator('.threads [data-room]').count():
+                            if not p.locator('[data-folder="0"]:visible').count():p.click('[data-project-nav]')
+                            p.click('[data-folder="0"]')
+                        end.click()
+                        print(width,k,'return',p.input_value('#draft')=='draft-19',foot(),flush=True)
+                        assert p.input_value('#draft')=='draft-19' and before==foot()
+                except Exception as ex:
+                    print('FAIL',width,repr(ex)[:250])
+                    p.screenshot(path=dst/f'{width}-failed.png')
+                    errors.append(width)
+                p.close()
+            b.close()
+            assert not errors,errors
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: U1-desktop
+        path: screens
