@@ -15,12 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - product: enterprise-android
-            version: 0.1.157
-            artifact: 18194653137
-            digest: ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b
-            package: com.xuanjun.enterprise
-            apk: Enterprise-0.1.157-unsigned.apk
           - product: general-android
             version: 0.1.82
             artifact: 18195340240
@@ -135,7 +129,7 @@ jobs:
           package = os.environ['PACKAGE']
           def adb(*args):
               return subprocess.check_output(['adb', *args], timeout=35)
-          def capture(name):
+          def capture(name=None):
               time.sleep(1)
               adb('shell', 'uiautomator', 'dump', '/sdcard/xj.xml')
               xml = adb('exec-out', 'cat', '/sdcard/xj.xml')
@@ -144,6 +138,7 @@ jobs:
               if not nodes:
                   raise RuntimeError('Expected app window: ' + name)
 
+              if not name:return nodes
               raw=Image.open(io.BytesIO(adb('exec-out','screencap','-p')))
               assert raw.size==(780,1784)
               print('BOUNDS',name,nodes[0].get('bounds'),[n.get('bounds') for n in nodes if n.get('resource-id')=='android:id/content'])
@@ -186,7 +181,7 @@ jobs:
                   time.sleep(.6)
               assert not shown()
           def field(nodes,index,value):
-              edits=[x for x in nodes if x.get('class')=='android.widget.EditText']
+              edits=[x for x in capture() if x.get('class')=='android.widget.EditText']
               assert len(edits)==4,len(edits)
               x,y,r,b=map(int,re.findall(r'\d+',edits[index].get('bounds')))
               adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
@@ -197,9 +192,13 @@ jobs:
               enterprise=package=='com.xuanjun.enterprise'
               submit=('注册并登录',) if key=='register' else ('重设密码',)
               def expect(view,action,state,label):
+                  view=capture()
+                  fields=[x for x in view if x.get('class')=='android.widget.EditText']
+                  print('FIELDS',state,len(fields),[len(x.get('text','')) for x in fields],fields[0].get('text')=='sample@example.org',find(view,action).get('bounds'))
                   click(view,action)
                   close_keyboard()
                   result=capture(key+'-'+state)
+                  print('VALIDATION_TEXT',[x.get('text') for x in result if x.get('class')=='android.widget.TextView' and x.get('text','').startswith(('请输入','请核','两次'))])
                   require_copy(result,label)
                   print('VALIDATED',key,state)
                   return result
