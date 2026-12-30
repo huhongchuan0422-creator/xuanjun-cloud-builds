@@ -1,0 +1,751 @@
+name: RC7.8 original service and entry QA
+on:
+  push:
+    branches: ['qa/bid-d6-78-core']
+    paths: ['.github/workflows/bid-service-78.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/rc7qa
+      - name: Verify exact inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,zipfile,json,subprocess,os,io,pathlib
+          for run,aid,name,folder in [(52676288354,18210690463,'bid-0.1.0-rc7.8.zip','service'),(52676281321,18208679275,'bid-center-rc7.8.zip','center')]:
+              def api(path):return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/'+path])
+              meta=json.loads(api('artifacts/'+str(aid))
+              )
+              assert meta['workflow_run']['id']==run and meta['workflow_run']['head_sha']=='cbe89f37808c30667bb460c14890f5ce61051961'
+              blob=api('artifacts/'+str(aid)+'/zip')
+              assert meta['digest']=='sha256:'+hashlib.sha256(blob).hexdigest()
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  n,=[x for x in z.namelist() if x.split('/')[-1]==name]
+                  data=z.read(n)
+              print('PIN',name,len(data),hashlib.sha256(data).hexdigest())
+              pathlib.Path(name).write_bytes(data)
+              with zipfile.ZipFile(io.BytesIO(data)) as z:z.extractall(folder)
+          assert 'cn2an==0.5.24' in pathlib.Path('service/bid/requirements.txt').read_text().splitlines()
+          for p in pathlib.Path('service/bid').rglob('*'):
+              if p.is_file():assert p.read_bytes()==(pathlib.Path('center')/p.relative_to('service')).read_bytes()
+          PY
+      - run: |
+          python3 -m pip install -q -r service/bid/requirements.txt
+          python3 -m pip install -q -r center/bid/requirements.txt
+          python3 -c "from importlib.metadata import version; assert version('cn2an')=='0.5.24'"
+      - name: Request bound factory
+        if: always()
+        run: |
+          python3 -B - bid-center-rc7.8.zip <<'PY'
+          import io, sys, json, zipfile, tempfile, hashlib, sqlite3, threading
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from http.client import HTTPConnection
+          from types import SimpleNamespace as NS
+          from pathlib import Path
+          
+          tmp=tempfile.TemporaryDirectory()
+          root=Path(tmp.name)
+          sha=lambda b: hashlib.sha256(b).hexdigest()
+          raw=Path(sys.argv[1]).read_bytes()
+          assert raw
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              m=json.loads(z.read('manifest.json'))
+              files={'bid/'+k:v for k,v in m['files'].items()}
+              files.update(m['integration'])
+              for path,digest in files.items():
+                  assert (root/path).resolve().is_relative_to(root) and sha(z.read(path))==digest
+                  z.extract(path,root)
+          print('PIN',sha(raw),len(raw),len(files))
+          sys.path.insert(0,str(root))
+          from bid_center import connect
+          from bid_provider import BidDirectory
+          
+          state=NS(member=True,login=True,allowed=True,paid=True)
+          def check(value):
+              if not value: raise PermissionError
+          events=[]
+          class Tracked(sqlite3.Connection):
+              def close(self):
+                  super().close()
+                  events.append('closed')
+          class Center:
+              def __init__(self):
+                  self.db=sqlite3.connect(':memory:',factory=Tracked)
+                  self.db.executescript("create table settings(k,v);insert into settings values('maintenance','0');")
+              def tx(self):return self.db
+              def _account_session(self,t,c,w):
+                  check(state.login and (t,c,w)==('demo','csrf','workspace'))
+                  return 'reader'
+              def project(self,*args):
+                  p=dict(tenant='tenant',customer='org',id='project')
+                  return dict(p,revision=1,authority_ref='ref'),'VIEWER',dict(p,contract_ref='ref',verified_entity=True)
+          def current(c,b):
+              check(state.login and b==b'demo')
+              return dict(id='reader',org='org',initial=False)
+          catalog={'s':dict(org='org',product='bid'),'o':dict(org='org',product='other'),'x':dict(org='else',product='bid')}
+          def rows(ch,user,org):
+              return [dict(tenant='tenant',company='org',project='project',version=1,revision=1,user='reader',product='bid',active=state.allowed,channel=ch,subject='s' if ch=='enterprise' else 'bid',roles=['read'])]
+          directory=BidDirectory(rows,lambda *a:state.member)
+          original=lambda o,u,s,p: directory.route(o,u,s,p) if p=='bid' else 'unchanged'
+          providers=NS(enterprise_application_mount=original)
+          services=NS(application_catalog=lambda db:catalog,execute=lambda c,m,r:dict(subject='s'))
+          accounts=NS(current=current,digest=lambda b:b)
+          workspace=NS(PATH="/customer/center/api/workspace",customer_scope=lambda *a:lambda u:[NS(project='project',tenant='tenant',revision=1)],purchased=lambda *a:[dict(key='bid')] if state.paid else [])
+          ap='/customer/center/api/enterprise'
+          class Base(BaseHTTPRequestHandler):
+              protocol_version='HTTP/1.1'
+              def log_message(self,*a):pass
+              def reply(self,status,value):
+                  body=value if isinstance(value,bytes) else json.dumps(value).encode()
+                  self.send_response(status)
+                  self.send_header('Content-Length',str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def do_POST(self):self.execute()
+              def execute(self):
+                  self.rfile.read(int(self.headers['Content-Length']))
+                  self.reply(200,dict(applications=[dict(subject=k) for k in ('s','o','x')]) if self.path==ap else dict(other=True))
+          from concurrent.futures import ThreadPoolExecutor
+          from itertools import count
+          seq=count()
+          meet=threading.Barrier(2,timeout=6)
+          ledger=[]
+          local=threading.local()
+          def factory():
+              o=Center()
+              o.serial=next(seq)
+              local.last=o
+              return o
+          def make_saas(center):
+              ledger.append(center.serial)
+              return NS(center=object() if state.foreign else center,grants=getattr(state,'grants',{}))
+          def use_workspace(current,*,mapping,saas):
+              assert current is saas.center and mapping is settings['mapping']
+              return dict(user=current.user,serial=current.serial)
+          class Application:
+              deployment_profile='full'
+              def handler(self):
+                  app=self
+                  class Original(Base):
+                      def do_GET(self):self.execute()
+                      def execute(self):
+                          if self.path!=workspace.PATH:
+                              return super().execute()
+                          if self.command=='POST': self.rfile.read(int(self.headers['Content-Length']))
+                          try:current=app.factory()
+                          except PermissionError:
+                              try:local.last.db.execute('select 1')
+                              except sqlite3.ProgrammingError:return self.reply(403,dict(closed=True))
+                              raise AssertionError('orphan db')
+                          try:
+                              current.user={'sampleA':'one','sampleB':'two'}[self.headers['X-Fixture']]
+                              if state.parallel:meet.wait()
+                              return self.reply(200,use_workspace(current,**app.workspace_sources))
+                          finally:current.db.close()
+                  return Original
+          settings=dict(saas_factory=make_saas,mapping={'bid':'bid'})
+          snapshot=settings.copy()
+          app=Application()
+          app.factory=factory
+          app.workspace_sources=settings
+          app.providers=providers
+          app.source_identity=lambda *a:None
+          state.parallel=True
+          state.foreign=False
+          def livequery(ch,user,org):
+              return rows(ch,user,org)*getattr(state,'copies',1)
+          kwargs=dict(workspace=workspace,services=services,accounts=accounts,query=livequery,active_member=lambda *a:state.member,database=str(root/'qa.db'))
+          from bid_center import connect_limited
+          from http.server import HTTPServer
+          kwargs.pop('database')
+          handler,detach=connect_limited(app,full_profile='full',isolated_root=root,allowed=lambda *a: state.pilot,**kwargs)
+          assert providers.enterprise_application_mount('org','reader','o','other')=='unchanged'
+          server=HTTPServer(('127.0.0.1',0),handler)
+          app.origin='http://127.0.0.1:'+str(server.server_port)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          con=HTTPConnection(*server.server_address,timeout=5)
+          e='/api/bid/context'
+          c='/customer/center/api/bid/context'
+          def req(path,expect=200,**kw):
+              h={'Origin':app.origin,'Content-Type':'application/json'}
+              h.update({'Cookie':'__Host-xj_customer=demo','X-CSRF-Token':'csrf'} if path==c else {'Authorization':'Bearer demo'})
+              h.update(kw)
+              con.request('POST',path,b'{}',h)
+              r=con.getresponse()
+              raw=r.read()
+              if path in (c,e):
+                  assert r.getheaders().count(('Connection','close'))==1 and con.sock is None
+              assert r.status==expect,(path,r.status,expect)
+              body=json.loads(raw)
+              assert r.status==expect,(path,r.status,expect,body)
+              if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
+              return body
+          from types import ModuleType
+          from dataclasses import dataclass,replace
+          @dataclass(frozen=True)
+          class Scope:
+              project:str
+              user_id:str='reader'
+              tenant:str='tenant'
+              workspace:str='ws'
+              revision:int=1
+          workspace.Scope=Scope
+          state.pilot=True
+          state.mode='ok'
+          state.grants={'ws':dict(tenant='tenant',project='project',user_id='reader',role='CUSTOMER')}
+          bound=[]
+          def attach(center):
+              assert center is local.last and center not in bound
+              bound.append(center)
+              events.append('bound')
+              service=app.workspace_sources['saas_factory'](center)
+              center._saas_request=service
+              if state.mode=='exception':raise RuntimeError('temporary binding error')
+              if state.mode=='wrong':service.center=object()
+              return dict(mapping=settings['mapping'],saas=service,resolve=None if state.mode=='missing' else lambda uid:list(state.scopes))
+          app.bound_workspace_sources=attach
+          def release(center):
+              assert center is local.last and center is bound[-1]
+              assert center.db.execute('SELECT 1').fetchone()==(1,)
+              del center._saas_request
+              events.append('released')
+          sys.modules['scripts']=ModuleType('scripts')
+          stub=ModuleType('scripts.saas_controlled_factory')
+          stub.release=release
+          sys.modules[stub.__name__]=stub
+          def checked(code,used=True):
+              events.clear()
+              req(c,code)
+              req('/other')
+              con.close()
+              assert events==(['bound','released','closed'] if used else ['closed']),events
+          for count in (2,20):
+              state.scopes=[Scope('p'+str(i)) for i in range(count-1)]+[Scope('project')]
+              checked(200)
+              state.scopes.reverse()
+              checked(200)
+              state.scopes[-1]=Scope('project')
+              checked(403)
+              state.scopes.pop()
+              for mode in ['wrong','missing','exception']:
+                  state.mode=mode
+                  checked(403)
+              state.mode='ok'
+              for name in ['pilot','member','allowed','paid']:
+                  setattr(state,name,False)
+                  checked(403)
+                  setattr(state,name,True)
+              for name in ['customer_saas','saas']:
+                  settings[name]=make_saas
+                  checked(403,False)
+                  del settings[name]
+              checked(200)
+              print('PASS request-bound release before db.close',count,'success, denial, exception, mixed, recovered')
+          events.clear()
+          req(e)
+          req('/other')
+          con.close()
+          assert events==['closed']
+          assert len(ledger)==len(bound)==len(set(ledger))
+          assert settings==snapshot and app.factory is factory
+          detach()
+          req(c,503)
+          con.close()
+          server.shutdown()
+          server.server_close()
+          print('PASS enterprise did not invoke customer factory, distinct requests',len(bound))
+          PY
+      - name: Limited pilot
+        if: always()
+        run: |
+          python3 -B - bid-center-rc7.8.zip <<'PY'
+          import io, sys, json, zipfile, tempfile, hashlib, sqlite3, threading
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from http.client import HTTPConnection
+          from types import SimpleNamespace as NS
+          from pathlib import Path
+          
+          tmp=tempfile.TemporaryDirectory()
+          root=Path(tmp.name)
+          sha=lambda b: hashlib.sha256(b).hexdigest()
+          raw=Path(sys.argv[1]).read_bytes()
+          assert raw
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              m=json.loads(z.read('manifest.json'))
+              files={'bid/'+k:v for k,v in m['files'].items()}
+              files.update(m['integration'])
+              for path,digest in files.items():
+                  assert (root/path).resolve().is_relative_to(root) and sha(z.read(path))==digest
+                  z.extract(path,root)
+          print('PIN',sha(raw),len(raw),len(files))
+          sys.path.insert(0,str(root))
+          from bid_center import connect_limited
+          from bid_provider import BidDirectory
+          
+          state=NS(member=True,login=True,allowed=True,paid=True)
+          def check(value):
+              if not value: raise PermissionError
+          class Center:
+              def __init__(self):
+                  self.db=sqlite3.connect(':memory:')
+                  self.db.executescript("create table settings(k,v);insert into settings values('maintenance','0');")
+              def tx(self):return self.db
+              def _account_session(self,t,c,w):
+                  check(state.login and (t,c,w)==('demo','csrf','workspace'))
+                  return state.user
+              def project(self,*args):
+                  p=dict(tenant='tenant',customer=state.org,id='project')
+                  return dict(p,revision=1,authority_ref='ref'),'VIEWER',dict(p,contract_ref='ref',verified_entity=True)
+          def current(c,b):
+              check(state.login and b==b'demo')
+              return dict(id=state.user,org=state.org,initial=False)
+          catalog={'s':dict(org='org',product='bid'),'o':dict(org='org',product='other'),'x':dict(org='else',product='bid')}
+          def rows(ch,user,org):
+              return [dict(tenant='tenant',company=state.org,project='project',version=1,revision=1,user=state.user,product='bid',active=state.allowed,channel=ch,subject='s' if ch=='enterprise' else 'bid',roles=['read'])]
+          directory=BidDirectory(rows,lambda *a:state.member)
+          original=lambda o,u,s,p: directory.route(o,u,s,p) if p=='bid' else 'unchanged'
+          providers=NS(enterprise_application_mount=original)
+          services=NS(application_catalog=lambda db:catalog,execute=lambda c,m,r:dict(subject='s' if state.paid else None))
+          accounts=NS(current=current,digest=lambda b:b)
+          workspace=NS(PATH="/customer/center/api/workspace",customer_scope=lambda *a:lambda u:[NS(project='project',tenant='tenant',revision=1)],purchased=lambda *a:[dict(key='bid')] if state.paid else [])
+          ap='/customer/center/api/enterprise'
+          class Base(BaseHTTPRequestHandler):
+              protocol_version='HTTP/1.1'
+              def log_message(self,*a):pass
+              def reply(self,status,value):
+                  body=value if isinstance(value,bytes) else json.dumps(value).encode()
+                  self.send_response(status)
+                  self.send_header('Content-Length',str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def do_POST(self):self.execute()
+              def execute(self):
+                  self.rfile.read(int(self.headers['Content-Length']))
+                  self.reply(200,dict(applications=[dict(subject=k) for k in (('s','o','x') if state.paid else ('o',))]) if self.path==ap else dict(other=True))
+          from concurrent.futures import ThreadPoolExecutor
+          from itertools import count
+          seq=count()
+          meet=threading.Barrier(2,timeout=6)
+          ledger=[]
+          local=threading.local()
+          def factory():
+              o=Center()
+              o.serial=next(seq)
+              local.last=o
+              return o
+          def make_saas(center):
+              ledger.append(center.serial)
+              return NS(center=object() if state.foreign else center,grants=getattr(state,'grants',{}))
+          def use_workspace(current,*,mapping,saas):
+              assert current is saas.center and mapping is settings['mapping']
+              return dict(user_id=state.user,projects=[dict(id='project',revision=1)],purchases=([dict(key='bid')] if state.paid else [])+[dict(key='other',name='Unrelated')])
+          class Application:
+              deployment_profile='full'
+              def handler(self):
+                  app=self
+                  class Original(Base):
+                      def do_GET(self):self.execute()
+                      def execute(self):
+                          if self.path!=workspace.PATH:
+                              return super().execute()
+                          if self.command=='POST': self.rfile.read(int(self.headers['Content-Length']))
+                          try:current=app.factory()
+                          except PermissionError:
+                              try:local.last.db.execute('select 1')
+                              except sqlite3.ProgrammingError:return self.reply(403,dict(closed=True))
+                              raise AssertionError('orphan db')
+                          try:
+                              current.user={'sampleA':'one','sampleB':'two'}[self.headers['X-Fixture']]
+                              if state.parallel:meet.wait()
+                              return self.reply(200,use_workspace(current,**app.workspace_sources))
+                          finally:current.db.close()
+                  return Original
+          settings=dict(customer_saas=make_saas,mapping={'bid':'bid'})
+          snapshot=settings.copy()
+          app=Application()
+          app.factory=factory
+          app.workspace_sources=settings
+          app.providers=providers
+          app.source_identity=lambda *a:None
+          state.parallel=False
+          state.foreign=False
+          def livequery(ch,user,org):
+              return rows(ch,user,org)*getattr(state,'copies',1)
+          kwargs=dict(workspace=workspace,services=services,accounts=accounts,query=livequery,active_member=lambda *a:state.member,allowed=lambda t,o,p,u:state.test if (t,o,p,u)==('tenant','org','project','reader') else False)
+          state.user='reader'
+          state.org='org'
+          state.test=True
+          pilot=root/'isolated'
+          pilot.mkdir(mode=0o700)
+          def start(folder):return connect_limited(app,full_profile='full',isolated_root=folder,**kwargs)
+          def deny_root(folder):
+              try:start(folder)
+              except ValueError:return
+              raise AssertionError('unexpected root')
+          deny_root('relative-directory')
+          deny_root(root/'missing')
+          alias=root/'alias'
+          alias.symlink_to(pilot,target_is_directory=True)
+          deny_root(alias)
+          db=pilot/'bid-pilot.sqlite3'
+          dummy=root/'dummy'
+          dummy.write_bytes(b'fixture')
+          db.symlink_to(dummy)
+          deny_root(pilot)
+          db.unlink()
+          db.hardlink_to(dummy)
+          deny_root(pilot)
+          db.unlink()
+          assert dummy.read_bytes()==b'fixture'
+          handler,detach=start(pilot)
+          print('PASS isolated root path controls')
+          assert providers.enterprise_application_mount('org','reader','o','other')=='unchanged'
+          server=ThreadingHTTPServer(('127.0.0.1',0),handler)
+          app.origin='http://127.0.0.1:'+str(server.server_port)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          con=HTTPConnection(*server.server_address,timeout=5)
+          e='/api/bid/context'
+          c='/customer/center/api/bid/context'
+          def req(path,expect=200,**kw):
+              h={'Origin':app.origin,'Content-Type':'application/json'}
+              h.update({'Cookie':'__Host-xj_customer=demo','X-CSRF-Token':'csrf'} if path==c else {'Authorization':'Bearer demo'})
+              h.update(kw)
+              con.request('POST',path,b'{}',h)
+              r=con.getresponse()
+              raw=r.read()
+              if path in (c,e):
+                  assert r.getheaders().count(('Connection','close'))==1 and con.sock is None
+              assert r.status==expect,(path,r.status,expect)
+              body=json.loads(raw)
+              assert r.status==expect,(path,r.status,expect,body)
+              if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
+              return body
+          
+          def lists(show):
+              ws=req(workspace.PATH,**{'X-Fixture':'sampleA'})
+              assert ws['purchases']==([{'key':'bid'}] if show else [])+[dict(key='other',name='Unrelated')],ws
+              assert req(ap)['applications']==([dict(subject='s',product='bid')] if show else [])+[dict(subject='o')]
+          def verify(show,code=403):
+              lists(show)
+              for path in (c,e):req(path,200 if show else code)
+          verify(True)
+          assert db.is_file() and list(root.rglob('*.sqlite3'))==[db]
+          for field,blocked,live in [('test',False,True),('test',1,True),('user','another','reader'),('org','exchanged','org'),('allowed',False,True),('member',False,True),('paid',False,True),('copies',0,1),('copies',2,1)]:
+              setattr(state,field,blocked)
+              catalog['s']['org']=state.org
+              verify(False)
+              setattr(state,field,live)
+              catalog['s']['org']=state.org
+              verify(True)
+              print('PASS both lists and routes restricted and restored',field)
+          detach()
+          verify(False,503)
+          assert providers.enterprise_application_mount is original
+          handler2,undo=start(pilot)
+          detach()
+          verify(False,503)
+          undo()
+          assert app.workspace_sources==snapshot and dummy.read_bytes()==b'fixture'
+          con.close()
+          server.shutdown()
+          server.server_close()
+          print('PASS detached and stale handlers hidden and both return 503')
+          
+          PY
+      - name: Center live resolver
+        if: always()
+        run: |
+          python3 -B - bid-center-rc7.8.zip <<'PY'
+          import io, sys, json, zipfile, tempfile, hashlib, sqlite3, threading
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+          from http.client import HTTPConnection
+          from types import SimpleNamespace as NS
+          from pathlib import Path
+          
+          tmp=tempfile.TemporaryDirectory()
+          root=Path(tmp.name)
+          sha=lambda b: hashlib.sha256(b).hexdigest()
+          raw=Path(sys.argv[1]).read_bytes()
+          assert raw
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              m=json.loads(z.read('manifest.json'))
+              files={'bid/'+k:v for k,v in m['files'].items()}
+              files.update(m['integration'])
+              for path,digest in files.items():
+                  assert (root/path).resolve().is_relative_to(root) and sha(z.read(path))==digest
+                  z.extract(path,root)
+          print('PIN',sha(raw),len(raw),len(files))
+          sys.path.insert(0,str(root))
+          from bid_center import connect
+          from bid_provider import BidDirectory
+          
+          state=NS(member=True,login=True,allowed=True,paid=True)
+          def check(value):
+              if not value: raise PermissionError
+          class Center:
+              def __init__(self):
+                  self.db=sqlite3.connect(':memory:')
+                  self.db.executescript("create table settings(k,v);insert into settings values('maintenance','0');")
+              def tx(self):return self.db
+              def _account_session(self,t,c,w):
+                  check(state.login and (t,c,w)==('demo','csrf','workspace'))
+                  return 'reader'
+              def project(self,*args):
+                  p=dict(tenant='tenant',customer='org',id='project')
+                  return dict(p,revision=1,authority_ref='ref'),'VIEWER',dict(p,contract_ref='ref',verified_entity=True)
+          def current(c,b):
+              check(state.login and b==b'demo')
+              return dict(id='reader',org='org',initial=False)
+          catalog={'s':dict(org='org',product='bid'),'o':dict(org='org',product='other'),'x':dict(org='else',product='bid')}
+          def rows(ch,user,org):
+              return [dict(tenant='tenant',company='org',project='project',version=1,revision=1,user='reader',product='bid',active=state.allowed,channel=ch,subject='s' if ch=='enterprise' else 'bid',roles=['read'])]
+          directory=BidDirectory(rows,lambda *a:state.member)
+          original=lambda o,u,s,p: directory.route(o,u,s,p) if p=='bid' else 'unchanged'
+          providers=NS(enterprise_application_mount=original)
+          services=NS(application_catalog=lambda db:catalog,execute=lambda c,m,r:dict(subject='s'))
+          accounts=NS(current=current,digest=lambda b:b)
+          workspace=NS(PATH="/customer/center/api/workspace",customer_scope=lambda *a:lambda u:[NS(project='project',tenant='tenant',revision=1)],purchased=lambda *a:[dict(key='bid')] if state.paid else [])
+          ap='/customer/center/api/enterprise'
+          class Base(BaseHTTPRequestHandler):
+              protocol_version='HTTP/1.1'
+              def log_message(self,*a):pass
+              def reply(self,status,value):
+                  body=value if isinstance(value,bytes) else json.dumps(value).encode()
+                  self.send_response(status)
+                  self.send_header('Content-Length',str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def do_POST(self):self.execute()
+              def execute(self):
+                  self.rfile.read(int(self.headers['Content-Length']))
+                  self.reply(200,dict(applications=[dict(subject=k) for k in ('s','o','x')]) if self.path==ap else dict(other=True))
+          from concurrent.futures import ThreadPoolExecutor
+          from itertools import count
+          seq=count()
+          meet=threading.Barrier(2,timeout=6)
+          ledger=[]
+          local=threading.local()
+          def factory():
+              o=Center()
+              o.serial=next(seq)
+              local.last=o
+              return o
+          def make_saas(center):
+              ledger.append(center.serial)
+              return NS(center=object() if state.foreign else center,grants=getattr(state,'grants',{}))
+          def use_workspace(current,*,mapping,saas):
+              assert current is saas.center and mapping is settings['mapping']
+              return dict(user=current.user,serial=current.serial)
+          class Application:
+              deployment_profile='full'
+              def handler(self):
+                  app=self
+                  class Original(Base):
+                      def do_GET(self):self.execute()
+                      def execute(self):
+                          if self.path!=workspace.PATH:
+                              return super().execute()
+                          if self.command=='POST': self.rfile.read(int(self.headers['Content-Length']))
+                          try:current=app.factory()
+                          except PermissionError:
+                              try:local.last.db.execute('select 1')
+                              except sqlite3.ProgrammingError:return self.reply(403,dict(closed=True))
+                              raise AssertionError('orphan db')
+                          try:
+                              current.user={'sampleA':'one','sampleB':'two'}[self.headers['X-Fixture']]
+                              if state.parallel:meet.wait()
+                              return self.reply(200,use_workspace(current,**app.workspace_sources))
+                          finally:current.db.close()
+                  return Original
+          settings=dict(customer_saas=make_saas,mapping={'bid':'bid'})
+          snapshot=settings.copy()
+          app=Application()
+          app.factory=factory
+          app.workspace_sources=settings
+          app.providers=providers
+          app.source_identity=lambda *a:None
+          state.parallel=True
+          state.foreign=False
+          def livequery(ch,user,org):
+              return rows(ch,user,org)*getattr(state,'copies',1)
+          kwargs=dict(workspace=workspace,services=services,accounts=accounts,query=livequery,active_member=lambda *a:state.member,database=str(root/'qa.db'))
+          handler,detach=connect(app,full_profile='full',**kwargs)
+          assert providers.enterprise_application_mount('org','reader','o','other')=='unchanged'
+          server=ThreadingHTTPServer(('127.0.0.1',0),handler)
+          app.origin='http://127.0.0.1:'+str(server.server_port)
+          threading.Thread(target=server.serve_forever,daemon=True).start()
+          con=HTTPConnection(*server.server_address,timeout=5)
+          e='/api/bid/context'
+          c='/customer/center/api/bid/context'
+          def req(path,expect=200,**kw):
+              h={'Origin':app.origin,'Content-Type':'application/json'}
+              h.update({'Cookie':'__Host-xj_customer=demo','X-CSRF-Token':'csrf'} if path==c else {'Authorization':'Bearer demo'})
+              h.update(kw)
+              con.request('POST',path,b'{}',h)
+              r=con.getresponse()
+              raw=r.read()
+              if path in (c,e):
+                  assert r.getheaders().count(('Connection','close'))==1 and con.sock is None
+              assert r.status==expect,(path,r.status,expect)
+              body=json.loads(raw)
+              assert r.status==expect,(path,r.status,expect,body)
+              if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
+              return body
+          def worker(i):
+              socket=HTTPConnection(*server.server_address,timeout=10)
+              for n in range(6):
+                  method=['POST','GET'][(i+n)%2]
+                  user=(i+n//2)%2
+                  socket.request(method,workspace.PATH,b'{}' if method=='POST' else None,{'X-Fixture':['sampleA','sampleB'][user]})
+                  response=socket.getresponse()
+                  payload=json.loads(response.read())
+                  if state.foreign:
+                      assert response.status==403 and payload=={'closed':True}
+                      break
+                  assert response.status==200 and payload['user']==['one','two'][user]
+                  if n==0:keep=socket.sock
+                  assert keep is socket.sock and keep
+              socket.close()
+          with ThreadPoolExecutor(2) as pool:list(pool.map(worker,[0,1]))
+          assert len(ledger)==len(set(ledger))==12
+          def intact():
+              assert app.factory is factory and app.workspace_sources is settings and settings==snapshot
+          intact()
+          print('PASS concurrent GET POST two accounts 12 distinct Center instances same TCP per worker')
+          state.parallel=False
+          state.foreign=True
+          worker(0)
+          worker(1)
+          req(c,403)
+          intact()
+          print('PASS foreign center rejected, GET and POST db closed, bid access denied')
+          state.foreign=False
+          req(e)
+          from dataclasses import dataclass,replace
+          @dataclass(frozen=True)
+          class Scope:
+              project:str
+              user_id:str='reader'
+              tenant:str='tenant'
+              workspace:str='ws'
+              revision:int=1
+          workspace.Scope=Scope
+          observed=[]
+          old_purchase=workspace.purchased
+          def purchase(center,token,csrf,scope,saas,mapping):
+              assert saas.center is center
+              observed.append(scope)
+              return old_purchase()
+          workspace.purchased=purchase
+          settings['resolve']=lambda uid:list(state.scopes)
+          snapshot=settings.copy()
+          grant=dict(tenant='tenant',user_id='reader',project='project',role='CUSTOMER')
+          for size in (2,20):
+              actual=Scope('project')
+              group=[Scope('other-'+str(i)) for i in range(size-1)]+[actual]
+              state.grants={'ws':grant}
+              for order in (group,group[::-1],group[1::2]+group[::2]):
+                  observed.clear()
+                  state.scopes=order
+                  req(c)
+                  assert observed and all(x is actual for x in observed)
+              print('PASS explicit resolve nonfirst, reverse and shuffled',size)
+              for change in (dict(project='project'),dict(tenant='other'),dict(user_id='other'),dict(workspace='other'),dict(revision=True)):
+                  state.scopes=[replace(group[0],**change),*group[1:]]
+                  observed.clear()
+                  req(c,403)
+                  assert not observed
+              state.scopes=group[:-1]+[replace(actual,revision=2)]
+              req(c,403)
+              state.scopes=group
+              for other in ({},{'ws':dict(grant,tenant='different')},{'ws':dict(grant,user_id='other')},{'ws':dict(grant,role='STAFF')},{'ws':dict(grant,project='unlisted')},{'ws':dict(grant,project=group[0].project)}):
+                  state.grants=other
+                  req(c,403)
+              state.grants={'ws':grant}
+              state.copies=0
+              req(c,403)
+              state.copies=2
+              req(c,403)
+              state.copies=1
+              req(c)
+              print('PASS duplicate project, mixed scope, revision, missing/wrong grant, no/multiple bindings and recovery',size)
+          del settings['resolve']
+          snapshot=settings.copy()
+          workspace.purchased=old_purchase
+          first=con.sock
+          req(c)
+          assert req(ap)==dict(applications=[dict(subject='s',product='bid'),dict(subject='o')])
+          assert req('/other')==dict(other=True)
+          print('PASS blackbox directory projection, other apps, enterprise + customer')
+          for field in ('member','allowed','login'):
+              setattr(state,field,False)
+              req(e,403)
+              req(c,403)
+              setattr(state,field,True)
+          state.paid=False
+          req(c,403)
+          state.paid=True
+          print('PASS security revoked membership, grant, logout and purchase')
+          catalog['s']['product']='other'
+          req(e,403)
+          catalog['s']['product']='bid'
+          req(c,403,**{'X-CSRF-Token':'wrong'})
+          for path in (e,c):
+              req('/other')
+              assert con.sock is not None
+              req(path,403,Origin='https://invalid.example')
+              req(path)
+              print('PASS 403 then 200 on same HTTPConnection, server requested closure',path)
+          for pid,rev,ok in [('Z_9-'*25,2**53-1,True),('x'*101,1,False),('a/b',1,False),('x',2**53,False)]:
+              item=dict(rows('enterprise','reader','org')[0],project=pid,revision=rev)
+              try: BidDirectory(lambda *a:[item],lambda *a:True).resolve('enterprise','reader','org')
+              except PermissionError:assert not ok
+              else:assert ok
+          print('PASS project and revision boundaries')
+          print('PASS boundaries wrong catalog product, csrf and origin')
+          req(e)
+          req(c)
+          req('/other')
+          assert con.sock is not None
+          detach()
+          assert providers.enterprise_application_mount is original
+          req(e,503)
+          assert con.sock is None
+          con.close()
+          req(c,503)
+          con.close()
+          handler2,undo=connect(app,full_profile='full',**kwargs)
+          detach()
+          assert providers.bid_configuration
+          req(e,503)
+          undo()
+          intact()
+          con.close()
+          server.shutdown()
+          server.server_close()
+          print('PASS end-to-end keepalive detach and stale connection after remount')
+          
+          PY
+      - name: Service and Center regressions
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          q=Path('jobs/rc7qa/service.py').read_text().replace('f568a64e0e5f42eda0243963552fefbafeea9e44','cbe89f37808c30667bb460c14890f5ce61051961')
+          q=q.replace('    def approve(self):',"    def test_addenda(self):\n        seen=[]\n        self.stop()\n        self.start(make_app(BidService(Store(str(self.db)),lambda ctx:self.scope.copy(),assistant=lambda scope,instructions,data:seen.append(json.loads(data)) or '校准后提交'),lambda env:'qa'))\n        small=dict(body,changes='补遗首'+('甲'*47000)+'末')\n        self.seed(small)\n        result=self.call('compose',dict(**pack,rev=1))\n        self.assertEqual(result['text'],'校准后提交')\n        self.assertEqual(seen[0]['changes'],small['changes'])\n        self.call('save',request(**pack,rev=1,body=dict(small,terms='要求'*12000)))\n        self.assertEqual(self.call('compose',dict(**pack,rev=2)),dict(tooLong=True,text=''))\n        self.assertEqual(len(seen),1)\n    def test_export_omissions(self):\n        import io,zipfile,xml.etree.ElementTree as ET\n        self.seed(dict(body,proof='',response='',materials='',qualification=''))\n        doc=base64.b64decode(self.call('export',dict(**pack,rev=1))['base64'])\n        with zipfile.ZipFile(io.BytesIO(doc)) as archive:\n            xml=ET.fromstring(archive.read('word/document.xml'))\n            parts=[e.text for e in xml.iter() if e.tag.endswith('}t') and e.text]\n        self.assertIn(body['terms'],parts)\n        self.assertFalse({'证明','资格要求','附件','逐项响应','待补'} & set(parts))\n"+'    def approve(self):')
+          q=q.replace('    def approve(self):',"    @staticmethod\n    def line(q,p):\n        return dict(line='核验件',unit='套',qty=q,price=p)\n\n    def quote_doc(self,rev):\n        from io import BytesIO\n        from docx import Document\n        result=self.call('export',dict(**pack,rev=rev))\n        doc=Document(BytesIO(base64.b64decode(result['base64'],validate=True)))\n        return [p.text for p in doc.paragraphs],[[[c.text for c in r.cells] for r in t.rows] for t in doc.tables]\n\n    def test_quote_half_cent(self):\n        lines=[self.line('0.125','4.04'),self.line('0.125','4.04'),self.line('1','999.03')]\n        self.seed(dict(body,lines=lines,limit='1000.05'))\n        checked=self.call('check',dict(**pack,rev=1))\n        self.assertEqual(checked,dict(total='1000.05',issues=[]))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(len(tables),1)\n        self.assertEqual(tables[0][0],['名称','单位','数量','含税单价（元）','含税金额（元）'])\n        self.assertEqual(tables[0][1:],[['核验件','套',a['qty'],a['price'],v] for a,v in zip(lines,['0.51','0.51','999.03'])])\n        self.assertIn('含税合计（元）1,000.05',paras)\n        self.assertIn('人民币大写　壹仟元零伍分',paras)\n        print('DOCX two half-cent ties 0.51 + 0.51 + 999.03 = 1,000.05')\n\n    def test_quote_case_text(self):\n        for i,(price,total,upper) in enumerate([('1001.00','1,001.00','壹仟零壹元整'),('2030.50','2,030.50','贰仟零叁拾元伍角'),('3050.09','3,050.09','叁仟零伍拾元零玖分')]):\n            draft=dict(body,lines=[self.line('1',price)],limit=price)\n            if not i:self.seed(draft)\n            else:self.call('save',request(**pack,rev=i,body=draft))\n            paras,_=self.quote_doc(i+1)\n            print('DOCX',total,[s for s in paras if s.startswith('人民币')])\n            with self.subTest(price=price):\n                self.assertIn('含税合计（元）'+total,paras)\n                self.assertIn('人民币大写　'+upper,paras)\n\n    def test_quote_missing_table(self):\n        self.seed(dict(body,lines=[]))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(tables,[])\n        self.assertFalse(any(s.startswith(('分项报价','人民币大写','含税合计')) for s in paras))\n\n    def test_quote_missing_details(self):\n        good=self.line('2','4.11')\n        for i,bad in enumerate([dict(good,line=''),{k:v for k,v in good.items() if k!='unit'},dict(good,unit='　 '),dict(good,price='0'),dict(good,price='0.005'),dict(good,qty='0.0001'),self.line('0.001','0.10')]):\n            draft=dict(body,lines=[good,bad])\n            if not i:self.seed(draft)\n            else:self.call('save',request(**pack,rev=i,body=draft))\n            with self.subTest(idx=i):\n                paras,tables=self.quote_doc(i+1)\n                self.assertEqual(tables[0][1][-1],'8.22')\n                self.assertFalse(any(s.startswith(('人民币大写','含税合计')) for s in paras))\n                self.assertTrue(any(x['step']==5 for x in self.call('check',dict(**pack,rev=i+1))['issues']))\n                self.call('save',request(**pack,rev=i+1,body=dict(draft,approval=True)),400)\n\n    def test_quote_upper_limit(self):\n        self.seed(dict(body,lines=[self.line('100000000','100000000.01')],limit='20000000000000000'))\n        paras,tables=self.quote_doc(1)\n        self.assertEqual(tables[0][1][-1],'10000000001000000.00')\n        self.assertIn('含税合计（元）10,000,000,001,000,000.00',paras)\n        self.assertIn('请核对人民币大写金额',paras)\n        self.assertFalse(any(s.startswith('人民币大写') for s in paras))\n\n    def test_quote_limit_role(self):\n        draft=dict(body,lines=[self.line('1','100.01')],limit='100.00')\n        self.seed(draft)\n        self.assertTrue(any('限价' in x['message'] for x in self.call('check',dict(**pack,rev=1))['issues']))\n        self.call('save',request(**pack,rev=1,body=dict(draft,approval=True)),400)\n        self.scope['roles']=['read','edit','submit']\n        self.assertEqual(self.call('list')['items'],[])\n        for op in ('export','check'):\n            self.call(op,dict(**pack,rev=1),403)\n        self.call('save',request(**pack,rev=1,body=draft),403)\n        self.scope['roles'].append('quote')\n        self.quote_doc(1)\n"+'    def approve(self):')
+          Path('suite.py').write_text(q.replace('    def approve(self):',"    def feed_case(self,fmt):\n        from bid import sources\n        from unittest.mock import patch\n        from xml.etree import ElementTree as ET\n        rows=[]\n        for i,(region,category) in enumerate([('浙江省','电缆采购'),('江苏省','电缆采购'),('浙江省','家具采购'),(None,None)]):\n            row=dict(title='旧版配电箱' if i==3 else '设备公开采购',code='Q'+str(i),lot='A',issuer='合成甲',date='2026-11-01',url='https://feed.invalid/'+str(i))\n            if region:row.update(region=region,category=category)\n            rows.append(row)\n        def read(endpoint):\n            if fmt=='json':return json.dumps(rows,ensure_ascii=False).encode()\n            rss=ET.Element('rss')\n            channel=ET.SubElement(rss,'channel')\n            for row in rows:\n                it=ET.SubElement(channel,'item')\n                for k,v in row.items():\n                    ET.SubElement(it,dict(url='link',date='pubDate').get(k,k)).text=v\n            return ET.tostring(rss,encoding='utf-8')\n        cfg={'甲站':dict(url='https://feed.invalid/list',hosts=['feed.invalid'],format=fmt)}\n        with patch.object(sources,'_read',read):\n            feeds=sources.build_sources(cfg)\n            for term,expected in [('浙江电缆',['Q0']),('浙江 电缆',['Q0']),('江苏电缆',['Q1']),('浙江家具',['Q2']),('江西电缆',[]),('旧版配电箱',['Q3'])]:\n                self.assertEqual([r['code'] for r in feeds['甲站'](self.scope,term)],expected,term)\n            self.stop()\n            self.start(make_app(BidService(Store(str(self.db)),lambda c:self.scope.copy(),sources=feeds),lambda e:'qa'))\n            self.call('profile.save',request(rev=0,body=dict(profile,site='甲站',keywords='浙江电缆')))\n            first=self.call('watch')\n            self.assertEqual((first['newCount'],len(first['items'])),(1,1),first)\n            self.assertEqual(self.call('watch')['newCount'],0)\n            self.assertEqual(self.call('search',dict(query='浙江 电缆',site='甲站'))['newCount'],0)\n            rows[0]['title']='设备公开采购补遗'\n            rows[0]['revision']='2'\n            self.assertEqual(self.call('watch')['newCount'],1)\n            self.assertEqual(self.call('watch')['newCount'],0)\n    def test_region_json(self): self.feed_case('json')\n    def test_region_rss(self): self.feed_case('rss')\n"+'    def approve(self):'))
+          PY
+          rc=0
+          python3 -B suite.py service || rc=1
+          python3 -B suite.py center || rc=1
+          exit "$rc"
