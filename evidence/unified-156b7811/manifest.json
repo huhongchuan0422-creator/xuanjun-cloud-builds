@@ -1,0 +1,269 @@
+{
+  "revision": "156b7811bdaade3682126c15c784aac2f1fcb6b8",
+  "run": 52805824835,
+  "frames": [
+    {
+      "name": "1366-chat.png",
+      "bytes": 64516,
+      "sha256": "651b628ba8d070468b28feea7dd1f5ee21819c3f3b8139626c287a7c98e00e37"
+    },
+    {
+      "name": "1366-employees.png",
+      "bytes": 64010,
+      "sha256": "e517568dbef0eb8e3f4dca427ee4908f33e078c0f883fcdac3b2326d9863cf93"
+    },
+    {
+      "name": "1366-supplier.png",
+      "bytes": 84296,
+      "sha256": "cb5e1a10de6e1be39d6ed8c396bccf514af530d152e05aee9d2eb4e16adabb32"
+    },
+    {
+      "name": "1366-tasks.png",
+      "bytes": 65342,
+      "sha256": "9bc80110b4329f55167c2291ec620b7419a2b2edf054f4f6b9f754269ea664c2"
+    },
+    {
+      "name": "320-chat.png",
+      "bytes": 42898,
+      "sha256": "ae87a8a226627d22adfa218a5851b0ede4d72d2638ae542a41e388b09b94201d"
+    },
+    {
+      "name": "320-employees.png",
+      "bytes": 36753,
+      "sha256": "7c411db800e8095cd8231bd8a31f86aa536779afa9657cd90cec15320f2dae77"
+    },
+    {
+      "name": "320-supplier.png",
+      "bytes": 37318,
+      "sha256": "78b28cb11c6500442a3e8052b528ebca0df7da517d3a0341dc581b2c455babc1"
+    },
+    {
+      "name": "320-tasks.png",
+      "bytes": 31347,
+      "sha256": "283a27e81c2b43913b30bec54dcfe1c6f39cce14c63bda64aeb35bea3abef738"
+    },
+    {
+      "name": "390-chat.png",
+      "bytes": 45440,
+      "sha256": "2291006e6934d4044496dc20caea6a61c7010ee36983444831ae98def2f0f34c"
+    },
+    {
+      "name": "390-employees.png",
+      "bytes": 43185,
+      "sha256": "24e299d38ba1a0abd2685240f1928a76be202749e54a0d4a340e124b53b06853"
+    },
+    {
+      "name": "390-supplier.png",
+      "bytes": 44910,
+      "sha256": "f2ee33a49697c7fd2c728b13275b8eb1104b89651ff8fa9a0670a56792fa9533"
+    },
+    {
+      "name": "390-tasks.png",
+      "bytes": 32686,
+      "sha256": "3509ccbae847faf0f62085f9ff17e6e1385d0cec9511cf938a375d3aa487e654"
+    },
+    {
+      "name": "desktop-p2.png",
+      "bytes": 116401,
+      "sha256": "42ba365101ea4ae4b1caabb90af0619f0d1700baa2e552a6b6e7eb9978ae8e58"
+    },
+    {
+      "name": "identity-1366-0.png",
+      "bytes": 88383,
+      "sha256": "cdec8d056956b7d59a7cf335f865d39f33cc7232d6af34bda4b5062872ec910b"
+    },
+    {
+      "name": "identity-1366-1.png",
+      "bytes": 88494,
+      "sha256": "78bc482c292f336ddfbacfb99a853ae71666b19a93895749543469f6d6d8f93d"
+    },
+    {
+      "name": "identity-1366-2.png",
+      "bytes": 88494,
+      "sha256": "78bc482c292f336ddfbacfb99a853ae71666b19a93895749543469f6d6d8f93d"
+    },
+    {
+      "name": "identity-1366-20.png",
+      "bytes": 88494,
+      "sha256": "78bc482c292f336ddfbacfb99a853ae71666b19a93895749543469f6d6d8f93d"
+    },
+    {
+      "name": "identity-320-0.png",
+      "bytes": 30570,
+      "sha256": "9fbe45771ccc53676d4a31e28074947880e2f21aa2acfdff3f215035917508c4"
+    },
+    {
+      "name": "identity-320-1.png",
+      "bytes": 31551,
+      "sha256": "1fa054b86e475df6d57a7aacf6cfaad3b1cc0078b48a5e5f583791f580b3a46d"
+    },
+    {
+      "name": "identity-320-2.png",
+      "bytes": 31176,
+      "sha256": "88851c11808ed2c3f915b0cbb90e6e9e291e474a15aec5c4c7e02100ea735090"
+    },
+    {
+      "name": "identity-320-20.png",
+      "bytes": 31789,
+      "sha256": "0ed93da06ded49c9ca413863c4eea3491e24247274fc4271072502fff45a67e8"
+    },
+    {
+      "name": "identity-390-0.png",
+      "bytes": 31966,
+      "sha256": "21b48073573a83f43069335973601e1977f395f655edb9cc9dc773593003b606"
+    },
+    {
+      "name": "identity-390-1.png",
+      "bytes": 33004,
+      "sha256": "7d7c09e2d28aa0ef980bc46709e585593ca68fb2c1641d2e81ea5cee57160071"
+    },
+    {
+      "name": "identity-390-2.png",
+      "bytes": 32613,
+      "sha256": "2900090b55060a88637ecca64441ce477ba6d29e98b4cf9853596de5215cc188"
+    },
+    {
+      "name": "identity-390-20.png",
+      "bytes": 33236,
+      "sha256": "16b235fa5740385eb58b32c686b50e031d5bdca09fd4ad10dab6e5588f4888a4"
+    },
+    {
+      "name": "nav-852-0.png",
+      "bytes": 73260,
+      "sha256": "4a29c54f0c9feb6948bb996ba879173f155384a634efbfede823880cabaff078"
+    },
+    {
+      "name": "nav-852-1.png",
+      "bytes": 73260,
+      "sha256": "4a29c54f0c9feb6948bb996ba879173f155384a634efbfede823880cabaff078"
+    },
+    {
+      "name": "nav-852-2.png",
+      "bytes": 73260,
+      "sha256": "4a29c54f0c9feb6948bb996ba879173f155384a634efbfede823880cabaff078"
+    },
+    {
+      "name": "nav-852-20.png",
+      "bytes": 73260,
+      "sha256": "4a29c54f0c9feb6948bb996ba879173f155384a634efbfede823880cabaff078"
+    }
+  ],
+  "checks": [
+    [
+      1366,
+      "chat",
+      []
+    ],
+    [
+      1366,
+      "employees",
+      []
+    ],
+    [
+      1366,
+      "tasks",
+      []
+    ],
+    [
+      1366,
+      "supplier",
+      []
+    ],
+    [
+      390,
+      "chat",
+      []
+    ],
+    [
+      390,
+      "employees",
+      []
+    ],
+    [
+      390,
+      "tasks",
+      []
+    ],
+    [
+      390,
+      "supplier",
+      []
+    ],
+    [
+      320,
+      "chat",
+      []
+    ],
+    [
+      320,
+      "employees",
+      []
+    ],
+    [
+      320,
+      "tasks",
+      []
+    ],
+    [
+      320,
+      "supplier",
+      []
+    ]
+  ],
+  "source": {
+    "commit": "156b7811bdaade3682126c15c784aac2f1fcb6b8",
+    "inputs": [
+      [
+        "jobs\\unified-review\\index.html",
+        62485,
+        "856451a59b80c56cb268ae955253783ff060de7c66dcf500d604ab46c0b59ff8"
+      ],
+      [
+        "jobs\\unified-review\\preview.html",
+        4965,
+        "9cf9c5abd551b81c78959078942cbea5c345974000595682529cd4e265dd9887"
+      ],
+      [
+        "jobs\\unified-review\\catalog.js",
+        7965,
+        "b8a04cbf73b13a5e7a7256da14e9d44ef5f3495d76cd4274ce8c23045005b676"
+      ],
+      [
+        "jobs\\unified-review\\login.js",
+        12921,
+        "84dd435acd9fcacbeaea3dd70853fad2415f4cfef1c33f7cb1b07fefdcf5cec0"
+      ],
+      [
+        "jobs\\unified-review\\mobile.js",
+        7678,
+        "7e7e5f87bef6f56b22edd660a8f5c82eff1317be0bdc8d7bbd07bbcd3ce03b1a"
+      ],
+      [
+        "jobs\\unified-review\\task-workspace.js",
+        37635,
+        "9a71ab0e28a0657f641167029567df167aa3f5dc11d14655f72a1e8088d1777b"
+      ],
+      [
+        "jobs\\unified-review\\task-desktop.html",
+        10093,
+        "7ec94f31af56ee567c57bd5b8c2063ce842d241fd87add1c2ef83ac5cd0dc2f6"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\brand\\xuanjun-ai-xin.png",
+        1382785,
+        "4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\xj3\\windows\\login-letter.png",
+        209239,
+        "a23d23a1edb8e23bcc889f8302fb3d04a00eab406de88773a11113378f5b2cd7"
+      ]
+    ],
+    "candidate": [
+      "report\\U1-public-components.zip",
+      1393651,
+      "9b741daa50bf50504e2d405862119c75341284df42faab4009af83bcb7797256"
+    ]
+  },
+  "scope": "U1 public scope only; no native acceptance"
+}
