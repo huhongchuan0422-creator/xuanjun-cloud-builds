@@ -37,6 +37,7 @@ jobs:
             evidence/windows-installed-links-batch
             evidence/native-batch-da2b6ffc
             evidence/android-batch-215a4a04
+            evidence/android-general-c6b632d4
             evidence/android-account-215a4a04
             evidence/android-invalid-215a4a04
             evidence/installed-readers-and-chooser
@@ -124,7 +125,7 @@ jobs:
                                   assert img.evaluate('im=>im.naturalWidth===im.width*2 && im.naturalHeight===im.height*2')
                               href=img.get_attribute('src')
                               general=name=='windows' and item.get_attribute('href').startswith('#p') and item.get_attribute('href')[2:].isdigit()
-                              expected=['/general-installed-orbit/'] if general else ['/android-batch-215a4a04/','/android-account-215a4a04/'] if name=='android' else ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']
+                              expected=['/general-installed-orbit/'] if general else ['/android-general-c6b632d4/'] if name=='android' and 'general-android/' in item.get_attribute('href') else ['/android-batch-215a4a04/','/android-account-215a4a04/'] if name=='android' else ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']
                               if j==0 and not any(x in href for x in expected):
                                   failures.append('prior main '+item.get_attribute('href'))
                               digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/',1)[1]).read_bytes()).hexdigest()
