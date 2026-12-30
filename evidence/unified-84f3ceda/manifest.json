@@ -1,0 +1,189 @@
+{
+  "revision": "84f3ceda94a7fcad82c22bf418f29791556dd2d3",
+  "run": 52802554506,
+  "frames": [
+    {
+      "name": "1366-chat.png",
+      "bytes": 64516,
+      "sha256": "651b628ba8d070468b28feea7dd1f5ee21819c3f3b8139626c287a7c98e00e37"
+    },
+    {
+      "name": "1366-employees.png",
+      "bytes": 64010,
+      "sha256": "e517568dbef0eb8e3f4dca427ee4908f33e078c0f883fcdac3b2326d9863cf93"
+    },
+    {
+      "name": "1366-supplier.png",
+      "bytes": 84376,
+      "sha256": "4f5f3df99afc2eeeb723e25c8368ea8eab505bb68e1b8a6838bd747946904313"
+    },
+    {
+      "name": "1366-tasks.png",
+      "bytes": 65342,
+      "sha256": "9bc80110b4329f55167c2291ec620b7419a2b2edf054f4f6b9f754269ea664c2"
+    },
+    {
+      "name": "320-chat.png",
+      "bytes": 42898,
+      "sha256": "ae87a8a226627d22adfa218a5851b0ede4d72d2638ae542a41e388b09b94201d"
+    },
+    {
+      "name": "320-employees.png",
+      "bytes": 36753,
+      "sha256": "7c411db800e8095cd8231bd8a31f86aa536779afa9657cd90cec15320f2dae77"
+    },
+    {
+      "name": "320-supplier.png",
+      "bytes": 38009,
+      "sha256": "fa6e57aad70de954df739eeb8f59b2748e57209c8534f3111003d0f7413637cb"
+    },
+    {
+      "name": "320-tasks.png",
+      "bytes": 31347,
+      "sha256": "283a27e81c2b43913b30bec54dcfe1c6f39cce14c63bda64aeb35bea3abef738"
+    },
+    {
+      "name": "390-chat.png",
+      "bytes": 45440,
+      "sha256": "2291006e6934d4044496dc20caea6a61c7010ee36983444831ae98def2f0f34c"
+    },
+    {
+      "name": "390-employees.png",
+      "bytes": 43185,
+      "sha256": "24e299d38ba1a0abd2685240f1928a76be202749e54a0d4a340e124b53b06853"
+    },
+    {
+      "name": "390-supplier.png",
+      "bytes": 45458,
+      "sha256": "e69f773c5d168b30f6387f2583f6a34ece09df07e25e4bfdd50d5f01e057e5e8"
+    },
+    {
+      "name": "390-tasks.png",
+      "bytes": 32686,
+      "sha256": "3509ccbae847faf0f62085f9ff17e6e1385d0cec9511cf938a375d3aa487e654"
+    },
+    {
+      "name": "desktop-p2.png",
+      "bytes": 116409,
+      "sha256": "4352a55bbf333062221119ed14f38904b6413e9219d33a71533ddd3f6b217075"
+    }
+  ],
+  "checks": [
+    [
+      1366,
+      "chat",
+      []
+    ],
+    [
+      1366,
+      "employees",
+      []
+    ],
+    [
+      1366,
+      "tasks",
+      []
+    ],
+    [
+      1366,
+      "supplier",
+      []
+    ],
+    [
+      390,
+      "chat",
+      []
+    ],
+    [
+      390,
+      "employees",
+      []
+    ],
+    [
+      390,
+      "tasks",
+      []
+    ],
+    [
+      390,
+      "supplier",
+      []
+    ],
+    [
+      320,
+      "chat",
+      []
+    ],
+    [
+      320,
+      "employees",
+      []
+    ],
+    [
+      320,
+      "tasks",
+      []
+    ],
+    [
+      320,
+      "supplier",
+      []
+    ]
+  ],
+  "source": {
+    "commit": "84f3ceda94a7fcad82c22bf418f29791556dd2d3",
+    "inputs": [
+      [
+        "jobs\\unified-review\\index.html",
+        62059,
+        "5343322601ece40d8372018ebf26421b20045699aaa101d4f24bc5bad1cca727"
+      ],
+      [
+        "jobs\\unified-review\\preview.html",
+        4965,
+        "9cf9c5abd551b81c78959078942cbea5c345974000595682529cd4e265dd9887"
+      ],
+      [
+        "jobs\\unified-review\\catalog.js",
+        7965,
+        "b8a04cbf73b13a5e7a7256da14e9d44ef5f3495d76cd4274ce8c23045005b676"
+      ],
+      [
+        "jobs\\unified-review\\login.js",
+        12921,
+        "84dd435acd9fcacbeaea3dd70853fad2415f4cfef1c33f7cb1b07fefdcf5cec0"
+      ],
+      [
+        "jobs\\unified-review\\mobile.js",
+        6085,
+        "1d536de59e3060e614376e71a72a4eba4cebcca7872b8439bfd0e689db087b69"
+      ],
+      [
+        "jobs\\unified-review\\task-workspace.js",
+        37499,
+        "98ad04488f064acd5bd03a4db099a51a1e5906ebb1c0d8470f2662633550108a"
+      ],
+      [
+        "jobs\\unified-review\\task-desktop.html",
+        10093,
+        "7ec94f31af56ee567c57bd5b8c2063ce842d241fd87add1c2ef83ac5cd0dc2f6"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\brand\\xuanjun-ai-xin.png",
+        1382785,
+        "4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\xj3\\windows\\login-letter.png",
+        209239,
+        "a23d23a1edb8e23bcc889f8302fb3d04a00eab406de88773a11113378f5b2cd7"
+      ]
+    ],
+    "candidate": [
+      "report\\U1-public-components.zip",
+      1393159,
+      "591d469032be7573c11a25cea701bde79c699b5cf97b71dd02496133c379eb2d"
+    ]
+  },
+  "scope": "U1 public scope only; no native acceptance"
+}
