@@ -210,9 +210,9 @@ final class EnterprisePages {
         }
         parent.addView(dock,-1,-2);
     }
-    private void group(String name){
+    private TextView group(String name){
         TextView h=text(name,17,true);h.setMinHeight(px(50));h.setGravity(Gravity.CENTER_VERTICAL);
-        h.setPadding(0,px(20),0,px(4));body.addView(h);
+        h.setPadding(0,px(20),0,px(4));body.addView(h);return h;
     }
     private final class LedgerColumn extends LinearLayout {
         private final android.graphics.Paint shade=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -873,7 +873,7 @@ final class EnterprisePages {
                 panel.setMinimumHeight(px(117));
                 panel.setPadding(px(17),px(16),px(17),px(16));break;
             }
-            group("关联流水");
+            homeWeight(group("关联流水"),700,0f);
             List<String[]> matches=EnterpriseDisplayState.related(data.movements,data.billRef);
             boolean firstRecord=true;
             for(String[] row:matches){
@@ -893,7 +893,7 @@ final class EnterprisePages {
         if(page.equals("coupon-balance")){
             amountRow(panel,ui.copy("可用额度"),data.coupon,false,0);note(panel,ui.copy("人民币和 USDT 共用一份额度"));
             LinearLayout rules=link(panel,"企业专属抵扣券 · 抵扣规则","gift");
-            ((LinearLayout.LayoutParams)rules.getLayoutParams()).topMargin=px(8);group("使用记录");
+            ((LinearLayout.LayoutParams)rules.getLayoutParams()).topMargin=px(8);homeWeight(group("使用记录"),700,0f);
             boolean firstRecord=true;
             for(String[] line:data.coupons){
                 LinearLayout item=card();amountRow(item,line[0],line[1],false,0);
