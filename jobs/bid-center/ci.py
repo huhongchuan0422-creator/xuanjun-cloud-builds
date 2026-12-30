@@ -13,7 +13,7 @@ here = Path(__file__).resolve().parent
 out = Path(os.environ["XJ_OUT"])
 stage = Path(os.environ["XJ_WORK"]) / "bid-module"
 dest = Path(os.environ["XJ_EXTRACT"])
-archive = out / "bid-center-rc7.8.zip"
+archive = out / "bid-center-rc7.9.zip"
 phase = sys.argv[1]
 stage.mkdir(exist_ok=True)
 if phase not in ("build","unpack","test"):

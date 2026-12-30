@@ -196,7 +196,7 @@ def _scan(page, raw, add, warn):
     return title
 
 
-def _scan_table(page, text, add):
+def _scan_table(page, text, add, *, confirm_dates=None):
     """Keep scan-only candidates with their original table context."""
     import unicodedata
     lines = [line.strip() for line in text.splitlines() if line.strip()]
@@ -204,8 +204,14 @@ def _scan_table(page, text, add):
         quote = "\n".join(lines[max(0, pos-2):pos+1])
         flat = re.sub(r"\s+", "", unicodedata.normalize("NFKC", quote))
         start = len(flat) - len(re.sub(r"\s+", "", unicodedata.normalize("NFKC", line)))
+        if confirm_dates is not None:
+            flat = re.sub(r"(?<=\d)\.(?=时\d{1,2}分)", "", flat)
         for kind, pattern in (("deadline", _DATE), ("limit", _PRICE)):
+            if confirm_dates is not None and kind != "deadline":
+                continue
             for match in pattern.finditer(flat, start):
+                if confirm_dates is not None and re.sub(r"\D", "", match[0]) not in confirm_dates:
+                    continue
                 prefix = flat[max(0, match.start()-120):match.start()]
                 headers = list(_HEADER.finditer(prefix))
                 if not headers or headers[-1].lastgroup != kind:
@@ -281,6 +287,8 @@ def analyze(filename: str, content: bytes) -> dict:
             found = _scan(pages, raw, add, warn)
             if recognized:
                 _scan_table(pages, recognized, add)
+                if ocr.date_review:
+                    _scan_table(pages, ocr.date_review, add, confirm_dates=ocr.date_tokens(recognized))
             if not title and pages <= 10:
                 title = found
     except ImportError:

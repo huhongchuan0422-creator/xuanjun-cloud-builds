@@ -1,6 +1,7 @@
 """Optional offline OCR. No user paths, temporary documents or remote calls."""
 import math
 import os
+import re
 import subprocess
 import sys
 from time import monotonic
@@ -9,6 +10,12 @@ _ENGINE = "/usr/bin/tesseract"
 _MAX_PAGES = 12
 _DOCUMENT_SECONDS = 60
 _PAGE_SECONDS = 12
+
+
+def date_tokens(text):
+    return {re.sub(r"\D", "", x) for x in re.findall(
+        r"\d{4}年\d{1,2}月\d{1,2}\D{1,2}\d{1,2}\D{1,3}\d{1,2}分",
+        re.sub(r"\s+", "", text))}
 
 
 def _render(index, models=None):
@@ -33,10 +40,15 @@ def _render(index, models=None):
                 output = sys.stdout.buffer
                 if models:
                     from tesserocr import PyTessBaseAPI, PSM
-                    with PyTessBaseAPI(path=models, lang="chi_sim+eng", psm=PSM.SINGLE_BLOCK) as api:
-                        api.SetImageBytes(pixels, width, height, 1, bitmap.stride)
-                        api.SetSourceResolution(round(72 * scale))
-                        output.write(api.GetUTF8Text().encode("utf-8"))
+                    def recognize(language):
+                        with PyTessBaseAPI(path=models, lang=language, psm=PSM.SINGLE_BLOCK) as api:
+                            api.SetImageBytes(pixels, width, height, 1, bitmap.stride)
+                            api.SetSourceResolution(200)
+                            return api.GetUTF8Text()
+                    text = recognize("chi_sim+eng")
+                    output.write(text.encode("utf-8"))
+                    if date_tokens(text):
+                        output.write(b"\0" + recognize("chi_sim").encode("utf-8"))
                     return
                 output.write(f"P5\n{width} {height}\n255\n".encode("ascii"))
                 for row in range(height):
@@ -51,6 +63,8 @@ def _render(index, models=None):
 
 
 class OfflineOCR:
+    date_tokens = staticmethod(date_tokens)
+
     def __init__(self):
         self.enabled = os.environ.get("BID_OCR") == "1"
         self.end = None
@@ -67,6 +81,7 @@ class OfflineOCR:
             yield f"第 {numbers} 页（共 {len(pages)} 页）{reason}"
 
     def extract(self, data, page):
+        self.date_review = ""
         models = os.environ.get("BID_TESSDATA")
         if not self.enabled or (not models and not os.access(_ENGINE, os.X_OK)):
             return self._note("暂不支持扫描件识别，请核对原件。", page)
@@ -95,13 +110,15 @@ class OfflineOCR:
                 raster = run(command, data)
                 result = run([_ENGINE, "stdin", "stdout", "-l", "chi_sim+eng",
                               "--dpi", "200", "--psm", "6"], raster)
-            text = result.decode("utf-8").strip()
+            text, _, review = result.decode("utf-8").partition("\0")
+            text = text.strip()
         except subprocess.TimeoutExpired:
             return self._note("识别超时，请核对原件。", page)
         except (OSError, subprocess.CalledProcessError, UnicodeError):
             return self._note("扫描件识别失败，请核对原件。", page)
-        if not text or len(text) > 100_000:
+        if not text or len(text) > 100_000 or len(review) > 100_000:
             return self._note("未识别出有效文字，请核对原件。", page)
+        self.date_review = review
         self._note("扫描件文字待核实，请核对原件中的日期、金额和资格要求。", page)
         return text
 
