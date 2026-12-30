@@ -41,8 +41,18 @@ jobs:
                   def click(name):
                       p.get_by_role('button',name=name,exact=True).first.click()
                   shot('tokens')
+                  click('找任务')
+                  p.get_by_role('button',name='查看任务').nth(1).click()
+                  for step in ['budget-offer','budget-check']:
+                      assert p.locator('input[type=number]').count()==0
+                      assert '¥600.00' in p.inner_text('#budget-summary')
+                      assert p.inner_text('#estimate')=='最多 20 百万 Token'
+                      assert p.locator('#budget-summary').evaluate('x=>x.querySelector("b").offsetTop-x.offsetTop<10')
+                      shot(step)
+                      if step=='budget-offer':click('核对价格与用量')
+                  click('返回');click('返回');click('找 Token')
                   click('选择模型')
-                  assert p.locator('textarea').count()==0
+                  assert p.locator('#budget').is_editable() and p.locator('textarea').count()==0
                   p.locator('article .line button').nth(1).click()
                   click('核对价格与用量');shot('price');click('进入对话')
                   assert p.evaluate('jobs.length===0 && cap===1000')
