@@ -73,6 +73,10 @@ jobs:
                                   assert '4.80' in f.locator('#estimate').inner_text()
                                   f.get_by_text('接入',exact=True).click()
                                   f.locator('.supplier-chat textarea').wait_for()
+                                  active=f.locator('nav .on')
+                                  assert active.inner_text()=='我的协作'
+                                  assert active.evaluate('e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1}')
+                                  assert f.locator('.supplier-chat textarea').evaluate('e=>e===document.activeElement')
                               else:
                                   f.get_by_text('发布 Token',exact=True).click()
                                   f.get_by_text('OpenAI',exact=True).click()

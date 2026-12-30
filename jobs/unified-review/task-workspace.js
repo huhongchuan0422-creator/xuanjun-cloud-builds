@@ -55,6 +55,7 @@ function render(){
  $('#app').textContent=staff?'企业版':'通用版';$('#owner').textContent=state.displayName||'';
  nav.innerHTML=(staff?aiNav:tasksNav).map((v,i)=>button(v,'go('+i+')',i===page?'on':'')).join('');
  nav.scrollLeft=x;nav.scrollTop=y;$('#error').textContent='';
+ if(nav.scrollWidth>nav.clientWidth)nav.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'});
  $('#view').innerHTML=staff?employees():market();
  if(!staff&&page===2&&!sub)previewFee();
  if($('.thread'))$('.thread').scrollTop=$('.thread').scrollHeight;
