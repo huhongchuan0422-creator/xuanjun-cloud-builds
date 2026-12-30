@@ -1,0 +1,42 @@
+name: Keep both bid D7 review records
+on:
+  push:
+    branches: [archive/bid-proof-d7-81cc386c]
+    paths: ['.github/workflows/retain-bid-design.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,hashlib,json,pathlib
+          repo='repos/'+os.environ['GITHUB_REPOSITORY']+'/'
+          tag='bid-design-d7-proof-81cc386c'
+          def get(path,raw=False):
+              b=subprocess.check_output(['gh','api',repo+path]+(['-H','Accept: application/octet-stream'] if path.startswith('releases/assets/') else []))
+              return b if raw else json.loads(b)
+          pins=[(52775875719,18250533387,1431989,'bdc8141e2c390ba26e9f13a16513b3209065184c740c12fceebb4f5f5a2f78df'),(52776032613,18250698667,852704,'402b6507ba6f237106760bcca5bcb833201c6b120792d251bb4361b144b063ba')]
+          existing=next((x for x in get('releases?per_page=100') if x['tag_name']==tag),None)
+          if not existing:
+              existing=json.loads(subprocess.check_output(['gh','api',repo+'releases','-X','POST','--input','-'],input=json.dumps(dict(tag_name=tag,target_commitish='81cc386c6dcab01c7608d71cef27f9db3a5e2094',name=tag,draft=True,prerelease=True)).encode()))
+          assert existing['draft'] and existing['target_commitish']=='81cc386c6dcab01c7608d71cef27f9db3a5e2094'
+          root='releases/'+str(existing['id'])
+          for run,aid,n,d in pins:
+              meta=get(f'actions/artifacts/{aid}')
+              assert meta['workflow_run']['id']==run and meta['digest']=='sha256:'+d
+              data=get(f'actions/artifacts/{aid}/zip',True)
+              assert len(data)==n and hashlib.sha256(data).hexdigest()==d
+              f=pathlib.Path('review-'+str(run)+'.zip')
+              f.write_bytes(data)
+              if not any(a['name']==f.name for a in get(root+'/assets')):
+                  subprocess.run(['gh','release','upload',tag,str(f),'--repo',os.environ['GITHUB_REPOSITORY']],check=True)
+              asset=next(a for a in get(root+'/assets') if a['name']==f.name)
+              assert data==get('releases/assets/'+str(asset['id']),True)
+              print('RETAINED',aid,asset['id'])
+          print('DRAFT',get(root)['html_url'])
+          PY
