@@ -1,0 +1,37 @@
+name: Holdem P05 P06 P07 independent browser verification
+on:
+  push:
+    branches: [qa/holdem-blind-68]
+    paths: ['jobs/holdem-independent/**', '.github/workflows/holdem-blind-68.yml']
+permissions:
+  contents: read
+jobs:
+  training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Check original product tree
+        run: |
+          git diff --exit-code f2dac1454ea2250d1711bff5304dcc89c442d7d3 HEAD -- holdem-coach shared-modules
+          mkdir training-evidence
+          git rev-parse HEAD:holdem-coach > training-evidence/product-tree.txt
+          sha256sum jobs/holdem-independent/training.cjs >> training-evidence/product-tree.txt
+      - name: Prepare browser
+        run: |
+          npm install --prefix jobs/holdem-independent --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.55.1
+          node jobs/holdem-independent/node_modules/playwright-core/cli.js install chromium --only-shell
+      - name: Exercise training from completed synthetic hands
+        run: node jobs/holdem-independent/training.cjs holdem-coach training-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: holdem-training-synthetic
+          path: training-evidence/
+          retention-days: 14
