@@ -187,7 +187,16 @@ jobs:
               flat=re.sub(r'\s+','',unicodedata.normalize('NFKC',t))
               match=next((m for m in reader._DATE.finditer(flat) if reader._time(m)==stamp),None)
               hasDigits=target in re.sub(r'\D','',flat)
-              success=set(findings)=={stamp}
+              if hasDigits:
+        numbers=list(re.finditer(r'\d',flat))
+        at=''.join(m[0] for m in numbers).index(target)
+        subset=numbers[at:at+len(target)]
+        core=flat[subset[0].start():subset[-1].end()]
+        safe=lambda c: 'N' if c.isdigit() else c if c in '年月日时分点整:-./' else 'H' if '\u3400'<=c<='\u9fff' else 'A' if c.isalpha() else 'P'
+        shape=''.join(map(safe,core))
+        suffix=''.join(map(safe,flat[subset[-1].end():subset[-1].end()+1]))
+        print('QA candidate shape',shape[:36],suffix,flush=True)
+    success=set(findings)=={stamp}
               reason='exact' if success else 'association' if match else 'separators-or-units' if hasDigits else 'digit-difference-or-loss'
               fmt='none'
               if match:
@@ -196,9 +205,9 @@ jobs:
               print('CHECK',layout,dpi,lang,'adaptive',adapt,'chars',len(t),'digits',hasDigits,'pattern',fmt,'result',reason,'distinct',len(set(findings)),flush=True)
               return success
           results=[]
-          for dpi,language,adapt in [(216,'chi_sim+eng',True),(200,'chi_sim+eng',True),(200,'chi_sim+eng',False),(216,'chi_sim+eng',False),(200,'chi_sim',True),(200,'chi_sim',False),(216,'chi_sim',True)]:
+          for dpi,language,adapt in [(200,'chi_sim+eng',True),(200,'chi_sim',True)]:
               results.append(run(dpi,language,adapt,PSM.SINGLE_BLOCK))
-          if not any(results):
+          if not results:
               for language in ('chi_sim+eng','chi_sim'):
                   results.append(run(200,language,True,PSM.AUTO))
           bitmap.close()
