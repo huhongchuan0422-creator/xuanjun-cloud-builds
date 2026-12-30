@@ -1,0 +1,121 @@
+name: Independent U1 knowledge selections
+on:
+  push:
+    branches: [qa/u1-1366-review-566aa607]
+    paths: [.github/workflows/u1-100-document.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: d248b5ca69935673fe67268a9b31bf51a3b27f3a
+        persist-credentials: false
+        sparse-checkout: |
+          jobs/unified-review
+          work/acp-integration/family/shared-modules/brand
+          work/acp-integration/family/shared-modules/xj3/windows
+    - run: python -m pip install -q playwright
+    - shell: python
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        import pathlib,subprocess
+        from playwright.sync_api import sync_playwright
+        root=pathlib.Path("jobs/unified-review").resolve()
+        dst=pathlib.Path("screens")
+        dst.mkdir()
+        for file,sha in [('index.html','4216f526e9cf45d66a078894432db0d1fd854f55')]:
+            assert subprocess.check_output(['git','rev-parse','HEAD:jobs/unified-review/'+file],text=True).strip()==sha
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel='chrome')
+            errors=[]
+            for width,height in [(320,724),(390,844),(1366,900)]:
+                p=b.new_page(viewport=dict(width=width,height=height),locale='zh-CN')
+                p.route('http**://**/*',lambda r:r.abort())
+                p.set_default_timeout(3500)
+                def shot(label):p.screenshot(path=dst/f'{width}-{label}.png')
+                def file(marker):
+                    return dict(name=('企业制度项目资料验收说明ABC20261231-'*5)+marker+'.txt',mimeType='text/plain',buffer=('QA-'+marker).encode())
+                def check(condition,label):
+                    print(width,label,condition,flush=True)
+                    if not condition:errors.append((width,label))
+                def hit(e):
+                    return e.evaluate('e=>{let b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}')
+                def wrapped(e,name):
+                    a=e.evaluate("""e=>{let r=document.createRange();r.selectNodeContents(e);let boxes=[...r.getClientRects()],box=e.closest('.kb-row')?.getBoundingClientRect()||e.parentElement.getBoundingClientRect(),b=e.getBoundingClientRect();return [boxes.length,boxes.every(c=>c.left>=box.left-1&&c.right<=box.right+1&&c.bottom<=b.bottom+1),getComputedStyle(e).textOverflow]}""")
+                    print(width,'wrap',a,name[-8:])
+                    check(name in e.inner_text() and a[0]>1 and a[1],'full-'+name[-8:])
+                def preview(marker):
+                    c=p.locator('.outline[data-preview="99"]')
+                    c.scroll_into_view_if_needed()
+                    check(hit(c),'preview-hit')
+                    c.click()
+                    d=p.locator('dialog[open]').last
+                    d.get_by_text('QA-'+marker,exact=True).wait_for()
+                    wrapped(d.locator('b').first,file(marker)['name'])
+                    shot('preview-'+marker)
+                    d.get_by_text('关闭',exact=True).click()
+                try:
+                    p.goto((root/'index.html').as_uri())
+                    p.fill('#u-mail','qa@example.invalid')
+                    p.fill('#u-pass','Synthetic-A1234')
+                    p.click('#login')
+                    p.click('#identity')
+                    p.click('[data-org="1"]')
+                    if width==1366:
+                        p.click('[data-group=staff]')
+                        p.click('.side [data-go=staff]')
+                    else:p.evaluate("mobileUnified.enter('staff')")
+                    p.click('[data-edit="-1"]')
+                    p.fill('#agentName','档案员甲')
+                    p.fill('#agentUnit','甲组')
+                    p.click('dialog [data-do=policies]')
+                    with p.expect_file_chooser() as fc:p.click('#choosePolicy')
+                    fc.value.set_files([file(f'{i:03}') for i in range(100)])
+                    p.locator('.kb-row').nth(99).wait_for()
+                    check(p.locator('.kb-row').count()==100,'rows')
+                    p.click('#savePolicy')
+                    p.click('dialog [data-do=policies]')
+                    end=p.locator('.kb-row').nth(99)
+                    for i in (98,99):
+                        name=p.locator('.kb-row').nth(i).locator('.filename')
+                        name.scroll_into_view_if_needed()
+                        wrapped(name,file(f'{i:03}')['name'])
+                    shot('last')
+                    preview('099')
+                    btn=end.locator('[data-replace]')
+                    check(hit(btn),'return-location')
+                    btn.scroll_into_view_if_needed()
+                    check(hit(btn),'replace-hit')
+                    with p.expect_file_chooser() as fc:btn.click()
+                    fc.value.set_files(file('NEW'))
+                    end.locator('.original').wait_for()
+                    check(hit(btn),'replacement-location')
+                    wrapped(end.locator('.original'),file('099')['name'])
+                    wrapped(end.locator('.filename'),file('NEW')['name'])
+                    check(p.locator('.original').count()==1 and p.locator('.kb-row').count()==100,'one-card')
+                    shot('changed')
+                    preview('NEW')
+                    check(hit(p.locator('#cancelPolicy')),'cancel-hit')
+                    p.click('#cancelPolicy')
+                    p.click('dialog [data-do=policies]')
+                    check(end.locator('.filename').inner_text()==file('099')['name'] and p.locator('.original').count()==0 and p.locator('.kb-row').count()==100,'cancel-original')
+                    preview('099')
+                    p.click('#cancelPolicy')
+                    print('DONE',width)
+                except Exception as ex:
+                    print('FAIL',width,repr(ex)[:300],flush=True)
+                    shot('failed')
+                    errors.append(width)
+                p.close()
+            b.close()
+            assert not errors,errors
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: U1-desktop
+        path: screens
