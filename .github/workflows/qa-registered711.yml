@@ -1,0 +1,35 @@
+name: Bid RC7.11 registered entry checks
+on:
+  push:
+    branches: ['qa/bid-center-rc711-entry']
+    paths: ['jobs/bid-independent/**', '.github/workflows/qa-registered711.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/bid-independent
+      - name: Verify original archive and manifest
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          from pathlib import Path
+          import os,subprocess,json,hashlib,zipfile,io
+          get=lambda suffix:subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/18210873066'+suffix])
+          meta=json.loads(get(''))
+          assert meta['workflow_run']['head_sha']=='c45f202194ad3c16cde20f016012d554aa6b05af' and meta['workflow_run']['id']==52680613815
+          data=get('/zip')
+          assert hashlib.sha256(data).hexdigest()=='d7a82890b0fcbf2ac9a021149eec92b4190a5b7f00cee8ddb538d8c2bdfb554c'
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              name,=[n for n in z.namelist() if n.endswith('bid-center-rc7.11.zip')]
+              raw=z.read(name)
+              print('INNER',len(raw),hashlib.sha256(raw).hexdigest())
+          Path(os.environ['RUNNER_TEMP'],'qa.zip').write_bytes(data)
+      - run: python3 -Bu jobs/bid-independent/registered711.py "$RUNNER_TEMP/qa.zip"
