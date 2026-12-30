@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52682807421","18211743175","55257a8585a8402164812d164a4705741bd79c5178ea24bee8edfd6eade90e68"]]
+          sources=[["52682807421","18211743175","55257a8585a8402164812d164a4705741bd79c5178ea24bee8edfd6eade90e68"],["52682807404","18211578641","b28211c5ef066de7618e681c26de0b4cc03adace4cc55b3eb6cc51e859f0163b"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
           root=pathlib.Path('evidence/general-usage-e80574cb')
           index=[]
@@ -59,6 +59,6 @@ jobs:
       - name: Preserve only this evidence directory on the existing branch
         run: |
           git add -f -- evidence/general-usage-e80574cb
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native enterprise optimization comparisons from hosted offline installations'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain E80574CB installed desktop batch and catalog returns'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
