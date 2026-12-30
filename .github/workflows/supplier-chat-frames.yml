@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           sparse-checkout: |
-            evidence/supplier-chat-cn-5863edf6
+            evidence/supplier-chat-my-2843dbe6
             jobs/saas-supplier-chat/index.html
           sparse-checkout-cone-mode: false
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
@@ -23,16 +23,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52660706812","18203139197","841c7fcfa91198c12d1f1bf18623e69e0e270bd0939e861c550eae90668342cd"],["52660710165","18202543035","ed1186905fa01ac39cbef9d71e726d907353d7c2a1c6efff84dcea1a579cfb9d"]]
+          sources=[["52661656586","18204180935","9fb4905fed573a51a713275bd4605a2220a3d5d89dcc7841d992b5d12dd5b579"],["52661656629","18204625523","7cfa5ad76c32a997106c3f5f14b19ecef05c362c136a5a070d9f68eefe10a6c9"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
-          root=pathlib.Path('evidence/supplier-chat-cn-5863edf6')
+          root=pathlib.Path('evidence/supplier-chat-my-2843dbe6')
           index=[]
           for run,ident,digest in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
               assert sha(blob)==digest
               z=zipfile.ZipFile(io.BytesIO(blob))
               widths=(1060,894,560,390,320)
-              names={str(width)+'-'+key+'.png' for width in widths for key in ('tokens','price','empty-chat','chat','roles','group')} if run=='52660706812' else {'visible-'+str(width)+'.png' for width in widths}
+              names={str(width)+'-'+key+'.png' for width in widths for key in ('tokens','price','empty-chat','chat','roles','group')} if run=='52661656586' else {'visible-'+str(width)+'.png' for width in widths}
               assert names<=set(z.namelist()),sorted(names-set(z.namelist()))
               for name in sorted(names):
                   frame=z.read(name)
@@ -48,7 +48,7 @@ jobs:
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
         run: |
-          git add -f -- evidence/supplier-chat-cn-5863edf6
+          git add -f -- evidence/supplier-chat-my-2843dbe6
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Preserve synthetic chat content only, with no customer data or frozen desktop shell'
           git push origin HEAD:refs/heads/codex/ui-native-1229
           git rev-parse HEAD
