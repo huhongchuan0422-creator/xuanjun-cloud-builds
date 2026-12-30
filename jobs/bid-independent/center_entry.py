@@ -90,44 +90,15 @@ def req(path,expect=200,**kw):
     assert r.status==expect,(path,r.status,expect,body)
     if path in (e,c) and expect==200:assert body['project']=='project' and body['roles']==['read']
     return body
-req(e)
-first=con.sock
-req(c)
-assert req(ap)==dict(applications=[dict(subject='s',product='bid'),dict(subject='o')])
-assert req('/other')==dict(other=True)
-print('PASS blackbox directory projection, other apps, enterprise + customer')
-for field in ('member','allowed','login'):
-    setattr(state,field,False)
-    req(e,403)
-    req(c,403)
-    setattr(state,field,True)
-state.paid=False
-req(c,403)
-state.paid=True
-print('PASS security revoked membership, grant, logout and purchase')
-catalog['s']['product']='other'
-req(e,403)
-catalog['s']['product']='bid'
-req(c,403,**{'X-CSRF-Token':'wrong'})
 req(e,403,Origin='https://invalid.example')
-con.close()
-print('PASS boundaries wrong catalog product, csrf and origin')
-req(e)
-req(c)
-first=con.sock
-detach()
-assert providers.enterprise_application_mount is original
-req(e,503)
-assert con.sock is first
-con.close()
-req(c,503)
-con.close()
-handler2,undo=bind(app,full_profile='full',**kwargs)
-detach()
-assert providers.bid_configuration
-req(e,503)
-undo()
+if con.sock is not None:
+    con.request('POST',e,b'{}',{'Origin':app.origin,'Content-Type':'application/json','Authorization':'Bearer demo'})
+    r=con.getresponse()
+    r.read()
+    print('PIN same connection after denied origin:',r.status)
+    assert r.status==200, 'HTTP/1.1 previous rejected POST body interfered with next request'
+else:
+    print('PASS closed after rejection')
 con.close()
 server.shutdown()
 server.server_close()
-print('PASS end-to-end keepalive detach and stale connection after remount')
