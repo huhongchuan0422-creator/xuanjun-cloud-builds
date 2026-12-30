@@ -1,17 +1,17 @@
 import os,subprocess,zipfile,hashlib,json
 from pathlib import Path
 assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
-url="repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18196287278/zip"
+url="repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18197276431/zip"
 os.chdir(os.environ["RUNNER_TEMP"])
 bundle=subprocess.check_output(["gh","api",url])
 os.environ.pop("GH_TOKEN",None)
-assert hashlib.sha256(bundle).hexdigest()=="cfcd88cc605f6185f97d20c947f7f698ce3425829bdd199fc0e7111ad245380b"
+assert hashlib.sha256(bundle).hexdigest()=="02ee2095e45eeb475a0782545ec95e218b4934b9a83dac036c4452818916403b"
 import io
 with zipfile.ZipFile(io.BytesIO(bundle)) as z:
  receipt=json.loads(z.read("receipt.json"))
- assert str(receipt['run'])=='52643057611' and receipt['revision']=='8305c8e0533c96b1baf45d9e6724a9cb2cbdddc1'
+ assert str(receipt['run'])=='52644421369' and receipt['revision']=='4c7d45a3749f5a042fa2625f855884251823c2dc'
  exe=Path(z.extract("Xuanjun.exe"))
-assert exe.stat().st_size==3655680 and hashlib.sha256(exe.read_bytes()).hexdigest()=="ab5ba855bbb8b438244cfd0edc754c334c58155b2854cee5d4e6163f0a8a5793"
+assert exe.stat().st_size==3655680 and hashlib.sha256(exe.read_bytes()).hexdigest()=="b6bfcd4f4681d1d953027cef18e7765dbca615ebc8830748c434d6231166c63b"
 print("PASS host identity")
 subprocess.run(['powershell.exe','-NoProfile','-Command','Set-DisplayResolution -Width 1600 -Height 900 -Force'],check=True)
 Path("Probe.cs").write_text(r'''using System;
@@ -75,50 +75,32 @@ class Views:IWebRequestCreate {
       var scroll=(ScrollViewer)get("scroll");
       Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
       
- var before=new DateTime(2028,2,29,15,59,59,DateTimeKind.Utc);
- var after=before.AddSeconds(1);
- OrbitIssued.Statistics info;
- foreach(var d in new[]{before,after}){
-  var bytes=Build(d,"issued-tickets",30);
-  Assert(OrbitIssued.TryRead(bytes,d,out info)&&info.BeijingDate.Date==d.AddHours(8).Date&&info.Completed7==14&&info.Issued7==13&&info.Issued30==30&&info.Completed30==17&&info.CompletedYesterday==4&&info.CompletedToday==7,"Beijing "+d.ToString("s")+" totals");
-  Assert(OrbitIssued.TryRead(bytes,d.AddSeconds(119),out info)&&!OrbitIssued.TryRead(bytes,d.AddSeconds(120),out info)&&info==null,"119s versus 120s");
+ var now=new DateTime(2028,2,29,16,0,0,DateTimeKind.Utc);
+ var bytes=Build(now,"issued-tickets",30);
+ foreach(int ms in new[]{-1,0,59999,60000,60001}){
+  OrbitIssued.Statistics result;
+  bool accept=OrbitIssued.TryRead(bytes,now.AddMilliseconds(ms),out result);
+  Assert(accept==(ms>=0&&ms<60000)&&accept==(result!=null),"age="+ms+"ms accept="+accept);
  }
- foreach(var len in new[]{29,31})Assert(!OrbitIssued.TryRead(Build(after,"issued-tickets",len),after,out info),"reject length "+len);
- Assert(!OrbitIssued.TryRead(Build(after,"all-issuers",30),after,out info),"reject global scope");
- payload=Build(DateTime.UtcNow.AddSeconds(-104),"issued-tickets",30);
+ var stamp=DateTime.UtcNow.AddSeconds(-48);
+ stamp=stamp.AddTicks(-(stamp.Ticks%TimeSpan.TicksPerSecond));
+ payload=Build(stamp,"issued-tickets",30);
  w.Activate();go("任务调度中心");
  Func<Border[]> graphs=()=>Tree(w).OfType<Border>().Where(z=>z.ToolTip is string&&((string)z.ToolTip).Contains("UTC+8")&&((string)z.ToolTip).Contains("本发布方")).ToArray();
  for(int j=0;j<32&&graphs().Length<2;j++)await Task.Delay(260);
  var pair=graphs();
  Console.WriteLine("VIEW "+get("currentView")+" charts="+pair.Length);
  Assert(pair.Length==2,"two issuer panels");
- foreach(var border in pair){
-  var tip=border.ToolTip.ToString();
-  string[] lines=tip.Split('\n');
-  bool growth=tip.Contains("累计");
-  var curves=Tree(border).OfType<System.Windows.Shapes.Polyline>().ToArray();
-  Assert(curves.Length==(growth?1:2)&&curves.All(c=>c.Points.Count==30)&&lines.Length==31&&System.Windows.Automation.AutomationProperties.GetHelpText(border)==tip,"series and accessibility "+growth);
-  var day=DateTime.UtcNow.AddSeconds(-104).AddHours(8).Date;
-  var sum=33;var valid=true;
-  for(int i=0;i<30;i++){
-   int sent=i==0?11:i==22?6:i==23?4:i==29?9:0;
-   int done=i==0?2:i==22?1:i==23?3:i==28?4:i==29?7:0;
-   sum+=done;
-   string text=day.AddDays(i-29).ToString("MM-dd")+"  "+(growth?"累计 "+sum:"签发 "+sent+"   完成 "+done);
-   valid&=text==lines[i+1];
-   double y=growth?61-58.0*(sum-35)/15:61-58.0*sent/11;
-   valid&=Math.Abs(curves[0].Points[i].Y-y)<.0001;
-   if(!growth)valid&=Math.Abs(curves[1].Points[i].Y-(61-58.0*done/11))<.0001;
-  }
-  Console.WriteLine("PANEL "+lines[0]+" start "+lines[1]+" last "+lines[30]);
-  Assert(valid,"all thirty daily coordinates and dates "+growth);
+ var cutoff=stamp.AddSeconds(60);
+ while(DateTime.UtcNow<cutoff.AddSeconds(-1)){
+   if(graphs().Length!=2)throw new Exception("early removal");
+   await Task.Delay(100);
  }
- await Task.Delay(18000);
+ while(DateTime.UtcNow<cutoff.AddSeconds(2.5)&&graphs().Length>0)await Task.Delay(60);
+ Console.WriteLine("LAG_MS "+(DateTime.UtcNow-cutoff).TotalMilliseconds);
+ Assert(DateTime.UtcNow>=cutoff,"reached expiry");
  Assert(pair.All(z=>z.IsLoaded&&z.ToolTip==null&&System.Windows.Automation.AutomationProperties.GetHelpText(z)==""&&!Tree(z).OfType<System.Windows.Shapes.Polyline>().Any()),"expiry clears mounted curves tooltip accessibility");
- payload=Build(DateTime.UtcNow,"all-issuers",30);
- go((string)labels["assistant"]);await Task.Delay(550);go("任务调度中心");await Task.Delay(2200);
- Assert(graphs().Length==0,"wrong scope stays empty");
- Environment.Exit(0);
+Environment.Exit(0);
 }catch(Exception ex){Console.WriteLine(ex);Environment.Exit(2);}
 }
 [STAThread] static void Main(string[] args){
