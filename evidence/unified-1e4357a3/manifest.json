@@ -1,0 +1,679 @@
+{
+  "scope": "Offline HTML preview only. No account, native installation, payment or network is tested.",
+  "source": "e8d756fb86bf326598f173ffdbf8007034fa4a18aa46c584c121d4fa6f20fe5f",
+  "revision": "1e4357a3fbdd6bb63485d528c7eee9a88b51bd93",
+  "run": "52778164068",
+  "frames": [
+    {
+      "name": "1366-login.png",
+      "bytes": 49340,
+      "sha256": "fe825d54f7c9b6c22bb5d1c2e1dcfeaed0ade2ac22c09d7cb1c120be1efa5908",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-chat.png",
+      "bytes": 70583,
+      "sha256": "206b12d3b52dcebf7a03af987d64d86803a5b3dfa1116e2994f4ed35a4ca9bcf",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-switch.png",
+      "bytes": 70197,
+      "sha256": "ce34a8a15050e40c3d79becfa3a08361654e91ebd766553c2b0cc030d8e64795",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-filtered.png",
+      "bytes": 73374,
+      "sha256": "f02ef2724d5e0d9c8874de8816127f7ae03f1a6bdf961482368145c37052dd69",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-wallet.png",
+      "bytes": 45288,
+      "sha256": "2137e648e1436fc2902ee14dfaa9aac6f9452e2420ffed505a44698360268656",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-projects.png",
+      "bytes": 49952,
+      "sha256": "1874a73e67b99a72747d64adba79e4a243a52f4a8c21bba6dd9c03c30a3f9032",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-projects-filtered.png",
+      "bytes": 44813,
+      "sha256": "ff2043760e2684cdd7f97c8ce22cbc89fd9a69d29926adafec07fe0dffeda0d5",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-messages.png",
+      "bytes": 47567,
+      "sha256": "14d69d61d3e96b7a313e9bca974f9e5ea28465d41e5e9e389a5f7137a373d16d",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-messages-filtered.png",
+      "bytes": 46419,
+      "sha256": "a8627587ef147b0a28c3470bb1053d69007f57aa82454a3dec791ad0a95b3dcc",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-muted.png",
+      "bytes": 48048,
+      "sha256": "f70100d56edfd51ad443879404790f9e90d78a8fdd28023fc2af4c75672123e8",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-retained.png",
+      "bytes": 54855,
+      "sha256": "169a3fed804ddf35f9c761ff06753f5489d728fab8cafdbb1d052a2d0e516f8e",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-new.png",
+      "bytes": 68660,
+      "sha256": "0b8ade4a0b514215c9cd3a0893bfeebe4dd0d1e5f904ff7cc381198dfcfab2f7",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-settings.png",
+      "bytes": 53352,
+      "sha256": "127fe67c13e1db94c39f2a3a9c4f074a588f277ad6e18d9fb6c30e662f44beaf",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-staff.png",
+      "bytes": 59529,
+      "sha256": "1079b0b09383a260dfc488ec0e21a37d2d93b79b142c08c28cab3e382f2831b6",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-staff-other.png",
+      "bytes": 53914,
+      "sha256": "dcf013025ed70152a05bf71f72cf31bbe7443e0843164f37c234ae260f32b632",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-share.png",
+      "bytes": 42223,
+      "sha256": "32d9273bf66e39d26dbd348b9d8e2fa110a91d43fa047302462500580480c6ca",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-chat-order.png",
+      "bytes": 72473,
+      "sha256": "0953b7ea99fc079b1a737a818216765f9362a922c203cc575a21e32ac1359773",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-wallet-denied.png",
+      "bytes": 67286,
+      "sha256": "991b9471f297fc3d248a0345ef6e142270b5db5c1630cbcfc69fa5e9373155d0",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-revoke.png",
+      "bytes": 69023,
+      "sha256": "8ddfa67ee3b2022dd329fc7008b1fec7dc58fe8ab6f9ba2c70c0bbb064bd66df",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-messages-revoked.png",
+      "bytes": 44852,
+      "sha256": "66b2e2529babb6e98ed91593e5803aef926ca22c4b854517ab56d967f708ad70",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-projects-revoked.png",
+      "bytes": 43644,
+      "sha256": "d2f3bdf64722df8266ca9cbf1b87ac8a5a0d3a4059177b038bc95e3b434cfd1c",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-personal-only.png",
+      "bytes": 67395,
+      "sha256": "bf9e8911ee1f616fc414684eb0a5291c74554083e24a2a7798a3598f0fd88d4b",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-orgs-end.png",
+      "bytes": 90626,
+      "sha256": "324ba1dabdafd82e4a3fccc264cb2cca124f9ec81d2f998c89ea88d0b3b03de8",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-projects-end.png",
+      "bytes": 70643,
+      "sha256": "8aace1cbdebf5b4498d68155ec9c4a7c0670123dd84ace30033051b5ba3d0a16",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "1366-messages-end.png",
+      "bytes": 73462,
+      "sha256": "b23bc0d874e0216b8e865ad619d59e721924252fca7f14eeac48a6dd7158f2c1",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "name": "390-login.png",
+      "bytes": 35295,
+      "sha256": "9d99fde987fa7560fa64cba1e8a3ffac71a8a394115e2fd41d715985f7222653",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-chat.png",
+      "bytes": 47657,
+      "sha256": "5f4669b9e0003fa211da970e39b232f378c8a114ecc296f03817961f21ad42ba",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-switch.png",
+      "bytes": 48566,
+      "sha256": "bb04a3f18ba38d7cd36731bf7b16608195696fb98433f7a9a547801d546f6bf7",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-filtered.png",
+      "bytes": 51267,
+      "sha256": "0dee254dbe6689c5bc28a2a2c099de62a0dabdfbc7d6f966d29473dd9e7b6e26",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-wallet.png",
+      "bytes": 31054,
+      "sha256": "d90c2b4972630c3af7ea9814249b8e486dd20223dc9b8a2da3238b4b4c4d1b53",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-projects.png",
+      "bytes": 30797,
+      "sha256": "f4ddd1afa700f5c647aa197699b3570af2b5fe70a5d733f281293acd0ce07308",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-projects-filtered.png",
+      "bytes": 29835,
+      "sha256": "fe18d030a869b35202c758c4aad0694ab81f4c012721ce958f3be8e423b40d9b",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-messages.png",
+      "bytes": 32417,
+      "sha256": "54dc2ecc6130f6a35fae6ec89f29b581024fe68b8554d9aaec7a71c56c9eb614",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-messages-filtered.png",
+      "bytes": 31276,
+      "sha256": "a3cc09e496fb4b8b217876b2959550beff764163281466c2dcd54ac196db9ce9",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-muted.png",
+      "bytes": 32800,
+      "sha256": "142770b0d80e77e993459fc6b26b43c762552af0ea2caef4204b337f6036ea14",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-retained.png",
+      "bytes": 34679,
+      "sha256": "9efa268aab6838ac88ba7fdfed9b7085dd27112a1ccc4b497615310d6d226ba4",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-new.png",
+      "bytes": 49660,
+      "sha256": "345e5a8032c86fd895754696842beae09b693c079ed83a886f61137d3f634094",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-settings.png",
+      "bytes": 37051,
+      "sha256": "817883d0754e92157d32357e69d0b6bd1dcc4b75246250b594eadf17e4add8b2",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-staff.png",
+      "bytes": 44683,
+      "sha256": "f82bc29d0d6bacc839ae658d9e981eb09b2dde52c1e9d7b47a18c665b242f196",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-staff-other.png",
+      "bytes": 38057,
+      "sha256": "9b3491bd57f80efbfe8e7d04beb58c3a0a8bf43f5842d02b185c99b1a2e88b35",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-share.png",
+      "bytes": 28637,
+      "sha256": "2f3bd4510a546011f868368e477f1775a715b19c67a85db8fe17c16d68a9d9a3",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-chat-order.png",
+      "bytes": 51149,
+      "sha256": "09a67461fc20392baf2497306b70e837097f04e1ebca50e92419f051d431fbb1",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-wallet-denied.png",
+      "bytes": 45048,
+      "sha256": "4734939f94d400efd7d78f9090cf7e4a47a2d781b54e8b002c852eaebdf6c515",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-revoke.png",
+      "bytes": 47305,
+      "sha256": "bafd6ac77183e28d763168852f3761994233dda80d0b8d073db151b59fe25871",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-messages-revoked.png",
+      "bytes": 27792,
+      "sha256": "aff72c88fc86a59fccb687c1db334bcf98cb1e7b49abbdee4529804e1db349fb",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-projects-revoked.png",
+      "bytes": 26727,
+      "sha256": "9e1b4bcf2f83add13bc6442bb15dbc970bcffc6b18dce2fd971b1177641b09af",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-personal-only.png",
+      "bytes": 47657,
+      "sha256": "5f4669b9e0003fa211da970e39b232f378c8a114ecc296f03817961f21ad42ba",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-orgs-end.png",
+      "bytes": 46512,
+      "sha256": "1a7e900682700f89472587ae21a8f653858616f3b68325fde521027e471ac4dd",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-projects-end.png",
+      "bytes": 41281,
+      "sha256": "9f721e5b62a48008f6c8d92e484871651d4c44fa2faf15eef5b3c7418b81b976",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "390-messages-end.png",
+      "bytes": 43575,
+      "sha256": "6017e4170cf03b5dfbe4034c305985c7211ef7985fe1e850b9302ae078fbe528",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "name": "320-login.png",
+      "bytes": 32813,
+      "sha256": "3de59ae74c7cae9e7c09385eea41d366a9195106051d12dabde5b04587aaa5cc",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-chat.png",
+      "bytes": 45992,
+      "sha256": "d108c9d9d0f4623014adf293edc585ee698d999c51a8df162c748ab4b4b7b2f4",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-switch.png",
+      "bytes": 40320,
+      "sha256": "90d0a3096408afe4626fe53798da44dec980a912c79bde5f667224b83f9e6b03",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-filtered.png",
+      "bytes": 46500,
+      "sha256": "736cc547cae0642613f733fdf7c3ef87b3d024aa27307c22eff27ffb5c93daf0",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-wallet.png",
+      "bytes": 29727,
+      "sha256": "72e717b850da165b7260d784f95d173159d1ae72a9eb3705fadf3bfd454fa1f4",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-projects.png",
+      "bytes": 29415,
+      "sha256": "792913135f919ba6c5349a7e3fbddaa4ba8dc0a288b699f0f7b5ccb0b14f71ff",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-projects-filtered.png",
+      "bytes": 28489,
+      "sha256": "17c7737e1e741c9f2edbcbbbe4af2acf12a507807d589ce6e32f29f11eddf031",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-messages.png",
+      "bytes": 30979,
+      "sha256": "2ef6282f48b3c8ab8ddad9f5dc673f8a95b48f068bd0bdad13ea81cc0ccf0e86",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-messages-filtered.png",
+      "bytes": 29876,
+      "sha256": "c4c19d45c41afa2873427cbc111df886cc081a657c7140fe598e6260986051b9",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-muted.png",
+      "bytes": 31357,
+      "sha256": "27554939d9d9266303a13d4757a4666821bf7348f37e685487ffb8648448bbfb",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-retained.png",
+      "bytes": 32724,
+      "sha256": "284bffa446c745bc28f063ead798e751868efc85162aa4570c2058af33a35ad5",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-new.png",
+      "bytes": 47616,
+      "sha256": "69f59f1b0cdba1411ae4d6464a94b67d5e92b8cc3651d4430053ba44dd01b6d7",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-settings.png",
+      "bytes": 31763,
+      "sha256": "b1f2936274a981a040b46734a561971a8349225c1f0998692e01df519ec91d2e",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-staff.png",
+      "bytes": 42204,
+      "sha256": "dde751861bf702c994b8e22dc8978bb954172860f1a2a7c8a5b7912af582f77e",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-staff-other.png",
+      "bytes": 36556,
+      "sha256": "afd91502b991810c509eecc08224aa6c49bf94ed6806a4f500634a1fc781737c",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-share.png",
+      "bytes": 27669,
+      "sha256": "bb25db136c261a89cc233aabef7f83841f15fe2a806e5fa93426c7bcbe03b53f",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-chat-order.png",
+      "bytes": 45531,
+      "sha256": "2851a65f4ecd6ab5be5e4d31566e6047907b95cce353142294fb58e4603e020a",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-wallet-denied.png",
+      "bytes": 42165,
+      "sha256": "86c285e03aeeb43b583797f6d0c50d24abf2f3988ed9f6fa112df850fbd45683",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-revoke.png",
+      "bytes": 41191,
+      "sha256": "46357f2e4f56e834442fc686567ad1ef4e674756bec94dccf1befef6fd6cc94c",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-messages-revoked.png",
+      "bytes": 26519,
+      "sha256": "8e8c2d6082e9544e8334bf9179b3c07017aa4082f2e6db9bae99b671b1bcc12d",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-projects-revoked.png",
+      "bytes": 25478,
+      "sha256": "0657aa4b44a9ddc0a8e8cf96573c156658151399f58d459e2ac3fbf1b8d0a267",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-personal-only.png",
+      "bytes": 45992,
+      "sha256": "d108c9d9d0f4623014adf293edc585ee698d999c51a8df162c748ab4b4b7b2f4",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-orgs-end.png",
+      "bytes": 39334,
+      "sha256": "de6b1400ef95632e878e2934252541ad25d2078d33ea47f37f856eb8614860ea",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-projects-end.png",
+      "bytes": 36048,
+      "sha256": "d3292eaf51b7909cbf1fef7dd06d09d3b938a888f01c727a57d9e889717a8d43",
+      "width": 320,
+      "height": 720
+    },
+    {
+      "name": "320-messages-end.png",
+      "bytes": 38107,
+      "sha256": "afe39cd7e0f4bee352530c39feb560df72762fcf7d428b8aabc4ae937fd43b67",
+      "width": 320,
+      "height": 720
+    }
+  ],
+  "cases": [
+    {
+      "name": "first_screen",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "lists",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "ownership",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "membership",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "payers",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "revoke",
+      "width": 1366,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "no_org",
+      "width": 1366,
+      "companies": 0,
+      "errors": []
+    },
+    {
+      "name": "many",
+      "width": 1366,
+      "companies": 20,
+      "errors": []
+    },
+    {
+      "name": "first_screen",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "lists",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "ownership",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "membership",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "payers",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "revoke",
+      "width": 390,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "no_org",
+      "width": 390,
+      "companies": 0,
+      "errors": []
+    },
+    {
+      "name": "many",
+      "width": 390,
+      "companies": 20,
+      "errors": []
+    },
+    {
+      "name": "first_screen",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "lists",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "ownership",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "membership",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "payers",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "revoke",
+      "width": 320,
+      "companies": 2,
+      "errors": []
+    },
+    {
+      "name": "no_org",
+      "width": 320,
+      "companies": 0,
+      "errors": []
+    },
+    {
+      "name": "many",
+      "width": 320,
+      "companies": 20,
+      "errors": []
+    }
+  ]
+}
