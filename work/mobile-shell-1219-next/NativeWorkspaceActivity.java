@@ -597,6 +597,8 @@ public final class NativeWorkspaceActivity extends Activity {
             },"请检查验证码及密码后重试。");
         });
         complete.setPadding(0,0,0,unit(2));
+        complete.getPaint().setStyle(Paint.Style.FILL);
+        complete.getPaint().setFakeBoldText(false);
         card.addView(complete,box(-1,unit(44),10));
     }
     @Override public void onBackPressed(){
