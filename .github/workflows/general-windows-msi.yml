@@ -18,6 +18,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+      - name: Record both Orbit source revisions for cross-client verification
+        shell: pwsh
+        run: |
+          git ls-tree HEAD -- work/acp-integration/family/shared-modules/xj3/windows/Orbit.cs work/acp-integration/family/shared-modules/xj3/windows/OrbitIssued.cs
       - name: Record chat, account and statement UI input hashes
         shell: pwsh
         run: |

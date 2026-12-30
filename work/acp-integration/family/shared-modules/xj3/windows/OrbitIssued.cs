@@ -136,7 +136,7 @@ public static class OrbitIssued
             Require(DateTime.TryParseExact(stamp.Value, TimestampFormats, Invariant,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out generated));
             var age = nowUtc - generated;
-            Require(age >= TimeSpan.FromSeconds(-60) && age < TimeSpan.FromSeconds(120));
+            Require(age >= TimeSpan.Zero && age < TimeSpan.FromSeconds(60));
             var date = generated.AddHours(8).Date;
             var c = Field(root, "counts");
             var output = new Statistics {

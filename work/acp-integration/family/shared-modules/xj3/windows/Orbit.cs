@@ -96,7 +96,7 @@ partial class Workspace{
   catch(InvalidDataException){return overview;}
   series=x;
   if(overview!=null)return overview;
-  expires=x.GeneratedAtUtc.AddSeconds(120);
+  expires=x.GeneratedAtUtc.AddSeconds(60);
   bool zh=locale.StartsWith("zh");
   var values=Enumerable.Repeat(pending,11).ToArray();
   values[0]=(zh?"部分统计 · 当前发布方已签发任务 · ":"Partial · Current issuer · ")+x.GeneratedAtUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'",CultureInfo.InvariantCulture);
@@ -116,7 +116,7 @@ partial class Workspace{
   panel.Child=empty;
   panel.ToolTip=null;
   System.Windows.Automation.AutomationProperties.SetHelpText(panel,"");
-  if(stats==null||stats.GeneratedAtUtc.AddSeconds(120)<=DateTime.UtcNow)return;
+  if(stats==null||stats.GeneratedAtUtc.AddSeconds(60)<=DateTime.UtcNow)return;
   bool zh=locale.StartsWith("zh");
   bool trad=locale=="zh-hant";
   string scope=zh?(trad?"本發布方":"本发布方"):"Issuer";
@@ -849,7 +849,7 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
   DateTime orbitExpires=DateTime.MinValue;
   var expiryTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
   Action<OrbitIssued.Statistics> applySeries=stats=>{
-   seriesExpires=stats==null?DateTime.MinValue:stats.GeneratedAtUtc.AddSeconds(120);
+   seriesExpires=stats==null?DateTime.MinValue:stats.GeneratedAtUtc.AddSeconds(60);
    ShowOrbitSeries(growthPanel,stats,true,words[0],growthEmpty);
    ShowOrbitSeries(workPanel,stats,false,words[0],workEmpty);
   };
