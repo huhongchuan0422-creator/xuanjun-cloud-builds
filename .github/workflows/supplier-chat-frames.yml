@@ -1,0 +1,54 @@
+name: Archive only the synthetic supplier chat flow and restored metering views
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/supplier-chat-frames.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/supplier-chat-7fe17738
+            jobs/saas-supplier-chat/index.html
+          sparse-checkout-cone-mode: false
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52660080970","18201269981","d1d02ce83e0a325434274890006a8544af731f209ee21612b3d5ce964d505292"],["52660313723","18201844810","4eb42c9ced5eaed8a8882f4de85eebd38cb3ce914e54d4e9ffd50e503279410d"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/supplier-chat-7fe17738')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              widths=(1060,894,560,390,320)
+              names={str(width)+'-'+key+'.png' for width in widths for key in ('tokens','price','empty-chat','chat')} if run=='52660080970' else {'visible-'+str(width)+'.png' for width in widths}
+              assert names<=set(z.namelist()),sorted(names-set(z.namelist()))
+              for name in sorted(names):
+                  frame=z.read(name)
+                  assert frame.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                  w,h=struct.unpack('>II',frame[16:24])
+                  dest=root/ident/name
+                  dest.parent.mkdir(exist_ok=True,parents=True)
+                  dest.write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+              print('VIEWS',run,ident,len(names))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/supplier-chat-7fe17738
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Preserve synthetic chat content only, with no customer data or frozen desktop shell'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
