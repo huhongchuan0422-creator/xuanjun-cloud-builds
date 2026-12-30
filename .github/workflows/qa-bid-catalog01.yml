@@ -85,7 +85,8 @@ jobs:
           run(out,True)
           rows=json.loads(out.read_text())
           groups={v['name']:v for v in rows if v['name']}
-          assert len(groups)==10 and len(rows)==12,(len(groups),len(rows))
+          assert set(groups)=={'云采甲','无网址','未登记','限制','旧成新败','公式站','早期成功','无状态','失败后恢复'}
+          assert len(rows)==len(groups)+2 and sum(len(v['rows']) for v in rows)==13
           g=groups['云采甲']['rows']
           assert [(e['sheet'],e['row']) for e in g]==[('Sheet1',3),('Sheet1',4),('补录',5)]
           assert g[0]['original']==['X01','云采甲','去甲站','甲行备注']
