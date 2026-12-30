@@ -1,0 +1,34 @@
+name: Pin verified bid service for host integration
+on:
+  push:
+    branches: [archive/bid-center-rc710-pin]
+    paths: ['.github/workflows/bid-center-pin.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  pin:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, io, json, base64, subprocess, zipfile
+          repo='repos/'+os.environ['GITHUB_REPOSITORY']+'/'
+          def fetch(path):
+              return subprocess.check_output(['gh','api',repo+path])
+          run=json.loads(fetch('actions/runs/52678982705'))
+          assert run['head_sha']=='bb8feee2c5a16fb5c3e4252f274abca5ddd6f63a' and run['conclusion']=='success'
+          raw=fetch('actions/artifacts/18210893374/zip')
+          assert hashlib.sha256(raw).hexdigest()=='af47e5862b2495dc63f20154ff4254e16c00996b694f22360925a6b9b70418c9'
+          name='bid-center-rc7.10.zip'
+          data=zipfile.ZipFile(io.BytesIO(raw)).read(name)
+          assert len(data)==70519 and hashlib.sha256(data).hexdigest()=='619549fd856a24e7c4b397ce47eb4bdb6ff2ddc4a59fbbe0cd9cb8f648bbd558'
+          body=dict(branch=os.environ['GITHUB_REF_NAME'],message='Pin original bid center package for QA',content=base64.b64encode(data).decode())
+          endpoint='contents/integration/'+name
+          res=json.loads(subprocess.check_output(['gh','api','-X','PUT',repo+endpoint,'--input','-'],input=json.dumps(body).encode()))
+          sha=res['commit']['sha']
+          assert base64.b64decode(json.loads(fetch(endpoint+'?ref='+sha))['content'])==data
+          print('PINNED',sha,len(data),hashlib.sha256(data).hexdigest())
+          PY
