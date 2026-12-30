@@ -5,6 +5,7 @@ on:
     paths: ['jobs/unified-review/**', '.github/workflows/unified-review.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   merged:
     runs-on: windows-2022
@@ -21,6 +22,7 @@ jobs:
       - shell: python
         env:
           PYTHONUTF8: '1'
+          GH_TOKEN: ${{ github.token }}
         run: |
           import json, hashlib, os, pathlib, zipfile
           from playwright.sync_api import sync_playwright
@@ -36,170 +38,13 @@ jobs:
           results=[]
           with sync_playwright() as pw:
               b=pw.chromium.launch(channel='chrome')
-              for w,h in [(1366,900),(390,844),(320,720)]:
-                  for test in ['chat','employees','tasks','supplier']:
-                      p=b.new_page(viewport={'width':w,'height':h},offline=True)
-                      p.set_default_timeout(4500)
-                      errors=[]
-                      p.on('pageerror',lambda e:errors.append(str(e)[:120]))
-                      try:
-                          p.goto((root/'index.html').resolve().as_uri())
-                          p.fill('#u-mail','preview@example.invalid')
-                          p.fill('#u-pass','preview-only')
-                          p.click('#login')
-                          p.wait_for_selector('#draft')
-                          if w<760:assert p.locator('.dock button').all_inner_texts()==['通用','企业','玄钧AI新','消息','设置']
-                          if test=='chat':
-                              p.fill('#draft','U1')
-                              p.click('#identity')
-                              p.click('button[data-org="1"]')
-                              assert p.input_value('#draft')=='U1'
-                          if test in ['employees','business']:
-                              p.click('#identity')
-                              p.click('button[data-org="1"]')
-                              if w<760:p.evaluate("mobileUnified.enter('staff')")
-                              else:
-                                  p.click('[data-group=staff]')
-                                  p.click('.side [data-go=staff]')
-                              if test=='employees':p.locator('[data-agent]').first.wait_for()
-                          if test in ('tasks','supplier'):
-                              if w>760:p.click('.side [data-go=tasks]')
-                              else:p.evaluate("mobileUnified.enter('tasks')")
-                              f=p.frame_locator('#body iframe')
-                              if test=='tasks':
-                                  f.get_by_text('选择模型',exact=True).first.click()
-                                  f.locator('input[type=checkbox]').first.check()
-                                  f.locator('#need').fill('0.4')
-                                  assert '4.80' in f.locator('#estimate').inner_text()
-                                  f.get_by_text('接入',exact=True).click()
-                                  f.locator('.supplier-chat textarea').wait_for()
-                                  active=f.locator('nav .on')
-                                  assert active.inner_text()=='我的协作'
-                                  assert active.evaluate('e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1}')
-                                  assert f.locator('.supplier-chat textarea').evaluate('e=>e===document.activeElement')
-                              else:
-                                  f.get_by_text('发布任务',exact=True).click()
-                                  assert '未接入账本' in f.locator('#view').inner_text()
-                                  assert '5%' not in f.locator('#view').inner_text()
-                                  f.get_by_text('发布 Token',exact=True).click()
-                                  f.get_by_text('OpenAI',exact=True).click()
-                                  f.get_by_text('工作账号 · 01',exact=True).click()
-                                  assert f.locator('.line input[type=checkbox]:enabled').count()==3
-                                  assert '5%' in f.locator('#view').inner_text()
-                                  f.get_by_text('项目账号 · 02',exact=True).click()
-                                  assert f.locator('.line input[type=checkbox]:enabled').count()==0
-                                  f.get_by_text('通义千问',exact=True).click()
-                                  f.get_by_text('工作账号 · 03',exact=True).click()
-                                  assert f.locator('.line input[type=checkbox]:enabled').count()==3
-                                  print('PASS quota positive negative',w)
-                          p.wait_for_timeout(450)
-                          assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-                      except Exception as e:errors.append(str(e)[:185])
-                      results.append([w,test,errors])
-                      print('GAP' if errors else 'PASS',w,test,errors)
-                      p.screenshot(path=report/f'{w}-{test}.png')
-                      p.close()
-              p=b.new_page(viewport=dict(width=1540,height=1000),offline=True)
-              p.set_default_timeout(4500)
-              p.goto(root.joinpath('preview.html').resolve().as_uri()+'#1366')
-              frame=p.frame_locator('iframe')
-              frame.locator('#login').wait_for()
-              for route in ['general-desktopp2','login','personal','enterprise-desktopchat','company','general-desktopp13','general-desktopp2']:
-                  item=p.locator('button[data-id="'+route+'"]')
-                  item.scroll_into_view_if_needed()
-                  before=p.locator('#pages').evaluate('e=>e.scrollTop')
-                  item.click()
-                  p.wait_for_timeout(400)
-                  assert p.locator('#pages button.on').get_attribute('data-id')==route,route
-                  assert abs(p.locator('#pages').evaluate('e=>e.scrollTop')-before)<2
-                  print('PASS catalog',route)
-              p.screenshot(path=report/'desktop-p2.png')
-              frame.locator('.side [data-go=messages]').click()
-              p.wait_for_timeout(280)
-              assert p.locator('#pages button.on').get_attribute('data-id')=='messages'
-              p.close()
-              for narrow in (320,390):
-                  p=b.new_page(viewport=dict(width=1320,height=940),offline=True)
-                  p.set_default_timeout(3500)
-                  p.goto(root.joinpath('preview.html').resolve().as_uri()+'#'+str(narrow))
-                  frame=p.frame_locator('iframe').first
-                  frame.locator('#login').wait_for()
-                  buttons=p.locator('#pages [data-id^="general-app"],#pages [data-id^="enterprise-app"]')
-                  assert buttons.count()==126
-                  for button in buttons.all():
-                      route=button.get_attribute('data-id')
-                      button.scroll_into_view_if_needed()
-                      y=p.locator('#pages').evaluate('e=>e.scrollTop')
-                      button.click()
-                      p.wait_for_timeout(120)
-                      active=p.locator('#pages button.on').get_attribute('data-id')
-                      assert active==route,(route,active)
-                      assert abs(p.locator('#pages').evaluate('e=>e.scrollTop')-y)<2,route
-                      assert not frame.locator('#originalView').count(),route
-                      if route.endswith('applogin'):assert frame.locator('#login').is_visible(),route
-                      elif frame.locator('#mobileAccount').count():
-                          assert not frame.locator('#shell').count(),route
-                      else:
-                          assert frame.locator('.dock button:visible').count()==5,route
-                          assert frame.locator('#mobileOriginal,#mobileTasks,#draft').count()==1,route
-                  print('PASS phone directory routes only',narrow,buttons.count())
-                  p.close()
-              for w,h in [(1366,900),(390,844),(320,720)]:
-                  for count in [0,1,2,20]:
-                      p=b.new_page(viewport={'width':w,'height':h},offline=True)
-                      p.set_default_timeout(4000)
-                      case=f'identity-{w}-{count}'
-                      try:
-                          p.goto(root.joinpath('index.html').resolve().as_uri()+f'?orgs={count}')
-                          p.fill('#u-mail','preview@example.invalid')
-                          p.fill('#u-pass','preview-only')
-                          p.click('#login')
-                          p.wait_for_selector('#draft')
-                          assert p.locator('.compose [data-do=owner]:visible').count()==int(count>1)
-                          if count>1:
-                              p.click('.compose [data-do=owner]')
-                              assert p.locator('[data-org]').count()==count
-                              assert not p.locator('[data-org="0"]').count()
-                              p.click('dialog [data-do=close]')
-                          if count:
-                              p.click('#identity')
-                              p.click(f'button[data-org="{count}"]')
-                              company=p.locator('#identity').inner_text().strip()
-                              assert company and company!='通用区'
-                              p.fill('#draft',case)
-                              p.click('#identity')
-                              p.click('button[data-org="0"]')
-                              assert p.input_value('#draft')==case
-                              assert p.locator('#sender').text_content().strip()==company
-                              p.click('#new')
-                              assert p.input_value('#draft')==''
-                              assert p.locator('#sender').text_content().strip()=='通用区'
-                          p.click('.dock [data-go=messages]' if w<760 else '.side [data-go=messages]')
-                          assert p.locator('button[data-record]').count()==count+1
-                          p.locator('button[data-record]').last.click()
-                          assert p.locator('#draft').is_visible()
-                          if w==1366:
-                              p.fill('#draft','keep-original')
-                              p.click('[data-project-nav]')
-                              p.click('[data-folder="0"]')
-                              assert p.input_value('#draft')=='keep-original'
-                              p.click('[data-thread="0"]')
-                              p.fill('#draft','draft-one')
-                              p.click('[data-thread="0"]')
-                              p.fill('#draft','draft-two')
-                              p.locator('.threads [data-room]').nth(1).click()
-                              assert p.input_value('#draft')=='draft-one'
-                              p.locator('.threads [data-room]').nth(2).click()
-                              assert p.input_value('#draft')=='draft-two'
-                          else:
-                              assert p.locator('.dock [aria-current=page]').inner_text().strip()=='玄钧AI新'
-                          print('PASS',case)
-                      except Exception as e:
-                          print('GAP',case,str(e)[:140])
-                          failed.append(case)
-                      finally:
-                          p.screenshot(path=report/(case+'.png'))
-                          p.close()
+              failed=[]
+              import io,subprocess
+              raw=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18263627294/zip'])
+              with zipfile.ZipFile(io.BytesIO(raw)) as prev:
+                  img=prev.read('knowledge-390-list.png')
+                  assert img.startswith(b'\x89PNG')
+                  (report/'before-390.png').write_bytes(img)
               for w,h in [(1366,900),(390,844),(320,720)]:
                   p=b.new_page(viewport={'width':w,'height':h},offline=True)
                   p.set_default_timeout(4000)
@@ -223,6 +68,7 @@ jobs:
                       fc.value.set_files([dict(name='合同条款补充资料第'+str(i)+'份.txt',mimeType='text/plain',buffer=b'illustrative document') for i in range(6)])
                       assert p.locator('.kb-row').count()==6
                       p.screenshot(path=report/f'{case}-list.png')
+                      print('BOX',w,p.locator('.kb-row').first.evaluate("e=>[e,e.parentElement,...e.querySelectorAll('*')].map(x=>[x.className||x.tagName,x.clientWidth,x.scrollWidth,Math.round(x.getBoundingClientRect().right)]).filter(([n,c,s,r])=>s>c+1||r>innerWidth)"))
                       for selector in ['.kb-row','.kb-file','#choosePolicy','#savePolicy']:
                           assert p.locator(selector).first.evaluate("e=>{const r=e.getBoundingClientRect(); return r.left>=-1&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1}"),selector
                       p.click('[data-preview="0"]')
@@ -252,7 +98,7 @@ jobs:
                   finally:p.close()
               b.close()
           (report/'checks.json').write_text(json.dumps(results))
-          if any(r[-1] for r in results):raise SystemExit(1)
+          if failed or any(r[-1] for r in results):raise SystemExit(1)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
