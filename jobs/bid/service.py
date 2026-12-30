@@ -54,6 +54,55 @@ def qualification_rows(body,profile):
         yield dict(item,key=h.hexdigest())
 
 
+def quote_parts(lines):
+    """Each subtotal is rounded to fen before summing."""
+    for row in lines:
+        try:
+            qty, price = Decimal(str(row['qty'])), Decimal(str(row['price']))
+            if not (qty.is_finite() and price.is_finite() and 0 < qty < 10**12
+                    and 0 < price < 10**12 and qty.as_tuple().exponent >= -3
+                    and price.as_tuple().exponent >= -2):
+                raise ValueError()
+            yield (qty * price).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
+        except (ValueError, TypeError, InvalidOperation, KeyError):
+            yield None
+
+
+def quote_table(doc, lines):
+    if not lines:
+        return
+    if not isinstance(lines, list) or len(lines) > 2000:
+        raise ValueError('核对分项报价')
+    doc.add_heading('分项报价', 1)
+    table = doc.add_table(rows=1, cols=5)
+    table.style = 'Table Grid'
+    for cell, title in zip(table.rows[0].cells, ('名称', '单位', '数量', '含税单价（元）', '含税金额（元）')):
+        cell.text = title
+    total = Decimal('0')
+    complete = True
+    for row, part in zip(lines, quote_parts(lines)):
+        cells = table.add_row().cells
+        for cell, key in zip(cells, ('line', 'unit', 'qty', 'price')):
+            cell.text = str(row.get(key, ''))
+        if part is not None and part > 0:
+            cells[-1].text = format(part, '.2f')
+            total += part
+        if not valid_item(row, part):
+            complete = False
+    if complete:
+        doc.add_paragraph(f'含税合计（元）{total:,.2f}')
+        if total < 10**16:
+            from cn2an import an2cn
+            doc.add_paragraph('人民币大写　' + an2cn(format(total, '.2f'), 'rmb'))
+        else:
+            doc.add_paragraph('请核对人民币大写金额')
+
+
+def valid_item(row, part):
+    return (part is not None and part > 0 and
+            all(str(row.get(k) or '').strip() for k in ('line', 'unit')))
+
+
 def inspect_bid(body, profile):
     issues = []
     def require(cond, step, message):
@@ -96,16 +145,12 @@ def inspect_bid(body, profile):
     total = Decimal('0')
     lines = get('lines',[])
     require(isinstance(lines,list) and 0<len(lines)<=2000,5,'核对分项报价')
-    for i,a in enumerate(lines[:2000]):
-        try:
-            qty,price=Decimal(str(a['qty'])),Decimal(str(a['price']))
-            if not (qty.is_finite() and price.is_finite() and 0<qty<10**12 and 0<price<10**12 and qty.as_tuple().exponent>=-3 and price.as_tuple().exponent>=-2):
-                raise ValueError()
-            part=(qty*price).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)
-            require(part>0 and a.get('line') and a.get('unit'),5,f'第 {i+1} 行缺项或舍入为零')
-            total+=part
-        except (ValueError,TypeError,InvalidOperation,KeyError):
+    for i,part in enumerate(quote_parts(lines[:2000] if isinstance(lines,list) else [])):
+        if part is None:
             require(False,5,f'第 {i+1} 行数量或单价需复核')
+            continue
+        require(valid_item(lines[i],part),5,f'第 {i+1} 行缺项或舍入为零')
+        total+=part
     try:
         if get('limit'):
             cap=Decimal(str(get('limit')))
@@ -208,10 +253,7 @@ class BidService:
                     if value:
                         doc.add_heading(title,1)
                         doc.add_paragraph(value)
-                table=doc.add_table(rows=0,cols=4)
-                for row in [dict(line='名称',unit='单位',qty='数量',price='含税单价')]+b.get('lines',[]):
-                    for cell,k in zip(table.add_row().cells,['line','unit','qty','price']):
-                        cell.text=str(row.get(k,''))
+                quote_table(doc,b.get('lines'))
                 buf=BytesIO()
                 doc.save(buf)
                 result={'base64':base64.b64encode(buf.getvalue()).decode('ascii')}
