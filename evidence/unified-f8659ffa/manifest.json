@@ -1,0 +1,98 @@
+{
+  "revision": "f8659ffa607d851c1685f5bfc9f7af06585d5903",
+  "run": 52807032262,
+  "frames": [
+    {
+      "name": "before-390.png",
+      "bytes": 61417,
+      "sha256": "680451845ca0f7f98713b55dfb5617336d5e647e10e09127dca21cedb719df3b"
+    },
+    {
+      "name": "knowledge-1366-list.png",
+      "bytes": 111852,
+      "sha256": "6349acea33f205e1124ff911ad5065cb2733625c9f3ec6a6629923d1ed69d4b7"
+    },
+    {
+      "name": "knowledge-1366-reuse.png",
+      "bytes": 112468,
+      "sha256": "08901c6a1d0cc02532ac48dfe912b4dbedbd783bcadcb63b1b90de5e79106986"
+    },
+    {
+      "name": "knowledge-320-list.png",
+      "bytes": 46989,
+      "sha256": "b6b99642735d375846e0f5fc41dfdd4295d264e50b6b90c27f2181e57dd4315b"
+    },
+    {
+      "name": "knowledge-320-reuse.png",
+      "bytes": 42420,
+      "sha256": "aa5561e9e8f0858a27480abe4c4f85cd77b6f79391de5470ec87761fb9692b0d"
+    },
+    {
+      "name": "knowledge-390-list.png",
+      "bytes": 62115,
+      "sha256": "6821d44d62d01d601f83bf7b3c3e9fc479eb8738def50541aa75bfa88b5971a8"
+    },
+    {
+      "name": "knowledge-390-reuse.png",
+      "bytes": 54959,
+      "sha256": "0f7a9fe19f16179840ff9c7187c29dddac231815e4b08467198556be3ae621dc"
+    }
+  ],
+  "checks": [],
+  "source": {
+    "commit": "f8659ffa607d851c1685f5bfc9f7af06585d5903",
+    "inputs": [
+      [
+        "jobs\\unified-review\\index.html",
+        62700,
+        "13979dc9f4da8fd5cb2083bda4007b52eca23b44d403b157436bac7ded95c8cb"
+      ],
+      [
+        "jobs\\unified-review\\preview.html",
+        4965,
+        "9cf9c5abd551b81c78959078942cbea5c345974000595682529cd4e265dd9887"
+      ],
+      [
+        "jobs\\unified-review\\catalog.js",
+        7965,
+        "b8a04cbf73b13a5e7a7256da14e9d44ef5f3495d76cd4274ce8c23045005b676"
+      ],
+      [
+        "jobs\\unified-review\\login.js",
+        12921,
+        "84dd435acd9fcacbeaea3dd70853fad2415f4cfef1c33f7cb1b07fefdcf5cec0"
+      ],
+      [
+        "jobs\\unified-review\\mobile.js",
+        7678,
+        "7e7e5f87bef6f56b22edd660a8f5c82eff1317be0bdc8d7bbd07bbcd3ce03b1a"
+      ],
+      [
+        "jobs\\unified-review\\task-workspace.js",
+        37635,
+        "9a71ab0e28a0657f641167029567df167aa3f5dc11d14655f72a1e8088d1777b"
+      ],
+      [
+        "jobs\\unified-review\\task-desktop.html",
+        10093,
+        "7ec94f31af56ee567c57bd5b8c2063ce842d241fd87add1c2ef83ac5cd0dc2f6"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\brand\\xuanjun-ai-xin.png",
+        1382785,
+        "4cb462c749365167733b97fbb19608d3982b92940150089014e4c3cf34a30dfe"
+      ],
+      [
+        "work\\acp-integration\\family\\shared-modules\\xj3\\windows\\login-letter.png",
+        209239,
+        "a23d23a1edb8e23bcc889f8302fb3d04a00eab406de88773a11113378f5b2cd7"
+      ]
+    ],
+    "candidate": [
+      "report\\U1-public-components.zip",
+      1393693,
+      "5afc7f23316c53514170027a554e019717f53307a671569014d6f2ef6b7f4dc2"
+    ]
+  },
+  "scope": "U1 public scope only; no native acceptance"
+}
