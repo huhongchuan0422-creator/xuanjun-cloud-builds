@@ -4,12 +4,21 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from bid.customer_host import applications, handle
-from bid_provider import BidDirectory, attach
+from bid_provider import BidDirectory, RegisteredPilot, attach
 
 
 def connect(app, *, query, active_member, **options):
     """Compose the existing center listener from its live directory callbacks."""
     return bind(app, directory=BidDirectory(query, active_member), **options)
+
+
+def connect_registered(app, *, policy_path, isolated_root, **options):
+    """Use the controlled directory export without writing account or order records."""
+    policy = RegisteredPilot(app.factory, policy_path)
+    if Path(isolated_root).resolve() in policy.path.resolve().parents:
+        raise ValueError('Operator policy must be outside the writable bid directory')
+    return connect_limited(app, query=policy.query, active_member=policy.active_member,
+                           allowed=policy.allowed, isolated_root=isolated_root, **options)
 
 
 def connect_limited(app, *, query, active_member, allowed, isolated_root, **options):

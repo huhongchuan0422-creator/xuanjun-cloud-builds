@@ -3,9 +3,72 @@
 Pass the current project directory's query, never a snapshot from a client.
 The source owns membership and grant changes. This module cannot issue grants.
 """
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
+
+
+class RegisteredPilot:
+    """Read the operator's limited rollout and recheck live project membership."""
+    def __init__(self, factory, policy_path):
+        self.factory = factory
+        self.path = Path(policy_path)
+        if not self.path.is_absolute():
+            raise ValueError('A server-managed policy path is required')
+
+    def _rows(self):
+        if not self.path.is_file() or self.path.resolve() != self.path:
+            return []
+        try:
+            policy = json.loads(self.path.read_bytes())
+            allowed = policy['allowed']
+            rows = policy['bindings']
+            if not isinstance(allowed, list) or not isinstance(rows, list):
+                return []
+            keys = ('channel', 'user', 'tenant', 'company', 'project')
+            return [r for r in rows if r['active'] is True and r['product'] == 'bid'
+                    and r['channel'] in ('customer', 'enterprise')
+                    and {k: r[k] for k in keys} in allowed]
+        except (OSError, ValueError, TypeError, KeyError):
+            return []
+
+    def query(self, channel, user, company):
+        return [r for r in self._rows() if r['channel'] == channel and r['user'] == user
+                and (company is None or r['company'] == company)]
+
+    def allowed(self, tenant, company, project, user):
+        return any((r['tenant'], r['company'], r['project'], r['user']) ==
+                   (tenant, company, project, user) for r in self._rows())
+
+    def active_member(self, tenant, company, project, user):
+        rows = [r for r in self._rows() if (r['tenant'], r['company'], r['project'], r['user'])
+                == (tenant, company, project, user)]
+        if len(rows) != 1:
+            return False
+        row = rows[0]
+        center = self.factory()
+        try:
+            owner = user
+            if row['channel'] == 'enterprise':
+                linked = center.db.execute(
+                    'SELECT l.account FROM enterprise_account_links l '
+                    'JOIN enterprise_members m ON m.id=l.member '
+                    'WHERE m.org=? AND m.id=? AND m.enabled=1 AND m.initial=0',
+                    (company, user)).fetchall()
+                if len(linked) != 1 or linked[0][0] != row.get('account'):
+                    return False
+                owner = linked[0][0]
+            p, role, doc = center.project(owner, project, ('OWNER','EDITOR','VIEWER','REVIEWER'))
+            return (p['id'] == doc['id'] == project and p['tenant'] == doc['tenant'] == tenant
+                    and p['customer'] == doc['customer'] == company and doc['verified_entity'] is True
+                    and p['authority_ref'] == doc['contract_ref'] and p['revision'] == row['revision']
+                    and (role in ('OWNER','EDITOR') or set(row['roles']) == {'read'}))
+        except Exception:
+            return False
+        finally:
+            center.db.close()
 
 
 @dataclass(frozen=True)
