@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52668329563","18207511197","b18daa190b75de828848c53fe1810b514a9c65e915f2c0986fad9c9ab7aa9a81"],["52668329563","18205094963","9ab36ca3445852fdf88ff722d49ef90e9c5946c7db63eee161ae0688b1d320e8"]]
+          sources=[["52668329563","18207511197","b18daa190b75de828848c53fe1810b514a9c65e915f2c0986fad9c9ab7aa9a81"],["52668329563","18205094963","9ab36ca3445852fdf88ff722d49ef90e9c5946c7db63eee161ae0688b1d320e8"],["52669323304","18207437220","c936848d21d4cc909e6804a9404d5dc45b6d05e89de8f8c0cb6aa5d35f8c977d"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
           root=pathlib.Path('evidence/android-scroll-92379c0a')
           index=[]
@@ -53,6 +53,9 @@ jobs:
                   series=[report[key]]+[report[key+'-down-'+str(i)] for i in range(1,7) if key+'-down-'+str(i) in report]
                   hashes=[x.get('sha256') for x in series]
                   if len(hashes)<2 or not all(hashes):continue
+                  tree=ET.fromstring(z.read(key+'.xml'))
+                  for node in tree.iter('node'):
+                      if node.get('scrollable')=='true': print('SCROLLER',ident,key,node.get('class'),node.get('bounds'))
                   first=nodes(key)
                   end=nodes(key+'-down-'+str(len(hashes)-1))
                   print('NODES',ident,key,len(first),len(end),len(end-first),first==nodes(key+'-back'))
