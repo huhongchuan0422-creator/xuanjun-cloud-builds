@@ -1,0 +1,58 @@
+name: Check active model and fee visibility while scrolling supplier conversations
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/supplier-chat-scroll.yml','jobs/saas-supplier-chat/index.html']
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: jobs/saas-supplier-chat
+          persist-credentials: false
+      - run: python -m pip install -q playwright
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          out=Path('frames');out.mkdir()
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              p=browser.new_page(viewport=dict(width=1060,height=735))
+              p.set_default_timeout(4000)
+              p.goto(Path('jobs/saas-supplier-chat/index.html').resolve().as_uri())
+              def click(label):
+                  p.get_by_role('button',name=label,exact=True).first.click()
+              click('选择模型');p.locator('article .line button').nth(2).click()
+              click('核对价格与用量');p.check('#consent');click('进入对话')
+              for i in range(6):
+                  p.fill('#supplier-input','第%d轮  '%(i+1)+'按型号整理交付内容，保留原始顺序。'*8)
+                  click('发送')
+              p.fill('#supplier-input','还未发出的补充')
+              click('我的协作');click('继续对话')
+              assert p.input_value('#supplier-input')=='还未发出的补充'
+              assert '长文模型 C' in p.inner_text('.supplier-chat') and '¥18.00' in p.inner_text('.meter')
+              assert p.inner_text('#token-count')=='60,000' and p.inner_text('#used-fee')=='¥1.08'
+              errors=[]
+              for width,height in [(1060,735),(894,742),(560,480),(390,844),(320,650),(1060,735)]:
+                  p.set_viewport_size({'width':width,'height':height})
+                  p.wait_for_timeout(180)
+                  rects=[]
+                  for bottom in (False,True):
+                      p.locator('.thread').evaluate('(el,b)=>el.scrollTop=b?el.scrollHeight:0',bottom)
+                      p.wait_for_timeout(100)
+                      r=p.evaluate("""()=>{const box=s=>document.querySelector(s).getBoundingClientRect(),t=box('.thread'),m=box('.meter'),a=box('.supplier-chat .actions'),nav=box('nav');return [nav.bottom,m.top,m.bottom,t.top,t.bottom,a.bottom,document.documentElement.scrollWidth,document.documentElement.scrollHeight]}""")
+                      rects.append(r)
+                  print('REGIONS',width,rects[0])
+                  if rects[0]!=rects[1] or not (r[0]<=r[1]<r[2]<=r[3]<r[4]<=r[5]<=height+1 and r[6]<=width and r[7]<=height+1):errors.append(width)
+                  p.screenshot(path=out/f'visible-{width}.png')
+              assert not errors,errors
+              browser.close()
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: supplier-scroll
+          path: frames/
