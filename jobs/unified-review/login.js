@@ -1,17 +1,14 @@
-function generalLogin(root, enter, go) {
+function generalLogin(root, enter, go, step) {
   const nav = (items) => items.map(([id, key, name]) =>
-    '<button data-p="'+id+'">'+icon(key)+name+'</button>').join('');
+    '<button data-p="'+id+'">'+(key==='apps'?'':icon(key))+name+'</button>').join('');
   root.innerHTML = `<style>
-  .u-auth{height:100dvh;overflow:auto;background:#f3f7ff;color:#112747;font:13px/1.5 "Microsoft YaHei",sans-serif;display:grid;grid-template:60px minmax(0,1fr)/clamp(174px,16vw,215px) 1fr}
+  .u-auth{height:100dvh;overflow:auto;background:#f3f7ff;color:#112747;font:13px/1.5 "Microsoft YaHei",sans-serif;display:grid;grid-template:60px minmax(0,1fr)/220px minmax(0,1fr)}
   .u-head{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 16px 0 34px;background:white}
   .u-head img{width:82px;margin-right:auto}
-  .u-auth button{color:#1452a5;border-radius:0;font-size:13px}
+  .u-auth button:not(.u-rail button){color:#1452a5;border-radius:0;font-size:13px}
   .u-head .u-gift{background:linear-gradient(120deg,#ff931c,#dd2516);border-radius:15px;color:white;font-weight:600;font-size:14px;line-height:20px;padding:5px 20px;gap:12px}
   .u-gift svg{width:36px;height:36px;stroke:#ffdc7d}
-  .u-rail{display:flex;flex-direction:column;background:#f1f6fc;padding:12px 14px;overflow:auto}
-  .u-rail button{justify-content:flex-start;color:#163562;min-height:34px}
-  .u-rail button:first-child,.u-rail button:hover{background:#e5effd}
-  .u-rail svg{stroke:#3464b3}
+  .u-rail{font:14px/1.55 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:#163456}
   .u-rail b{margin:17px 8px}.u-rail span{margin:4px auto auto 4px;color:#526783;padding-bottom:25px}
   .u-work{overflow:auto;padding:20px 30px;display:flex;flex-direction:column}
   @media(min-width:761px){.u-work:before{content:"";flex:1;min-height:36px}.u-work .u-box{width:100%;max-width:1100px;margin:0 auto}.u-work .u-legal{flex:1;align-items:end;min-height:36px}}
@@ -22,6 +19,12 @@ function generalLogin(root, enter, go) {
   .u-brand div{text-align:justify;text-align-last:justify;font-size:18px;font-weight:700;margin:2px 6%}
   .u-letter{position:absolute;bottom:2%;width:85%;height:60%;left:7.5%;object-fit:contain}
   .u-form{align-self:center;justify-self:center;width:min(308px,90%);display:flex;flex-direction:column}
+  .u-form form,.u-form form label{display:grid;gap:8px}@media(min-width:761px){
+  .u-auth .u-form button:is(.primary,[data-reset-back]){width:100%;min-height:38px;height:auto;line-height:1.5;white-space:normal;padding:8px 14px;box-sizing:border-box}
+  .u-auth .u-form button.primary{background:#2056db;color:#fff}
+  .u-auth .u-form button[data-reset-back]{background:#fff;color:#1452a5;border:1px solid #98b8e3}
+  .u-auth .u-form button[data-reset-back]:hover{background:#edf5ff}
+  }.u-form small{margin-top:10px;color:#526783}
   .u-form h1{font-size:20px;margin:0 4px 7px}
   .u-form label{color:#526783;margin:0 4px 4px}
   .u-form input{height:35px;border-radius:0;border-color:#a6aeba;padding:6px;margin-bottom:6px}
@@ -54,10 +57,10 @@ function generalLogin(root, enter, go) {
   }</style>
   <div class="u-auth">
     <div class="u-head"><img src="${logo}" alt="玄钧AI新">
-      <button data-p="p8" class="u-gift"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 12h30v6H3zM6 18v15h24V18M18 12C1 11 12-5 18 12C24-5 35 11 18 12V33" /></svg>平台服务包<br>查看服务包权益</button>
+      ${packCard('data-p="p8"')}
       <button data-p="p6">钱包</button><button data-p="p20">我的权益</button><button data-focus>登录</button><button data-p="p9">简体中文</button>
     </div>
-    <aside class="u-rail">${nav([['p3','home','工作台'],['p4','center','调度中心'],['p13','tasks','任务协作'],['p14','ops','经营助手'],['p15','shop','SaaS超市'],['p17','apps','我的应用']])}
+    <aside class="u-rail side">${nav([['p3','home','工作台'],['p4','center','调度中心'],['p13','tasks','任务协作'],['p14','ops','经营助手'],['p15','shop','SaaS超市'],['p17','apps','我的应用']])}
       <b>我的项目</b><span>登录后按授权显示</span>
       ${nav([['p22','settings','个性化服务'],['p7','share','共建共享'],['p21','settings','设置']])}
     </aside>
@@ -86,11 +89,39 @@ function generalLogin(root, enter, go) {
   place();
   const observer=new ResizeObserver(()=>{if(!panel.isConnected)observer.disconnect();else place()});
   observer.observe(panel);
-  panel.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))panel.querySelector('#login,[data-code]').click()};
+  const box=panel.querySelector('.u-form');
+  let address='';
+  function recovery(key){
+    if(key==='login'){observer.disconnect();return generalLogin(root,enter,go)}
+    const brand='',link=(label,dest)=>'<button type="button" data-reset-back="'+dest+'">'+label+'</button>';
+    const pages=[
+['reset','忘记密码',brand+'<h2>忘记密码</h2><form class="form" data-reset-next="reset-code"><label>注册邮箱<input type="email" required placeholder="输入注册邮箱"></label><button class="primary" type="submit">继续，获取验证码</button>'+link('返回登录','login')+'</form>'],
+['reset-code','验证邮箱',brand+'<h2>验证邮箱</h2><p id="reset-address" class="muted"></p><form class="form" data-reset-next="reset-new"><label>邮箱验证码<input inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" placeholder="输入六位验证码"></label><button class="primary" type="submit">验证并继续</button>'+link('返回修改邮箱','reset')+'</form>'],
+['reset-new','重设密码',brand+'<h2>重设密码</h2><form class="form" data-reset-next="reset-done"><label>新密码<input type="password" required minlength="12"></label><label>确认新密码<input type="password" required minlength="12"></label><button class="primary" type="submit">确认重设</button><p class="note" data-reset-error hidden>两次密码不一致。</p></form>'],
+['reset-done','重设完成',brand+'<h2>密码重设完成</h2>'+link('返回登录','login',true)]];
+    box.innerHTML=pages.find(row=>row[0]===key)[2]+'<small>仅预览，不发送邮件或修改密码。请勿输入真实凭据。</small>';
+    markPage('enterprise-desktop'+key);
+    const form=box.querySelector('form');
+    if(!form)return;
+    const inputs=form.querySelectorAll('input');
+    if(key==='reset')inputs[0].value=address;
+    if(key==='reset-code')box.querySelector('#reset-address').textContent=address;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(key==='reset')address=inputs[0].value;
+      if(key==='reset-new'&&inputs[0].value!==inputs[1].value){form.querySelector('[data-reset-error]').hidden=false;return}
+      recovery(form.dataset.resetNext)
+    }
+  }
+  if(step)recovery(step);
+  panel.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')&&!e.target.form)panel.querySelector('#login,[data-code]').click()};
   panel.onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
     e.stopPropagation();
+    if(b.dataset.resetBack)return recovery(b.dataset.resetBack);
+    if(b.closest('[data-reset-next]'))return;
+    if(b.dataset.account==='forgot'&&!mobile.matches)return recovery('reset');
     if(b.id==='login'){
       const mail=panel.querySelector('#u-mail'),error=panel.querySelector('[role=alert]');
       if(!mail.value.trim()||!mail.validity.valid){error.textContent='请输入有效的邮箱地址';return mail.focus()}
@@ -108,7 +139,7 @@ function generalLogin(root, enter, go) {
     if(b.hasAttribute('data-code')){
       panel.querySelector('[role=alert]').textContent=!panel.querySelector('#u-mail').validity.valid?'请输入有效的邮箱地址':(panel.querySelector('#u-reg')?.value.length<8?'请输入至少 8 位密码':'预览中不发送验证码');return
     }
-    if(b.hasAttribute('data-focus'))return panel.querySelector('#u-mail').focus();
+    if(b.hasAttribute('data-focus'))return panel.querySelector('input')?.focus();
     const visible=secret.type==='password';
     secret.type=visible?'text':'password';
     b.setAttribute('aria-label',visible?'隐藏密码':'显示密码');

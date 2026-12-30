@@ -6,8 +6,18 @@
 #messages{background:#fff;padding:20px clamp(18px,5vw,76px)}.bubble{max-width:75%;padding:13px 16px;background:#f1f6fc;border-radius:4px 16px 16px 16px;width:fit-content;margin:10px 0 20px;overflow-wrap:anywhere;white-space:pre-wrap}.mine{background:#e4efff;margin-left:auto;border-radius:16px 4px 16px 16px}.bubble b{display:block;font-size:13px;margin-bottom:4px}.compose{border:1px solid #c3d7f4;margin:10px 24px 24px;border-radius:16px;padding:10px 14px;background:white}.compose:focus-within{border-color:#77a8ee}.compose textarea{resize:none;border:none;outline:0;padding:6px 2px;height:84px}.compose .bar{gap:4px}.compose button{padding:5px 9px;font-size:13px}.spacer{flex:1}.welcome{margin:10vh auto 0;text-align:center}.welcome img{width:156px;height:80px;object-fit:contain}.welcome p{margin:10px 0 20px}.picker{border:0;border-radius:16px;width:min(442px,94vw);max-height:86dvh;padding:0;color:inherit;box-shadow:0 18px 54px #10274433}.picker::backdrop{background:#14294352}.sheet{padding:18px;display:flex;flex-direction:column;gap:12px;max-height:84dvh}.options{overflow:auto;min-height:0}.option{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;gap:4px}.option>button:first-child{flex:1;justify-content:flex-start;min-width:0}.option button{white-space:normal;text-align:left}.option small{display:block}.toast{position:fixed;bottom:114px;left:50%;transform:translateX(-50%);background:#17385b;color:white;border-radius:9px;padding:10px 16px;z-index:9;max-width:92vw;width:max-content}.toast:empty{display:none}.file{max-width:100%;overflow:auto;display:flex}.scope{font-weight:600;color:#155bbc}.muted{color:#66788e}.tools .compact{display:none}
 @media(max-width:760px){body{font-size:14px}.side,header .logo,.tools .desktop,.desktop{display:none!important}#shell{grid-template:58px minmax(0,1fr)/minmax(0,1fr);padding-bottom:calc(94px + env(safe-area-inset-bottom));background:#f4f8fe}.mobile{display:flex}header{padding:0 10px;gap:4px;background:white}.tools button{padding:4px;gap:3px;font-size:13px}.tools .row{gap:2px}.tools .compact{display:inline-flex}header .row{gap:3px}#identity{max-width:45vw;padding:5px 8px;gap:5px}.pagehead{padding:11px 13px;background:white}.pagehead button{font-size:13px;padding:6px}.pagehead h1{font-size:17px}.scroll{padding:12px 12px 24px}.compose{margin:6px 10px 1px;padding:8px 10px}.compose textarea{height:54px}.compose button{padding:4px 7px}.compose .bar{flex-wrap:nowrap}.compose .bar span:not(.spacer){display:none}.bubble{max-width:92%}.card{padding:13px}.record{padding:7px}.record .badge{width:31px;height:33px}.record b{font-size:14px}.record>button{padding:5px}.dock{display:grid;position:fixed;bottom:calc(9px + env(safe-area-inset-bottom));left:10px;right:10px;grid-template-columns:1fr 1fr 1.22fr 1fr 1fr;align-items:center;background:#fff;border:1px solid #dce8fa;border-radius:23px;box-shadow:0 5px 24px #2449771a;height:68px;z-index:3}.dock button{position:relative;min-width:0;padding:4px 0;flex-direction:column;gap:3px;font-size:12px;color:#50647d;min-height:56px}.dock svg{width:22px;height:22px}.dock button:hover{background:transparent}.dock button.active{color:#1159c6;background:transparent;font-weight:bold}.dock button.ai{color:#155bbc;gap:0}.dock .orb{display:grid;place-items:center;border-radius:50%;width:54px;height:54px;position:absolute;bottom:23px;color:white;background:linear-gradient(145deg,#498bf9,#1056c1);border:4px solid #f4f8fe;box-shadow:0 3px 10px #1157b436}.dock .ai svg{width:25px;height:25px}.dock .ai label{margin-top:29px;pointer-events:none}.welcome{margin-top:6vh}#body:has(.compose){background:white}.picker{width:96vw}.sheet{padding:14px}.bar{gap:5px}.pagehead .row{gap:3px}.pagehead .pill{max-width:39vw}.dock button.has:after{content:'';position:absolute;top:3px;right:18%;width:7px;height:7px;background:#d6394d;border-radius:50%}}
 #originalView{position:fixed;inset:0;z-index:100;background:white;display:flex;flex-direction:column}#originalView .spread{padding:4px 8px;gap:4px;color:#134982}#originalView a,#originalView button{white-space:nowrap;color:#155bbc;font-size:13px;text-decoration:none}#originalView iframe{width:100%;flex:1;min-height:0;border:none}.side .subitem{padding-left:32px;min-height:30px;font-size:13px}.side button{flex-shrink:0}.options.stack button{text-align:left;justify-content:flex-start;width:100%}
-</style></head><body><div id="app"></div><dialog class="picker"></dialog><div role="status" class="toast"></div>
-<script src="catalog.js"></script><script src="login.js"></script><script>
+.side .tree{overflow:auto;max-height:40vh;flex:none;padding-left:10px}.side .folder{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.folder small{color:#527097}.threads{margin-left:12px;border-left:1px solid #c8daf0}.threads button{font-size:13px}
+.kb-row{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;min-width:0;background:white}
+.kb-file{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.kb-thumb{display:grid;place-items:center;width:48px;height:48px;border-radius:7px;background:#edf4ff;color:#1452a5;font-size:11px;overflow:hidden;padding:0}.kb-thumb img{width:100%;height:100%;object-fit:contain}
+.kb-meta{padding-left:56px}
+@media(min-width:761px){#choosePolicy{align-self:flex-end;height:42px}#policyName{display:block;height:42px;margin-top:4px}}
+.kb-meta{display:flex;gap:14px;justify-content:space-between;color:#57708d}.kb-meta small:last-child{white-space:nowrap}
+.kb-row input:not([type=checkbox]),.kb-row select{border:1px solid var(--line);padding:7px 10px;border-radius:7px;font:inherit;color:inherit;background:white}
+.kb-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--blue)}.kb-row label{display:inline-flex;align-items:center;gap:6px}
+.kb-range .row{padding-top:10px}.kb-row button[hidden]{display:none}.kb-row .row{gap:12px}
+@media(min-width:761px){.tools button.packCard,.u-head button.packCard:not(.u-rail button){background:linear-gradient(110deg,#ff8f28,#dc2d1d);border:none;border-radius:14px;color:white;font-size:17px;line-height:20px;font-weight:700;padding:5px 13px 5px 5px;gap:0}.packCard svg{margin:0 9px 0 3px;width:54px;height:48px;stroke:none}.packCard small{display:block;color:#fff5bc;font-size:13px;line-height:16px;margin-top:2px}.packCard b{font-size:22px;margin-left:12px}}</style></head><body><div id="app"></div><dialog class="picker"></dialog><div role="status" class="toast"></div>
+<script src="desktop-settings.js"></script><script src="desktop-wallet.js"></script><script src="desktop-share.js"></script><script src="mobile.js"></script><script src="catalog.js"></script><script src="login.js"></script><script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const logo='../../work/acp-integration/family/shared-modules/brand/xuanjun-ai-xin.png';
 const paths={home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',center:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',tasks:'M3 7h17l-4-4M21 17H4l4 4',ops:'M3 3v18h18M6 15l5-6 4 3 6-8',shop:'M4 8h16l2 13H2zM8 9V6a4 4 0 0 1 8 0v3',apps:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',services:'M3 7h18v14H3zM8 7V3h8v4M3 12h18M10 12v2h4v-2',admin:'M4 20V4h16v16zM8 9h8m-8 5h8',projects:'M2 6h8l2 2h10v12H2z M2 6V4h7l2 2',messages:'M3 4h18v14H9l-5 3v-3H3z M7 9h10M7 13h6',chat:'M8 20l-5 2 1-6a9 9 0 1 1 4 4M8 11h.5m3.5 0h.5m3.5 0h.5',share:'M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5m-9 5v9',settings:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-8 2v4',wallet:'M3 6l14-3v4M3 6v14h18V7H3m18 5h-6v4h6',org:'M3 21V4h12v17M15 10h6v11M1 21h22M7 8h4m-4 4h4m-4 4h4',person:'M16 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0M4 21a8 6 0 0 1 16 0',add:'M4 12h16M12 4v16',pin:'M7 3h10l-1 6 4 5H4l4-5zM12 14v7',switch:'M3 8h18l-4-4M21 16H3l4 4',staff:'M4 7h16v13H4zM12 3v4M8 12v1m8-1v1m-7 4h6',mic:'M9 5a3 3 0 1 1 6 0v7a3 3 0 0 1-6 0zM5 12a7 7 0 0 0 14 0M12 19v3',screen:'M3 4h18v13H3zM9 21h6m-3-4v4',call:'M5 3h4l1 5-3 2 7 7 2-3 5 1v4q0 4-7 1Q4 15 3 6z',close:'M5 5l14 14M19 5L5 19'};
@@ -15,7 +25,7 @@ function icon(k){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+
 const labels={home:'工作台',projects:'项目',messages:'消息',chat:'玄钧AI新',share:'共建共享',settings:'设置',wallet:'钱包',rights:'我的权益',staff:'数字员工',services:'企业服务',admin:'企业管理',tasks:'任务协作',apps:'我的应用',shop:'SaaS超市',ops:'经营助手',center:'调度中心'};
 const app=$('#app'),dialog=$('dialog'),five=['projects','messages','chat','share','settings'];
 let count=Math.min(20,Math.max(0,parseInt(new URLSearchParams(location.search).get('orgs')??'2')||0)),who=0,view='chat',current='new0',seq=30;
-let orgs=['个人','云桥科技','远山科技',...Array.from({length:18},(_,i)=>'示例企业 '+(i+3))].slice(0,count+1);
+let orgs=['通用区','云桥科技','远山科技',...Array.from({length:18},(_,i)=>'示例企业 '+(i+3))].slice(0,count+1);
 let orderDraft=null;
 const pins=new Set(),mute=new Set(),lastUsed=[],scrolls={},filters={messages:'',projects:''},sessions=new Map(),notes=[],orders=[],revoked=new Set();
 const allowed=id=>Number.isInteger(id)&&!!orgs[id]&&!revoked.has(id);
@@ -31,11 +41,16 @@ const action=(label,key,cl='outline')=>btn(label,'data-do="'+key+'"',cl);
 function say(s){$('.toast').textContent=s;clearTimeout(say.t);say.t=setTimeout(()=>$('.toast').textContent='',2200)}
 function sheet(title,body){dialog.innerHTML='<div class="sheet"><div class="spread"><h2>'+esc(title)+'</h2>'+action(icon('close'),'close','')+'</div>'+body+'</div>';if(!dialog.open)dialog.showModal()}
 function login(){
+ desktopWallet=null;
+ for(const box of walletViews.values())box.remove();walletViews.clear();
  generalLogin(app,shell,showOriginal)
 }
 const productForView=()=> (who?'enterprise':'general')+(innerWidth<=760?'-app':'-desktop');
 function markPage(active){if(parent!==window)parent.postMessage({active},'*')}
+const walletViews=new Map();
 function closeOriginal(){
+ const active=document.getElementById('originalView');
+ if(active?.dataset.wallet){active.hidden=true;active.style.display='none';active.id='';}
  document.getElementById('originalView')?.remove();
  markPage($('#shell')?view==='chat'?who?'company':'personal':view:'login')
 }
@@ -44,21 +59,53 @@ function showOriginal(product,key){
  if(!row)return;
  closeOriginal();
  if(dialog.open)dialog.close();
+ if(product==='enterprise-desktop'&&['reset','reset-code','reset-new','reset-done'].includes(key))return generalLogin(app,shell,showOriginal,key);
+ if(product.endsWith('-desktop')&&(key==='login'||key==='p1')){
+ if(!$('#shell'))return login();
+ if(product==='enterprise-desktop'&&!who){
+ const company=orgs.findIndex((_,i)=>i>0&&allowed(i));if(company>0)switchTo(company,false)
+ }
+ return page('chat')
+ }
+ if(product.endsWith('-desktop')&&innerWidth>760&&!['reset','reset-code','reset-new','reset-done'].includes(key)&&key!=='login'&&key!=='p1'){
+ if(!$('#shell'))shell();
+ const corp=product==='enterprise-desktop';
+ if(corp&&!who){
+ const id=orgs.findIndex((_,i)=>i>0&&allowed(i));
+ if(id<0)return say('暂无可访问的企业');
+ switchTo(id,false)
+ }else if(!corp&&who&&['p13','p3','p4','p5','p14','p15','p17'].includes(key))switchTo(0,false);
+ const dest=(corp?{wallet:'wallet',chat:'chat',settings:'settings'}:{p2:'chat',p6:'wallet',p7:'share',p13:'tasks',p21:'settings'})[key];
+ if(dest)return page(dest);
+ if(corp){enterpriseKey=key;return page("enterpriseContent")}
+ if(product==='general-desktop'){generalKey=key;return page('generalContent')}
+ }
+ const walletKey=['wallet','p6'].includes(key)?product+'-'+who:'';
+ if(walletViews.has(walletKey)){
+ const saved=walletViews.get(walletKey);saved.hidden=false;saved.style.display='flex';saved.id='originalView';markPage(product+key);return
+ }
  const box=document.createElement('div');
+ if(walletKey){box.dataset.wallet=walletKey;walletViews.set(walletKey,box)}
  box.id='originalView';
  box.innerHTML='<div class="spread"><button id="backUnified">返回合并版</button><b class="cut">'+(['collab','p13'].includes(key)?'':'原版参考 · ')+esc(row[1])+'</b><a target="_blank" rel="noopener">单独打开</a></div><iframe></iframe>';
  const url=reviewUrl(product,key);
  box.querySelector('a').href=url;box.querySelector('iframe').src=url;box.querySelector('iframe').title=row[1];
- box.querySelector('button').onclick=closeOriginal;document.body.append(box);markPage(product+key)
-}
-function originalMenu(){
- const product=productForView();
- sheet(who?'企业功能':'个人功能','<div class="options stack">'+reviewCatalog[product].map(([key,label])=>btn(esc(label),'data-original="'+key+'"','outline')).join('')+'</div>')
+ box.querySelector('button').onclick=closeOriginal;if($('#shell')&&innerWidth>760){
+ box.style.position='absolute';$('#body').style.position='relative';$('#body').append(box)
+ }else document.body.append(box);markPage(product+key)
 }
 window.addEventListener('message',e=>{
  if(parent===window||e.source!==parent)return;
  if(e.data?.closeOriginal)return closeOriginal();
  const {key,product}=e.data||{};
+ if(product==='enterprise-desktop'&&key==='employees'){
+ closeOriginal();dialog.close();
+ if(!$('#shell'))shell();
+ const target=who||orgs.findIndex((_,i)=>i>0&&allowed(i));
+ if(target<0)return say('暂无可访问的企业');
+ if(!who)switchTo(target,false);
+ collapsed.delete('staff');page('staff');return
+ }
  if(product&&Object.hasOwn(reviewCatalog,product))return showOriginal(product,key);
  if(!['login','personal','company','staff','messages','projects','wallet','share','settings'].includes(key))return;
  closeOriginal();dialog.close();
@@ -68,7 +115,7 @@ window.addEventListener('message',e=>{
  const target=key==='personal'?0:who||orgs.findIndex((_,i)=>i>0&&allowed(i));
  if(target<0)return say('请先加入企业');
  switchTo(target,false);
- if(key!=='staff'){fresh(target);page('chat')}else page(key)
+ if(key!=='staff'){fresh(target);page('chat')}else {collapsed.delete('staff');page(key)}
  }else page(key)
 });
 function shell(){
@@ -76,34 +123,253 @@ function shell(){
  app.innerHTML='<main id="shell"><header></header><aside class="side"></aside><section id="body"></section><nav class="mobile dock"></nav></main>';
  paint()
 }
-function records(){return [...sessions.values()].filter(r=>allowed(r.owner)&&typeof r.id==='number')}
+function records(){return [...sessions.values()].filter(r=>allowed(r.owner)&&typeof r.id==='number').sort((a,b)=>(b.pinTime||0)-(a.pinTime||0))}
+function moreChat(r){return btn('···','aria-label="更多 · '+esc(r.title)+'" data-more="'+r.id+'"','quiet')}
 const services=['patent','copyright','trademark','geo','maintenance','lookup'],management=['management','management-finance','management-purchase','management-sales','staff','enterprise-info'];
 function links(keys,cl='outline'){
  const rows=reviewCatalog[productForView()];
  return keys.map(key=>rows.find(([k])=>k===key)).filter(Boolean).map(([key,name])=>btn(esc(name),'data-original="'+key+'"',cl)).join('')
 }
-const collapsed=new Set(['services','admin']);
+const collapsed=new Set(['services','admin','staff']);
+const departments=new Map();
+const manages=()=>who===1&&allowed(who);
+function team(id=who){
+ if(!departments.has(id))departments.set(id,{library:innerWidth>760?[]:['企业制度','产品资料'],staff:(id===1?['财务助理','销售助理','运营助理']:['销售助理','运营助理']).map(name=>({name,shared:[],docs:[],memory:'',role:name,enabled:true}))});
+ const group=departments.get(id);for(const person of group.staff)person.uid??=crypto.randomUUID();return group
+}
+function staffNames(id=who){return team(id).staff.filter(a=>a.enabled).map(a=>a.name)}
+const knowledgeKinds=['企业制度','产品资料','岗位职责','岗位资料','其他'];
+function policyWindow(editor=null){
+ if(!manages())return;
+ const owner=who,company=team(),modal=document.createElement('dialog');
+ const docs=(editor?.docs||company.policies||[]).map(d=>({...d,people:[...(d.people||[])],units:[...(d.units||[])]}));
+ const people=company.staff.map(s=>[s.uid,s.name]);
+ const units=[...new Set([...(company.units||[]),...company.staff.map(s=>s.unit)].filter(Boolean))];
+ if(editor&&!people.some(([id])=>id===editor.uid))people.push([editor.uid,$('#agentName').value.trim()||'当前新员工']);
+ const allowedHere=()=>owner===who&&manages()&&team()===company;
+ modal.className='picker';modal.style.width='min(760px,94vw)';
+ modal.innerHTML='<div class="sheet"><div class="spread"><h2>企业知识库</h2>'+pill(owner)+'</div><div class="row"><label style="flex:1">资料名称<input id="policyName" placeholder="留空时自动使用文档名称"></label><button type="button" class="outline" id="choosePolicy">上传资料</button><input hidden type="file" multiple></div><input type="search" placeholder="按资料名称或文件名搜索"><small id="docCount"></small><div class="options stack"></div><small id="docTip">本次预览只在当前页面保留文件，未上传至服务器。</small><div class="row"><div class="spacer"></div><button id="cancelPolicy" class="outline">取消</button><button id="savePolicy" class="main">保存</button></div></div>';
+ const get=s=>modal.querySelector(s),input=get('[type=file]'),list=get('.options'),query=get('[type=search]'),title=get('#policyName');
+ const thumbs=new Map();
+ function fileInfo(f){
+ const ext=(f?.name.split('.').pop()||'').toUpperCase();
+ const archive=['ZIP','RAR','7Z','TAR','GZ','BZ2','XZ','TGZ','ZST'].includes(ext);
+ const size=f?(f.size>=1048576?(f.size/1048576).toFixed(2)+' MB':Math.ceil(f.size/1024)+' KB'):'';
+ const photo=/^image\/(png|jpeg|gif|webp|bmp)$/.test(f?.type||'');
+ if(photo&&!thumbs.has(f))thumbs.set(f,URL.createObjectURL(f));
+ return {archive,size,ext,photo}
+ }
+ function renderDocs(){
+ for(const [file,url] of thumbs)if(!docs.some(d=>d.file===file)){URL.revokeObjectURL(url);thumbs.delete(file)}
+ const q=query.value.trim().toLowerCase();
+ const rows=docs.map((doc,i)=>({doc,i})).filter(({doc})=>(doc.name+' '+(doc.file?.name||'')).toLowerCase().includes(q));
+ get('#docCount').textContent='资料 · '+docs.length+' 份'+(q?' · 找到 '+rows.length+' 份':'');
+ list.innerHTML=rows.map(({doc,i})=>`<section class="kb-row">
+ <div class="kb-file"><button class="kb-thumb" data-preview="${i}" aria-label="查看文件">${fileInfo(doc.file).photo?'<img alt="" src="'+thumbs.get(doc.file)+'">':esc(fileInfo(doc.file).ext.slice(0,5))}</button><input aria-label="资料名称" data-name="${i}" value="${esc(doc.name)}"><button class="outline" data-preview="${i}">${fileInfo(doc.file).archive?'详情':'预览'}</button><button class="outline" data-replace="${i}">替换</button></div>
+ <div class="kb-meta"><small class="cut" title="${esc(doc.file?.name)}">${esc(doc.file?.name)}</small><small>${fileInfo(doc.file).size}　${esc(doc.updated)}</small></div>
+ <div class="row"><select aria-label="资料类别" data-kind="${i}">${knowledgeKinds.map(k=>'<option '+(doc.kind===k?'selected':'')+'>'+k+'</option>').join('')}</select><label><input type="checkbox" data-all="${i}" ${doc.all?'checked':''}>全体员工</label>${people.map(([id,n])=>'<label><input type="checkbox" data-person="'+i+'" value="'+id+'" '+(doc.people.includes(id)?'checked ':'')+(doc.all?'disabled':'')+'> '+esc(n)+'</label>').join('')}</div>
+ ${units.length?'<div class="row">指定部门 '+units.map(unit=>'<label><input type="checkbox" data-units="'+i+'" value="'+esc(unit)+'" '+(doc.units.includes(unit)?'checked ':'')+(doc.all?'disabled':'')+'> '+esc(unit)+'</label>').join('')+'</div>':''}</section>`).join('')||'<p>'+(q?'未找到匹配的资料':'尚未添加资料')+'</p>';
+ }
+ list.oninput=e=>{
+ const el=e.target,d=el.dataset;
+ if(d.name!=null)docs[d.name].name=el.value;
+ if(d.kind!=null)docs[d.kind].kind=el.value;
+ if(d.units!=null){const doc=docs[d.units];doc.units=doc.units.filter(unit=>unit!==el.value);if(el.checked)doc.units.push(el.value)}
+ if(d.all!=null){docs[d.all].all=el.checked;for(const field of el.closest('.kb-row').querySelectorAll('[data-person],[data-units]'))field.disabled=el.checked}
+ if(d.person!=null){const doc=docs[d.person];doc.people=doc.people.filter(id=>id!==el.value);if(el.checked)doc.people.push(el.value)}
+ };
+ query.oninput=renderDocs;
+ async function preview(doc){
+ const f=doc.file,win=document.createElement('dialog');
+ win.className='picker';win.style.width='min(840px,95vw)';
+ win.innerHTML='<div class="sheet"><div class="spread"><b class="cut">'+esc(doc.name)+'</b><button class="outline">关闭</button></div><div class="options"></div></div>';
+ const panel=win.querySelector('.options');
+ let url;
+ win.onclick=e=>{e.stopPropagation();if(e.target.closest('button'))win.close()};
+ win.onclose=()=>{if(url)URL.revokeObjectURL(url);win.remove()};
+ document.body.append(win);win.showModal();
+ if(!f){panel.textContent='请重新选择原文件。';return}
+ const info=fileInfo(f);
+ if(info.archive){panel.style.overflowWrap='anywhere';panel.textContent=f.name+' · '+info.ext+' 压缩包 · '+info.size+'。仅显示文件信息，未解压。';return}
+ if(/^image\/(png|jpeg|gif|webp|bmp)$/.test(f.type)||f.type==='application/pdf'){
+ const pdf=f.type==='application/pdf',el=document.createElement(pdf?'iframe':'img');
+ panel.style.cssText='display:grid;place-items:center;min-height:0;overflow:auto;background:#f3f7fd;border-radius:10px;padding:10px';
+ el.style.cssText=pdf?'width:100%;height:65vh;border:none':'display:block;max-width:100%;max-height:62dvh;width:auto;height:auto;object-fit:contain';
+ el.src=url=URL.createObjectURL(f);panel.append(el);return
+ }
+ if(/^text\/plain/.test(f.type)||/\.(txt|md|csv)$/i.test(f.name)){
+ panel.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere';
+ try{panel.textContent=await f.slice(0,1048576).text()+(f.size>1048576?'\n仅预览前 1 MB':'')}catch{panel.textContent='读取失败，请重新选择文件。'}return
+ }
+ panel.textContent='此格式暂不支持正文预览。可选择 PDF、图片或文本文件。'
+ }
+ let replace=-1;
+ modal.onclick=e=>{
+ e.stopPropagation();
+ const b=e.target.closest('button');if(!b||!allowedHere())return;
+ if(b.id==='cancelPolicy')return modal.close();
+ if(b.dataset.preview!=null)return preview(docs[b.dataset.preview]);
+ if(b.id==='savePolicy'){
+ const names=docs.map(d=>d.name.trim().toLowerCase());
+ if(names.includes('')||new Set(names).size!==names.length){get('#docTip').textContent='请为每份资料填写不重复的名称。';return}
+ const saved=docs.map(d=>({...d,name:d.name.trim()}));
+ if(editor){editor.docs=saved;editor.update()}else{company.policies=saved;paint()}
+ return modal.close()
+ }
+ replace=b.dataset.replace==null?-1:+b.dataset.replace;
+ input.multiple=replace<0;input.value='';input.click()
+ };
+ input.onchange=()=>{
+ if(!allowedHere()||!input.files.length)return;
+ const batch=[...input.files].map((file,i)=>({...(replace>=0?docs[replace]:{kind:editor?'岗位资料':'企业制度',all:false,units:[],people:editor?[editor.uid]:[]}),file,name:replace>=0?docs[replace].name:(i===0&&title.value.trim()||file.name),updated:new Date().toLocaleString('zh-CN')}));
+ if(replace>=0)docs[replace]=batch[0];else docs.unshift(...batch);
+ title.value='';query.value='';renderDocs();list.scrollTop=0
+ };
+ modal.onclose=()=>{for(const url of thumbs.values())URL.revokeObjectURL(url);modal.remove()};document.body.append(modal);renderDocs();modal.showModal()
+}
+function editKnowledgeEmployee(index){
+ const person=team().staff[index]||{name:'',role:'',memory:'',unit:'',uid:crypto.randomUUID()};
+ const editor={uid:person.uid,docs:(team().policies||[]).map(d=>({...d,people:[...d.people]}))};
+ sheet(person.name?'编辑数字员工':'创建数字员工','<div class="options stack"><label>名称<input id="agentName" value="'+esc(person.name)+'"></label><label>部门<input id="agentUnit" value="'+esc(person.unit||'')+'"></label><label>岗位职责<textarea id="agentRole">'+esc(person.role)+'</textarea></label><div class="spread"><b>企业知识库</b>'+action('上传资料','policies')+'</div><input type="search" id="agentSearch" placeholder="搜索资料名称或类别"><div id="policies" class="stack"></div><label>已确认的工作经验<textarea id="memory">'+esc(person.memory)+'</textarea></label><span id="editError"></span></div>'+btn('保存','data-save-agent="'+index+'" style="align-self:flex-end"','main'));
+ $('#agentName').editor=editor;
+ editor.update=()=>{
+ const unit=$('#agentUnit').value.trim(),q=$('#agentSearch').value.trim().toLowerCase();
+ $('#policies').innerHTML=(!editor.docs.some(d=>d.kind==='企业制度'&&d.all)?'<small>尚未添加全员制度，可稍后补充。</small>':'')+editor.docs.map((d,i)=>{
+ if(!(d.kind+d.name).toLowerCase().includes(q))return '';
+ const inherited=d.all||!!unit&&d.units.includes(unit);
+ return '<label style="overflow-wrap:anywhere"><input type="checkbox" style="width:auto;height:auto" data-grant="'+i+'" '+(inherited||d.people.includes(editor.uid)?'checked ':'')+(inherited?'disabled':'')+'> '+esc(d.name)+' <small>'+esc(d.kind)+(d.all?' · 全体员工':inherited?' · 本部门':'')+'</small></label>'
+ }).join('')
+ };
+ $('#policies').onchange=e=>{const doc=editor.docs[e.target.dataset.grant];doc.people=doc.people.filter(id=>id!==editor.uid);if(e.target.checked)doc.people.push(editor.uid)};
+ $('#agentUnit').oninput=$('#agentSearch').oninput=editor.update;editor.update()
+}
+
+function staffPage(){
+ const {staff,library}=team();
+ if(innerWidth>760||view==='staff'){
+ const controls=manages()?'<div class="card spread" style="flex-wrap:wrap"><h2>数字员工管理</h2><div class="row">'+action('企业知识库','policies')+btn('创建数字员工','data-edit="-1"','main')+'</div></div>':'';
+ return controls+staff.map((a,i)=>!a.enabled&&!manages()?'':'<div class="card stack"><b>'+esc(a.name)+(a.enabled?'':' · 已停用')+'</b><small>'+esc(a.role)+'</small><div class="row">'+(a.enabled?btn('单独对话','data-agent="'+esc(a.name)+'"','outline'):'')+(manages()?btn('编辑与知识库','data-edit="'+i+'"','outline')+btn(a.enabled?'停用':'恢复','data-toggle="'+i+'"')+btn('删除','data-drop="'+i+'"','danger'):'')+'</div></div>').join('')
+ }
+ return (manages()?'<div class="card stack"><h2>数字员工管理</h2>'+btn('创建数字员工','data-edit="-1"','main')+btn('企业知识库 · '+library.length+' 份','data-do="library"','outline')+'</div>':'')+staff.map((a,i)=>!a.enabled&&!manages()?'':'<div class="card stack"><b>'+esc(a.name)+(a.enabled?'':' · 已停用')+'</b><small>'+esc(a.role)+'</small>'+(a.enabled?btn('单独对话','data-agent="'+esc(a.name)+'"','outline'):'')+(manages()?'<div class="row" style="flex-wrap:wrap">'+btn('编辑与知识库','data-edit="'+i+'"','outline')+btn(a.enabled?'停用':'恢复','data-toggle="'+i+'"')+btn('删除','data-drop="'+i+'"','danger')+'</div>':'')+'</div>').join('')
+}
+function manageTeam(d){
+ if(!manages())return;
+ const {staff,library}=team();
+ if(d.do==='library')return sheet('企业知识库','<div class="options stack">'+library.map(esc).join('<br>')+'<label>添加企业资料<input id="refFiles" type="file" multiple></label><small>仅预览文件名，不上传</small></div>'+action('保存','addRefs','main'));
+ if(d.do==='addRefs'){for(const f of $('#refFiles').files)if(!library.includes(f.name))library.push(f.name);return paint()}
+ if(d.edit!=null){
+ if(innerWidth>760||view==='staff')return editKnowledgeEmployee(+d.edit);
+ const a=staff[d.edit]||{name:'',role:'',shared:[],docs:[],memory:''};
+ return sheet(a.name?'编辑数字员工':'创建数字员工','<div class="options stack"><label>名称<input id="agentName" value="'+esc(a.name)+'"></label><label>岗位职责<textarea id="agentRole">'+esc(a.role)+'</textarea></label><b>企业共用知识</b>'+library.map((n,i)=>'<label><input type="checkbox" style="width:auto;height:auto" value="'+i+'" '+(a.shared.includes(n)?'checked':'')+'> '+esc(n)+'</label>').join('')+'<label>岗位资料<input type="file" multiple id="jobFiles"></label>'+a.docs.map(esc).join('、')+'<label>已确认的工作经验<textarea id="memory">'+esc(a.memory)+'</textarea></label><small>仅预览，文件不上传，不执行学习。</small><span id="editError"></span></div>'+btn('保存','data-save-agent="'+d.edit+'"','main'))
+ }
+ if(d.saveAgent!=null){
+ const i=+d.saveAgent,name=$('#agentName').value.trim(),a=staff[i]||{enabled:true,docs:[]};
+ if(!name||staff.some(x=>x!==a&&x.name===name)){dialog.showModal();$('#editError').textContent='请填写不重复的名称';return}
+ const editor=$('#agentName').editor;
+ if(editor){
+ Object.assign(a,{uid:editor.uid,name,unit:$('#agentUnit').value.trim(),role:$('#agentRole').value,memory:$('#memory').value});
+ team().policies=editor.docs;
+ if(i<0)staff.push(a);
+ return paint()
+ }
+ Object.assign(a,{name,role:$('#agentRole').value,shared:[...dialog.querySelectorAll('input:checked')].map(x=>library[x.value]),docs:[...new Set([...a.docs,...[...$('#jobFiles').files].map(f=>f.name)])],memory:$('#memory').value});
+ if(i<0)staff.push(a)
+ }
+ if(d.toggle!=null)staff[d.toggle].enabled=!staff[d.toggle].enabled;
+ if(d.drop!=null)return sheet('删除数字员工','<p>'+esc(staff[d.drop].name)+'</p><label>移交资料给</label>'+staff.map((a,i)=>a.enabled&&i!==+d.drop?btn(esc(a.name)+' · 移交并删除','data-transfer="'+i+'" data-del="'+d.drop+'"','danger'):'').join('')+action('取消','close'));
+ if(d.transfer!=null){const a=staff[d.del],b=staff[d.transfer];for(const key of ['shared','docs'])b[key]=[...new Set([...b[key],...a[key]])];b.memory=[b.memory,a.memory].filter(Boolean).join('\n');staff.splice(+d.del,1)}
+ paint()
+}
 function groupNav(k){
  const visible=!collapsed.has(k);
+ if(k==='staff')return btn(labels[k],'aria-expanded="'+visible+'" data-group="staff"','groupHead')+(visible?staffNames().map(n=>btn(esc(n),'data-agent="'+esc(n)+'"','subitem')).join('')+(manages()?btn('数字员工管理','data-go="staff"','subitem'):''):'');
  return btn(labels[k],'aria-expanded="'+visible+'" data-group="'+k+'"','groupHead')+(visible?'<div>'+links(k==='services'?services:management.slice(0,4),'subitem')+'</div>':'')
+}
+let projectsOpen=false;
+const expandedProjects=new Set();
+function projectNav(){
+ const head=btn(icon('projects')+'项目','data-project-nav aria-expanded="'+projectsOpen+'"');
+ if(!projectsOpen)return head;
+ return head+'<div class="tree">'+action(icon('add')+'新建项目','project','quiet')+projects.filter(p=>allowed(p.owner)).map(p=>{
+ const open=expandedProjects.has(p.id);
+ return btn('<span class="cut">'+esc(p.title)+'</span><small>'+esc(orgs[p.owner])+'</small>','data-folder="'+p.id+'" aria-expanded="'+open+'"','folder'+(open?' active':''))+(open?'<div class="threads">'+btn(icon('add')+'新建对话','data-thread="'+p.id+'"')+records().filter(r=>r.projectId===p.id).map(r=>btn('<span class="cut">'+esc(r.title)+'</span>','data-room="'+r.id+'"',view==='chat'&&current===r.id?'active':'')).join('')+'</div>':'')
+ }).join('')+'</div>'
+}
+function packCard(attr){
+ const art=[["#ffb443", "M7 28 L9 34 L15 36 L9 38 L7 44 L5 38 L0 36 L5 34 Z M66 2 L68 7 L73 9 L68 11 L66 16 L64 11 L59 9 L64 7 Z"], ["#fff4b7", "M17 10 L19 14 L23 16 L19 18 L17 22 L15 18 L11 16 L15 14 Z M71 44 L73 48 L77 50 L73 52 L71 56 L69 52 L65 50 L69 48 Z"], ["#c6410e", "M15 34 L62 32 L62 59 L39 70 L15 60 Z"], ["#ffad24", "M15 32 L39 40 L39 67 L15 58 Z"], ["#ff791f", "M39 40 L62 31 L62 58 L39 67 Z"], ["#ffd746", "M12 26 L36 18 L65 26 L39 37 Z"], ["#ffe584", "M12 26 L39 35 L39 45 L12 36 Z"], ["#ffae28", "M39 35 L65 26 L65 36 L39 45 Z"], ["#ec3e22", "M23 30 L30 33 L53 23 L46 21 Z M24 30 L31 33 L31 64 L24 61 Z"], ["#c4271b", "M49 31 L56 29 L56 60 L49 63 Z"], ["#fb4724", "M22 23 L29 21 L56 29 L49 32 Z"], ["#ee3324", "M39 26 C6 27 20 -9 39 17 C54 -9 73 20 39 26 Z"], ["#ffad26", "M35 21 C16 20 23 3 35 21 Z M43 21 C57 2 63 18 43 21 Z"], ["#ff7452", "M32 21 Q39 14 46 21 L44 27 L34 27 Z"], ["#fff5aa", "M15 39 L18 40 L18 56 L15 55 Z M13 27 L22 30 L22 32 L13 29 Z"]];
+ return btn('<svg viewBox="0 0 77 68" aria-hidden="true">'+art.map(([fill,path])=>'<path fill="'+fill+'" d="'+path+'"/>').join('')+'</svg><span>平台服务包<small>查看服务包权益</small></span><b>›</b>',attr,'packCard')
 }
 function refreshShell(){
  const corp=who>0;
- $('header').innerHTML='<div class="row"><img class="logo" src="'+logo+'" alt="玄钧AI新">'+btn(icon(corp?'org':'person')+'<span>'+esc(orgs[who])+'</span>'+icon('switch'),'id="identity"')+'</div><div class="row tools">'+btn('服务包','data-do="pack"')+nav('wallet')+nav('rights')+btn('体验账号','data-go="settings"','desktop')+btn('简体中文','data-do="language"','desktop')+'</div>';
- const aside=$('.side'),recent=aside.querySelector('.recent')?.scrollTop||0;
- aside.innerHTML=nav('chat','对话')+(corp?['staff','services','admin','projects','messages']:['home','center','tasks','ops','shop','apps','projects','messages']).map(k=>k==='services'||k==='admin'?groupNav(k):nav(k,labels[k])).join('')+action('全部功能','allPages')+'<h3>我的聊天</h3>'+btn(icon('add')+'新建聊天','data-do="new"','quiet')+'<div class="recent">'+records().map(r=>btn('<span class="cut">'+esc(r.title)+'</span><small>'+esc(orgs[r.owner])+'</small>','data-room="'+r.id+'"',view==='chat'&&current===r.id?'active':'')).join('')+'</div><footer>'+nav('share')+nav('settings')+'</footer>';
- aside.querySelector('.recent').scrollTop=recent;
+ $('header').innerHTML='<div class="row"><img class="logo" src="'+logo+'" alt="玄钧AI新">'+btn(icon(corp?'org':'person')+'<span>'+esc(orgs[who])+'</span>'+icon('switch'),'id="identity"')+'</div><div class="row tools">'+(!corp&&innerWidth>760?packCard('data-do="pack"'):btn('服务包','data-do="pack"'))+nav('wallet')+nav('rights')+btn('体验账号','data-go="settings"','desktop')+btn('简体中文','data-do="language"','desktop')+'</div>';
+ const aside=$('.side'),treeScroll=aside.querySelector('.tree')?.scrollTop||0,recent=aside.querySelector('.recent')?.scrollTop||0;
+ aside.innerHTML=nav('chat','对话')+(corp?['staff','apps','services','admin','projects','messages']:['home','center','tasks','ops','shop','apps','projects','messages']).map(k=>k==='projects'?projectNav():k==='services'||k==='admin'||k==='staff'?groupNav(k):k==='apps'?btn(labels[k],'data-go="apps"',view===k?'active':''):nav(k,labels[k])).join('')+'<h3>我的聊天</h3>'+btn(icon('add')+'新建聊天','data-do="new"','quiet')+'<div class="recent">'+records().map(r=>'<div style="display:grid;grid-template-columns:minmax(0,1fr) 36px">'+btn('<span class="cut">'+(r.pinTime?'置顶 · ':'')+esc(r.title)+'</span><small>'+esc(orgs[r.owner])+'</small>','data-room="'+r.id+'"',view==='chat'&&current===r.id?'active':'')+moreChat(r)+'</div>').join('')+'</div><footer>'+nav('share')+nav('settings')+'</footer>';
+ aside.querySelector('.recent').scrollTop=recent;if(aside.querySelector('.tree'))aside.querySelector('.tree').scrollTop=treeScroll;
+ if(window.mobileUnified?.dock())return;
  $('.dock').innerHTML=five.map(k=>k==='chat'?btn('<span class="orb">'+icon('chat')+'</span><label>'+labels[k]+'</label>','data-go="chat"','ai '+(view==='chat'?'active':'')):nav(k)).join('');
 }
 function header(title,right=''){return '<div class="spread pagehead"><h1>'+esc(title)+'</h1><div class="row">'+right+'</div></div>'}
+let enterpriseKey='',generalKey='',desktopWallet=null;
+window.addEventListener('message',event=>{
+ const frame=$('#generalContent');
+ if(!frame||event.source!==frame.contentWindow)return;
+ const key=event.data?.generalRoute;
+ if(['p1','p2','p6','p7','p13','p21'].includes(key))showOriginal('general-desktop',key)
+});
+window.addEventListener('message',event=>{
+ const frame=$('#enterpriseContent');
+ if(!frame||frame.contentWindow!==event.source||!who||!allowed(who))return;
+ const target=event.data?.enterpriseRoute;
+ if(['wallet','chat','login','settings','reset','reset-new','reset-done','reset-code'].includes(target))showOriginal('enterprise-desktop',target)
+});
 function paint(){
- markPage(view==='chat'?who?'company':'personal':view);
+ markPage(view==='staff'&&innerWidth>760?'enterprise-desktopemployees':view==='chat'?who?'company':'personal':view);
  refreshShell();const b=$('#body');
+ if(window.mobileUnified?.paint(b))return;
+ if(innerWidth>760&&view==='tasks'&&!who){
+ const part='tasks';
+ const frame=document.createElement('iframe');
+ frame.title=labels[view];frame.style.cssText='width:100%;flex:1;min-height:0;border:0';
+ frame.src='task-desktop.html#'+part;
+ b.replaceChildren(frame);return
+ }
+ if(view==='generalContent'&&innerWidth>760){
+ const frame=document.createElement('iframe');
+ frame.id='generalContent';frame.title=reviewCatalog['general-desktop'].find(a=>a[0]===generalKey)?.[1]||'通用区';
+ frame.style.cssText='width:100%;flex:1;min-height:0;border:none';
+ frame.src='general-content.html#'+generalKey;b.replaceChildren(frame);markPage('general-desktop'+generalKey);return
+ }
+ if(view==='enterpriseContent'&&who&&allowed(who)){
+ const frame=document.createElement('iframe');
+ frame.id='enterpriseContent';frame.title=reviewCatalog['enterprise-desktop'].find(a=>a[0]===enterpriseKey)?.[1]||'企业';
+ frame.style.cssText='width:100%;flex:1;min-height:0;border:none';
+ frame.src='enterprise-content.html#'+enterpriseKey;b.replaceChildren(frame);markPage('enterprise-desktop'+enterpriseKey);return
+ }
+ if(view==='settings'&&innerWidth>760){
+ b.innerHTML='<div id="desktopSettings"></div>';
+ mountDesktopSettings($('#desktopSettings'));return
+ }
+ if(view==='wallet'&&innerWidth>760){
+ if($('#originalView'))closeOriginal();
+ if(!desktopWallet){
+ desktopWallet=document.createElement('div');
+ desktopWallet.id='desktopWallet';
+ desktopWallet.style.cssText='flex:1;min-width:0;min-height:0;overflow:auto;position:relative';
+ desktopWallet.addEventListener('desktop-wallet-pack',()=>showOriginal('general-desktop','p8'));
+ b.replaceChildren(desktopWallet);
+ mountDesktopWallet(desktopWallet,allowed(1)?[{company:orgs[1],amount:5000}]:[])
+ }else if(!desktopWallet.isConnected)b.replaceChildren(desktopWallet);
+ return
+ }
+ if(view==='share'&&innerWidth>760){
+ b.innerHTML='<div id="desktopShare"></div>';
+ mountDesktopShare($('#desktopShare'));return
+ }
  if(view==='chat'){
  const r=room(),empty=!r.lines.length;
- b.innerHTML=header(r.title+(typeof r.id==='number'?' · '+orgs[r.owner]:''),btn(icon('add')+'新建','id="new"','outline')+(who?btn('数字员工','data-go="staff"','outline'):'')+action('邀请成员','invite'))+
+ b.innerHTML=header(r.title+(typeof r.id==='number'?' · '+orgs[r.owner]:''),btn(icon('add')+'新建','id="new"','outline')+action('邀请成员','invite'))+
  '<div class="scroll" id="messages">'+(empty?'<div class="welcome"><img class="logo" src="'+logo+'" alt="玄钧AI新"><h1>今天想做点什么？</h1><div class="row" style="justify-content:center">'+['整理资料','撰写方案','分析数据'].map(x=>btn(x,'data-quick="'+x+'"','outline')).join('')+'</div></div>':r.lines.map((s,i)=>'<div class="bubble '+(i||r.own?'mine':'')+'"><b>'+(i||r.own?'我':esc(r.agent||'玄钧AI新'))+'　'+esc(orgs[r.owner])+'</b>'+esc(s)+'</div>').join(''))+'</div>'+
- '<div class="compose"><div class="spread"><span id="sender" hidden>'+esc(orgs[r.owner])+'</span>'+'<div class="row">'+(typeof r.id==='string'?action('更换企业','owner','quiet'):'')+'</div>'+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
+ '<div class="compose"><div class="spread"><span id="sender" hidden>'+esc(orgs[r.owner])+'</span>'+'<div class="row">'+(typeof r.id==='string'&&orgs.filter((_,i)=>i>0&&allowed(i)).length>1?action('更换企业','owner','quiet'):'')+'</div>'+'</div><div class="file">'+r.files.map((f,i)=>btn(esc(f)+' ×','data-remove="'+i+'"','outline')).join('')+'</div><textarea id="draft" placeholder="输入消息">'+esc(r.draft)+'</textarea><div class="bar"><input type="file" id="attach" hidden multiple>'+action(icon('add'),'attach','')+action(icon('screen')+'<span>看屏协助</span>','screen')+action('@AI','at','quiet')+'<div class="spacer"></div>'+action(icon('mic')+'<span>语音转文字</span>','voice','')+action(icon('call')+'<span>会议通话</span>','call','')+btn('发送','id="send"','main')+'</div></div>';
  $('#draft').oninput=e=>r.draft=e.target.value;$('#attach').onchange=e=>{if(r!==room()||!allowed(r.owner))return;r.files.push(...[...e.target.files].map(f=>f.name));paint()};
  const m=$('#messages');m.scrollTop=r.scroll??m.scrollHeight;m.onscroll=()=>r.scroll=m.scrollTop;return
  }
@@ -111,9 +377,10 @@ function paint(){
  b.innerHTML=header(labels[view],view==='projects'?action('新建项目','project','main'):action('通知设置','notify'))+'<div style="padding:10px 16px"><input id="search" placeholder="搜索名称或所属身份" value="'+esc(filters[view])+'"></div><div class="scroll"><div class="list"></div></div>';
  $('#search').oninput=e=>{filters[view]=e.target.value;scrolls[view]=0;list()};list();return
  }
- b.innerHTML=header(labels[view],pill(who))+'<div class="scroll"><div class="list">'+business()+'</div></div>';
- const s=b.querySelector('.scroll');s.scrollTop=scrolls[who+view]||0;s.onscroll=()=>scrolls[who+view]=s.scrollTop
+ b.innerHTML=header(labels[view],view==='wallet'?'':pill(who))+'<div class="scroll"><div class="list">'+business()+'</div></div>';
+ const s=b.querySelector('.scroll');s.scrollTop=scrolls[view==='wallet'?view:who+view]||0;s.onscroll=()=>scrolls[view==='wallet'?view:who+view]=s.scrollTop
 }
+for(const r of records())r.projectId=r.id;
 let projects=orgs.map((x,i)=>({id:i,owner:i,title:'产品资料整理'}));
 function list(){
  const key=view,chat=key==='messages',s=$('#body .scroll'),q=filters[key].trim().toLowerCase();
@@ -121,36 +388,63 @@ function list(){
  const rows=(chat?records():projects).filter(r=>allowed(r.owner)&&(r.title+' '+orgs[r.owner]).toLowerCase().includes(q));
  $('.list').innerHTML=rows.map(r=>{
  const canMute=chat&&!seen.has(r.owner);seen.add(r.owner);
- return '<div class="card record">'+btn('<span class="badge">'+icon(key)+'</span><span><b>'+esc(r.title)+'</b>'+pill(r.owner)+(chat&&r.draft?' <small>有草稿</small>':'')+'</span>','data-record="'+r.id+'"')+(canMute?btn(mute.has(r.owner)?'已静音':'静音','data-mute="'+r.owner+'" aria-pressed="'+mute.has(r.owner)+'"','quiet'):'')+'</div>'
+ return '<div class="card record">'+btn('<span class="badge">'+icon(key)+'</span><span><b>'+(r.pinTime?'置顶 · ':'')+esc(r.title)+'</b>'+pill(r.owner)+(chat&&r.draft?' <small>有草稿</small>':'')+'</span>','data-record="'+r.id+'"')+(chat?moreChat(r):'')+(canMute?btn(mute.has(r.owner)?'已静音':'静音','data-mute="'+r.owner+'" aria-pressed="'+mute.has(r.owner)+'"','quiet'):'')+'</div>'
  }).join('')||'<p class="sub">没有匹配的记录</p>';s.scrollTop=scrolls[key]||0;s.onscroll=()=>scrolls[key]=s.scrollTop
 }
+matchMedia('(max-width:760px)').addEventListener('change',()=>{if((view==='settings'||view==='share'||view==='wallet'||view==='staff'||view==='tasks')&&$('#shell'))paint()});
 function page(k){if(k==='staff'&&!who)return;view=k;paint()}
 function openChat(id){const r=sessions.get(id);if(!r||!allowed(r.owner))return say('无访问权限');current=id;page('chat')}
 function selectOrg(forChat=false){
- sheet(forChat?'选择发送身份':'切换身份','<input id="orgsearch" placeholder="搜索企业"><div class="options"></div>'+(!forChat?action('加入企业','join'):''));
+ sheet(forChat?'更换企业':'切换身份','<input id="orgsearch" placeholder="搜索企业"><div class="options"></div>'+(!forChat?action('加入企业','join'):''));
  function options(){
- const q=$('#orgsearch').value.trim().toLowerCase(),ids=orgs.map((_,i)=>i).filter(i=>allowed(i)&&orgs[i].toLowerCase().includes(q));
+ const q=$('#orgsearch').value.trim().toLowerCase(),ids=orgs.map((_,i)=>i).filter(i=>(!forChat||i>0)&&allowed(i)&&orgs[i].toLowerCase().includes(q));
  const rank=i=>!i?-100:pins.has(i)?-50:lastUsed.includes(i)?lastUsed.indexOf(i):100+i;
- $('.options').innerHTML=ids.sort((a,b)=>rank(a)-rank(b)).map(i=>'<div class="option">'+btn(icon(i?'org':'person')+'<span>'+esc(orgs[i])+'<small>'+(i=== (forChat?room().owner:who)?'当前':lastUsed.includes(i)?'最近使用':i?'企业':'个人工作区')+'</small></span>','data-org="'+i+'" data-mode="'+(forChat?'sender':'global')+'"')+(i?btn(icon('pin')+(pins.has(i)?'已置顶':'置顶'),'data-pin="'+i+'" aria-pressed="'+pins.has(i)+'"'):'')+'</div>').join('')||'<p>没有匹配的身份</p>'
+ $('.options').innerHTML=ids.sort((a,b)=>rank(a)-rank(b)).map(i=>'<div class="option">'+btn(icon(i?'org':'person')+'<span>'+esc(orgs[i])+'<small>'+(i=== (forChat?room().owner:who)?'当前':lastUsed.includes(i)?'最近使用':i?'企业':'')+'</small></span>','data-org="'+i+'" data-mode="'+(forChat?'sender':'global')+'"')+(i?btn(icon('pin')+(pins.has(i)?'已置顶':'置顶'),'data-pin="'+i+'" aria-pressed="'+pins.has(i)+'"'):'')+'</div>').join('')||'<p>没有匹配的身份</p>'
  }
  $('#orgsearch').oninput=options;dialog.onclick=e=>{const t=e.target.closest('[data-pin]');if(t){const id=+t.dataset.pin;pins.has(id)?pins.delete(id):pins.add(id);options()}};options()
 }
 function switchTo(id,forChat){
+ if($('#originalView'))closeOriginal();
  if(!allowed(id))return;
  if(forChat){if(typeof room().id==='string'){fresh(id);paint()}return}
  who=id;const n=lastUsed.indexOf(id);if(n>=0)lastUsed.splice(n,1);lastUsed.unshift(id);
  if(view==='chat'&&typeof room().id==='string'&&!room().draft&&!room().files.length){fresh(id);paint();return}
- if(['chat','messages','projects'].includes(view)){refreshShell();if(view==='chat'){const toolbar=$('.pagehead .row');toolbar.querySelector('[data-go="staff"]')?.remove();if(who)toolbar.querySelector('#new').insertAdjacentHTML('afterend',btn('数字员工','data-go="staff"','outline'))}return}
- if(!id&&['admin','staff','services'].includes(view))view='settings';if(id&&['tasks','ops','center','home','shop','apps'].includes(view))view='settings';paint()
+ if(['chat','messages','projects'].includes(view)){refreshShell();return}
+ if(!id&&['admin','staff','services','enterpriseContent'].includes(view))view='settings';if(id&&['tasks','ops','center','home','shop','generalContent'].includes(view))view='settings';paint()
 }
 const noteText=t=>'<p class="note">'+esc(t)+'</p>';
+let billSearch='';
+function walletBody(title){
+ const controls=['储值余额','服务包余额','收入明细','充值','提现'];
+ const coupons=btn('查看抵扣券','data-do="coupons"','outline');
+ return title('我的资产','<div class="row" style="flex-wrap:wrap">'+controls.map(t=>btn(t,'data-asset="'+t+'"','outline')).join('')+'</div>')+title('抵扣券',coupons)+title('订单与流水','<input id="billSearch" placeholder="消费项目或单号" value="'+esc(billSearch)+'"><div id="billRows">'+billRows()+'</div>')
+}
+const couponItems=[];
+function couponList(order){
+ const rows=couponItems.filter(c=>allowed(c.owner)&&(!order||order.eligibleCoupons?.includes(c.id)));
+ return '<div class="options stack">'+(order?'<label><input type="radio" name="coupon" value="" checked style="width:auto;height:auto"> 不使用抵扣券</label>':'')+rows.map(c=>{
+ const enterprise=c.owner>0;
+ const rule=enterprise?'长期有效':'有效至 '+esc(c.expiry)+' · 剩余 '+esc(c.uses)+' 次';
+ const disabled=!c.usable||(!enterprise&&(!c.expiry||!(c.uses>0)));
+ return '<label class="card">'+(order?'<input type="radio" name="coupon" style="width:auto;height:auto" value="'+esc(c.id)+'" '+(disabled?'disabled':'')+'> ':'')+esc(c.name)+' · '+(enterprise?esc(orgs[c.owner]):'个人')+'<br>'+rule+'</label>'
+ }).join('')+(!rows.length?'<p>未读取到抵扣券</p>':'')+'</div>'
+}
+function billRows(){
+ const seen=new Set();
+ return orders.filter(o=>{
+ if(!allowed(o.owner)||![o.title,o.displayNo].join(' ').includes(billSearch))return false;
+ const key=o.reference||o;if(seen.has(key))return false;seen.add(key);return true
+ }).map(o=>'<div class="spread">'+esc(o.title)+' '+esc(o.displayNo||'')+' · '+esc(o.status)+'</div>').join('')||'<p class="sub">暂无可显示的记录</p>'
+}
+app.addEventListener('input',e=>{if(e.target.id==='billSearch'){billSearch=e.target.value;$('#billRows').innerHTML=billRows()}});
 function business(){
  const org=esc(orgs[who]),menu=keys=>'<div class="card stack">'+keys.map(k=>nav(k)).join('')+'</div>';
  const title=(h,body)=>'<section class="card stack"><h2>'+h+'</h2>'+body+'</section>';
- if(view==='settings')return title(org,'<p>当前身份 · '+(who?'企业成员':'个人')+'</p>'+action('切换身份','switch')+action('加入企业','join')+action('全部功能','allPages'))+menu(who?['staff','services','admin','wallet','rights']:['home','center','tasks','ops','shop','apps','wallet','rights'])+title('消息通知',action('按身份设置静音','notify'))+(who?btn('退出当前企业','id="revoke"','danger'):'');
- if(view==='staff')return title('数字员工管理',action('查看岗位权限','permissions'))+'<div class="cards">'+(who===2?['销售助理','运营助理']:['财务助理','销售助理','运营助理']).map((v,i)=>title(icon('staff')+' '+v,'<small>'+org+' · 仅使用本企业资料与工作记忆</small>'+btn('单独对话','data-agent="'+v+'"','outline'))).join('')+'</div>';
- if(view==='wallet')return title(org+'钱包','<p>付款方 · '+org+'</p><p class="sub">'+(who===2?'当前无付款权限':who>2?'余额不足':'订单按原付款方结算')+'</p>'+action('查看订单确认页','order'))+title('订单与流水',orders.length?orders.filter(o=>o.owner===who).map(o=>'<div class="spread">'+pill(o.owner)+esc(o.title)+' · '+o.status+'</div>').join('')||'暂无订单':'暂无订单');
- if(view==='rights')return title('我的权益','<p>'+org+' · '+(who?'企业服务权益':'个人服务包')+'</p>'+nav('wallet'));
+ if(view==='settings')return title(org,'<p>当前身份 · '+(who?'企业成员':'通用区')+'</p>'+action('切换身份','switch')+action('加入企业','join'))+menu(who?['apps','staff','services','admin','wallet','rights']:['home','center','tasks','ops','shop','apps','wallet','rights'])+title('消息通知',action('按身份设置静音','notify'))+(who?btn('退出当前企业','id="revoke"','danger'):'');
+ if(view==='staff')return staffPage();
+ if(view==='apps'&&who)return title('我的应用',pill(who)+'<p>暂无已开通的企业应用</p>');
+ if(view==='wallet')return walletBody(title);
+ if(view==='rights')return title('我的权益','<p>'+org+' · '+(who?'企业服务权益':'通用服务包')+'</p>'+nav('wallet'));
  if(view==='share')return title('共建共享','<div class="row">'+['推荐收益','新人权益','生态权益值','邀请好友','明细'].map(k=>btn(k,'data-info="'+k+'"','outline')).join('')+'</div><p class="sub">'+org+'的推荐与权益记录</p>');
  if(view==='admin')return title('企业管理',links(management))+title('企业成员',pill(who)+'<p>'+org+' · 仅显示当前企业成员</p>'+nav('staff'))+title('资料与权限',action('查看当前权限','permissions'));
  if(view==='services')return title('企业服务',links(services.concat(['optimization','saas-quote','checkout-seats'])));
@@ -159,7 +453,8 @@ function business(){
 function revoke(id){
  if(!id||!allowed(id))return;
  if(orderDraft?.owner===id)orderDraft=null;
- revoked.add(id);mute.delete(id);pins.delete(id);projects=projects.filter(x=>x.owner!==id);
+ for(const [key,box] of walletViews)if(key.endsWith('-'+id)){box.remove();walletViews.delete(key)}
+ desktopWallet=null;departments.delete(id);revoked.add(id);mute.delete(id);pins.delete(id);projects=projects.filter(x=>x.owner!==id);
  for(const [k,r] of sessions)if(r.owner===id)sessions.delete(k);
  Object.keys(filters).forEach(k=>filters[k]='');Object.keys(scrolls).forEach(k=>delete scrolls[k]);
  for(let i=orders.length-1;i>=0;i--)if(orders[i].owner===id)orders.splice(i,1);
@@ -167,6 +462,7 @@ function revoke(id){
 }
 function send(){
  const r=room();if(!allowed(r.owner)||(!r.draft.trim()&&!r.files.length))return say('请输入消息或添加附件');
+ if(r.projectId!=null&&!r.lines.length&&r.title==='新建对话')r.title=r.draft.trim().slice(0,20)||r.files[0];
  if(typeof r.id==='string'){sessions.delete(current);current=r.id=seq++;r.title=r.draft.trim().slice(0,20)||r.files[0];r.own=true;sessions.set(current,r)}
  r.lines.push([r.draft,...r.files].filter(Boolean).join('\n'));r.draft='';r.files=[];delete r.scroll;paint()
 }
@@ -174,13 +470,37 @@ document.addEventListener('click',event=>{
  const el=event.target.closest('button');if(!el||el.disabled)return;
  const d=el.dataset,id=el.id,k=d.do;
  if(d.pin!=null)return;
+ if(k==='policies')return policyWindow(dialog.open?$('#agentName')?.editor:null);
+ if(d.more||d.pinChat||d.renameChat||d.saveChat){
+ const r=sessions.get(Number(d.more||d.pinChat||d.renameChat||d.saveChat));
+ if(!r||!allowed(r.owner))return;
+ const value=dialog.querySelector('#topic')?.value.trim();dialog.close();
+ if(d.more)return sheet(r.title,btn(r.pinTime?'取消置顶':'置顶','data-pin-chat="'+r.id+'"')+btn('重命名','data-rename-chat="'+r.id+'"'));
+ if(d.renameChat||d.saveChat&&!value){
+ sheet('重命名','<input id="topic" aria-label="话题名称" maxlength="60" value="'+esc(r.title)+'">'+btn('保存','data-save-chat="'+r.id+'"','main'));
+ $('#topic').select();return
+ }
+ if(d.pinChat)r.pinTime=r.pinTime?0:Date.now();else r.title=value;
+ paint();if(r.pinTime){$('.recent').scrollTop=0;if(view==='messages')$('#body .scroll').scrollTop=0}return
+ }
+ if('projectNav' in d){projectsOpen=!projectsOpen;return refreshShell()}
+ if(d.folder!=null){const n=+d.folder;if(expandedProjects.has(n))expandedProjects.delete(n);else expandedProjects.add(n);return refreshShell()}
+ if(d.thread!=null){
+ const p=projects.find(p=>p.id===+d.thread&&allowed(p.owner));if(!p)return;
+ const r={id:seq++,owner:p.owner,projectId:p.id,title:'新建对话',own:true,files:[],draft:'',lines:[]};
+ sessions.set(r.id,r);return openChat(r.id)
+ }
  if(d.group){if(collapsed.has(d.group))collapsed.delete(d.group);else collapsed.add(d.group);return refreshShell()}
  if(dialog.open){dialog.close();if(k!=='preview'&&k!=='createOrder')orderDraft=null}
- if(k==='allPages')return originalMenu();
+ 
  if(d.original)return showOriginal(productForView(),d.original);
+ if(['library','addRefs'].includes(k)||['edit','saveAgent','toggle','drop','transfer'].some(key=>d[key]!=null))return manageTeam(d);
  if(id==='identity'||k==='switch'||k==='owner')return selectOrg(k==='owner');
  if(d.org!=null)return switchTo(+d.org,d.mode==='sender');
+ if(k==='coupons')return sheet('抵扣券',couponList(null));
+ if(d.asset)return sheet(d.asset,'<p>未连接钱包服务</p>');
  if(d.go){
+ if(d.go==='tasks'&&!who&&innerWidth>760)return page('tasks');
  const personal={home:['p3','home'],center:['p4','tasks'],tasks:['p13','collab'],ops:['p14','operations'],shop:['p15','catalog'],apps:['p17','apps']};
  if(!who&&personal[d.go])return showOriginal(productForView(),personal[d.go][+(innerWidth<=760)]);
  return page(d.go)
@@ -199,9 +519,9 @@ document.addEventListener('click',event=>{
  if(k==='notify')return notify();
  if(d.alert!=null){$('.toast').textContent='';return openChat(+d.alert)}
  if(k==='project')return sheet('新建项目',pill(who)+'<input id="title" placeholder="项目名称">'+action('创建','create','main'));
- if(k==='create'){let t=$('#title').value.trim();if(!t)return say('请输入项目名称');let r={id:seq++,owner:who,title:t,lines:[],files:[],draft:''};sessions.set(r.id,r);projects.unshift({id:r.id,owner:who,title:t});filters.projects='';scrolls.projects=0;return list()}
- if(k==='join')return sheet('加入企业',count>=20?'暂无新邀请':'<p>待接受 · '+(count===0?'云桥科技':count===1?'远山科技':'示例企业 '+(count+1))+'</p>'+action('接受邀请','joinok','main'));
- if(k==='joinok'&&count<20){count++;orgs.push(count===1?'云桥科技':count===2?'远山科技':'示例企业 '+count);seed(count);projects.push({id:count,owner:count,title:'产品资料整理'});switchTo(count,false);paint();return}
+ if(k==='create'){let t=$('#title').value.trim();if(!t)return say('请输入项目名称');if(innerWidth>760&&projectsOpen){const p={id:seq++,owner:who,title:t};projects.unshift(p);expandedProjects.add(p.id);refreshShell();$('.tree').scrollTop=0;return}
+ let r={id:seq++,owner:who,title:t,lines:[],files:[],draft:''};sessions.set(r.id,r);projects.unshift({id:r.id,owner:who,title:t});filters.projects='';scrolls.projects=0;return list()}
+ if(k==='join')return sheet('加入企业','<p>暂无待接受的企业邀请</p>'+action('返回','close'));
  if(id==='revoke')return sheet('退出当前企业',pill(who)+'<p>退出后将清除本企业的记录、草稿和资料访问权限。</p>'+btn('确认退出','id="confirm"','danger'));
  if(id==='confirm')return revoke(who);
  if(k==='permissions')return sheet('资料与工作记忆',pill(who)+'<p>仅可访问当前企业授权的岗位资料和已确认经验。</p>');
@@ -222,10 +542,10 @@ document.addEventListener('click',event=>{
   const owner=who;
   if(!allowed(owner))return say('当前无权访问');
   orderDraft={owner,title:'平台服务包',origin:'钱包',status:'待支付'};
-  return sheet('确认订单','<div class="note">发起位置 · '+esc(orderDraft.origin)+'</div><div class="spread">业务归属'+pill(owner)+'</div><div class="spread">付款方<b id="payer">'+esc(orgs[owner])+'</b></div><p>平台服务包 · 1 份</p>'+(owner===2?noteText('无付款权限，请联系本企业管理员。'):owner>2?noteText('余额不足，请在本企业钱包核对。'):action('预览订单','preview','main'))+'<small>仅展示流程，不发起扣款</small>');
+  return sheet('确认订单','<div class="note">发起位置 · '+esc(orderDraft.origin)+'</div><div class="spread">业务归属'+pill(owner)+'</div><div class="spread">付款方<b id="payer">'+esc(orgs[owner])+'</b></div><p>平台服务包 · 1 份</p>'+couponList(orderDraft)+(owner===2?noteText('无付款权限，请联系本企业管理员。'):owner>2?noteText('余额不足，请在本企业钱包核对。'):action('预览订单','preview','main'))+'<small>仅展示流程，不发起扣款</small>');
  }
  if(k==='preview'&&orderDraft&&allowed(orderDraft.owner)&&orderDraft.owner<2){
-  const o=orderDraft;
+  const o=orderDraft;o.couponId=dialog.querySelector('input[name=coupon]:checked')?.value||null;
   if(view==='wallet')paint();
   return sheet('订单预览',pill(o.owner)+'<p>'+esc(o.title)+' · 未下单</p><p>付款方及退款去向 · '+esc(orgs[o.owner])+'</p>'+action('返回','close')+action('确认生成待支付单','createOrder','main'))
  }
@@ -245,8 +565,8 @@ document.addEventListener('click',event=>{
 });
 function invitePeople(error=''){
  const r=room(),pending=[...(r.invites||[])];
- const people=(label,items)=>'<h3>'+label+'</h3>'+items.map(n=>'<label class="option"><input type="checkbox" style="width:18px;height:18px;margin-right:10px" value="'+n+'" '+(pending.includes(n)?'disabled':'')+'>'+n+'</label>').join('');
- sheet('邀请成员','<div class="options">'+people('联系人',['陈晨','张宁'])+(r.owner?people('本企业成员 · '+esc(orgs[r.owner]),['林晓','李明'])+people('数字员工',r.owner===2?['运营助理','销售助理']:['财务助理','销售助理','运营助理']):'')+'<h3>外部联系人</h3><input id="external" type="email" placeholder="输入邮箱地址">'+(error?'<p>'+error+'</p>':'')+(pending.length?'<h3>待接受 · 仅预览，未实际发送</h3>'+pending.map(n=>'<div class="spread"><span class="cut">'+esc(n)+'</span>'+btn('撤销','data-cancel-invite="'+esc(n)+'"')+'</div>').join(''):'')+'</div>'+action('发送邀请','inviteSend','main'))
+ const people=(label,items)=>'<h3>'+label+'</h3>'+items.map(n=>'<label class="option"><input type="checkbox" style="width:18px;height:18px;margin-right:10px" value="'+esc(n)+'" '+(pending.includes(n)?'disabled':'')+'>'+esc(n)+'</label>').join('');
+ sheet('邀请成员','<div class="options">'+people('联系人',['陈晨','张宁'])+(r.owner?people('本企业成员 · '+esc(orgs[r.owner]),['林晓','李明'])+people('数字员工',staffNames(r.owner)):'')+'<h3>外部联系人</h3><input id="external" type="email" placeholder="输入邮箱地址">'+(error?'<p>'+error+'</p>':'')+(pending.length?'<h3>待接受 · 仅预览，未实际发送</h3>'+pending.map(n=>'<div class="spread"><span class="cut">'+esc(n)+'</span>'+btn('撤销','data-cancel-invite="'+esc(n)+'"')+'</div>').join(''):'')+'</div>'+action('发送邀请','inviteSend','main'))
 }
 function notify(){sheet('消息通知','<div class="options">'+orgs.map((name,i)=>allowed(i)?'<div class="option">'+pill(i)+'<div class="spacer"></div>'+btn(mute.has(i)?'已静音':'静音','data-mute="'+i+'" aria-pressed="'+mute.has(i)+'"')+'</div>':'').join('')+'</div>')}
 document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='n'&&$('#draft')&&!dialog.open){e.preventDefault();const other=records().find(r=>r.owner!==who&&!mute.has(r.owner));if(!other)return;clearTimeout(say.t);$('.toast').innerHTML=btn(esc(orgs[other.owner])+' · '+esc(other.title)+'　查看','data-alert="'+other.id+'"')}});

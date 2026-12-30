@@ -23,9 +23,11 @@ function build(){
  const button=document.createElement('button');button.textContent=name;button.dataset.id=product+key;button.dataset.group=title;
  button.onclick=()=>{mark(product+key);frame.contentWindow.postMessage({key,product},'*')};pages.append(button)
  }}
- group('合并版',[['login','统一登录'],['personal','个人工作区'],['company','企业工作区'],['staff','数字员工'],['messages','消息'],['projects','项目'],['wallet','钱包'],['share','共建共享'],['settings','设置']]);
+ group('合并版',[['login','统一登录'],['personal',device==='desktop'?'对话':'通用区'],['company','企业工作区'],...(device==='desktop'?[]:[['staff','数字员工']]),['messages','消息'],['projects','项目'],['wallet','钱包'],['share','共建共享'],['settings','设置']]);
+ const recovery=['reset','reset-code','reset-new','reset-done'];
+ if(device==='desktop')group('统一登录 · 找回密码',reviewCatalog['enterprise-desktop'].filter(([key])=>recovery.includes(key)),'enterprise-desktop');
  for(const type of ['general','enterprise']){
- const product=type+'-'+device;group((type==='general'?'个人':'企业')+' · 原版页面',reviewCatalog[product],product)}
+ const product=type+'-'+device;const items=reviewCatalog[product].slice();if(product==='enterprise-desktop')items.splice(items.findIndex(([id])=>id==='chat')+1,0,['employees','数字员工']);group((type==='general'?'通用区':'企业')+' · 原版页面',device==='desktop'?items.filter(([key])=>key!=='login'&&key!=='p1'&&!recovery.includes(key)):reviewCatalog[product],product)}
  filter.oninput();mark(last)
 }
 function mark(id){last=id;for(const b of pages.querySelectorAll('button'))b.classList.toggle('on',b.dataset.id===id)}

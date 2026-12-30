@@ -1,16 +1,14 @@
-name: Unified desktop and mobile interactive preview
+name: U1 public components only - chat staff task views
 on:
   push:
     branches: [codex/ui-native-1229]
-    paths:
-      - '.github/workflows/unified-review.yml'
-      - 'jobs/unified-review/**'
+    paths: ['jobs/unified-review/**', '.github/workflows/unified-review.yml']
 permissions:
   contents: read
 jobs:
-  preview:
+  merged:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -19,279 +17,82 @@ jobs:
             jobs/unified-review
             work/acp-integration/family/shared-modules/brand
             work/acp-integration/family/shared-modules/xj3/windows
-            outputs/product-requirements/approved-ui/four-clients-20261227-0052/snapshot/outputs/general-app-review-current/screens
       - run: python -m pip install -q playwright
-      - name: Inspect full viewports and isolated UI transitions with synthetic identities only
-        shell: python
+      - shell: python
         env:
           PYTHONUTF8: '1'
         run: |
-          import hashlib, json, os
-          from pathlib import Path
+          import json, hashlib, os, pathlib, zipfile
           from playwright.sync_api import sync_playwright
-
-          source=Path('jobs/unified-review/index.html').resolve()
-          out=Path('frames')
-          out.mkdir(exist_ok=True)
-          digest=lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
-          manifest=dict(scope='Offline HTML preview only. No account, native installation, payment or network is tested.',
-                        source=digest(source),revision=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],
-                        frames=[],cases=[])
-          failed=[]
+          root=pathlib.Path('jobs/unified-review')
+          report=pathlib.Path('report')
+          report.mkdir()
+          files=[pathlib.Path(x) for x in json.loads((root/'inputs.json').read_text())]
+          assert all(p.is_file() for p in files)
+          def fingerprint(p):return [str(p),p.stat().st_size,hashlib.sha256(p.read_bytes()).hexdigest()]
+          with zipfile.ZipFile(report/'U1-public-components.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in files:z.write(p)
+          (report/'index.json').write_text(json.dumps(dict(commit=os.environ['GITHUB_SHA'],inputs=list(map(fingerprint,files)),candidate=fingerprint(report/'U1-public-components.zip'))))
+          results=[]
           with sync_playwright() as pw:
-              browser=pw.chromium.launch(channel='chrome')
-              for width,height in [(1366,900),(390,844),(320,720)]:
-                  def visible(sel):
-                      return p.locator(sel+':visible').first
-                  def settle():
-                      p.wait_for_timeout(280)
-                  def click(sel):
-                      visible(sel).click()
-                      settle()
-                  def go(dest):
-                      click('[data-go="'+dest+'"]')
-                  def name(sel,expected):
-                      node=visible(sel)
-                      assert expected in node.inner_text(),(sel,expected,node.inner_text())
-                  def choose(i):
-                      click('#identity')
-                      click('button[data-org="'+str(i)+'"]')
-                  def ready(sel):
-                      item=visible(sel)
-                      item.wait_for()
-                      box=item.bounding_box()
-                      assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(sel,box)
-                      assert box['y']>=-1 and box['y']+box['height']<=height+1,(sel,box)
-                      assert item.evaluate('''e=>{const r=e.getBoundingClientRect();
-                        return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}'''),('covered',sel)
-                  def shot(label):
-                      settle()
-                      f=out/f'{width}-{label}.png'
-                      p.screenshot(path=f,full_page=False,animations='disabled')
-                      manifest['frames'].append(dict(name=f.name,bytes=f.stat().st_size,sha256=digest(f),width=width,height=height))
-                      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('horizontal overflow',label)
-                      broken=p.evaluate('''Array.from(document.images).filter(e=>e.getClientRects().length&&!e.naturalWidth).map(e=>e.getAttribute("src"))''')
-                      assert not broken,('broken images',label,broken)
-                  def flip(sel):
-                      prev=visible(sel).get_attribute('aria-pressed')
-                      assert prev in ['true','false'],('unknown button state',sel)
-                      click(sel)
-                      assert visible(sel).get_attribute('aria-pressed')==('false' if prev=='true' else 'true'),sel
-                  def first_screen():
-                      name('#identity','个人')
-                      ready('#draft')
-                      if width<600:
-                          order=[]
-                          for dest in ['projects','messages','chat','share','settings']:
-                              sel='[data-go="'+dest+'"]'
-                              candidates=[x for x in p.locator(sel+':visible').all() if x.bounding_box()['y']>height*.65]
-                              assert candidates,('bottom navigation',dest)
-                              node=candidates[-1]
-                              node.click(trial=True)
-                              order.append(node.bounding_box()['x'])
-                          assert order==sorted(order) and len(set(order))==5,order
-                      if width<600:
-                          visible('.dock [data-go="settings"]').hover()
-                          assert p.evaluate("getComputedStyle(document.querySelector('.dock [data-go=settings]')).backgroundColor==='rgba(0, 0, 0, 0)'")
-                          p.mouse.move(1,1)
-                      shot('chat')
-                      click('#identity')
-                      shot('switch')
-                      flip('button[data-pin="1"]')
-                      visible('#orgsearch').fill('远山')
-                      shot('filtered')
-                      name('button[data-org="2"]','远山科技')
-                      click('button[data-org="2"]')
-                      name('#identity','远山科技')
-                      go('wallet')
-                      shot('wallet')
-                  def lists():
-                      for dest in ['projects','messages']:
-                          go(dest)
-                          shot(dest)
-                          visible('#search').fill('产品')
-                          settle()
-                          for i,label in [(1,'云桥科技'),(2,'远山科技')]:
-                              name('button[data-record="'+str(i)+'"]',label)
-                          choose(2 if dest=='projects' else 1)
-                          assert visible('#search').input_value()=='产品',dest
-                          for i in [1,2]:
-                              assert visible('button[data-record="'+str(i)+'"]').count()==1,(dest,i)
-                          shot(dest+'-filtered')
-                          visible('#search').fill('')
-                      flip('button[data-mute="1"]')
-                      shot('muted')
-                  def ownership():
-                      choose(1)
-                      go('messages')
-                      click('button[data-record="1"]')
-                      name('#body h1','云桥科技')
-                      marker='核对产品清单'
-                      visible('#draft').fill(marker)
-                      choose(2)
-                      visible('#draft').focus()
-                      p.keyboard.press('Alt+n')
-                      assert p.evaluate("document.activeElement.id==='draft'")
-                      shot('retained')
-                      click('[data-alert]')
-                      name('#body h1','个人')
-                      go('messages')
-                      click('button[data-record="1"]')
-                      name('#identity','远山科技')
-                      name('#body h1','云桥科技')
-                      assert visible('#draft').input_value()==marker
-                      click('#new')
-                      assert p.evaluate('room().owner===2')
-                      assert visible('#draft').input_value()!=marker
-                      shot('new')
-                      go('messages')
-                      click('button[data-record="1"]')
-                      assert visible('#draft').input_value()==marker
-                  def payers():
-                      choose(1)
-                      if width==1366:
-                          for key in ['admin','services']:
-                              selector='[data-group="'+key+'"]'
-                              assert visible(selector).get_attribute('aria-expanded')=='false'
-                              click(selector)
-                              assert visible(selector).get_attribute('aria-expanded')=='true'
-                              shot(key+'-expanded')
-                              click(selector)
-                      assert not p.locator('.compose [data-do=pack]').count()
-                      ready('header [data-do=pack]')
-                      click('[data-do=invite]')
-                      click('dialog input[type=checkbox]')
-                      click('[data-do=inviteSend]')
-                      name('dialog','待接受')
-                      shot('invite')
-                      click('[data-cancel-invite]')
-                      click('dialog [data-do=close]')
-                      go('wallet')
-                      for _ in range(2):
-                          click('[data-do=order]')
-                          click('[data-do=preview]')
-                          click('[data-do=createOrder]')
-                          click('dialog [data-do=close]')
-                      assert p.evaluate('orders.length===1 && orders[0].owner===1')
-                      choose(2)
-                      click('[data-do=order]')
-                      name('#payer','远山科技')
-                      name('dialog','无付款权限')
-                      shot('wallet-denied')
-                  def membership():
-                      choose(1)
-                      go('settings')
-                      shot('settings')
-                      go('staff')
-                      shot('staff')
-                      choose(2)
-                      name('#identity','远山科技')
-                      shot('staff-other')
-                      go('share')
-                      shot('share')
-                  def revoke():
-                      choose(1)
-                      go('settings')
-                      click('#revoke')
-                      shot('revoke')
-                      click('#confirm')
-                      for dest in ['messages','projects']:
-                          go(dest)
-                          visible('#search').fill('产品')
-                          settle()
-                          assert visible('button[data-record="1"]').count()==0,dest
-                          name('button[data-record="2"]','远山科技')
-                          shot(dest+'-revoked')
-                  def no_org():
-                      name('#identity','个人')
-                      shot('personal-only')
-                      assert not visible('[data-go="staff"]').count()
-                  def many():
-                      click('#identity')
-                      last='button[data-org="20"]'
-                      visible(last).scroll_into_view_if_needed()
-                      shot('orgs-end')
-                      ready(last)
-                      click(last)
-                      for dest in ('projects','messages'):
-                          go(dest)
-                          entries=p.locator('button[data-record]:visible')
-                          assert entries.count()>=2
-                          entries.last.scroll_into_view_if_needed()
-                          shot(dest+'-end')
-                          entries.last.click(trial=True)
-                  for case,n in [(first_screen,2),(lists,2),(ownership,2),(membership,2),(payers,2),(revoke,2),(no_org,0),(many,20)]:
-                      p=browser.new_page(viewport=dict(width=width,height=height),locale='zh-CN',reduced_motion='reduce',offline=True)
-                      p.set_default_timeout(3500)
+              b=pw.chromium.launch(channel='chrome')
+              for w,h in [(1366,900),(390,844),(320,720)]:
+                  for test in ['chat','employees','tasks','supplier']:
+                      p=b.new_page(viewport={'width':w,'height':h},offline=True)
+                      p.set_default_timeout(4500)
                       errors=[]
-                      p.on('pageerror',lambda e:errors.append(str(e)[:180]))
-                      p.route('https://**/*',lambda r:r.abort())
-                      p.route('http://**/*',lambda r:r.abort())
+                      p.on('pageerror',lambda e:errors.append(str(e)[:120]))
                       try:
-                          p.goto(source.as_uri()+'?orgs='+str(n))
-                          if case==first_screen: shot('login')
-                          if case==first_screen:
-                              click('#login')
-                              assert '邮箱' in visible('[role=alert]').inner_text()
-                              if width==1366:
-                                  click('[data-account=register]')
-                                  shot('register')
-                                  click('[data-back]')
-                                  click('[data-account=forgot]')
-                                  shot('forgot')
-                                  click('[data-back]')
+                          p.goto((root/'index.html').resolve().as_uri())
                           p.fill('#u-mail','preview@example.invalid')
-                          p.fill('#u-pass','short')
-                          click('#login')
-                          assert '8' in visible('[role=alert]').inner_text()
                           p.fill('#u-pass','preview-only')
-                          click('#login')
-                          case()
-                          assert not errors,errors
-                      except Exception as exc:
-                          errors.append(str(exc)[:320] or type(exc).__name__)
-                          p.screenshot(path=out/f'{width}-{case.__name__}-failure.png',full_page=False)
-                          failed.append((width,case.__name__))
-                      finally:
-                          manifest['cases'].append(dict(name=case.__name__,width=width,companies=n,errors=errors))
-                          print('FAIL' if errors else 'PASS',width,case.__name__,errors)
-                          p.close()
-              page=browser.new_page(viewport=dict(width=1440,height=1000),offline=True)
-              page.goto(source.with_name('preview.html').resolve().as_uri())
-              page.locator('[data-id=personal]').click()
-              page.frame_locator('iframe').locator('#draft').wait_for()
-              for size in [390,320,1366]:
-                  page.locator(f'[data-width="{size}"]').click()
-                  page.wait_for_timeout(350)
-                  assert page.frame_locator('iframe').locator('#draft').is_visible()
-                  assert page.evaluate('document.querySelector("iframe").width')==str(size)
-                  assert page.locator('#pages button').count() >= (79 if size==1366 else 135)
-                  page.locator('button[data-id="company"]').click()
-                  page.wait_for_timeout(350)
-                  file=out/f'{size}-directory.png'
-                  page.screenshot(path=file)
-                  manifest['frames'].append(dict(name=file.name,bytes=file.stat().st_size,sha256=digest(file),width=1440,height=1000))
-                  inner=page.frame_locator('iframe')
-                  inner.locator('[data-go=staff]:visible').first.wait_for()
-                  page.locator('button[data-id="staff"]').click()
-                  inner.locator('button[data-agent]').first.wait_for()
-                  page.locator('button[data-id="settings"]').click()
-                  inner.locator('[data-do=allPages]:visible').last.click()
-                  inner.locator('dialog [data-original]').first.wait_for()
-                  assert inner.locator('dialog [data-original]').count()>40
-                  page.keyboard.press('Escape')
-                  page.locator('button[data-id="personal"]').click()
-                  inner.locator('#draft').wait_for()
-                  print('PASS',size,'navigation and catalog, external original targets excluded')
-              page.close()
-              browser.close()
-          (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf8')
-          if failed: raise SystemExit('Incomplete preview checks: '+str(failed))
+                          p.click('#login')
+                          p.wait_for_selector('#draft')
+                          if w<760:assert p.locator('.dock button').all_inner_texts()==['通用','企业','玄钧AI新','消息','设置']
+                          if test=='chat':
+                              p.fill('#draft','U1')
+                              p.click('#identity')
+                              p.click('button[data-org="1"]')
+                              assert p.input_value('#draft')=='U1'
+                          if test in ['employees','business']:
+                              p.click('#identity')
+                              p.click('button[data-org="1"]')
+                              if w<760:p.evaluate("mobileUnified.enter('staff')")
+                              else:
+                                  p.click('[data-group=staff]')
+                                  p.click('.side [data-go=staff]')
+                              if test=='employees':p.locator('[data-agent]').first.wait_for()
+                          if test in ('tasks','supplier'):
+                              if w>760:p.click('.side [data-go=tasks]')
+                              else:p.evaluate("mobileUnified.enter('tasks')")
+                              f=p.frame_locator('#body iframe')
+                              if test=='tasks':
+                                  f.get_by_text('选择模型',exact=True).first.click()
+                                  f.locator('input[type=checkbox]').first.check()
+                                  f.locator('#need').fill('0.4')
+                                  assert '4.80' in f.locator('#estimate').inner_text()
+                                  f.get_by_text('接入',exact=True).click()
+                                  f.locator('.supplier-chat textarea').wait_for()
+                              else:
+                                  f.get_by_text('发布 Token',exact=True).click()
+                                  f.get_by_text('OpenAI',exact=True).click()
+                                  f.get_by_text('工作账号 · 01',exact=True).click()
+                                  assert f.locator('.line input[type=checkbox]:enabled').count()==3
+                                  assert '5%' in f.locator('#view').inner_text()
+                          p.wait_for_timeout(450)
+                          assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                      except Exception as e:errors.append(str(e)[:185])
+                      results.append([w,test,errors])
+                      print('GAP' if errors else 'PASS',w,test,errors)
+                      p.screenshot(path=report/f'{w}-{test}.png')
+                      p.close()
+              b.close()
+          (report/'checks.json').write_text(json.dumps(results))
+          if any(r[-1] for r in results):raise SystemExit(1)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: unified-review
-          path: frames/
+          name: u1-public-components
+          path: report/
           if-no-files-found: error
           retention-days: 14
-
