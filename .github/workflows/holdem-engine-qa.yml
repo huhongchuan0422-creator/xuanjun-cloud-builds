@@ -7,11 +7,11 @@ on:
 permissions:
   contents: read
 env:
-  PRODUCT_REV: f3ef5561fef989cff0be5885dcadb2c9873cdf9e
+  PRODUCT_REV: f2dac1454ea2250d1711bff5304dcc89c442d7d3
 jobs:
   engine:
-    # Keep the incomplete base dormant until an exact complete revision is supplied.
-    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/qa/holdem-engine-p01-p09' && false
+    # All engine sources and dependencies are pinned to the same revision.
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/qa/holdem-engine-p01-p09'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
