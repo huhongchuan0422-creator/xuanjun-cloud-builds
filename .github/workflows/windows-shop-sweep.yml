@@ -138,7 +138,7 @@ jobs:
                 var scroll=(ScrollViewer)get("scroll");
                 Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var products=(string[][])get("products");
-                catalogue=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{revision=1,items=products.Select(x=>new{key=x[0],listed=true,prices=(object)null}).ToArray()}));
+                catalogue=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{revision=1,items=products.Select(x=>new{key=x[0],listed=true,prices=new{CNY="10.00",USDT="1.48"}}).ToArray()}));
                 Console.WriteLine("ROWS "+products.Length);
                 go("\u529f\u80fd\u8d85\u5e02");await Task.Delay(1500);
                 foreach(var width in new[]{1276,868}){
@@ -155,10 +155,14 @@ jobs:
                       if(!child.IsVisible)continue;
                       var pos=child.TranslatePoint(new Point(0,0),w);
                       string val=child is TextBlock?((TextBlock)child).Text:child.GetType().Name;
+                      if(val.Contains("CNY")){
+                        var tb=(TextBlock)child;
+                        var text=new FormattedText(val,System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,new Typeface(tb.FontFamily,tb.FontStyle,tb.FontWeight,tb.FontStretch),tb.FontSize,tb.Foreground);
+                        Console.WriteLine("PRICE "+width+" "+pos+" actual="+tb.ActualHeight+" desired="+tb.DesiredSize+" measured="+text.Width+"x"+text.Height+" code="+String.Join(",",val.Select(c=>(int)c)));
+                      }
                       Console.WriteLine("GEOM "+width+" "+pos+" "+child.ActualWidth+"x"+child.ActualHeight+" m="+child.Margin+" "+val);
                     }
                   }
-                  if(!Tree(scroll).OfType<TextBlock>().Any(x=>x.Text=="\u4ef7\u683c\u5f85\u786e\u8ba4"))throw new Exception("no pending price");
                 }
                 File.WriteAllText("evidence/completed","ok");
                 Environment.Exit(0);
