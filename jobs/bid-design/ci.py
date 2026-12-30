@@ -8,10 +8,10 @@ import sys
 
 if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
     raise SystemExit('Hosted runner required')
-page = Path(__file__).with_name('review10.html')
+page = Path(__file__).with_name('review11.html')
 out = Path(os.environ['XJ_OUT'])
 dest = Path(os.environ['XJ_EXTRACT'])
-archive = out / 'bid-design-d7.zip'
+archive = out / 'bid-design-d7r2.zip'
 phase = sys.argv[1]
 if phase == 'build':
     deps = Path(os.environ['XJ_WORK']) / 'page-deps'
@@ -25,10 +25,17 @@ if phase == 'build':
         for width, height in ((1366,960),(390,844),(320,760)):
             tab = browser.new_page(viewport={'width':width,'height':height}, locale='zh-CN', timezone_id='Asia/Shanghai')
             tab.goto(page.as_uri())
-            for i in (0,1,2,3,4,5,6):
-                tab.locator('aside button[data-go="%d"]' % i).click()
-                tab.evaluate("document.fonts.ready")
+            tab.set_default_timeout(5000)
+            tab.evaluate("document.fonts.ready")
+            for i in range(10):
+                if i == 1:
+                    tab.locator('[data-act="hit:0"]').click()
+                tab.locator('nav [data-act="step:%d"]' % i).click()
                 z.writestr(f'{width}-{i}.png', tab.screenshot(animations='disabled'))
+            for action in ('step:2', 'platform', 'self', 'company'):
+                tab.locator('button[data-act="%s"]' % action).first.click()
+                if action != 'step:2':
+                    z.writestr(f'{width}-{action}.png', tab.screenshot(animations='disabled'))
             tab.close()
         browser.close()
 elif phase == 'unpack':
