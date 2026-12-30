@@ -19,8 +19,8 @@ jobs:
             version: 0.1.82
             artifact: 18196369421
             digest: 7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313
-            package: com.xuanjun.customer.nativeqa
-            apk: Xuanjun-AI-0.1.82-native-qa-unsigned.apk
+            package: com.xuanjun.customer.review
+            apk: Xuanjun-AI-0.1.82-native-candidate-unsigned.apk
     defaults:
       run:
         shell: bash
@@ -116,65 +116,120 @@ jobs:
           if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
           adb install signed-test.apk
           adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
-          python -m pip install -q Pillow==11.3.0
           adb shell wm size 780x1784
           adb shell wm density 320
+          component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -n 1)"
+          [[ "$component" == "$PACKAGE/"* ]]
+          adb shell am start -W -n "$component"
+          adb shell dumpsys package "$PACKAGE" | grep -F "versionName=$VERSION"
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' || true
+          for x in {1..6}; do
+            adb shell uiautomator dump /sdcard/xj.xml >/dev/null
+            adb pull /sdcard/xj.xml evidence/window.xml >/dev/null
+            if grep -Fq "package=\"$PACKAGE\"" evidence/window.xml; then break; fi
+            sleep 2
+          done
+          grep -Fq "package=\"$PACKAGE\"" evidence/window.xml
+          adb exec-out screencap -p > evidence/launcher.png
+          python -m pip install -q Pillow==11.3.0
           python -u - <<'PY'
-          import hashlib, json, os, subprocess, time
-          from pathlib import Path
+          from PIL import Image
+          import io
+          import os, re, subprocess, time
           import xml.etree.ElementTree as ET
+          from pathlib import Path
           package = os.environ['PACKAGE']
-          if package == 'com.xuanjun.enterprise':
-              activity = package + '/.ReviewActivity'
-              routes = 'project,chat,screen-assist,invite,meeting-invite,meeting,management,management-finance,management-purchase,management-sales,optimization,optimization-system,optimization-feature,saas-quote,patent,copyright,trademark,geo,patent-submit,copyright-flow,trademark-flow,geo-flow,lookup,application-progress,maintenance,checkout-seats,checkout-patent,checkout,checkout-trademark,checkout-geo,checkout-custom,checkout-maintenance,checkout-seat-payment,receipt,wallet,stored-balance,coupon-balance,service-balance,bill-detail,recharge,gift,settings,profile,password,enterprise-info,feedback,urgent,brand,ai-name,staff,cert,cert-verified,reward,help,languages,search'.split(',')
-          else:
-              activity = package + '/com.xuanjun.customer.review.ReviewActivity'
-              routes = 'home,empty-home,overview,chat,meeting,meeting-invite,chat-invite,history,projects,project,editor,review-notes,apps,empty-apps,search,catalog,saas-detail,operations,tasks,mytasks,task-detail,collab,contact-chat,trade,trade-confirm,execution,wallet,balance,income-detail,package-balance,withdraw-income,deposit,withdraw,withdraw-confirm,withdraw-status,cashier,payment-result,orders,completed-order,order-detail,packages,fund-movement,share,newcomer,benefits,invite,share-records,bug-reward,coupon-list,coupon-hundred,coupon,settings,account,change-password,sign-out,feedback,language,backup,appearance,theme,nav-settings,updates'.split(',')
           def adb(*args):
               return subprocess.check_output(['adb', *args], timeout=35)
-          out = Path('evidence')
-          import io
-          from PIL import Image
-          report = {}
-          (out/'full').mkdir(exist_ok=True)
-          for page in ['login','register','forgot']:
-              try:
-                  adb('shell','am','start','-W','-n',activity,'--es','page',page)
-                  time.sleep(2 if page=='empty-home' else 1.2)
-                  adb("shell","rm","-f","/sdcard/route.xml")
-                  for attempt in range(3):
-                      try:
-                          adb('shell','uiautomator','dump','/sdcard/route.xml')
-                          xml = adb('exec-out','cat','/sdcard/route.xml')
-                          ET.fromstring(xml)
-                          break
-                      except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-                          if attempt==2: raise
-                          time.sleep(1)
-                  if not any(n.get('package') == package for n in ET.fromstring(xml).iter('node')):
-                      raise ValueError('Wrong foreground package')
-                  png = adb('exec-out','screencap','-p')
-                  if not png.startswith(bytes.fromhex('89504e470d0a1a0a')):
-                      raise ValueError('Missing PNG')
-                  (out/'full'/(page+'.png')).write_bytes(png)
-                  full=Image.open(io.BytesIO(png))
-                  assert full.size==(780,1784)
-                  buf=io.BytesIO()
-                  full.crop((0,48,780,1736)).save(buf,format='PNG')
-                  png=buf.getvalue()
-                  (out / (page+'.png')).write_bytes(png)
-                  (out / (page+'.xml')).write_bytes(xml)
-                  report[page] = dict(sha256=hashlib.sha256(png).hexdigest(), bytes=len(png))
-              except Exception as exc:
-                  report[page] = dict(error=type(exc).__name__)
-              print(page,report[page])
-              (out/'routes.json').write_text(json.dumps(report,indent=2))
-          if any('error' in row for row in report.values()):
-              raise SystemExit('Uncaptured routes; inspect evidence')
+          def capture(name):
+              time.sleep(1)
+              adb('shell', 'uiautomator', 'dump', '/sdcard/xj.xml')
+              xml = adb('exec-out', 'cat', '/sdcard/xj.xml')
+              tree = ET.fromstring(xml)
+              nodes = [n for n in tree.iter('node') if n.get('package') == package]
+              if not nodes:
+                  raise RuntimeError('Expected app window: ' + name)
+              Path('evidence', name + '.xml').write_bytes(xml)
+              raw=Image.open(io.BytesIO(adb('exec-out','screencap','-p')))
+              assert raw.size==(780,1784)
+              print('BOUNDS',name,nodes[0].get('bounds'),[n.get('bounds') for n in nodes if n.get('resource-id')=='android:id/content'])
+              raw.save(Path('evidence','full-'+name+'.png'))
+              raw.crop((0,48,780,1736)).save(Path('evidence',name+'.png'))
+              print(name, [n.get('content-desc') or n.get('text') for n in nodes if n.get('clickable') == 'true'])
+              return nodes
+          def find(nodes, labels):
+              matches = [n for n in nodes if n.get('enabled') == 'true' and
+                         (n.get('text') in labels or n.get('content-desc') in labels)]
+              if len(matches) != 1:
+                  raise RuntimeError('No unique action: ' + str(labels))
+              return matches[0]
+          def click(nodes, labels):
+              node = find(nodes, labels)
+              x,y,r,b = map(int, re.findall(r'\d+',node.get('bounds')))
+              adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+          forgot = ('忘记密码','忘记密码？','Forgot password?','Forgot password')
+          back = ('返回','返回登录','Back','Back to login','Back to sign in')
+          home = capture('login')
+          def require_copy(nodes, label):
+              if not any(label in (n.get('text'), n.get('content-desc')) for n in nodes):
+                  raise RuntimeError('Missing Chinese label: ' + label)
+          if package == 'com.xuanjun.enterprise':
+              require_copy(home, '账号')
+          else:
+              require_copy(home, '显示密码')
+              click(home, ('显示密码',))
+              visible = capture('password-visible-empty')
+              require_copy(visible, '隐藏密码')
+              click(visible, ('隐藏密码',))
+          click(home,forgot)
+          recovery = capture('recovery')
+          require_copy(recovery, '邮箱验证码')
+          click(recovery,back)
+          returned = capture('after-recovery')
+          find(returned,forgot)
+          if package == 'com.xuanjun.customer.review':
+              click(returned,('注册账号','Register','Sign up','Create account'))
+              register = capture('register')
+              require_copy(register, '注册并登录')
+              click(register,back)
+              find(capture('after-registration'),forgot)
+          elif package == 'com.xuanjun.enterprise':
+              click(returned,('登录','Log in','Sign in'))
+              validation = capture('login-validation')
+              require_copy(validation, '请输入账号和密码。')
+              errors = [n for n in validation if n.get('clickable') == 'true' and n.get('text') and n.get('text') not in {item.get('text') for item in returned}]
+              if len(errors) != 1:
+                  raise RuntimeError('No unique new validation link')
+              click(validation,(errors[0].get('text'),))
+              help_page = capture('login-help')
+              click(help_page,('返回登录','Back to login','Back to sign in'))
+              find(capture('after-help'),forgot)
           PY
+          printf '%s\n' 'Fresh offline emulator install with temporary test signing; no same-sign upgrade or independent acceptance.' > evidence/scope.txt
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: original
+          ref: c6b4ea80668c8d39f3619edc81663c8489b4e0ef
+          sparse-checkout: evidence/android-general-c6b632d4/18202481406
+          persist-credentials: false
+      - name: Check changed pixels against original native account screens
+        shell: python
+        run: |
+          from PIL import Image, ImageChops
+          import os,pathlib
+          for name in ['register','recovery','login']:
+              original=Image.open('original/evidence/android-general-c6b632d4/18202481406/'+name+'.png').convert('RGB')
+              trial=Image.open(pathlib.Path(os.environ['RUNNER_TEMP'],'evidence',name+'.png')).convert('RGB')
+              diff=ImageChops.difference(original,trial).getbbox()
+              print('DELTA',name,diff)
+              if name=='login': assert diff is None
+              else:
+                  assert diff and diff[0]>220 and diff[2]<560 and diff[1]>=1320 and diff[3]<=1410
+                  for im in (original,trial):
+                      print('INK',name,sum(min(p)>200 for p in im.crop((230,1322,550,1406)).getdata()))
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: success() || failure()
         with:
-          name: typography-${{ matrix.product }}
+          name: zh-install-${{ matrix.product }}
           path: ${{ runner.temp }}/evidence/
           retention-days: 7
