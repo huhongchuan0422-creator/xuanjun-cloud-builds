@@ -1,0 +1,43 @@
+name: Preserve RC7.8 isolated QA evidence
+on:
+  push:
+    branches: [archive/bid-rc78-evidence]
+    paths: ['.github/workflows/bid-rc78-evidence.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          repo=os.environ['GITHUB_REPOSITORY']
+          def get(route,raw=False):
+              headers=['-H','Accept: application/octet-stream'] if raw and route.startswith('releases/') else []
+              b=subprocess.check_output(['gh','api',*headers,'repos/'+repo+'/'+route])
+              return b if raw else json.loads(b)
+          tag='archive-bid-rc78-cbe89f37808c'
+          draft=next(r for r in get('releases?per_page=100') if r['tag_name']==tag)
+          assert draft['draft'] and draft['target_commitish']=='cbe89f37808c30667bb460c14890f5ce61051961'
+          ident=draft['id']
+          for rid,sha,aid,name,size,digest in [[52676670010,"19cd7b4d8a93a1cee8a64503339c07be225fd91d",18210201069,"d6-rc78-proof",3234385,"5aea4eecbeb29f00bad23308af3f2873a5ddec61322aea56fab6f19215352783"]]:
+              run=get(f'actions/runs/{rid}')
+              assert run['conclusion']=='success' and run['head_sha']==sha and run['head_repository']['full_name']==repo
+              meta=get(f'actions/artifacts/{aid}')
+              assert meta['workflow_run']['id']==rid and meta['name']==name and meta['digest']=='sha256:'+digest
+              data=get(f'actions/artifacts/{aid}/zip',True)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==digest
+              path=pathlib.Path(name+'.zip')
+              path.write_bytes(data)
+              assert get(f'releases/{ident}')['draft']
+              if not any(a['name']==path.name for a in get(f'releases/{ident}/assets')):
+                  subprocess.run(['gh','release','upload',tag,str(path),'--repo',repo],check=True)
+              asset=next(a for a in get(f'releases/{ident}/assets') if a['name']==path.name)
+              assert get('releases/assets/'+str(asset['id']),True)==data
+              print('VERIFIED',aid,asset['id'],size,digest)
+          assert get(f'releases/{ident}')['draft']
+          PY
