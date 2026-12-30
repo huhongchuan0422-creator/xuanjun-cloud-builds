@@ -1,0 +1,46 @@
+name: Independent workspace staff UI on pinned public files
+on:
+  push:
+    branches: ['qa/employee-ui-45cb']
+    paths: ['.github/workflows/qa-employee.yml','jobs/staff-independent/browser.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: windows-2022
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: jobs/staff-independent
+          persist-credentials: false
+          path: qa
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: jobs/saas-workspace-ui
+          persist-credentials: false
+          path: delivery
+          ref: f95e87ab3579f799360f9758e8ee99fd58f0a03c
+      - name: Check exact screenshot artifact and original source
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import os,hashlib,json,subprocess
+          assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
+          assert subprocess.check_output(['git','-C','delivery','rev-parse','HEAD'],text=True).strip()=='f95e87ab3579f799360f9758e8ee99fd58f0a03c'
+          base='repos/'+os.environ["GITHUB_REPOSITORY"]+'/actions/artifacts/18206634178'
+          get=lambda p:subprocess.check_output(['gh','api',p])
+          meta=json.loads(get(base))
+          assert meta['workflow_run']['id']==52671658858 and meta['workflow_run']['head_sha']=='f95e87ab3579f799360f9758e8ee99fd58f0a03c'
+          assert hashlib.sha256(get(base+'/zip')).hexdigest()=='74b3ae34af058e79dd5c8ca6a5fd051fc89f5027a63095aaf9c24dd0b2e86c6d'
+      - run: python -m pip install -q playwright
+      - working-directory: delivery
+        run: python -X utf8 -B ../qa/jobs/staff-independent/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: employee-qa
+          path: delivery/evidence/
+          retention-days: 7
