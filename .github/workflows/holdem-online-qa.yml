@@ -1,0 +1,45 @@
+name: Holdem online event and digest QA
+on:
+  push:
+    branches: ['qa/holdem-engine-p01-p09']
+    paths: ['.github/workflows/holdem-online-qa.yml','work/holdem-independent-qa/online.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PRODUCT_REV: f2dac1454ea2250d1711bff5304dcc89c442d7d3
+jobs:
+  engine:
+    # All engine sources and dependencies are pinned to the same revision.
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/qa/holdem-engine-p01-p09'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: qa
+          persist-credentials: false
+          sparse-checkout: work/holdem-independent-qa
+      - uses: actions/checkout@v4
+        with:
+          path: product
+          ref: ${{ env.PRODUCT_REV }}
+          persist-credentials: false
+          sparse-checkout: |
+            holdem-coach
+            shared-modules/xj3
+            shared-modules/brand
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          test "$(git -C product rev-parse HEAD)" = "$PRODUCT_REV"
+          python3 -m pip install -q playwright
+          if ! fc-list :lang=zh | grep -q .; then timeout 30 sudo apt-get install -y -qq fonts-noto-cjk || true; fi
+      - run: python3 -B qa/work/holdem-independent-qa/online.py product/holdem-coach
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holdem-online-browser
+          path: evidence/
+          retention-days: 7
