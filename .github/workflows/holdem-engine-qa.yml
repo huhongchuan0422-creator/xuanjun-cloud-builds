@@ -1,0 +1,42 @@
+name: Holdem synthetic independent engine checks
+on:
+  push:
+    branches: ['qa/holdem-engine-p01-p09']
+    paths: ['.github/workflows/holdem-engine-qa.yml','work/holdem-independent-qa/engine.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PRODUCT_REV: f3ef5561fef989cff0be5885dcadb2c9873cdf9e
+jobs:
+  engine:
+    # Keep the incomplete base dormant until an exact complete revision is supplied.
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/qa/holdem-engine-p01-p09' && false
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: qa
+          persist-credentials: false
+          sparse-checkout: work/holdem-independent-qa
+      - uses: actions/checkout@v4
+        with:
+          path: product
+          ref: ${{ env.PRODUCT_REV }}
+          persist-credentials: false
+          sparse-checkout: holdem-coach
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify source and execute HTTP and replay checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git -C product rev-parse HEAD)" = "$PRODUCT_REV"
+          echo "Pinned product $PRODUCT_REV; independent QA $GITHUB_SHA"
+          for f in engine/vendor/smol-toml/dist/index.js engine/vendor/pokersolver.mjs store.mjs server.mjs xj-services.mjs; do
+            test -f "product/holdem-coach/$f" || { echo "Incomplete product: $f"; exit 2; }
+          done
+          node qa/work/holdem-independent-qa/engine.mjs product/holdem-coach
