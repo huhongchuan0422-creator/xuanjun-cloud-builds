@@ -27,7 +27,7 @@ partial class Workspace:Window{
  readonly ScrollViewer scroll=new ScrollViewer();
  readonly BitmapImage logo=new BitmapImage();
  readonly StackPanel activeAreas=new StackPanel{Visibility=Visibility.Collapsed,Margin=new Thickness(32,0,0,0)};
- readonly string[][] allProducts=Read("products").Split('\n').Select(s=>s.Split('\t')).ToArray();
+ readonly string[][] allProducts=Read("products").Replace("\r","").Split('\n').Select(s=>s.Split('\t')).ToArray();
  readonly HashSet<string> picked=new HashSet<string>();
  readonly TextBox draft=new TextBox{AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Height=108,Padding=new Thickness(12)};
  static readonly FontFamily NativeTypeface=new FontFamily("Microsoft YaHei UI");
@@ -1536,6 +1536,44 @@ partial class Workspace:Window{
  return "CNY "+money("CNY")+" · USDT "+money("USDT")+" / "+unit;
  }
  int revision=-1;
+ string[] ServiceUsageNotes(string[] row){
+  switch(row[0]){
+   case "patent-research":return new[]{"交付成果 · 待审申请稿","接入条件 · 桌面工作区、用户提供的公开文献和技术特征","仅指定账号可获赠。数量和有效期见本人权益。 按件使用，未覆盖的申请另行确认费用。"};
+   case "geo":return new[]{"交付成果 · 品牌优化稿与复测清单","接入条件 · 官网项目归属、项目授权和调用额度 公开介绍和演示可查看。工作台及实际搜索按项目核验，不保证收录、排名或引用。","仅指定账号可获赠。数量和有效期见本人权益。 绑定品牌仅首月获赠。次月按正常月价续订，未覆盖品牌从首月计费。"};
+  }
+  switch(row[1]){
+   case "客户档案与跟进":return new[]{"交付成果 · 咨询摘要与跟进任务","接入条件 · 模型和消息渠道按调用计费"};
+   case "审批与任务流转":return new[]{"交付成果 · 审批与分派记录","接入条件 · 外部通知按调用计费"};
+   case "周期报表与提醒":return new[]{"交付成果 · 异常报表","接入条件 · 外部通知和 AI 摘要另计"};
+   case "内容策划与审核":return new[]{"交付成果 · 内容排期表","接入条件 · 排期需人审，发布权限另核"};
+   case "会议纪要":return new[]{"交付成果 · 分段逐字稿","接入条件 · 已授权的录音、支持时间戳的转写服务 语言、音质和转写效果须以实际录音验证。第三方调用条件另核。"};
+   case "文档日期检查":return new[]{"交付成果 · 字段与日期校验结果","接入条件 · 授权图片样本、日期字段和有效期规则 两项可组合询价。字段映射与识别准确度需用样本验证，不能代替审批。"};
+   default:return new[]{"先了解如何确认范围"};
+  }
+ }
+ void ShowServiceUsage(Button origin,string title,string[] notes,CheckBox choice){
+  if(closeAccountDialog!=null)return;
+  var body=new StackPanel();
+  var shade=new Border{Name="ServiceUsageOverlay",Background=Ink("#19000000")};
+  var frame=new Border{Background=Brushes.White,BorderBrush=Ink("#cadef6"),BorderThickness=new Thickness(1),
+   Padding=new Thickness(20),CornerRadius=new CornerRadius(12),VerticalAlignment=VerticalAlignment.Center,
+   Child=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+  shade.Child=frame;
+  shade.SizeChanged+=(s,e)=>{frame.Width=Math.Min(540,shade.ActualWidth*.85);frame.MaxHeight=shade.ActualHeight*.75;};
+  body.Children.Add(SizedText(title+" · 使用与费用",16,true));
+  foreach(var note in notes)body.Children.Add(SizedText(note,14,false));
+  if(choice!=null)body.Children.Add(choice);
+  var dismiss=Btn(Translate("关闭"),DismissAccountDialog);
+  dismiss.Name="CloseServiceUsage";dismiss.HorizontalAlignment=HorizontalAlignment.Left;body.Children.Add(dismiss);
+  var previous=layers.Children[0];
+  closeAccountDialog=()=>{
+   if(choice!=null)body.Children.Remove(choice);
+   layers.Children.Remove(shade);previous.IsEnabled=true;closeAccountDialog=null;
+   if(origin.IsVisible&&origin.IsEnabled)origin.Focus();
+  };
+  shade.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;DismissAccountDialog();}};
+  previous.IsEnabled=false;layers.Children.Add(shade);dismiss.Focus();
+ }
  void Shop(Func<Task<Catalog>> readCatalog){
  var offers=new Dictionary<string,string>();var productRows=products;
  var buyable=new HashSet<string>(StringComparer.Ordinal);
@@ -1588,16 +1626,13 @@ partial class Workspace:Window{
  ((StackPanel)card.Child).Children.Add(price);
  var check=new CheckBox{Content=words[15],Cursor=Cursors.Hand,Padding=new Thickness(5,4,5,4),VerticalContentAlignment=VerticalAlignment.Center,IsChecked=picked.Contains(r[0]),Margin=new Thickness(5)};
  var id=r[0];check.Click+=(s,e)=>{if(check.IsChecked==true)picked.Add(id);else picked.Remove(id);total();};
- var more=new StackPanel();more.Children.Add(check);
  detail.Children.Add(new Border{Background=Ink("#e5edf8"),Height=1,Margin=new Thickness(4,10,4,12)});
- if(r[0]=="patent-research"||r[0]=="geo"){
-  detail.Children.Add(Text(r[0]=="geo"?"交付成果 · 品牌优化稿与复测清单":"交付成果 · 待审申请稿"));
-  detail.Children.Add(Text(r[0]=="geo"?"接入条件 · 官网项目归属、项目授权和调用额度。可查看公开介绍。工作台及实际搜索按项目核验，不保证收录、排名或引用。":"接入条件 · 桌面工作区、用户提供的公开文献和技术特征"));
- }
- var usage=Btn("使用与费用",()=>{more.Visibility=more.IsVisible?Visibility.Collapsed:Visibility.Visible;});
+ var notes=ServiceUsageNotes(r);
+ foreach(var note in notes)if(note.StartsWith("交付成果")||note.StartsWith("接入条件"))detail.Children.Add(Text(note));
+ Button usage=null;
+ usage=Btn("使用与费用",()=>ShowServiceUsage(usage,r[1],notes,buyable.Contains(id)||picked.Contains(id)?check:null));
  usage.Padding=new Thickness(9,4,9,4);usage.Name="UsageTerms";
- more.Visibility=check.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
- detail.Children.Add(usage);detail.Children.Add(more);
+ detail.Children.Add(usage);
  }
  if(offers.Count>0&&items.Children.Count==0)items.Children.Add(Text("没有匹配的系统或模块。"));
  };
