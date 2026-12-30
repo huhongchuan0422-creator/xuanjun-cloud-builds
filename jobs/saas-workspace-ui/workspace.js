@@ -17,7 +17,7 @@ const vendor=()=>state.providers?.find(x=>x.id===post.vendor),account=()=>vendor
 const order=()=>state.orders?.find(x=>x.id===active);
 const key=()=>staff?'employee:'+active:'task:'+active;
 function mount(view,handler){
- epoch++;posts={};page=0;state=view||{};sendRequest=handler;drafts={};post={};files=[];active=null;pending=false;invite=null;quoted=null;pick=null;go(0)
+ epoch++;editor=null;employeeId=null;emails=[];posts={};page=0;state=view||{};sendRequest=handler;drafts={};post={};files=[];active=null;pending=false;invite=null;quoted=null;pick=null;go(0)
 }
 window.mountWorkspace=mount;
 async function ask(action,params,done){
@@ -234,7 +234,7 @@ function target(i){
 }
 function enter(i){active=state.rooms[i].id;sub='room';page=1;render()}
 function employees(){
- if(!page)return head('数字员工','选择岗位，单独对话或邀请加入讨论。')+roles.map((name,i)=>box('<div class="spread"><b>'+name+'</b>'+button('单独对话','privateChat('+i+')')+'</div>')).join('')+(state.rooms?'':unavailable('企业工作区'));
+ if(!page)return sub?manageEmployee():directory();
  if(page===2)return head('用量与权限','')+(state.limits?.map(x=>box(esc(x.name)+'　'+millions(x.used)+' / '+millions(x.limit)+' 百万 Token<p>'+esc(x.scope)+'</p>')).join('')||unavailable('授权范围和用量'));
  if(!sub)return head('我的对话','')+(state.rooms?.map((r,i)=>r.allowed?box(esc(r.title)+button('打开','enter('+i+')')):'').join('')||note('暂无可访问的对话。'))+
  (state.invitations||[]).map((x,i)=>box(esc(x.title)+' · '+esc(x.scope)+button('接受','respond('+i+',true)')+button('拒绝','respond('+i+',false)'))).join('');
@@ -270,8 +270,108 @@ function inviteOutside(){
  }
  perform('invite',{kind:'external',emails:users,scope:'room_after_join'})
 }
-function privateChat(i){ask('private',{role:roles[i]},res=>{active=res.roomId;page=1;sub='room';render()})}
+function privateChat(i){const e=state.employees?.[i];if(e?.enabled&&e.canChat)ask('private',{employeeId:e.id},res=>{active=res.roomId;page=1;sub='room';render()})}
 function respond(i,accept){ask('respond',{id:state.invitations[i].id,accept},render)}
 function removeMember(i){const m=room().members[i];perform(m.accepted?'remove':'revoke',{member:m.id})}
+
+let editor=null,employeeId=null;
+const canManage=()=>state.canManageEmployees===true||(!sendRequest&&!state.rooms&&!state.employees);
+const employee=()=>state.employees?.find(e=>e.id===employeeId);
+const backAdmin=()=>button('返回管理列表',"editor=null;sub='admin';render()");
+function directory(){
+ const list=state.employees;
+ const admin=canManage()?button('数字员工管理',"sub='admin';render()"):'';
+ return head('数字员工','选择岗位，单独对话或邀请加入讨论。')+admin+
+ (list?list.some(e=>e.enabled&&e.canChat)?list.map((e,i)=>e.enabled&&e.canChat?box('<div class="spread"><b>'+esc(e.name)+' · '+esc(e.role)+'</b>'+button('单独对话','privateChat('+i+')','primary')+'</div>'):'').join(''):note('暂无可对话的数字员工。'):unavailable('企业数字员工名单'))
+}
+function adminList(){
+ return head('数字员工管理','')+button('创建数字员工','editEmployee(-1)','primary')+' '+button('返回数字员工','go(0)')+
+ (state.employees?.length?state.employees.map((e,i)=>box('<div class="spread"><b>'+esc(e.name)+' · '+esc(e.role)+'</b>'+tag(e.enabled?'已启用':'已停用')+'</div><p>'+esc(e.duties)+'</p><div class="tags">'+
+ [['编辑','edit'],['知识库','knowledge'],['工作记忆','memory'],['权限配置','access'],[e.enabled?'停用':'恢复','switch'],['删除','delete']].map(([label,key])=>button(label,"editEmployee("+i+",'"+key+"')")).join('')+'</div>')).join(''):state.employees?note('尚未创建数字员工。'):unavailable('管理名单'))
+}
+function editEmployee(i,mode='edit'){
+ const e=state.employees?.[i]||{};
+ employeeId=e.id??null;
+ editor={name:e.name||'',role:e.role||'',duties:e.duties||'',modelId:e.modelId,users:[...(e.users||[])],rights:[...(e.rights||[])],cap:e.budgetFen==null?'':String(e.budgetFen/100),quota:e.limitTokens==null?'':millions(e.limitTokens),files:[],revision:e.revision,recipient:null};
+ sub=mode;render()
+}
+function adminAction(action,payload={}){
+ if(!canManage()||!editor||employeeId!=null&&!employee())return error('请重新读取管理权限。');
+ ask('employee_'+action,{id:employeeId,revision:editor.revision,...payload},res=>{
+  if(!res.receiptId||!Array.isArray(res.view?.employees))return error('未取得变更回执，请核对管理列表。');
+  editor=null;employeeId=null;sub='admin';render()
+ })
+}
+function inputField(label,k,type='text'){
+ return '<label>'+label+'<input id="emp-'+k+'" type="'+type+'" value="'+esc(editor[k])+'" oninput="editor.'+k+'=this.value"></label>'
+}
+function choices(k,items){
+ return (items||[]).map((x,i)=>'<label><input type="checkbox" '+(editor[k].includes(x.id)?'checked':'')+' onchange="chooseAccess(\''+k+'\','+i+',this.checked)"> '+esc(x.name)+'</label>').join('')||note('暂无可授权项。')
+}
+function chooseAccess(k,i,on){
+ const id=state[k][i].id;
+ editor[k]=editor[k].filter(v=>v!==id);
+ if(on)editor[k].push(id)
+}
+function accessForm(){
+ return '<b>可使用的成员或部门</b>'+choices('users',state.users)+'<b>可读取的企业资料与工作权限</b>'+choices('rights',state.rights)+inputField('每月预算上限（元）','cap','number')+inputField('每月用量上限（百万 Token）','quota','number')
+}
+function addFiles(){
+ return '<label>岗位资料（可多选）<input type="file" accept=".doc,.docx,.xls,.xlsx,.pdf,.png,.jpg,.jpeg" multiple onchange="editor.files.push(...this.files);render()"></label>'+
+ editor.files.map((f,i)=>'<div class="spread">'+esc(f.name)+button('移除','editor.files.splice('+i+',1);render()')+'</div>').join('')
+}
+function saveEmployee(){
+ const d=editor,p={};
+ if(sub==='edit'){
+  if(!d.name.trim()||!d.role.trim()||!d.duties.trim())return error('请填写姓名、岗位和职责。');
+  if(!state.models?.some(m=>m.id===d.modelId&&m.enabled))return error('请选择企业已授权的模型。');
+  Object.assign(p,{name:d.name.trim(),role:d.role.trim(),duties:d.duties.trim(),modelId:d.modelId,files:d.files.slice()})
+ }
+ if(sub==='access'||employeeId==null){
+  const q=Math.round(+d.quota*1e6);
+  if(!cents(d.cap)||!Number.isSafeInteger(q)||q<=0||q/1e6!==+d.quota)return error('请填写有效的预算和用量上限。');
+  if(['users','rights'].some(k=>d[k].some(id=>!state[k]?.some(x=>x.id===id))))return error('权限已变化，请重新选择。');
+  Object.assign(p,{users:d.users.slice(),rights:d.rights.slice(),budgetFen:cents(d.cap),limitTokens:q})
+ }
+ adminAction(employeeId==null?'create':sub,p)
+}
+function editForm(){
+ const creating=employeeId==null;
+ return head(creating?'创建数字员工':sub==='access'?'权限配置':'编辑数字员工',esc(editor.name))+box('<div class="form">'+
+ (sub==='edit'?inputField('员工姓名','name')+inputField('工作岗位','role')+'<div class="tags">'+roles.map((v,i)=>button(v,'editor.role=roles['+i+'];render()',editor.role===v?'on':'')).join('')+'</div>'+
+ '<label>岗位职责<textarea id="emp-duties" oninput="editor.duties=this.value">'+esc(editor.duties)+'</textarea></label><b>企业模型</b><div class="tags">'+
+ ((state.models||[]).map((m,i)=>m.enabled?button(esc(m.name),'editor.modelId=state.models['+i+'].id;render()',editor.modelId===m.id?'on':''):'').join('')||note('尚未取得可用模型，请在企业设置核对。'))+'</div>'+addFiles():'')+
+ (creating||sub==='access'?accessForm():'')+'</div><div class="actions">'+backAdmin()+button(creating?'确认创建':'保存修改','saveEmployee()','primary')+'</div>')
+}
+
+function manageEmployee(){
+ if(!canManage())return note('当前没有数字员工管理权限。')+button('返回','go(0)');
+ if(sub==='admin')return adminList();
+ const e=employee();
+ if(!editor||!e&&employeeId!=null)return backAdmin();
+ if(sub==='edit'||sub==='access')return editForm();
+ if(sub==='knowledge'||sub==='memory'){
+  const docs=sub==='knowledge',list=docs?e.documents:e.memories;
+  return head(docs?'知识库':'工作记忆',esc(e.name)) + backAdmin()+
+   (docs?box('<div class="form">'+addFiles()+button('上传资料',"if(editor.files.length)adminAction('upload',{files:editor.files.slice()});else error('请先选择资料。')",'primary')+'</div>')+note('回答时只引用有权限且已完成索引的资料。'):note('仅已确认的经验可供后续任务引用。'))+
+   (list?.length?list.map((x,i)=>box('<div class="spread"><b>'+esc(x.name)+'</b>'+tag(x.status)+'</div><p>'+esc(x.source)+'　'+esc(x.version)+'</p><p>'+esc(x.text)+'</p>'+
+    (x.confirmable&&!docs?button('确认经验',"recordAction("+i+",'confirm')"):'')+
+    (x.removable?button(docs?'移除资料':'移除记忆',"recordAction("+i+",'remove')"):'')+
+    (editor.remove===i?button('确认移除',"recordAction("+i+",'commit')",'primary'):'')
+   )).join(''):note(list?'暂无记录。':'未取得记录，请返回列表刷新。'))
+ }
+ if(sub==='switch')return head(e.enabled?'停用数字员工':'恢复数字员工',esc(e.name))+box(note(e.enabled?'停用后停止工作和模型调用，保留资料及历史。':'恢复前请核对模型和资料权限。')+backAdmin()+button(e.enabled?'确认停用':'确认恢复',e.enabled?"adminAction('disable')":"adminAction('enable')",'primary'));
+ if(sub==='delete')return head('删除数字员工',esc(e.name))+box(note('先停用，再移交知识和未完成任务。删除后保留必要的企业历史记录。')+
+ (e.enabled?button('先停用',"sub='switch';render()"):!Number.isSafeInteger(e.transferCount)||e.transferCount<0?note('待移交数量尚未确认。'):e.transferCount?
+ '<b>待移交 '+e.transferCount+' 项</b><div class="tags">'+state.employees.map((x,i)=>x.id!==e.id&&x.enabled&&x.canReceive?button(esc(x.name),'editor.recipient=state.employees['+i+'].id;render()',editor.recipient===x.id?'on':''):'').join('')+'</div>'+
+ (editor.recipient!=null?button('确认移交',"adminAction('transfer',{recipient:editor.recipient})",'primary'):note('请选择有权接收的数字员工。')):
+ '<label><input type="checkbox" id="confirmDelete"> 确认删除该数字员工</label>'+button('确认删除',"if(document.getElementById('confirmDelete').checked)adminAction('delete');else error('请确认删除。')"))+backAdmin())
+}
+function recordAction(i,op){
+ const doc=sub==='knowledge',x=(doc?employee().documents:employee().memories)[i];
+ if(op==='remove'){editor.remove=i;render();return}
+ if(op==='commit'&&editor.remove===i&&x.removable)adminAction(doc?'remove_document':'remove_memory',{recordId:x.id,version:x.version});
+ if(op==='confirm'&&!doc&&x.confirmable)adminAction('confirm_memory',{recordId:x.id,version:x.version})
+}
 window.onhashchange=()=>{staff=location.hash==='#employees';mount({},null)};
 render();
