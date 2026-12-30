@@ -1,19 +1,64 @@
 """Public customer-center integration. The caller supplies the existing host."""
+from copy import copy
 from urllib.parse import urlsplit
 
 from bid.customer_host import applications, handle
-from bid_provider import attach
+from bid_provider import BidDirectory, attach
+
+
+def connect(app, *, query, active_member, **options):
+    """Compose the existing center listener from its live directory callbacks."""
+    return bind(app, directory=BidDirectory(query, active_member), **options)
 
 
 def bind(app, *, full_profile, workspace, accounts, services, directory,
          database, sources=None, assistant=None, enterprise_path='/customer/center/api/enterprise'):
-    """Return (HTTP handler class, detach). Call before the existing listener starts."""
+    """Return (request handler, detach). Call before the existing listener starts."""
     base = app.handler()
     if app.deployment_profile != full_profile:
         return base, lambda: None
     detach = attach(app.providers, directory=directory, database=database,
                     sources=sources, assistant=assistant)
     config = app.providers.bid_configuration
+    def handler(host, parent):
+        return _handler(host, parent, config, workspace, accounts, services, enterprise_path)
+
+    sources_for_host = getattr(app, 'workspace_sources', {})
+    make_saas = sources_for_host.get('customer_saas')
+    if make_saas is None or not getattr(workspace, 'PATH', None):
+        return handler(app, base), detach
+
+    def connection(request, address, server):
+        host = copy(app)
+        host.workspace_sources = dict(sources_for_host)
+
+        def factory():
+            center = app.factory()
+            try:
+                if sources_for_host.get('saas') is not None:
+                    raise PermissionError()
+                service = make_saas(center)
+                if getattr(service, 'center', None) is not center:
+                    raise PermissionError()
+                host.workspace_sources = dict(sources_for_host, saas=service)
+                del host.workspace_sources['customer_saas']
+                return center
+            except Exception:
+                center.db.close()
+                raise
+
+        parent = host.handler()
+        class ScopedHandler(handler(host, parent)):
+            def execute(self):
+                host.factory = factory if self.path == workspace.PATH else app.factory
+                host.workspace_sources = dict(sources_for_host)
+                return super().execute()
+        return ScopedHandler(request, address, server)
+
+    return connection, detach
+
+
+def _handler(app, base, config, workspace, accounts, services, enterprise_path):
 
     class BidHandler(base):
         def end_headers(self):
@@ -66,4 +111,4 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
                     center.db.close()
             return super().reply(status, value, *args, **kwargs)
 
-    return BidHandler, detach
+    return BidHandler
