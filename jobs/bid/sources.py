@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 _BYTES = 2_000_000
 _NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
-_FIELDS = ("title", "issuer", "code", "lot", "url", "date", "revision")
+_FIELDS = ("title", "issuer", "code", "lot", "url", "date", "revision", "region", "category")
 
 
 def _domain(name):
@@ -118,7 +118,8 @@ def _parse(body, fmt):
     return [{"title": item.findtext("title"), "url": item.findtext("link"),
              "issuer": item.findtext("issuer") or item.findtext("author"),
              "date": item.findtext("pubDate"), "code": item.findtext("code"),
-             "lot": item.findtext("lot"), "revision": item.findtext("revision")}
+             "lot": item.findtext("lot"), "revision": item.findtext("revision"),
+             "region": item.findtext("region"), "category": item.findtext("category")}
             for item in root.findall("channel/item")]
 
 
@@ -154,8 +155,13 @@ def _adapter(config):
                 if target.hostname not in checked:
                     _resolve(target.hostname)
                     checked.add(target.hostname)
-                text = " ".join(item[k] for k in ("title", "issuer", "code", "lot")).casefold()
-                if all(term in text for term in terms):
+                region = item.pop("region").casefold()
+                category = item.pop("category").casefold()
+                text = " ".join((category, item["title"], item["issuer"], item["code"], item["lot"])).casefold()
+                places = (region, re.sub(r"[省市区县]$", "", region))
+                if all(term in text or term in region or
+                       any(len(place) >= 2 and term.startswith(place) and term[len(place):] in text
+                           for place in places) for term in terms):
                     hits.append(item)
             return hits
         except Exception:
