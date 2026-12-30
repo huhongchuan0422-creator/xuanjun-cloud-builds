@@ -1,0 +1,193 @@
+name: Compare regular enterprise login layout with empty and synthetic local brand data
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/enterprise-brand-viewport.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  startup:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: enterprise-android
+            version: 0.1.157
+            artifact: 18194653137
+            digest: ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b
+            package: com.xuanjun.enterprise
+            apk: Enterprise-0.1.157-unsigned.apk
+    defaults:
+      run:
+        shell: bash
+    env:
+      APK: ${{ matrix.apk }}
+      PACKAGE: ${{ matrix.package }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - name: Verify and extract the exact original unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ASSET/zip" > candidate.zip
+          echo "$DIGEST  candidate.zip" | sha256sum -c
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile('candidate.zip') as bundle:
+              receipt = json.loads(bundle.read('receipt.json'))
+              assert receipt['run'] == '52639017177' and receipt['revision'] == '215a4a047c2705cee6148a257ef3aba961c09b2d'
+              wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              print('APK_SHA',wanted['sha256'])
+              path = Path('unsigned.apk')
+              with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
+                  shutil.copyfileobj(embedded, sink)
+              with path.open('rb') as data:
+                  assert hashlib.file_digest(data, 'sha256').hexdigest() == wanted['sha256']
+              assert path.stat().st_size == wanted['bytes']
+          PY
+      - name: Boot isolated Android API 35
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          tools=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)
+          test -x "$tools"
+          export PATH="$ANDROID_HOME/platform-tools:$(dirname "$tools"):$PATH"
+          if ! "$ANDROID_HOME/emulator/emulator" -version >/dev/null 2>&1; then "$tools" --install emulator; fi
+          "$tools" --install 'platform-tools' 'build-tools;35.0.0' 'platforms;android-35' 'system-images;android-35;google_apis;x86_64'
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/xj-android-home"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf 'no\n' | avdmanager create avd -f -n xjclean -p "$ANDROID_AVD_HOME/xjclean.avd" -k 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/xjclean.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx xjclean
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd xjclean -no-window -no-audio -no-boot-anim -no-snapshot -port 5554 -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/emulator.pid"
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            tail -n 45 "$RUNNER_TEMP/emulator.log"
+            adb devices -l
+            exit 1
+          fi
+          for x in {1..120}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent 82
+      - name: Temporary test signing, fresh install, and launcher capture
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p evidence
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keytool -genkeypair -alias isolated -keystore isolated.p12 -storetype PKCS12 -storepass isolated -keypass isolated -dname CN=EphemeralCloudTest -keyalg RSA -keysize 2048 -validity 1 -noprompt
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated --out signed-test.apk unsigned.apk
+          "$signer" verify signed-test.apk
+          if adb shell pm list packages --user 0 | tr -d '\r' | grep -Fxq "package:$PACKAGE"; then exit 1; fi
+          adb install signed-test.apk
+          adb shell cmd locale set-app-locales "$PACKAGE" --user 0 --locales zh-CN
+          adb shell wm size 780x1784
+          adb shell wm density 320
+          component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" | tr -d '\r' | tail -n 1)"
+          [[ "$component" == "$PACKAGE/"* ]]
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.brandfixture">
+            <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+            <application android:testOnly="true"/>
+            <instrumentation android:name=".Sample" android:targetPackage="com.xuanjun.enterprise"/>
+          </manifest>
+          EOF
+          cat > Sample.java <<'EOF'
+          package org.example.brandfixture;
+          public class Sample extends android.app.Instrumentation {
+            public void onCreate(android.os.Bundle in){
+              super.onCreate(in);
+              android.os.Bundle out=new android.os.Bundle();
+              android.content.SharedPreferences prefs=getTargetContext().getSharedPreferences("login-brand",0);
+              if(!prefs.contains("company") && prefs.edit().putString("company","远山科技").commit())out.putString("fixture","ready");
+              finish(-1,out);
+            }
+          }
+          EOF
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          javac --release 8 -encoding UTF-8 -cp "$jar" -d classes Sample.java
+          "$bt/d8" --min-api 28 --lib "$jar" --output dex classes/org/example/brandfixture/*.class
+          "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -o probe.apk
+          zip -qj probe.apk dex/classes.dex
+          "$signer" sign --ks isolated.p12 --ks-pass pass:isolated probe.apk
+          rm -f isolated.p12
+          adb install -t probe.apk
+          export COMPONENT="$component"
+          python -m pip install -q Pillow==11.3.0
+          python -u - <<'PY'
+          import io,subprocess,os,time,re,xml.etree.ElementTree as ET
+          from PIL import Image,ImageChops
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=40)
+          app=os.environ['PACKAGE']
+          def launch():
+              adb('shell','am','start','-W','-n',os.environ['COMPONENT'])
+              time.sleep(2)
+          def view(name):
+              time.sleep(.7)
+              adb('shell','uiautomator','dump','/sdcard/login.xml')
+              nodes=[n for n in ET.fromstring(adb('exec-out','cat','/sdcard/login.xml')).iter('node') if n.get('package')==app]
+              assert nodes
+              raw=Image.open(io.BytesIO(adb('exec-out','screencap','-p'))).convert('RGB')
+              assert raw.size==(780,1784)
+              frame=raw.crop((0,48,780,1736))
+              frame.save('evidence/'+name+'.png')
+              return nodes,frame
+          def element(nodes,key):
+              return next(n for n in nodes if key in [n.get('text'),n.get('content-desc')])
+          def tap(node):
+              x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+              adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+          launch()
+          old,before=view('default')
+          adb('shell','am','force-stop',app)
+          assert b'fixture=ready' in adb('shell','am','instrument','-w','org.example.brandfixture/.Sample')
+          launch()
+          new,branded=view('branded')
+          assert any('远山科技' in n.get('text','') for n in new)
+          assert all('远山科技' not in n.get('text','') for n in old)
+          delta=ImageChops.difference(before,branded).getbbox()
+          print('BANNER_REGION',delta)
+          assert delta and delta[3]<700
+          for label in ['账号','密码','登录','忘记密码','用户协议','隐私政策']:
+              a,b=[element(nodes,label).get('bounds') for nodes in (old,new)]
+              print('CONTROL',label,a,b)
+              assert a==b
+          tap(element(new,'忘记密码'))
+          forgot,_=view('recovery')
+          tap(next(x for x in forgot if x.get('clickable')=='true' and any(label in [x.get('text'),x.get('content-desc')] for label in ('返回','返回登录'))))
+          final,restored=view('returned')
+          print('RETURN',ImageChops.difference(restored,branded).getbbox())
+          assert restored.tobytes()==branded.tobytes()
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: brand-regular
+          path: ${{ runner.temp }}/evidence/*.png
+          retention-days: 7
