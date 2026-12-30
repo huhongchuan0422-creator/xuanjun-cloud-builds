@@ -1,0 +1,116 @@
+name: Retain original four native candidates and their rollback references
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/retain-pre-unified-native.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: xuanjun-native-candidate-retention
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and retain the exact native cloud artifacts as a draft
+        shell: python
+        run: |
+          import hashlib, json, os, subprocess, time, zipfile
+          from pathlib import Path
+
+          assert os.environ['RUNNER_ENVIRONMENT'] == 'github-hosted'
+          repo = os.environ['GITHUB_REPOSITORY']
+          pins = [["enterprise-windows","0.1.197",52607034801,18178959972,"a268bd896d33c3721c38620ae36e99bf7cf1eb4c",289236388,"c26e1d7ad3702b1e18dc2a2fddd115e112858645c7543f7b5dab6e1fbbad6c5d"],["general-windows","0.1.157",52682404540,18213056774,"e42ba93b43021ba169b5bedfa4a05d3b234baf57",647207316,"9357d962404915fecdb73bad14535734120b84866b06ab2ecae68b2c2bcffb07"],["enterprise-android","0.1.157",52639017177,18194653137,"215a4a047c2705cee6148a257ef3aba961c09b2d",181228450,"ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b"],["general-android","0.1.82",52673370126,18207004751,"d6eb308c816b12f5a6c674c0d3dcd457b9da3d9b",15654223,"3c7e0041f63c6ca0fdd1efee52f133a1312c279c28620451f79f04ae068f05bd"],["general-windows","0.1.157",52644916344,18196973414,"457f1bf2323c108d9edd5219b0d1c46b021136a6",647207186,"1127b0bb3bcaf04ab47cf3cf7a0fca3e731713cfbf4a55ae9f902d2efd966997"],["enterprise-android","0.1.157",52606074270,18179623194,"da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce",181228450,"c4e893e002ddb4978921f59563f57332ab450eb71f3bbd0ddfd673d78650036e"],["general-android","0.1.82",52644317009,18196369421,"c6b632d4b9525ad791a1ffca75589d81b3f1a3c3",15654155,"7b9c74f1d0f85a889446f37c7a665e81f964be0aecb37e87f2c159d6fe83b313"],["enterprise-windows","0.1.197",52578463985,18169596028,"83000b063c1884b404e79f32b241e805f701ac0d",289236388,"f3a2e4e0a9ecfd8b7fe5c939244999c14283042ccaf37fefb201baa9d1a54fcc"]]
+
+          def gh(*args, output=subprocess.PIPE):
+              return subprocess.run(['gh', *args], check=True, stdout=output).stdout
+
+          def get(path):
+              return json.loads(gh('api', 'repos/' + repo + '/' + path))
+
+          def sha(path):
+              with path.open('rb') as stream:
+                  return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+          existing = {}
+          for page in range(1,16):
+              releases=get(f'releases?per_page=100&page={page}')
+              for release in releases:
+                  if not release['draft']: continue
+                  for asset in release['assets']:
+                      if asset['state']=='uploaded':existing[(asset['size'],asset.get('digest'))]=(release['id'],asset['id'])
+              if len(releases)<100: break
+          paths = []
+          manifest = []
+          for product, version, run, artifact, revision, size, checksum in pins:
+              run_meta = get(f'actions/runs/{run}')
+              assert run_meta['head_sha'] == revision and run_meta['conclusion'] == 'success'
+              assert run_meta['head_repository']['full_name'] == repo
+              artifact_meta = get(f'actions/artifacts/{artifact}')
+              assert not artifact_meta['expired'] and artifact_meta['workflow_run']['id'] == run
+              assert artifact_meta['size_in_bytes'] == size and artifact_meta['digest'] == 'sha256:' + checksum
+              path = Path(f'{product}-{version}-{artifact}.zip')
+              with path.open('xb') as output:
+                  gh('api', f'repos/{repo}/actions/artifacts/{artifact}/zip', output=output)
+              assert path.stat().st_size == size and sha(path) == checksum
+              with zipfile.ZipFile(path) as archive:
+                  if product.endswith('windows'):
+                      names = [name for name in archive.namelist() if name.lower().endswith('.msi')]
+                      assert len(names)==1
+                      pinned={18178959972:'bf91c158a9681d0c65af74bb23b306d8b9dccefa086b06676b5c4fc6b5e6b908',18213056774:'e80574cb9cb3b4fd02c2537c7bb9df1ee1ca697f7a012f3f484a7d1322c51589',18196973414:'cdbffeb5028f23b77fef6c942075faef764ace5acaeb924aac95efebb818030f',18169596028:'6fd94855aa820bf259201830eb8e2ebdb7fab4d9a303dbbc3a2d0441f659150a'}
+                      receipt = {'items':[dict(file=names[0],bytes=archive.getinfo(names[0]).file_size,sha256=pinned[artifact])]}
+                  else:
+                      receipt = json.loads(archive.read('receipt.json'))
+                      assert (receipt['product'], receipt['revision'], receipt['run']) == (product, revision, str(run))
+                      assert set(archive.namelist()) == {item['file'] for item in receipt['items']} | {'receipt.json'}
+                  for item in receipt['items']:
+                      assert archive.getinfo(item['file']).file_size == item['bytes']
+                      with archive.open(item['file']) as stream:
+                          assert hashlib.file_digest(stream, 'sha256').hexdigest() == item['sha256']
+                      if item['file'].endswith(('.apk','.msi')):
+                          print('PKG',artifact,item['file'],item['bytes'],item['sha256'],flush=True)
+              manifest.append(dict(product=product, version=version, run=run, artifact=artifact, revision=revision,
+                                   file=path.name, bytes=size, sha256=checksum, items=receipt['items']))
+              found=existing.get((size,'sha256:'+checksum))
+              if found:
+                  manifest[-1]['retained']=found
+                  print('ALREADY',artifact,*found,flush=True)
+              else:
+                  paths.append(path)
+          index = Path('native-candidates.json')
+          index.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf8')
+          paths.append(index)
+          tag = 'archive-pre-unified-native-52682404540'
+          revision = os.environ['GITHUB_SHA']
+
+          def find():
+              return next((row for row in get('releases?per_page=100') if row['tag_name'] == tag), None)
+
+          saved = find()
+          if saved is None:
+              gh('release', 'create', tag, '--repo', repo, '--target', revision,
+                 '--draft', '--prerelease', '--title', 'Original native candidates before unified design',
+                 '--notes', 'Original cloud candidates. MSIs and unsigned APKs. Internal archive only.',
+                 *map(str, paths))
+          for delay in (0, 2, 4, 8, 16):
+              time.sleep(delay)
+              saved = find()
+              if saved and len(saved['assets']) == len(paths):
+                  break
+          assert saved and saved['draft'] and saved['target_commitish'] == revision
+          print('DRAFT',saved['id'],saved['html_url'])
+          actual = {row['name']:row for row in saved['assets']}
+          assert set(actual) == {path.name for path in paths}
+          for path in paths:
+              entry = actual[path.name]
+              assert entry['state'] == 'uploaded' and entry['size'] == path.stat().st_size
+              assert entry['digest'] == 'sha256:' + sha(path)
+              with Path('readback.bin').open('wb') as out:
+                  gh('api','repos/'+repo+'/releases/assets/'+str(entry['id']),'-H','Accept: application/octet-stream',output=out)
+              assert sha(Path('readback.bin'))==sha(path)
+              print('ARCHIVE_ASSET', path.name, entry['id'], entry['size'], entry['digest'])
