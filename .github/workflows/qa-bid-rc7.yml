@@ -1,0 +1,68 @@
+name: RC7 browser acceptance on delivered package
+on:
+  push:
+    branches: ['qa/bid-center-rc6-entry']
+    paths: ['jobs/rc7qa/**', '.github/workflows/qa-bid-rc7.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/rc7qa
+      - name: Verify pinned delivery from original runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,hashlib,io,zipfile,pathlib
+          pins=[["Enterprise-0.1.157-ui-review-unsigned.apk","18203975658",90674334,"9b743feb5c34fc3db56d1a78c7cc4b44457fff19440818ac0de77d1c31cafea7"],["Enterprise-0.1.157-unsigned.apk","18203975658",90647138,"fd4828b899760081c927f912d4f7971a46a12b8aaec9f02b57cf05395e3f454d"],["bid-0.1.0-rc7.zip","18203672691",62586,"4062b87b2f761ec1c50fa73434efd7ac4f9a5ca76029267510a98ab0e08646a0"],["bid-center-rc7.zip","18203661155",65712,"fe61fe4d95d6416607b3db12806998d9848e54ca337a1b07cec5270962778729"],["enterprise-windows-0.1.197-bid-x64.zip","18203552479",4284931,"00048c2c0cb4628978c1d2f160474f4694cf8a50f9084b4e734ef78fd43e70b1"],["general-windows-0.1.157-bid-x64.zip","18203272351",2695544,"48a5b6baf90102e6ebba5dddd938b631df5ad2427625759fa0f934d870d4d0b4"],["Xuanjun-AI-0.1.82-native-candidate-unsigned.apk","18202174572",7855132,"69b95a361a4980246baa088312b82f0426a5456839ca9c3db014b97d21afebb5"],["Xuanjun-AI-0.1.82-native-qa-unsigned.apk","18202174572",7870976,"d9dee4b8dc3609c1e72e3437ed780651be53b1ddf5bb39686fa0f1065e50d432"]]
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for aid in dict.fromkeys(row[1] for row in pins):
+              blob=subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/"+aid+"/zip"])
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  for name,ref,size,sha in pins:
+                      if aid!=ref:continue
+                      path,=[p for p in z.namelist() if p.split('/')[-1]==name]
+                      data=z.read(path)
+                      assert len(data)==size and hashlib.sha256(data).hexdigest()==sha
+                      (root/name).write_bytes(data)
+                      print("PIN",name,len(data),sha)
+                      if name.startswith('bid-0.'):
+                          with zipfile.ZipFile(io.BytesIO(data)) as svc:svc.extractall(root/'bid-service')
+          for name,_,_,_ in pins:
+              if name.startswith("bid-0."):continue
+              with zipfile.ZipFile(root/name) as z:
+                  for f in ('bid.js','bid.css','host/entry.js','host/screen.html','host/screen.js'):
+                      assert z.read(('assets/' if name.endswith('.apk') else '')+'bid/'+f)==(root/'bid-service'/'bid'/f).read_bytes(),(name,f)
+                  if name.startswith('bid-center'):
+                      for p in (root/'bid-service'/'bid').rglob('*'):
+                          if p.is_file():assert z.read(p.relative_to(root/'bid-service').as_posix())==p.read_bytes()
+              print("PASS assets",name)
+          PY
+      - name: Public tender original only
+        run: |
+          curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
+          if test -s notice.pdf; then sha256sum notice.pdf; fi
+      - name: Browser prerequisites
+        run: |
+          python3 -m pip install -q dnfile playwright -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
+          if ! fc-list :lang=zh | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
+      - run: python3 -B jobs/rc7qa/entry.py "$RUNNER_TEMP/bid-center-rc7.zip"
+      - if: always()
+        run: python3 -B jobs/rc7qa/service.py "$RUNNER_TEMP/bid-service"
+      - if: always()
+        run: python3 -B jobs/rc7qa/clients.py "$RUNNER_TEMP"
+      - if: always()
+        run: python3 -B jobs/rc7qa/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d6-rc7-browser-proof
+          retention-days: 7
+          path: proof/
