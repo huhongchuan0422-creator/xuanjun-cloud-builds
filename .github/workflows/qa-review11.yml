@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c9ff77f6500b94c4a3a6a60d80e9cbe252537d78
+          ref: 2a028d02074d0eeb230b045fda3a4ab296cd681e
           persist-credentials: false
           sparse-checkout: jobs/bid-design
       - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
@@ -27,7 +27,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ('route','share','ban','full'):
+            for case in ('route','share','ban','full','files'):
              p=b.new_page(viewport=dict(width=w,height=844))
              p.set_default_timeout(2500)
              alerts=[]
@@ -41,14 +41,31 @@ jobs:
              def snap(tag):
               p.screenshot(path=f'proof/{w}-{tag}.png')
               print('OBS',w,tag)
-             def pick(i=0):a('hit:'+str(i));a('next')
+             def pick(i=0):
+              a('hit:'+str(i))
+              head=L('header').inner_text()
+              assert '标的 '+str(i+1) in head and '整体项目' not in head and ('技改修理' if i==0 else '电子签章') in head,head
+              snap('unsaved-'+str(i));a('next')
              def co():a('company')
              def name(n):L('dialog [data-k=name]').first.fill(n)
              def back(i):co();a('owner:'+str(i))
              try:
               co();name('合成甲');a('profile')
               pick(int(case=='ban'))
-              if case=='full':
+              if case=='files':
+               import base64
+               a('self')
+               for key in ['certs','agreement']:
+                L(f'[data-doc="{key}"]').set_input_files(dict(name='qa-'+key+'.png',mimeType='image/png',buffer=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')))
+                assert 'qa-'+key+'.png' in txt()
+               snap('files-in');a('next');a('next')
+               assert L('[data-act=piece]').is_visible()
+               a('step:2')
+               if not L('[data-doc=certs]').count():a('self')
+               assert all(txt().count('qa-'+k+'.png')==1 for k in ['certs','agreement'])
+               assert L('[data-act^="unlink:"]').count()==2
+               snap('files-back')
+              elif case=='full':
                co()
                for i,(title,grade) in enumerate([('建筑咨询备案','已公示'),('工程勘察','综合资质'),('建筑设计','工程设计综合'),('项目负责人','二级')]):
                 a('cert');el=L('.cert').last;el.locator('[data-k=name]').fill(title);el.locator('[data-k=grade]').fill(grade);t('permanent:'+str(i)).check()
