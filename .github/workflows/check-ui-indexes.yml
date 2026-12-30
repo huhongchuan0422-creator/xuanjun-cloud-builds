@@ -38,6 +38,7 @@ jobs:
             evidence/native-batch-da2b6ffc
             evidence/android-batch-215a4a04
             evidence/android-account-215a4a04
+            evidence/android-invalid-215a4a04
             evidence/installed-readers-and-chooser
             evidence/login-readers-android
             evidence/invite-android-da2b6ffc
@@ -55,6 +56,7 @@ jobs:
             evidence/general-installed-language
             evidence/general-installed-chat
             evidence/general-installed-statement
+            evidence/general-installed-orbit
             evidence/chat-states-a6c6e37b
           persist-credentials: false
       - run: python -m pip install -q playwright pillow
@@ -64,22 +66,25 @@ jobs:
           from playwright.sync_api import sync_playwright
           import re,hashlib,json
           from PIL import Image,ImageChops
+          for rel in ['windows-general-directory/evidence/p16.png','windows-statement/evidence/statement.png','windows-statement/evidence/statement-bottom.png']:
+              a,b=[Image.open(Path('evidence')/folder/rel).convert('RGB') for folder in ['general-installed-statement/18191101753','general-installed-orbit/18197436357']]
+              print('EXTRA',rel,ImageChops.difference(a,b).getbbox())
           changes=[]
           for page in ('p3.png','p18.png'):
-              old=Image.open(Path('evidence/general-installed-chat/18190730850/windows-general-directory/evidence')/page).convert('RGB')
-              new=Image.open(Path('evidence/general-installed-statement/18191101753/windows-general-directory/evidence')/page).convert('RGB')
+              old=Image.open(Path('evidence/general-installed-statement/18191101753/windows-general-directory/evidence')/page).convert('RGB')
+              new=Image.open(Path('evidence/general-installed-orbit/18197436357/windows-general-directory/evidence')/page).convert('RGB')
               diff=ImageChops.difference(old,new)
               print('PERIOD',page,diff.getbbox())
               changes.append(diff.tobytes())
               for x,y in [(x,y) for y in range(diff.height) for x in range(diff.width) if any(diff.getpixel((x,y)))]:
                   assert 114<=y<131 and (221<=x<605 or 745<=x<1129)
           assert changes[0]==changes[1]
-          for rel in [str(p.relative_to('evidence/general-installed-chat/18190730850')) for p in Path('evidence/general-installed-chat/18190730850').glob('windows-*/evidence/*-1-*.png')]:
-              lhs=Image.open(Path('evidence/general-installed-chat/18190730850')/rel).convert('RGB')
-              rhs=Image.open(Path('evidence/general-installed-statement/18191101753')/rel).convert('RGB')
+          for rel in [str(p.relative_to('evidence/general-installed-statement/18191101753')) for p in Path('evidence/general-installed-statement/18191101753').glob('windows-*/evidence/*-1-*.png')]:
+              lhs=Image.open(Path('evidence/general-installed-statement/18191101753')/rel).convert('RGB')
+              rhs=Image.open(Path('evidence/general-installed-orbit/18197436357')/rel).convert('RGB')
               if lhs.tobytes()!=rhs.tobytes(): print('DETAIL',rel,ImageChops.difference(lhs,rhs).getbbox())
-          prev=Image.open('evidence/general-installed-chat/18190730850/windows-general-directory/evidence/p12.png').convert('RGB')
-          current=Image.open('evidence/general-installed-statement/18191101753/windows-general-directory/evidence/p12.png').convert('RGB')
+          prev=Image.open('evidence/general-installed-statement/18191101753/windows-general-directory/evidence/p12.png').convert('RGB')
+          current=Image.open('evidence/general-installed-orbit/18197436357/windows-general-directory/evidence/p12.png').convert('RGB')
           print('GLOBE_REGION',ImageChops.difference(prev,current).getbbox())
           failures=[]
           with sync_playwright() as pw:
@@ -98,7 +103,7 @@ jobs:
                   page.goto(Path('jobs/check-ui-indexes',name+'.html').resolve().as_uri())
                   assert page.locator('nav a').count()==total
                   if name=='windows':
-                      assert page.evaluate('installedFrames.concat(activeGeneral,installedLanguage,installedChat,installedStatement).filter(f=>!f.keys.length).map(x=>x.name)')==[]
+                      assert page.evaluate('installedFrames.concat(activeGeneral,installedLanguage,installedChat,installedStatement,installedOrbit).filter(f=>!f.keys.length).map(x=>x.name)')==[]
                   frames=0
                   for i in range(total):
                       item=page.locator('nav a').nth(i)
@@ -119,7 +124,7 @@ jobs:
                                   assert img.evaluate('im=>im.naturalWidth===im.width*2 && im.naturalHeight===im.height*2')
                               href=img.get_attribute('src')
                               general=name=='windows' and item.get_attribute('href').startswith('#p') and item.get_attribute('href')[2:].isdigit()
-                              expected=['/general-installed-statement/'] if general else ['/android-batch-215a4a04/','/android-account-215a4a04/'] if name=='android' else ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']
+                              expected=['/general-installed-orbit/'] if general else ['/android-batch-215a4a04/','/android-account-215a4a04/'] if name=='android' else ['/native-batch-da2b6ffc/','/windows-installed-links-batch/']
                               if j==0 and not any(x in href for x in expected):
                                   failures.append('prior main '+item.get_attribute('href'))
                               digest=hashlib.sha256(Path('evidence/'+href.split('/evidence/',1)[1]).read_bytes()).hexdigest()
