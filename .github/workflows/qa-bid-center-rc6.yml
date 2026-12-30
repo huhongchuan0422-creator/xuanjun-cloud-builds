@@ -1,0 +1,22 @@
+name: RC6 center acceptance on delivered package
+on:
+  push:
+    branches: ['qa/bid-center-rc6-entry']
+    paths: ['jobs/bid-independent/**', '.github/workflows/qa-bid-center-rc6.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/bid-independent
+      - name: Read original pinned archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18202942304/zip > "$RUNNER_TEMP/input.zip"
+      - run: python3 -B jobs/bid-independent/center_entry.py "$RUNNER_TEMP/input.zip"
