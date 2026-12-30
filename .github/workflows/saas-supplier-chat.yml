@@ -80,9 +80,34 @@ jobs:
                   assert p.evaluate('cap===999.25') and p.locator('#supplier-input').count()==0
                   click('找 Token');click('选择模型');click('核对价格与用量');p.check('#consent');click('进入对话')
                   click('停止任务');assert p.evaluate('cap===999.25')
-                  click('发布 Token');p.uncheck('#sel2');click('核对发布内容');assert '三个' in p.inner_text('#error')
-                  p.check('#sel2');shot('publish');click('核对发布内容');click('确认发布')
-                  click('发布任务');p.fill('#jobtitle','核对目录');p.fill('#detail','交付清单');click('核对发布内容');click('确认发布');shot('requests')
+                  click('发布 Token')
+                  click('核对发布内容');assert '厂商' in p.inner_text('#error')
+                  click('OpenAI');click('工作账号 · 01')
+                  assert p.locator('.costrow input[type=checkbox]').count()==4
+                  p.check('#sel1');p.fill('#rate1','36');click('项目账号 · 02')
+                  assert p.locator('#sel1').count()==0 and p.locator('.costrow input[type=checkbox]').count()==2
+                  click('核对发布内容');assert '三个' in p.inner_text('#error')
+                  click('工作账号 · 01');assert p.input_value('#rate1')==''
+                  for i in range(3):
+                      p.check('#sel'+str(i));p.fill('#stock'+str(i),str(40+i));p.fill('#rate'+str(i),str(15+i))
+                  shot('publish');click('核对发布内容')
+                  assert '工作账号 · 01' in p.inner_text('#view') and 'GPT-4o mini' not in p.inner_text('#view')
+                  p.evaluate('linked[0].available.pop(); linked[0].available.pop()')
+                  click('确认发布');assert '范围已变化' in p.inner_text('#error')
+                  assert p.evaluate('offers.length==2')
+                  p.evaluate('linked[0].available.push(2,3)')
+                  click('返回');click('核对发布内容');click('确认发布')
+                  assert 'OpenAI · GPT-4.1' in p.inner_text('#view') and '工作账号' not in p.inner_text('#view')
+                  click('发布任务');p.fill('#jobtitle','核对目录');p.fill('#detail','交付清单')
+                  p.fill('input[type=search]','不存在');click('核对发布内容');assert '厂商' in p.inner_text('#error')
+                  p.fill('input[type=search]','open');click('OpenAI');click('GPT-4o')
+                  p.fill('#rate','35');click('通义千问');assert p.input_value('#rate')==''
+                  assert p.input_value('#jobtitle')=='核对目录' and p.input_value('#detail')=='交付清单'
+                  click('核对发布内容');assert '任务模型' in p.inner_text('#error')
+                  click('Qwen Plus');p.fill('#rate','16');shot('task-model')
+                  click('核对发布内容');assert '通义千问 · Qwen Plus' in p.inner_text('#view')
+                  click('确认发布');shot('requests')
+                  print('PROVIDER_OK',width)
                   click('查看任务');assert '本人' in p.inner_text('#error')
                   p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier')
                   click('填写成果');p.fill('#out','型号 A · 来源产品说明第 2 页');click('提交成果');shot('delivery')

@@ -81,7 +81,7 @@ if(sub==='receipt'&&record.supply)return previewSupplier();
 if(sub==='job'&&record.supply)return tokenChat(record);
 if(sub==='job'||sub==='deliver')return progress(record);
 if(sub){let a=page?requests[pick]:offers[pick];return head(sub==='confirm'?'确认接入':page?'接取任务':'选择对话模型',esc(page?a.title:a.name))+box((page?'<p>'+esc(a.detail)+'</p>':'')+'<div class="line"><b>模型单价 · 每百万 Token</b></div>'+ (page?'<p>'+names[model]+'　'+money(price())+'</p>':a.rates.map((r,i)=>r>0?'<div class="spread line"><span>'+names[i]+'　'+money(r)+'</span>'+button('余 '+a.stock[i]+' 百万','model='+i+';render()',i===model?'on':'')+'</div>':'').join(''))+(page||sub==='confirm'?'<p class="space" id="budget-summary">任务预算上限　<b>'+money(budget)+'</b></p>':'<label class="space">任务预算上限（元）<input id="budget" type="number" min="0.01" step="0.01" value="'+budget+'" oninput="budget=+this.value;sub=\'configure\';estimate()"></label>')+'<p id="estimate" class="sub">最多 '+amount()+' 百万 Token</p>'+note(page?'按发布价提供 AI 服务，需求方已预存预算。':'钱包可用 '+money(cap)+'。仅为本任务预留预算，用量达到上限即停。')+(sub==='confirm'?'<label><input type="checkbox" id="consent"> 我接受 '+names[model]+' 单价 '+money(price())+'，预算上限 '+money(budget)+(page?'，由我提供服务':'，进入该模型的对话后再发送任务')+'</label>':'')+actions(sub==='confirm'?'sub=\'configure\';render()':'go(page)',sub==='confirm'?(page?'确认接入':'进入对话'):'核对价格与用量',sub==='confirm'?'accept()':'proceed()'))}
-if(page===4)return head('我的协作','示例钱包可用 '+money(cap))+(!jobs.length?box('暂无进行中的协作'):jobs.map((r,i)=>box('<div class="spread"><b>'+esc(r.name)+(r.supply?' · #'+r.id+' · '+names[r.model]+' · '+(r.task?esc(r.task.slice(0,22)):'新对话'):'')+' · '+statusOf(r)+'</b>'+button(r.supply?(r.state===1?'继续对话':'查看对话'):'查看进度','record=jobs['+i+'];sub=\'job\';render()')+'</div>')).join(''));
+if(page===4)return head('我的协作','示例钱包可用 '+money(cap))+(!jobs.length?box('暂无进行中的协作'):jobs.map((r,i)=>box('<div class="spread"><b>'+esc(r.name)+(r.supply?' · #'+r.id+' · '+names[r.model]+' · '+(r.task?esc(r.task.slice(0,22)):'新对话'):' · '+names[r.model])+' · '+statusOf(r)+'</b>'+button(r.supply?(r.state===1?'继续对话':'查看对话'):'查看进度','record=jobs['+i+'];sub=\'job\';render()')+'</div>')).join(''));
 if(page===2||page===3)return posting();
 return head('任务协作',page?'按需求方标价接取任务，无须私聊议价。':'选择供应商和模型，核对预算后直接接入。')+'<div class="tabs">'+[0,1].map(i=>button(tasksNav[i],'go('+i+')',i===page?'on':'')).join('')+'</div>'+ (page?requests.map((r,i)=>box('<div class="spread"><h2>'+esc(r.title)+'</h2>'+tag(names[r.model])+'</div><p class="space">'+esc(r.detail)+'</p><div class="spread line"><span>预算 '+money(r.budget)+' · '+money(r.rate)+' / 百万 Token</span>'+(r.taken?tag('已接取'):button('查看任务','choose('+i+')','primary'))+'</div>')).join(''):offers.map((a,i)=>box('<div class="spread"><h2>'+esc(a.name)+'</h2>'+button('选择模型','choose('+i+')','primary')+'</div>'+a.rates.map((v,j)=>v?'<div class="spread line"><b>'+names[j]+'</b><span class="dim">供应 '+a.stock[j]+' 百万</span><b>'+money(v)+' / 百万 Token</b></div>':'').join(''))).join(''))}
 function estimate(){$('#estimate').textContent='最多 '+amount()+' 百万 Token'}
@@ -109,14 +109,81 @@ function progress(r){
  if(s===2&&r.buyer)buttons+=button('退回修改','if(record.buyer&&record.state===2){record.state=1;render()}')+button('确认验收','finish(4)','primary');
  return head(esc(r.name),'协作单 '+r.id+' · '+(r.buyer?'需求方':'供应方')+' · '+statusOf(r))+box(tag(names[r.model])+' '+money(r.rate)+' / 百万 Token<p class="space">'+esc(r.task)+'</p>'+note('预算 '+money(r.budget)+' · 示例用量 '+usage(r)+' 百万 Token · 计费 '+money(usage(r)*r.rate))+r.versions.map((v,i)=>'<h3>交付版本 '+(i+1)+'</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(v)+'</p>').join('')+(r.release!=null?note('已释放 '+money(r.release)+' 至需求方钱包'):s===2&&!r.buyer?note('等待需求方验收'):'')+'<div class="actions">'+buttons+'</div>')
 }
-function posting(){let sell=page===3,d=draft[page]??={};return head(tasksNav[page],sell?'至少同时发布三个模型，按每百万 Token 标价。':'约定交付要求、单价和预算。确认发布时预留预算。')+box('<div class="form">'+(sell?'<b>供应量和价格</b><div class="costrow"><span>模型</span><span>供应量<br>百万</span><span>单价<br>元 / 百万</span></div>'+names.map((n,i)=>'<div class="costrow"><label><input id="sel'+i+'" type="checkbox" '+((d.sel?.[i]??i<3)?'checked':'')+'> '+n+'</label><input aria-label="供应量'+i+'" id="stock'+i+'" type="number" value="'+(d.stock?.[i]??100)+'"><input aria-label="单价'+i+'" id="rate'+i+'" type="number" value="'+(d.rate?.[i]??[12,18,24,30][i])+'"></div>').join(''):'<label>任务名称<input id="jobtitle" value="'+esc(d.title)+'"></label><label>交付与验收要求<textarea id="detail">'+esc(d.detail)+'</textarea></label><b>选择模型</b><div class="tags">'+names.map((n,i)=>button(n,'selectModel('+i+')',i===(d.model||0)?'on':'')).join('')+'</div><label>单价（元 / 每百万 Token）<input id="rate" type="number" value="'+(d.rate??15)+'"></label><label>预算上限（元）<input id="limit" type="number" value="'+(d.budget??300)+'"></label><p>钱包可用 '+money(cap)+'</p>')+'</div><div class="actions">'+button('核对发布内容','checkPost()','primary')+'</div>')}
-function readTask(){return {title:$('#jobtitle').value.trim(),detail:$('#detail').value.trim(),rate:+$('#rate').value,budget:+$('#limit').value,model:draft[2].model||0}}
-function selectModel(i){draft[2]={...readTask(),model:i};render()}
-function checkPost(){let valid=n=>n>0&&n<1e7&&Math.round(n*100)/100===n;
-if(page===3){let ids=[0,1,2,3],sel=ids.map(i=>$('#sel'+i).checked),stock=ids.map(i=>+$('#stock'+i).value),rate=ids.map(i=>+$('#rate'+i).value);draft[3]={sel,stock,rate};if(sel.filter(Boolean).length<3)return error('请至少选择三个模型。');if(ids.some(i=>sel[i]&&(!valid(stock[i])||!valid(rate[i]))))return error('请为每个已选模型填写有效价格和供应量。');posted={data:{name:'我的供应',stock,rates:rate.map((v,i)=>sel[i]?v:0)},preview:ids.map(i=>sel[i]?'<p class="line">'+names[i]+' · '+stock[i]+' 百万 · '+money(rate[i])+' / 百万 Token</p>':'').join('')}}
-else{let d=draft[2]=readTask();if(!d.title||!d.detail||!valid(d.rate)||!valid(d.budget))return error('请补齐任务、交付要求和有效金额。');if(d.budget>cap)return error('钱包可用预算不足，请调整金额。');posted={data:d,preview:'<h2>'+esc(d.title)+'</h2><p>'+esc(d.detail)+'</p>'+note(names[d.model]+' · '+money(d.rate)+' / 百万 Token · 预留 '+money(d.budget))}}
-sub='postcheck';render()}
-function publish(){if(sub!=='postcheck')return;if(page===2){cap=+(cap-posted.data.budget).toFixed(2);let a={...posted.data,mine:true};requests.unshift(a);jobs.unshift({...a,id:jobs.length+1,name:a.title,task:a.detail,ad:a,state:-1,buyer:true,versions:[]})}else offers.unshift({...posted.data,mine:true});delete draft[page];posted=null;go(page===2?1:0)}
+function posting(){let sell=page===3,d=draft[page]??={};return head(tasksNav[page],sell?'从已绑定的示例账号选择至少三个可用模型，按每百万 Token 标价。':'选择任务要求的厂商和模型，确认发布时预留预算。')+box('<div class="form">'+(sell?vendorOptions(d)+accountOptions(d):'<label>任务名称<input id="jobtitle" value="'+esc(d.title)+'"></label><label>交付与验收要求<textarea id="detail">'+esc(d.detail)+'</textarea></label>'+vendorOptions(d)+taskOptions(d)+'<label>单价（元 / 每百万 Token）<input id="rate" type="number" value="'+(d.rate??15)+'"></label><label>预算上限（元）<input id="limit" type="number" value="'+(d.budget??300)+'"></label><p>钱包可用 '+money(cap)+'</p>')+'</div><div class="actions">'+button('核对发布内容','checkPost()','primary')+'</div>')}
+// 交互稿只使用示例目录。账号引用只在发布方核对页显示。
+const catalog=[
+ {id:'openai',title:'OpenAI',models:['GPT-4.1','GPT-4.1 mini','GPT-4o','GPT-4o mini']},
+ {id:'qwen',title:'通义千问',models:['Qwen Plus','Qwen Turbo','Qwen Max','Qwen Long']}
+];
+const linked=[
+ {id:'a1',vendor:0,label:'工作账号 · 01',available:[0,1,2,3]},
+ {id:'a2',vendor:0,label:'项目账号 · 02',available:[0,2]},
+ {id:'b1',vendor:1,label:'工作账号 · 03',available:[0,1,2]}
+];
+for(const c of catalog){c.start=names.length;names.push(...c.models.map(n=>c.title+' · '+n))}
+function chooseVendor(v){
+ const d=draft[page];if(d.vendor===v)return;
+ if(page===2)Object.assign(d,readTask());
+ d.vendor=v;if(page===2)d.rate='';delete d.model;delete d.account;delete d.lines;render()
+}
+function chooseAccount(i){
+ const d=draft[3],a=linked[i];if(!a||a.vendor!==d.vendor||d.account===i)return;
+ d.account=i;d.lines={};render()
+}
+function vendorOptions(d){
+ return '<label>模型厂商<input type="search" placeholder="搜索厂商" oninput="filterVendor(this.value)"></label><div class="tags" id="vendors">'+catalog.map((c,i)=>button(c.title,'chooseVendor('+i+')',i===d.vendor?'on':'')).join('')+'</div>'
+}
+function filterVendor(text){
+ const keyword=text.trim().toLowerCase();
+ document.querySelectorAll('#vendors button').forEach((b,i)=>{b.hidden=!catalog[i].title.toLowerCase().includes(keyword)&&!catalog[i].id.includes(keyword)});
+ $('#error').textContent=$('#vendors button:not([hidden])')?'':'未找到匹配厂商，请更换关键词。';
+}
+function accountOptions(d){
+ const c=catalog[d.vendor];if(!c)return '';
+ let h='<b>已绑定账号</b><div class="tags">'+linked.map((a,i)=>a.vendor===d.vendor?button(a.label,'chooseAccount('+i+')',i===d.account?'on':''):'').join('')+'</div>';
+ const a=linked[d.account];if(!a||a.vendor!==d.vendor)return h;
+ return h+'<b>账号可用模型 · '+a.available.length+' 个</b>'+(a.available.length<3?note('此账号可用模型不足三个，请更换账号。'):'')+
+ '<div class="costrow"><span>模型</span><span>供应量<br>百万</span><span>单价<br>元 / 百万</span></div>'+
+ a.available.map(i=>{
+  const line=d.lines[i]||{};
+  return '<div class="costrow"><label><input type="checkbox" id="sel'+i+'" '+(line.sel?'checked':'')+'> '+c.models[i]+'</label><input aria-label="供应量'+i+'" id="stock'+i+'" type="number" step="0.01" value="'+esc(line.stock??'')+'"><input aria-label="单价'+i+'" id="rate'+i+'" type="number" step="0.01" value="'+esc(line.rate??'')+'"></div>'
+ }).join('')
+}
+function taskOptions(d){
+ const c=catalog[d.vendor];if(!c)return '';
+ return '<b>任务模型</b><div class="tags">'+c.models.map((n,i)=>button(n,'selectModel('+(c.start+i)+')',d.model===c.start+i?'on':'')).join('')+'</div>'
+}
+function readTask(){let d=draft[2];return {...d,title:$('#jobtitle').value.trim(),detail:$('#detail').value.trim(),rate:$('#rate').value===''?'':+$('#rate').value,budget:+$('#limit').value}}
+function selectModel(i){let d=readTask();if(d.model!==i)d.rate='';draft[2]={...d,model:i};render()}
+function permitted(d,sell){
+ const c=catalog[d.vendor];if(!c||d.vendorId!==c.id)return false;
+ if(!sell)return Number.isInteger(d.model)&&d.modelId===c.models[d.model-c.start]&&!!d.modelId;
+ const a=linked[d.account];return !!a&&a.vendor===d.vendor&&a.id===d.accountId&&d.models.length>=3&&d.models.every((i,k)=>a.available.includes(i)&&c.models[i]===d.modelIds[k])
+}
+function checkPost(){
+ const valid=n=>Number.isFinite(n)&&n>0&&n<1e7&&Math.round(n*100)/100===n;
+ const d=draft[page],c=catalog[d.vendor];
+ if(!c||$('#vendors .on')?.hidden)return error('请先选择模型厂商。');
+ if(page===3){
+  const a=linked[d.account];if(!a||a.vendor!==d.vendor)return error('请选择该厂商的已绑定账号。');
+  for(const i of a.available)d.lines[i]={sel:$('#sel'+i).checked,stock:$('#stock'+i).value,rate:$('#rate'+i).value};
+  const models=a.available.filter(i=>d.lines[i].sel);
+  if(models.length<3)return error('请至少选择三个当前账号可用的模型。');
+  if(models.some(i=>!valid(+d.lines[i].stock)||!valid(+d.lines[i].rate)))return error('请为每个已选模型填写有效价格和供应量。');
+  const stock=[],rates=[];
+  for(const i of models){stock[c.start+i]=+d.lines[i].stock;rates[c.start+i]=+d.lines[i].rate}
+  posted={data:{name:'我的供应',vendor:d.vendor,vendorId:c.id,modelIds:models.map(i=>c.models[i]),account:d.account,accountId:a.id,models,stock,rates},preview:'<h2>'+c.title+'</h2><p>'+a.label+'</p>'+models.map(i=>'<p class="line">'+c.models[i]+' · '+stock[c.start+i]+' 百万 Token · '+money(rates[c.start+i])+' / 百万 Token</p>').join('')}
+ }else{
+  const data=draft[2]=readTask();
+  data.vendorId=c.id;data.modelId=c.models[data.model-c.start];
+  if(!permitted(data,false))return error('请选择该厂商的任务模型。');
+  if(!data.title||!data.detail||!valid(data.rate)||!valid(data.budget))return error('请补齐任务、交付要求和有效金额。');
+  if(data.budget>cap)return error('钱包可用预算不足，请调整金额。');
+  posted={data,preview:'<h2>'+esc(data.title)+'</h2><p>'+esc(data.detail)+'</p>'+note(names[data.model]+' · '+money(data.rate)+' / 百万 Token · 预留 '+money(data.budget))}
+ }
+ sub='postcheck';render()
+}
+function publish(){if(sub!=='postcheck')return;if(!permitted(posted.data,page===3))return error('账号或模型范围已变化，请返回重新选择。');if(page===2){cap=+(cap-posted.data.budget).toFixed(2);let a={...posted.data,mine:true};requests.unshift(a);jobs.unshift({...a,id:jobs.length+1,name:a.title,task:a.detail,ad:a,state:-1,buyer:true,versions:[]})}else offers.unshift({...posted.data,mine:true});delete draft[page];posted=null;go(page===2?1:0)}
 function badge(i){return '<span class="avatar a'+i+'">'+roles[i].slice(0,1)+'</span>'}
 function openRoom(i){room=i;page=1;sub='chat';target=[chats[i].roles[0]];render()}
 function start(i){let found=chats.findIndex(c=>!c.group&&c.roles.length===1&&!c.people.length&&c.roles[0]===i);if(found<0){chats.push({roles:[i],people:[],scope:'仅本次对话',limit:60,used:0,msg:[],draft:''});found=chats.length-1}openRoom(found)}
