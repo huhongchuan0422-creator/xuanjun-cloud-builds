@@ -1,4 +1,4 @@
-name: Archive Android account typography UI frames
+name: Compare and retain installed Android page captures from d6eb308c
 on:
   push:
     branches: [codex/ui-native-1229]
@@ -15,6 +15,7 @@ jobs:
         with:
           sparse-checkout: |
             evidence/android-general-d6eb308c
+            evidence/android-general-c6b632d4
       - run: python -m pip install -q pillow
       - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
         shell: python
@@ -22,7 +23,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
-          sources=[["52673533971","18209490503","8aed071f58af96c046ae40888a1e49be3e60470ba82d5408dcb79fc6626c1b1b"]]
+          sources=[["52673674932","18207858802","c971cfd204c6a2257c4a253c4a7318da8ec10442d7a52a0a381531e3eafa8e14"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
           root=pathlib.Path('evidence/android-general-d6eb308c')
           index=[]
@@ -32,16 +33,29 @@ jobs:
               z=zipfile.ZipFile(io.BytesIO(blob))
               from PIL import Image
               root.mkdir(parents=True,exist_ok=True)
-              for name in ['register.png','recovery.png','login.png','after-registration.png','after-recovery.png']:
+              original=pathlib.Path('evidence/android-general-c6b632d4')
+              index=json.loads((root/'index.json').read_text())
+              assert len(index)==5
+              expected=sorted(p.name for p in (original/'18202530673').glob('*.png'))
+              assert len(expected)==62,len(expected)
+              routes=json.loads(z.read('routes.json'))
+              assert sorted(key+'.png' for key in routes)==expected
+              (root/ident).mkdir(exist_ok=True)
+              for name in expected:
                   assert name in z.namelist()
                   frame=z.read(name)
                   img=Image.open(io.BytesIO(frame))
                   w,h=img.size
                   assert (w,h)==(780,1688) and img.format=='PNG'
                   img.verify()
-                  (root/name).write_bytes(frame)
+                  assert routes[name[:-4]]['sha256']==sha(frame)
+                  (root/ident/name).write_bytes(frame)
+                  old=original/'18202530673'/name
+                  if old.read_bytes()!=frame:
+                      from PIL import ImageChops
+                      print('DIFF',name,ImageChops.difference(Image.open(old).convert('RGB'),Image.open(io.BytesIO(frame)).convert('RGB')).getbbox())
                   index.append([run,ident,name,w,h,sha(frame),len(frame)])
-          manifest=root/'index.json'
+          manifest=root/'all-frames.json'
           manifest.write_text(json.dumps(index,indent=2))
           print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
       - name: Preserve only this evidence directory on the existing branch
