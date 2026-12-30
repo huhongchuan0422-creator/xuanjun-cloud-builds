@@ -1,0 +1,42 @@
+name: Holdem P083 independent browser verification
+on:
+  push:
+    branches: [qa/holdem-p083-68]
+    paths: ['jobs/holdem-independent/**', '.github/workflows/holdem-p083-68.yml']
+permissions:
+  contents: read
+jobs:
+  training:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Check original product tree
+        run: |
+          git diff --exit-code f2dac1454ea2250d1711bff5304dcc89c442d7d3 HEAD -- holdem-coach shared-modules
+          mkdir identity-evidence
+          git rev-parse HEAD:holdem-coach > identity-evidence/product-tree.txt
+          sha256sum jobs/holdem-independent/identity.cjs >> identity-evidence/product-tree.txt
+      - name: Prepare browser
+        run: |
+          npm install --prefix jobs/holdem-independent --no-audit --no-fund --ignore-scripts --no-save playwright-core@1.55.1
+          node jobs/holdem-independent/node_modules/playwright-core/cli.js install chromium --no-shell
+      - name: Exercise revocation with synthetic identities only
+        run: |
+          export TEST_CERT="$RUNNER_TEMP/loop.crt" TEST_KEY="$RUNNER_TEMP/loop.key"
+          umask 077
+          trap 'rm -f "$TEST_CERT" "$TEST_KEY"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$TEST_KEY" -out "$TEST_CERT" 2>/dev/null
+          xvfb-run -a node jobs/holdem-independent/identity.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: holdem-identity-synthetic
+          path: identity-evidence/
+          retention-days: 14
