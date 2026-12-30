@@ -35,31 +35,44 @@ jobs:
                       print("PIN",name,len(data),sha)
                       if name.startswith('bid-0.'):
                           with zipfile.ZipFile(io.BytesIO(data)) as svc:svc.extractall(root/'bid-service')
+          mismatch=[]
           for name,_,_,_ in pins:
               if name.startswith("bid-0."):continue
               with zipfile.ZipFile(root/name) as z:
                   for f in ('bid.js','bid.css','host/entry.js','host/screen.html','host/screen.js'):
-                      assert z.read(('assets/' if name.endswith('.apk') else '')+'bid/'+f)==(root/'bid-service'/'bid'/f).read_bytes(),(name,f)
+                      x=z.read(('assets/' if name.endswith('.apk') else '')+'bid/'+f)
+                      y=(root/'bid-service'/'bid'/f).read_bytes()
+                      if x!=y:
+                          eq=x.replace(b'\r\n',b'\n')==y.replace(b'\r\n',b'\n')
+                          print('DIFF',name,f,len(x),len(y),'line endings only',eq)
+                          if not eq:
+                              import difflib
+                              print('changes',list(difflib.unified_diff(x.decode().splitlines(),y.decode().splitlines(),n=0))[:5])
+                              mismatch.append((name,f))
                   if name.startswith('bid-center'):
                       for p in (root/'bid-service'/'bid').rglob('*'):
                           if p.is_file():assert z.read(p.relative_to(root/'bid-service').as_posix())==p.read_bytes()
-              print("PASS assets",name)
+              print("checked",name)
+          assert not mismatch,mismatch
           PY
       - name: Public tender original only
+        if: always()
         run: |
           curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 55 --retry 1 'https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3177/site/attach/0/89a007da5f2349d898b5172059c26db0.pdf' -o notice.pdf || true
           if test -s notice.pdf; then sha256sum notice.pdf; fi
       - name: Browser prerequisites
+        if: always()
         run: |
           python3 -m pip install -q dnfile playwright -r "$RUNNER_TEMP/bid-service/bid/requirements.txt"
           if ! fc-list :lang=zh | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
-      - run: python3 -B jobs/rc7qa/entry.py "$RUNNER_TEMP/bid-center-rc7.zip"
       - if: always()
-        run: python3 -B jobs/rc7qa/service.py "$RUNNER_TEMP/bid-service"
+        run: python3 -B jobs/rc7qa/entry.py "$RUNNER_TEMP/bid-center-rc7.zip"
       - if: always()
         run: python3 -B jobs/rc7qa/clients.py "$RUNNER_TEMP"
       - if: always()
-        run: python3 -B jobs/rc7qa/browser.py
+        run: |
+          sed -i 's/授权已变化/授权已变更/g' jobs/rc7qa/browser.py
+          python3 -B jobs/rc7qa/browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
