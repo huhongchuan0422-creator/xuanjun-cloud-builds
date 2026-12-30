@@ -72,7 +72,7 @@ function posting(){
  if(c&&sell)fields+='<b>已绑定账号</b>'+(c.accounts?.length?'<div class="tags">'+c.accounts.map((v,i)=>button(esc(v.label),'selectAccount('+i+')',a===v?'on':'')).join('')+'</div>'+stockRows(a):unavailable('绑定账号'));
  if(c&&!sell)fields+='<b>任务模型</b><div class="tags">'+c.models.map((m,i)=>button(esc(m.name),'post.model=vendor().models['+i+'].id;post.rate=\'\';render()',post.model===m.id?'on':'')).join('')+'</div>';
  if(!sell)fields+='<label>单价（元 / 每百万 Token）<input type="number" id="rate" value="'+esc(post.rate)+'" oninput="post.rate=this.value"></label><label>预算上限（元）<input type="number" min="0.01" step="0.01" id="limit" value="'+esc(post.budget)+'" oninput="post.budget=this.value;previewFee()"></label><div id="estimate"></div><span>钱包可用 '+yuan(state.balanceFen)+'</span>';
- return head(tasksNav[page],sell?'选择同一账号下的可用模型，分别标价。':'选择任务要求的厂商和模型，确认发布时预留预算。')+box('<div class="form">'+fields+'</div>'+terms()+button('核对发布内容','reviewPost()','primary'))
+ return head(tasksNav[page],sell?'选择同一账号下至少三个可用模型，分别标价。':'选择任务要求的厂商和模型，确认发布时预留预算。')+box('<div class="form">'+fields+'</div>'+terms()+button('核对发布内容','reviewPost()','primary'))
 }
 function filterVendors(q){document.querySelectorAll('#vendors button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q.trim().toLowerCase()))}
 const cents=v=>/^\d+(\.\d{1,2})?$/.test(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):0;
@@ -85,7 +85,7 @@ function reviewPost(){
  if(sell){
   if(!a)return error('请选择已绑定的账号。');
   const chosen=a.models.filter(m=>post.lines[m.id]?.sel);
-  if(!chosen.length)return error('请选择可用模型。');
+  if(chosen.length<3)return error('请至少选择三个可用模型。');
   data.accountId=a.id;data.lines=[];data.automatic=post.auto;
   preview='<h2>'+esc(c.name)+' · '+esc(a.label)+'</h2>';
   let total=0;
