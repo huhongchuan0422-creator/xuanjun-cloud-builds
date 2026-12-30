@@ -105,7 +105,7 @@ async function run(browser,makeServer,name,width){
 }
 (async()=>{
  const {makeServer}=await import('../../holdem-coach/server.mjs');
- const browser=await puppeteer.launch({headless:false,acceptInsecureCerts:true,executablePath:require('playwright-core').chromium.executablePath()});
+ const browser=await puppeteer.launch({headless:false,acceptInsecureCerts:true,executablePath:'/usr/bin/google-chrome'});
  try{
    for(const width of [390,1366])for(const name of ['pending','late','offline'])await run(browser,makeServer,name,width);
  }finally{await browser.close()}
