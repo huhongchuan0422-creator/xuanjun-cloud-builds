@@ -19,6 +19,8 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
         assert (root/path).resolve().is_relative_to(root) and sha(z.read(path))==digest
         z.extract(path,root)
 print('PIN',sha(raw),len(raw),len(files))
+import subprocess
+subprocess.run([sys.executable,'-m','pip','install','-q','-r',str(root/'bid/requirements.txt')],check=True)
 sys.path.insert(0,str(root))
 from bid_center import bind
 from bid_provider import BidDirectory
