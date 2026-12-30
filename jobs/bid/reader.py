@@ -196,6 +196,32 @@ def _scan(page, raw, add, warn):
     return title
 
 
+def _scan_table(page, text, add):
+    """Keep scan-only candidates with their original table context."""
+    import unicodedata
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    for pos, line in enumerate(lines):
+        quote = "\n".join(lines[max(0, pos-2):pos+1])
+        flat = re.sub(r"\s+", "", unicodedata.normalize("NFKC", quote))
+        start = len(flat) - len(re.sub(r"\s+", "", unicodedata.normalize("NFKC", line)))
+        for kind, pattern in (("deadline", _DATE), ("limit", _PRICE)):
+            for match in pattern.finditer(flat, start):
+                prefix = flat[max(0, match.start()-120):match.start()]
+                headers = list(_HEADER.finditer(prefix))
+                if not headers or headers[-1].lastgroup != kind:
+                    continue
+                gap = prefix[headers[-1].end():]
+                if re.search(r"报名|获取|澄清|保证金|警戒|预算|估算|开标|费率|单价|[;。]|\d{3}", gap):
+                    continue
+                if kind == "deadline":
+                    stamp = _time(match)
+                    if stamp:
+                        add(kind, _DATES[kind][0], stamp, page, quote[:800])
+                elif len(match[1]) <= 24 and not re.search(r"[\d.,]$", prefix):
+                    amount = Decimal(match[1].replace(",", "")) * _MULT[match[2]]
+                    add(kind, _MONEY[kind][0], format(amount, "f"), page, quote[:800])
+
+
 def analyze(filename: str, content: bytes) -> dict:
     """Return candidates only. No network, credentials or inferred acceptance."""
     if not isinstance(filename, str) or not isinstance(content, bytes):
@@ -224,13 +250,19 @@ def analyze(filename: str, content: bytes) -> dict:
             return
         seen.add(key)
         values.setdefault(kind, set()).add(value)
-        findings.append(dict(kind=kind, label=label, value=value, page=page, quote=quote))
+        item = dict(kind=kind, label=label, value=value, page=page, quote=quote)
+        if recognized:
+            item["scanned"] = True
+            if kind in _DATES or kind in _MONEY:
+                item["label"] += "待核"
+        findings.append(item)
 
     if ext != "pdf":
         warn("页码可能有差异，请按引文核对原件，另查图片和页眉页脚。")
     ocr = None
     try:
         for pages, raw in enumerate(read(content), 1):
+            recognized = ""
             if ext == "pdf" and len(re.findall(r"[\u3400-\u9fffA-Za-z]", raw[:2000])) < 12:
                 if ocr is None:
                     if __package__:
@@ -247,6 +279,8 @@ def analyze(filename: str, content: bytes) -> dict:
             if not re.search(r"[\u3400-\u9fffA-Za-z]{2}", re.sub(r"\s", "", raw)):
                 blank.append(pages)
             found = _scan(pages, raw, add, warn)
+            if recognized:
+                _scan_table(pages, recognized, add)
             if not title and pages <= 10:
                 title = found
     except ImportError:

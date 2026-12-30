@@ -29,8 +29,10 @@ def valid_deadline(body):
         return False
     if target<=datetime.now(CN):
         return False
-    if dates or body.get('sha256') or body.get('dateUncertain'):
-        if dates!={target} or body.get('dateUncertain'):
+    uncertain=body.get('dateUncertain') or any(
+        x.get('scanned') and x.get('kind')=='deadline' for x in body.get('findings',[]))
+    if dates or body.get('sha256') or uncertain:
+        if dates!={target} or uncertain:
             return evidence_text(body.get('deadlineEvidence')) and body.get('checkedChanges') is True
     return True
 
@@ -152,6 +154,8 @@ def inspect_bid(body, profile):
         require(valid_item(lines[i],part),5,f'第 {i+1} 行缺项或舍入为零')
         total+=part
     try:
+        if not get('limit') and any(x.get('scanned') and x.get('kind')=='limit' for x in get('findings',[])):
+            require(False,5,'请按原件核对并填写最高限价')
         if get('limit'):
             cap=Decimal(str(get('limit')))
             require(cap.is_finite() and cap>0 and total<=cap,5,'总价超过限价或限价无效')

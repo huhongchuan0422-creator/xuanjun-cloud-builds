@@ -11,7 +11,7 @@ _DOCUMENT_SECONDS = 60
 _PAGE_SECONDS = 12
 
 
-def _render(index):
+def _render(index, models=None):
     """Isolated renderer: input PDF bytes, output a bounded grayscale PGM."""
     import resource
     resource.setrlimit(resource.RLIMIT_AS, (768 << 20, 768 << 20))
@@ -31,6 +31,13 @@ def _render(index):
                     raise ValueError("raster format")
                 pixels = bytes(bitmap.buffer)
                 output = sys.stdout.buffer
+                if models:
+                    from tesserocr import PyTessBaseAPI, PSM
+                    with PyTessBaseAPI(path=models, lang="chi_sim+eng", psm=PSM.SINGLE_BLOCK) as api:
+                        api.SetImageBytes(pixels, width, height, 1, bitmap.stride)
+                        api.SetSourceResolution(round(72 * scale))
+                        output.write(api.GetUTF8Text().encode("utf-8"))
+                    return
                 output.write(f"P5\n{width} {height}\n255\n".encode("ascii"))
                 for row in range(height):
                     start = row * bitmap.stride
@@ -60,7 +67,8 @@ class OfflineOCR:
             yield f"第 {numbers} 页（共 {len(pages)} 页）{reason}"
 
     def extract(self, data, page):
-        if not self.enabled or not os.access(_ENGINE, os.X_OK):
+        models = os.environ.get("BID_TESSDATA")
+        if not self.enabled or (not models and not os.access(_ENGINE, os.X_OK)):
             return self._note("暂不支持扫描件识别，请核对原件。", page)
         if self.end is None:
             self.end = monotonic() + _DOCUMENT_SECONDS
@@ -80,9 +88,14 @@ class OfflineOCR:
             ).stdout
 
         try:
-            raster = run([sys.executable, "-I", os.path.abspath(__file__), str(page-1)], data)
-            text = run([_ENGINE, "stdin", "stdout", "-l", "chi_sim+eng", "--dpi", "200"],
-                       raster).decode("utf-8").strip()
+            command = [sys.executable, "-I", os.path.abspath(__file__), str(page-1)]
+            if models:
+                result = run(command + [os.path.abspath(models)], data)
+            else:
+                raster = run(command, data)
+                result = run([_ENGINE, "stdin", "stdout", "-l", "chi_sim+eng",
+                              "--dpi", "200", "--psm", "6"], raster)
+            text = result.decode("utf-8").strip()
         except subprocess.TimeoutExpired:
             return self._note("识别超时，请核对原件。", page)
         except (OSError, subprocess.CalledProcessError, UnicodeError):
@@ -94,4 +107,4 @@ class OfflineOCR:
 
 
 if __name__ == "__main__":
-    _render(int(sys.argv[1]))
+    _render(int(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None)

@@ -63,7 +63,7 @@ export function mountBid(view,scope,call,initial,bridge){
    const box=$('#sub'+i);if(box)box.textContent=yuan(p)
   }
   const cap=amount({qty:'1',price:d.limit}),risk=amount({qty:'1',price:d.risk})
-  if($('#total'))$('#total').textContent=valid?'合计 '+yuan(sum)+' 元　'+(cap&&sum>cap?'超限 '+yuan(sum-cap)+' 元':risk&&sum<risk?'低于警戒值，请核对成本':cap?'距限价 '+yuan(cap-sum)+' 元':'未提供限价'):'请补齐各项数量与单价，核对零价'
+  if($('#total'))$('#total').textContent=valid?'合计 '+yuan(sum)+' 元　'+(cap&&sum>cap?'超限 '+yuan(sum-cap)+' 元':risk&&sum<risk?'低于警戒值，请核对成本':cap?'距限价 '+yuan(cap-sum)+' 元':(d.findings||[]).some(x=>x.scanned&&x.kind==='limit')?'请按原件填写最高限价':'未提供限价'):'请补齐各项数量与单价，核对零价'
  }
  function documents(){
   let found=(d.findings||[]).filter(a=>groups[step].includes(a.kind))
@@ -110,7 +110,7 @@ export function mountBid(view,scope,call,initial,bridge){
   }
   const team=ctx.tasks&&job.rev&&[2,3,4,5,6].includes(step)?wide(btn('tasks','分工与待办')):''
   const news=step===0&&ctx.sources.length?wide(btn('inbox','公告变更')+(profile.body.keywords?btn('watch','刷新关注项目'):'')):''
-  const dueNote=step===3&&deadlineUnclear()?wide('原文时间　'+esc(deadlineSources().join('、')||'未读出完整时间')+f('deadlineEvidence','采用的文件、页码及时间依据','area')):''
+  const dueNote=step===3&&deadlineUnclear()?wide('截止时间依据　'+esc(deadlineSources().join('、')||'未读出完整时间')+f('deadlineEvidence','采用的文件、页码及时间依据','area')):''
   grid.innerHTML=team+news+dueNote+(step===2?wide(btn('assess','比对公司资质')+'<div id="assessment"></div>'):'')+html+documents()
   if(!dateReady()&&job.state!=='frozen'){
    if(!expired())$('header small').textContent='截止时间待核 · 仅可备稿'
@@ -229,10 +229,15 @@ export function mountBid(view,scope,call,initial,bridge){
   }
   accept(fresh())
   const findings=info.findings||[]
-  const only=k=>{const a=[...new Set(findings.filter(x=>x.kind===k).map(x=>x.value))];return a.length===1?a[0]:''}
+  const only=k=>{
+   const rows=findings.filter(x=>x.kind===k)
+   if(rows.some(x=>x.scanned))return ''
+   const values=[...new Set(rows.map(x=>x.value))]
+   return values.length===1?values[0]:''
+  }
   const lines=k=>[...new Set(findings.filter(x=>x.kind===k).map(x=>'第 '+x.page+' 页 · '+x.value))].join('\n')
   Object.assign(d,{document:file.name,sha256:info.sha256,pages:info.pages,findings,warnings:info.warnings,title:info.title||'',origin:file.name,deadline:date(only('deadline')),opening:date(only('opening')),limit:roles('quote')?only('limit'):undefined,risk:roles('quote')?only('risk'):undefined,qualification:lines('qualification'),scoring:lines('score'),changes:lines('clarification')})
-  d.dateUncertain=findings.some(x=>x.kind==='date_terms'&&x.label.includes('递交截止'))
+  d.dateUncertain=findings.some(x=>x.kind==='deadline'&&x.scanned||x.kind==='date_terms'&&x.label.includes('递交截止'))
   if(d.dateUncertain)d.deadline=''
   change();draw();msg(expired()?'已截止':'已读取')
  }
