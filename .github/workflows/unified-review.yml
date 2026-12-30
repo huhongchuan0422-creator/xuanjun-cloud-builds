@@ -78,6 +78,18 @@ jobs:
                                   assert active.inner_text()=='我的协作'
                                   assert active.evaluate('e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth+1}')
                                   assert f.locator('.supplier-chat textarea').evaluate('e=>e===document.activeElement')
+                                  draft=f.locator('.supplier-chat textarea')
+                                  draft.fill('resume-'+str(w))
+                                  before=f.locator('.supplier-chat').inner_text()
+                                  p.click('.dock [data-go=messages]' if w<760 else '.side [data-go=messages]')
+                                  assert not p.locator('[data-task-panel]').is_visible()
+                                  assert p.locator('button[data-record]').count()
+                                  if w>760:p.click('.side [data-go=tasks]')
+                                  else:p.evaluate("mobileUnified.enter('tasks')")
+                                  assert draft.input_value()=='resume-'+str(w)
+                                  assert f.locator('.supplier-chat').inner_text()==before
+                                  assert active.inner_text()=='我的协作'
+                                  print('PASS task resume',w)
                               else:
                                   f.get_by_text('发布任务',exact=True).click()
                                   assert '未接入账本' in f.locator('#view').inner_text()

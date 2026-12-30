@@ -337,7 +337,21 @@ window.addEventListener('message',event=>{
 });
 function paint(){
  markPage(catalogSource||(view==='staff'&&innerWidth>760?'enterprise-desktopemployees':view==='chat'?who?'company':'personal':view));
- refreshShell();const b=$('#body');
+ refreshShell();let b=$('#body');
+ const inTasks=view==='tasks'&&!who;
+ const taskPanel=$('#shell>[data-task-panel]');
+ if(inTasks&&taskPanel){
+   if(b!==taskPanel)b.remove();
+   taskPanel.hidden=false;taskPanel.id='body';
+   taskPanel.firstElementChild.id=innerWidth<=760?'mobileTasks':'';
+   if(innerWidth<=760)markPage('general-appcollab');
+   return
+ }
+ if(taskPanel&&b===taskPanel){
+   taskPanel.hidden=true;taskPanel.removeAttribute('id');taskPanel.firstElementChild.removeAttribute('id');
+   b=document.createElement('section');b.id='body';taskPanel.after(b)
+ }
+ if(inTasks)b.dataset.taskPanel='';
  if(window.mobileUnified?.paint(b))return;
  if(innerWidth>760&&view==='tasks'&&!who){
  const part='tasks';
