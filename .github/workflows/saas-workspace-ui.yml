@@ -1,0 +1,69 @@
+name: Review workspace receipt states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/saas-workspace-ui.yml','jobs/saas-workspace-ui/**']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: jobs/saas-workspace-ui
+          persist-credentials: false
+      - run: python -m pip install -q playwright
+      - shell: python
+        run: |
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          out=Path('frames');out.mkdir()
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for width,height in [(1060,740),(894,742),(560,480),(390,844),(320,720)]:
+                  p=browser.new_page(viewport=dict(width=width,height=height))
+                  p.set_default_timeout(3500)
+                  p.on('pageerror',lambda err:print('JSERROR',str(err)))
+                  p.goto(Path('jobs/saas-workspace-ui/index.html').resolve().as_uri())
+                  def click(s): p.get_by_role('button',name=s,exact=True).click()
+                  def shot(s):
+                      assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                      p.screenshot(path=str(out/f'{width}-{s}.png'),full_page=True)
+                  assert p.locator('nav button').count()==5
+                  click('发布任务')
+                  p.fill('#limit','600')
+                  assert '¥30.00' in p.inner_text('#view')
+                  shot('publish')
+                  click('发布 Token')
+                  assert '5%' in p.inner_text('#view')
+                  click('发布任务')
+                  assert p.input_value('#limit')=='600'
+                  p.evaluate("""mountWorkspace({tasks:[{title:'T',provider:'P',model:'M',rateFen:3000,budgetFen:60000}],orders:[{id:'1',model:'M',supplier:'A',status:'进行中',checkpoint:{unknown:true,nextSupplier:'C'}}]},null)""")
+                  click('找任务')
+                  click('查看任务')
+                  assert '20 百万' in p.inner_text('#view') and not p.locator('input').count()
+                  shot('task')
+                  click('我的协作')
+                  click('查看协作')
+                  p.fill('textarea','test')
+                  click('发送')
+                  assert p.input_value('textarea')=='test' and not p.locator('.bubble').count()
+                  shot('chat')
+                  click('查看交接')
+                  assert '暂停接续' in p.inner_text('#view')
+                  p.goto(Path('jobs/saas-workspace-ui/index.html').resolve().as_uri()+'#employees')
+                  p.wait_for_selector('text=我的对话')
+                  shot('roles')
+                  p.evaluate("""mountWorkspace({rooms:[{allowed:true,id:'2',title:'R',joined:3,members:[],messages:[{seq:2,text:'EARLY'},{seq:4,text:'LATE'}]}]},null)""")
+                  click('我的对话')
+                  click('打开')
+                  assert 'LATE' in p.inner_text('#view') and 'EARLY' not in p.inner_text('#view')
+                  print('PASS',width)
+                  p.close()
+              browser.close()
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: review-only
+          path: frames/
