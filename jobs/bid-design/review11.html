@@ -399,7 +399,7 @@ function mountBid(view){
    const prior=books.get(JSON.stringify([owner,x.projectCode,x.lot]))
    if(prior){accept(structuredClone(prior.job));move(1);return}
    accept(fresh())
-   Object.assign(d,x)
+   Object.assign(d,x);job.pack=x.lot
    d.qualification=needs().map(r=>r.join('：')).join('\n')
    change();move(1);return
   }
