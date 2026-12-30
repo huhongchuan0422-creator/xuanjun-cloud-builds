@@ -1,0 +1,52 @@
+name: Archive employee invitation UI frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/employee-invite-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/employee-invite-213a4388
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52670447130","18206263794","5ffbe7bce1d9250c1dfdbcc995b3d91253c2ba4361cb969105c42d716cb9d20a"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/employee-invite-213a4388')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              root.mkdir(parents=True,exist_ok=True)
+              for width in [1060,894,560,390,320]:
+                  name=str(width)+'-external.png'
+                  frame=z.read(name)
+                  img=Image.open(io.BytesIO(frame))
+                  w,h=img.size
+                  assert w==width and img.format=='PNG'
+                  img.verify()
+                  (root/name).write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/employee-invite-213a4388
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain invitation view comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
