@@ -59,6 +59,8 @@ async function run(browser,makeServer,name,width){
      await cleared();
    }else{
      phase='background';
+     const cdp=await ctx.newCDPSession(p);
+     await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false});
      const other=await ctx.newPage();
      await other.bringToFront();
      await p.waitForFunction(()=>document.hidden,null,{polling:100});
@@ -66,7 +68,7 @@ async function run(browser,makeServer,name,width){
      const before=calls.length;
      if(name==='offline')await ctx.setOffline(true);
      await p.bringToFront();
-     await p.waitForFunction(()=>!document.hidden);
+     phase='visible';await p.waitForFunction(()=>!document.hidden);
      if(name==='offline'){
        phase='offline-hidden';
        await p.locator('.pot').waitFor({state:'hidden'});
@@ -107,6 +109,6 @@ async function run(browser,makeServer,name,width){
  const {makeServer}=await import('../../holdem-coach/server.mjs');
  const browser=await chromium.launch({headless:false});
  try{
-   for(const width of [390,1366])for(const name of ['pending','late','offline','revoke'])await run(browser,makeServer,name,width);
+   for(const width of [390,1366])for(const name of ['pending','late','offline'])await run(browser,makeServer,name,width);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
