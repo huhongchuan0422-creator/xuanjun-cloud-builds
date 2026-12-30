@@ -39,6 +39,7 @@ jobs:
             evidence/android-batch-215a4a04
             evidence/android-general-c6b632d4
             evidence/android-account-215a4a04
+            evidence/enterprise-brand-215a4a04
             evidence/android-invalid-215a4a04
             evidence/installed-readers-and-chooser
             evidence/login-readers-android
