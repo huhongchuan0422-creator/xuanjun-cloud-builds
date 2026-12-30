@@ -12,7 +12,7 @@
 .kb-thumb{display:grid;place-items:center;width:48px;height:48px;border-radius:7px;background:#edf4ff;color:#1452a5;font-size:11px;overflow:hidden;padding:0}.kb-thumb img{width:100%;height:100%;object-fit:contain}
 .kb-meta{padding-left:56px}
 @media(min-width:761px){#choosePolicy{align-self:flex-end;height:42px}#policyName{display:block;height:42px;margin-top:4px}}
-.kb-meta{display:flex;gap:14px;justify-content:space-between;color:#57708d}
+.kb-meta{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;color:#57708d;overflow-wrap:anywhere}.kb-meta small{max-width:100%}.kb-meta .original{width:100%}@media(max-width:520px){.kb-meta{padding-left:0}.kb-meta .filename{width:100%}}
 .kb-row input:not([type=checkbox]),.kb-row select{border:1px solid var(--line);padding:7px 10px;border-radius:7px;font:inherit;color:inherit;background:white}
 .kb-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--blue)}.kb-row label{display:inline-flex;align-items:center;gap:6px}
 .kb-range .row{padding-top:10px}.kb-row button[hidden]{display:none}.kb-row .row{gap:12px}
@@ -171,7 +171,7 @@ function policyWindow(editor=null){
  get('#docCount').textContent='资料 · '+docs.length+' 份'+(q?' · 找到 '+rows.length+' 份':'');
  list.innerHTML=rows.map(({doc,i})=>`<section class="kb-row">
  <div class="kb-file"><button class="kb-thumb" data-preview="${i}" aria-label="查看文件">${fileInfo(doc.file).photo?'<img alt="" src="'+thumbs.get(doc.file)+'">':esc(fileInfo(doc.file).ext.slice(0,5))}</button><input aria-label="资料名称" data-name="${i}" value="${esc(doc.name)}"><button class="outline" data-preview="${i}">${fileInfo(doc.file).archive?'详情':'预览'}</button><button class="outline" data-replace="${i}">替换</button></div>
- <div class="kb-meta"><small class="cut" title="${esc(doc.file?.name)}">${esc(doc.file?.name)}</small><small>${fileInfo(doc.file).size}　${esc(doc.updated)}</small></div>
+ <div class="kb-meta">${doc.previous?'<small class="original">原文件　'+esc(doc.previous)+'</small>':''}<small class="filename">${doc.previous?'新文件　':''}${esc(doc.file?.name)}</small><small>${fileInfo(doc.file).size}　${esc(doc.updated)}</small></div>
  <div class="row"><select aria-label="资料类别" data-kind="${i}">${knowledgeKinds.map(k=>'<option '+(doc.kind===k?'selected':'')+'>'+k+'</option>').join('')}</select><label><input type="checkbox" data-all="${i}" ${doc.all?'checked':''}>全体员工</label>${people.map(([id,n])=>'<label><input type="checkbox" data-person="'+i+'" value="'+id+'" '+(doc.people.includes(id)?'checked ':'')+(doc.all?'disabled':'')+'> '+esc(n)+'</label>').join('')}</div>
  ${units.length?'<div class="row">指定部门 '+units.map(unit=>'<label><input type="checkbox" data-units="'+i+'" value="'+esc(unit)+'" '+(doc.units.includes(unit)?'checked ':'')+(doc.all?'disabled':'')+'> '+esc(unit)+'</label>').join('')+'</div>':''}</section>`).join('')||'<p>'+(q?'未找到匹配的资料':'尚未添加资料')+'</p>';
  }
@@ -187,7 +187,7 @@ function policyWindow(editor=null){
  async function preview(doc){
  const f=doc.file,win=document.createElement('dialog');
  win.className='picker';win.style.width='min(840px,95vw)';
- win.innerHTML='<div class="sheet"><div class="spread"><b class="cut">'+esc(doc.name)+'</b><button class="outline">关闭</button></div><div class="options"></div></div>';
+ win.innerHTML='<div class="sheet"><div class="spread"><b style="min-width:0;overflow-wrap:anywhere">'+esc(doc.name)+(f&&doc.name!==f.name?'<br><small>'+esc(f.name)+'</small>':'')+'</b><button class="outline">关闭</button></div><div class="options"></div></div>';
  const panel=win.querySelector('.options');
  let url;
  win.onclick=e=>{e.stopPropagation();if(e.target.closest('button'))win.close()};
@@ -217,7 +217,7 @@ function policyWindow(editor=null){
  if(b.id==='savePolicy'){
  const names=docs.map(d=>d.name.trim().toLowerCase());
  if(names.includes('')||new Set(names).size!==names.length){get('#docTip').textContent='请为每份资料填写不重复的名称。';return}
- const saved=docs.map(d=>({...d,name:d.name.trim()}));
+ const saved=docs.map(({previous,...d})=>({...d,name:d.name.trim()}));
  if(editor){editor.docs=saved;editor.update()}else{company.policies=saved;paint()}
  return modal.close()
  }
@@ -227,8 +227,14 @@ function policyWindow(editor=null){
  input.onchange=()=>{
  if(!allowedHere()||!input.files.length)return;
  const batch=[...input.files].map((file,i)=>({...(replace>=0?docs[replace]:{kind:editor?'岗位资料':'企业制度',all:false,units:[],people:editor?[editor.uid]:[]}),file,name:replace>=0?docs[replace].name:(i===0&&title.value.trim()||file.name),updated:new Date().toLocaleString('zh-CN')}));
- if(replace>=0)docs[replace]=batch[0];else docs.unshift(...batch);
- title.value='';query.value='';renderDocs();list.scrollTop=0
+ if(replace>=0){
+ const old=docs[replace],next=batch[0];
+ next.previous=old.previous||old.file?.name;
+ if(old.name===old.file?.name)next.name=next.file.name;
+ docs[replace]=next
+ }else docs.unshift(...batch);
+ title.value='';query.value='';renderDocs();
+ if(replace<0)list.scrollTop=0;else list.querySelector('[data-replace="'+replace+'"]').closest('.kb-row').scrollIntoView({block:'nearest'})
  };
  modal.onclose=()=>{for(const url of thumbs.values())URL.revokeObjectURL(url);modal.remove()};document.body.append(modal);renderDocs();modal.showModal()
 }
