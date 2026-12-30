@@ -598,10 +598,10 @@ partial class Workspace{
 #endif
    {
     var wait=caption(copy[2],14);wait.HorizontalAlignment=HorizontalAlignment.Center;wait.VerticalAlignment=VerticalAlignment.Center;
-    var surface=new Border{Background=Ink("#091527"),CornerRadius=new CornerRadius(9),Child=wait};
-    if(name=="生态增长"){growthPanel=surface;growthEmpty=wait;}
-    if(name=="工作量趋势"){workPanel=surface;workEmpty=wait;}
-    slot.Children.Add(surface);
+    var seriesPanel=new Border{Background=Ink("#091527"),CornerRadius=new CornerRadius(9),Child=wait};
+    if(name=="生态增长"){growthPanel=seriesPanel;growthEmpty=wait;}
+    if(name=="工作量趋势"){workPanel=seriesPanel;workEmpty=wait;}
+    slot.Children.Add(seriesPanel);
    }
    if(landing&&name=="自动完成率"){
     // Keep the caption and dial in their measured slots while aligning only the heading and rule.
