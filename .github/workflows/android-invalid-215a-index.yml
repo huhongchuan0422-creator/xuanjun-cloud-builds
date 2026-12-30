@@ -28,6 +28,7 @@ jobs:
           sources=[["52642890344","18196452581","0d3269a06e248b888ff6a27375a07f383682a6845d3c93344ecec5c622a27a3c","invalid-enterprise-android"],["52643666947","18195692900","0e106c8f93af9339dbda63a2776aaa764c73d17be7777df0a2923c994352ddfe","invalid-general-android"],["52644966500","18197471666","d3619ef9e1c10d87e3d68b561a9d33845798936787297ef615202b38de8850ce","invalid-general-android"]]
           sha=lambda x:hashlib.sha256(x).hexdigest()
           root=pathlib.Path('evidence/android-invalid-215a4a04')
+          index=[]
           for run,ident,digest,product in sources:
               blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
               assert sha(blob)==digest
