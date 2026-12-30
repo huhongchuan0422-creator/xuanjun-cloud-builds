@@ -12,21 +12,21 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          sparse-checkout: evidence/unified-d11a53f1
+          sparse-checkout: evidence/unified-1e4357a3
       - shell: python
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           from pathlib import Path
           import io,subprocess,zipfile,hashlib,json,re
-          blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18252047706/zip'])
+          blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/18251904838/zip'])
           sha=lambda b:hashlib.sha256(b).hexdigest()
-          assert sha(blob)=='0f40b12040f6efdb11aff9de2f5f2258a030713ca87c498adb3c994412a1892f'
+          assert sha(blob)=='ee58633ebbf8eddacd8bd7ee8bd1c41cacbae7f0b2fadba6c87f601458e91dea'
           z=zipfile.ZipFile(io.BytesIO(blob))
           manifest=z.read('manifest.json')
           m=json.loads(manifest)
-          assert m['revision']=='d11a53f1278bb1c2614b4b13bc9a7933314463fc' and str(m['run'])=='52777130291' and not any(c['errors'] for c in m['cases'])
-          out=Path('evidence/unified-d11a53f1')
+          assert m['revision']=='1e4357a3fbdd6bb63485d528c7eee9a88b51bd93' and str(m['run'])=='52778164068' and not any(c['errors'] for c in m['cases'])
+          out=Path('evidence/unified-1e4357a3')
           out.mkdir(parents=True,exist_ok=True)
           for f in m['frames']:
               name=f['name']
@@ -37,7 +37,7 @@ jobs:
           (out/'manifest.json').write_bytes(manifest)
           print('INDEX',len(m['frames']),sha(manifest),sum(f['bytes'] for f in m['frames']))
       - run: |
-          git add -f -- evidence/unified-d11a53f1
+          git add -f -- evidence/unified-1e4357a3
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain verified unified UI preview images'
           git fetch --no-tags origin codex/ui-native-1229
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' rebase --onto FETCH_HEAD HEAD^
