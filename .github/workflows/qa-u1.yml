@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: b3bf59f2a847bdfb028291b3ed3ec2b1a7441632
+          ref: 1e4357a3fbdd6bb63485d528c7eee9a88b51bd93
           persist-credentials: false
           sparse-checkout: jobs/unified-review
       - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
@@ -27,7 +27,7 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel='chrome')
            for w in (1366,390,320):
-            for case in ['forward','reverse','personal','mute']:
+            for case in ['orders','frame']:
              page=b.new_page(viewport={'width':w,'height':850})
              page.set_default_timeout(2000)
              page.route('https://**/*',lambda r:r.abort())
@@ -42,39 +42,43 @@ jobs:
              def body():return L('#body').inner_text()
              try:
               click('#login')
-              if case=='mute':
-               switch(1);chat(1);go('settings');click('#revoke');click('#confirm');go('messages')
-               act('notify');assert not L('dialog [data-mute="1"]').count()
-               click('dialog [data-mute="2"]')
-               assert L('#body [data-mute="2"]').get_attribute('aria-pressed')=='true'
-               act('notify');assert L('dialog [data-mute="2"]').get_attribute('aria-pressed')=='true'
-               act('close');go('projects');assert '云桥' not in body()
+              if case=='frame':
+               v=f.with_name('preview.html')
+               print('PIN preview',v.stat().st_size,hashlib.sha256(v.read_bytes()).hexdigest())
+               page.goto(v.as_uri())
+               for width in (320,1366,390,w):
+                btn=L(f'[data-width="{width}"]');btn.click()
+                assert btn.get_attribute('aria-pressed')=='true'
+                assert page.frames[-1].evaluate('innerWidth')==width
+               print('PASS viewer',w)
               else:
-               x,y={'forward':(1,2),'reverse':(2,1),'personal':(0,2)}[case]
-               names=['个人','云桥科技','远山科技']
-               chat(x);switch(y)
-               L('#draft').fill('标记草稿')
-               if case=='forward':
-                page.keyboard.press('Alt+n')
-                assert L('[data-alert]').is_visible() and L('#draft').evaluate('el=>document.activeElement===el')
-                print('OBS',w,'alert',L('[data-alert]').inner_text())
-                click('[data-alert]');chat(x)
-               assert names[x] in sender() and L('#draft').input_value()=='标记草稿'
-               act('conversationOrder')
-               assert L('#payer').inner_text()==names[x]
-               page.screenshot(path=f'proof/{w}-{case}-confirm.png')
-               if x==2:
-                assert '无付款权限' in L('dialog').inner_text() and not L('dialog [data-do=preview]').count()
-               else:
-                act('preview')
-                assert '退款去向 · '+names[x] in L('dialog').inner_text()
-               click('dialog [data-do=close]');go('wallet');assert '待支付' not in body()
-               act('order');assert L('#payer').inner_text()==names[y]
-               assert L('dialog [data-do=preview]').count()==int(y!=2)
-               click('dialog [data-do=close]');switch(x)
-               assert body().count('待支付')==int(x!=2)
-               chat(x);assert L('#draft').input_value()=='标记草稿'
-              assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+               if w<500:
+                items=L('.dock button:not(.active)')
+                for i in range(items.count()):
+                 target=items.nth(i);target.hover()
+                 assert target.evaluate('el=>getComputedStyle(el).backgroundColor')=='rgba(0, 0, 0, 0)'
+                print('PASS hover',w,items.count())
+               go('wallet')
+               def count(n):assert body().count('待支付')==n,body()
+               def preview():
+                act('order');act('preview');assert '未下单' in L('dialog').inner_text()
+               def close():click('dialog [data-do=close]')
+               for i in range(2):
+                preview();close();count(0)
+               for owner in (0,1):
+                if owner:switch(owner)
+                count(0)
+                for times in range(2):
+                 preview();act('createOrder')
+                 assert ('已有待支付单' if times else '已生成待支付单') in L('dialog').inner_text()
+                 assert '未扣款' in L('dialog').inner_text()
+                 close();count(1)
+               switch(2);count(0);act('order');assert not L('dialog [data-do=preview]').count();close()
+               chat(1);act('conversationOrder');act('preview');act('createOrder');assert '已有待支付单' in L('dialog').inner_text();close()
+               go('wallet');count(0)
+               for owner in (0,1):switch(owner);count(1)
+               print('PASS zero preview and distinct owner reuse',w)
+              if case!="frame":assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
               print('PASS',w,case)
              except Exception as exc:
               failed.append([w,case]);print('ERROR',w,case,traceback.extract_tb(exc.__traceback__)[0].lineno,str(exc)[:110])
