@@ -1,0 +1,68 @@
+name: Archive Android app scroll states
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/android-scroll-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/android-scroll-92379c0a
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52668329563","18207511197","b18daa190b75de828848c53fe1810b514a9c65e915f2c0986fad9c9ab7aa9a81"],["52668329563","18205094963","9ab36ca3445852fdf88ff722d49ef90e9c5946c7db63eee161ae0688b1d320e8"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/android-scroll-92379c0a')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              report=json.loads(z.read('routes.json'))
+              folder=root/ident
+              folder.mkdir(parents=True,exist_ok=True)
+              for key,info in report.items():
+                  if not re.fullmatch(r'[a-z0-9-]+',key) or 'error' in info: continue
+                  name=key+'.png'
+                  frame=z.read(name)
+                  assert sha(frame)==info['sha256']
+                  im=Image.open(io.BytesIO(frame))
+                  assert im.format=='PNG' and im.size==(780,1688)
+                  im.verify()
+                  (folder/name).write_bytes(frame)
+                  index.append([run,ident,name,780,1688,sha(frame),len(frame)])
+              import xml.etree.ElementTree as ET
+              def nodes(key):
+                  rootnode=ET.fromstring(z.read(key+'.xml'))
+                  return {tuple(n.get(k,'') for k in ('text','content-desc','bounds','class')) for n in rootnode.iter('node') if n.get('text') or n.get('content-desc')}
+              for key in report:
+                  if key+'-back' not in report: continue
+                  series=[report[key]]+[report[key+'-down-'+str(i)] for i in range(1,7) if key+'-down-'+str(i) in report]
+                  hashes=[x.get('sha256') for x in series]
+                  if len(hashes)<2 or not all(hashes):continue
+                  first=nodes(key)
+                  end=nodes(key+'-down-'+str(len(hashes)-1))
+                  print('NODES',ident,key,len(first),len(end),len(end-first),first==nodes(key+'-back'))
+                  print('STATE',ident,key,len(hashes)-1,hashes[-1]!=hashes[0],hashes[-1]==hashes[-2],hashes[0]==report[key+'-back'].get('sha256'))
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/android-scroll-92379c0a
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain scroll comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
