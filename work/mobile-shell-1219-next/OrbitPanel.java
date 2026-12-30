@@ -413,13 +413,36 @@ final class OrbitPanel extends View {
         c.drawRoundRect(x,y,x+width,y+height,9,9,pen);
         center(c,PENDING,x+width/2,y+height/2+5,14,MUTED,false);
     }
+    private void plotDays(Canvas c,long[] data,long low,long high,float x,float y,float width,float height,int color){
+        float previous=0;
+        for(int i=0;i<30;i++){
+            float next=y+height*(high==low?.5f:(float)((double)(high-data[i])/(high-low)));
+            if(i>0)line(c,x+width*(i-1)/29,previous,x+width*i/29,next,color,1.6f);
+            previous=next;
+        }
+    }
+    private void seriesCaption(Canvas c,String s,float x,float y,float width,int color){
+        ink(color);pen.setTextSize(11);
+        float size=11*Math.min(1f,width/Math.max(1f,pen.measureText(s)));
+        center(c,s,x,y,size,color,false);
+    }
     private void charts(Canvas c){
         float y=chartTop;
+        Issued snapshot=sample==null?issued:null;
+        if(snapshot!=null&&System.currentTimeMillis()>=snapshot.until)snapshot=null;
+        boolean series=snapshot!=null&&snapshot.cumulative!=null;
         for(int i=0;i<4;i++){
             float x=i%2==0?15:203;
             float top=y+(i/2)*(full?166:164);
             if(i>=2)line(c,x,top-6,x+172,top-6,EDGE,1);
             heading(c,i==0?"生态增长":i==1?"全域业务量":i==2?"自动完成率":"生态健康",x,top);
+            if(i==0&&series){
+                long[] totals=snapshot.cumulative;
+                seriesCaption(c,"本发布方 · 累计完成 "+totals[29],x+86,top+41,169,PALE);
+                plotDays(c,totals,totals[0],totals[29],x+4,top+52,164,65,0xff57e6d1);
+                seriesCaption(c,"7天 +"+snapshot.done7+"    30天 +"+snapshot.done30,x+86,top+139,168,0xff57e6d1);
+                continue;
+            }
             if(i==3||sample==null||sample.share.length!=WORK.length||sample.growth.length!=9){
                 waiting(c,x,top+26,172,119);continue;
             }
@@ -452,12 +475,16 @@ final class OrbitPanel extends View {
         }
         float strip=y+328;
         line(c,12,strip,378,strip,EDGE,1);heading(c,"工作量趋势",12,strip+15);
-        waiting(c,12,strip+(full?45:46),366,full?61:60);
+        if(series){
+            seriesCaption(c,"本发布方 · 近30天（北京时间）",103,strip+45,179,PALE);
+            seriesCaption(c,"签发 "+snapshot.sent30,238,strip+45,88,0xff62b9ff);
+            seriesCaption(c,"完成 "+snapshot.done30,331,strip+45,89,0xff57e6d1);
+            plotDays(c,snapshot.sent,0,snapshot.peak,16,strip+54,358,48,0xff62b9ff);
+            plotDays(c,snapshot.done,0,snapshot.peak,16,strip+54,358,48,0xff57e6d1);
+        }else waiting(c,12,strip+(full?45:46),366,full?61:60);
         float centerTop=strip+114;
         line(c,12,centerTop,378,centerTop,EDGE,1);
         heading(c,"任务调度中心总览",12,centerTop+10);
-        Issued snapshot=issued;
-        if(snapshot!=null&&System.currentTimeMillis()>=snapshot.until)snapshot=null;
         if(snapshot==null)badge(c,12,centerTop+(full?49:53),132);
         else center(c,"仅统计已签发任务",78,centerTop+(full?67:71),12,0xff90eaff,false);
         for(int i=0;i<STATS.length;i++){
@@ -501,6 +528,23 @@ final class OrbitPanel extends View {
     static final class Issued {
         final String[] values=new String[10];
         final long until;
+        long[] sent,done,cumulative;
+        long done7,done30,sent30,peak;
+        private void readSeries(org.json.JSONObject root,long registered,long completed)throws Exception{
+            if(!root.has("issued")&&!root.has("completed"))return;
+            org.json.JSONArray a=root.getJSONArray("issued"),b=root.getJSONArray("completed");
+            if(a.length()!=30||b.length()!=30)throw new IOException();
+            sent=new long[30];done=new long[30];cumulative=new long[30];
+            for(int i=0;i<30;i++){
+                sent[i]=count(a.get(i));done[i]=count(b.get(i));
+                sent30+=sent[i];done30+=done[i];
+                if(i>=23)done7+=done[i];
+                peak=Math.max(peak,Math.max(sent[i],done[i]));
+            }
+            if(sent30>registered||done30>completed)throw new IOException();
+            long running=completed-done30;
+            for(int i=0;i<30;i++)cumulative[i]=running+=done[i];
+        }
         static long count(Object v)throws IOException{
             if(!(v instanceof Integer||v instanceof Long))throw new IOException();
             long n=((Number)v).longValue();
@@ -519,6 +563,7 @@ final class OrbitPanel extends View {
             for(String key:new String[]{"running","completed","held","waiting","failed","closed"})sum+=count(c.get(key));
             if(sum!=total)throw new IOException();
             values[1]=""+total;values[3]=""+count(c.get("completed"));
+            readSeries(j,total,count(c.get("completed")));
             if(!c.isNull("workbenchResolved"))values[6]=""+count(c.get("workbenchResolved"));
             int i=7;
             for(String key:new String[]{"claim","delivery","consultation"}){
