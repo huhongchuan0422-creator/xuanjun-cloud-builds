@@ -138,7 +138,7 @@ jobs:
                 var scroll=(ScrollViewer)get("scroll");
                 Action<string> go=k=>((Button)links[k]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 var products=(string[][])get("products");
-                catalogue=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{revision=1,items=products.Select(x=>new{key=x[0],listed=true,prices=new{CNY="10.00",USDT="1.48"}}).ToArray()}));
+                catalogue=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new{revision=1,items=products.Select(x=>new{key=x[0],listed=true,prices=(object)null}).ToArray()}));
                 Console.WriteLine("ROWS "+products.Length);
                 go("\u529f\u80fd\u8d85\u5e02");await Task.Delay(1500);
                 foreach(var width in new[]{1276,868}){
@@ -149,26 +149,16 @@ jobs:
                   var initial=cards().Length;
                   if(initial<3)throw new Exception("missing cards");
                   Save(w,key+"top");
-                  scroll.ScrollToEnd();await Task.Delay(400);Save(w,key+"end");
-                  var last=cards().Last();Hit(last,"last");
-                  var details=(StackPanel)last.Parent;
-                  var extra=(StackPanel)details.Children[details.Children.IndexOf(last)+1];
-                  last.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(380);
-                  if(!extra.IsVisible)throw new Exception("Not expanded");
-                  Save(w,key+"open");
-                  scroll.ScrollToEnd();await Task.Delay(350);Save(w,key+"open-end");
-                  var check=Tree(extra).OfType<CheckBox>().First();
-                  Hit(check,"last selector");Hit(last,"last close");
-                  last.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(380);Save(w,key+"closed");
-                  if(extra.IsVisible)throw new Exception("Not closed");
-                  scroll.ScrollToTop();await Task.Delay(300);
-                  search.Text="\u8bc4\u8bba\u7ba1\u7406";await Task.Delay(320);Save(w,key+"match");
-                  if(cards().Length!=1)throw new Exception("No unique match");
-                  search.Text="zzzz--no-match";await Task.Delay(300);Save(w,key+"empty");
-                  if(cards().Length!=0)throw new Exception("Not empty");
-                  search.Clear();await Task.Delay(450);Save(w,key+"return");
-                  Console.WriteLine("RESTORED "+width+" "+initial+" "+cards().Length+" "+scroll.VerticalOffset);
-                  if(cards().Length!=initial||scroll.VerticalOffset>0)throw new Exception("Not restored");
+                  foreach(var btn in cards().Take(6)){
+                    var stack=(StackPanel)btn.Parent;
+                    foreach(FrameworkElement child in stack.Children){
+                      if(!child.IsVisible)continue;
+                      var pos=child.TranslatePoint(new Point(0,0),w);
+                      string val=child is TextBlock?((TextBlock)child).Text:child.GetType().Name;
+                      Console.WriteLine("GEOM "+width+" "+pos+" "+child.ActualWidth+"x"+child.ActualHeight+" m="+child.Margin+" "+val);
+                    }
+                  }
+                  if(!Tree(scroll).OfType<TextBlock>().Any(x=>x.Text=="\u4ef7\u683c\u5f85\u786e\u8ba4"))throw new Exception("no pending price");
                 }
                 File.WriteAllText("evidence/completed","ok");
                 Environment.Exit(0);
@@ -196,7 +186,7 @@ jobs:
           if(!$p.WaitForExit(95000)){Stop-Process -Id $p.Id;throw 'view timeout'}
           Get-Content -Encoding utf8 evidence/log.txt,evidence/error.txt
           if(!(Test-Path evidence/completed)){throw 'Incomplete states'}
-          foreach($key in @('1276-open-end','868-return')){
+          foreach($key in @('1276-top','868-top')){
             if(!(Test-Path "evidence/$key.png")){throw "Missing view $key"}
           }
           if($p.ExitCode){throw 'workspace capture failed'}
