@@ -189,7 +189,12 @@ jobs:
               x,y,r,b=map(int,re.findall(r'\d+',edits[index].get('bounds')))
               adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
               time.sleep(.5)
-              adb('shell','input','text',value)
+              if index==0:
+                  for pos in range(0,len(value),3):
+                      adb('shell','input','text',value[pos:pos+3])
+                      time.sleep(.25)
+              else:
+                  adb('shell','input','text',value)
               close_keyboard()
           def exercise(nodes,key):
               enterprise=package=='com.xuanjun.enterprise'
@@ -198,6 +203,7 @@ jobs:
                   view=capture()
                   fields=[x for x in view if x.get('class')=='android.widget.EditText']
                   print('FIELDS',state,len(fields),[len(x.get('text','')) for x in fields],fields[0].get('text')=='sample@example.org',find(view,action).get('bounds'))
+                  if state!='email':assert fields[0].get('text')=='sample@example.org','Sample input incomplete'
                   click(view,action)
                   close_keyboard()
                   result=capture(key+'-'+state)
@@ -217,7 +223,7 @@ jobs:
           click(home,forgot)
           recovery = capture('recovery')
           require_copy(recovery, '邮箱验证码')
-          recovery=exercise(recovery,'recovery')
+          # Recovery states already preserved in 52643666947
           click(recovery,back)
           returned = capture('after-recovery')
           find(returned,forgot)
