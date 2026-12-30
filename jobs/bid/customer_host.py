@@ -39,17 +39,25 @@ def customer_context(center,workspace,host):
                 raise PermissionError()
             raw=resolver(uid)
             scopes=(raw,) if type(raw) is workspace.Scope else raw
-            if type(scopes) not in (list,tuple) or len(scopes)!=1:
+            if type(scopes) not in (list,tuple) or not scopes:
                 raise PermissionError()
-            row=scopes[0]
-            if type(row) is not workspace.Scope or row.user_id!=uid:
+            if any(type(row) is not workspace.Scope or row.user_id!=uid or
+                   not row.tenant or not row.workspace or not row.project or
+                   type(row.revision) is not int or row.revision<=0 for row in scopes):
                 raise PermissionError()
-            grant=service.grants.get(row.workspace)
+            first=scopes[0]
+            if (any((row.tenant,row.workspace)!=(first.tenant,first.workspace) for row in scopes)
+                    or len({row.project for row in scopes})!=len(scopes)):
+                raise PermissionError()
+            grant=service.grants.get(first.workspace)
             if not grant or grant.get('role')!='CUSTOMER' or (
-                grant.get('tenant'),grant.get('user_id'),grant.get('project')
-            )!=(row.tenant,uid,row.project):
+                grant.get('tenant'),grant.get('user_id')
+            )!=(first.tenant,uid):
                 raise PermissionError()
-            return scopes
+            selected=[row for row in scopes if row.project==grant.get('project')]
+            if len(selected)!=1:
+                raise PermissionError()
+            return selected
         return resolve
 
     adapter=SimpleNamespace(customer_scope=original_scope,purchased=workspace.purchased)
