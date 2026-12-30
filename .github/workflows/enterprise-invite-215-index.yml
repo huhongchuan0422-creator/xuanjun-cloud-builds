@@ -1,0 +1,63 @@
+name: Archive Android invitation controls UI frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/enterprise-invite-215-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/enterprise-invite-215a4a04
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52677074764","18209528536","b2365d61afe1319ebd86e886d8f127893281fae5e18a6ba342e3d89fbb9e92b3"],["52677225430","18210201798","ad828362fe8e0b1f0a8514edf6f287fdcaeb09abf065f5c0074688830c22781d"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/enterprise-invite-215a4a04')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              root.mkdir(parents=True,exist_ok=True)
+              wanted=[f'{route}{width}-{phase}.png' for route in ('meeting-invite','invite') for width in (320,360,361,390) for phase in ('before','immediate','settled','reset')]
+              if run=='52677225430':
+                  wanted=[f'{route}-{phase}.png' for route in ('meeting-invite','invite') for phase in ('external','one','two','duplicate','removed','inside','restored')]
+              from PIL import ImageChops
+              for name in wanted:
+                  path,=[k for k in z.namelist() if k.split('/')[-1]==name]
+                  frame=z.read(path)
+                  img=Image.open(io.BytesIO(frame))
+                  w,h=img.size
+                  assert img.format=='PNG'
+                  assert h==1688 and w==(780 if run=='52677225430' else 2*int(name.rsplit('-',1)[0][-3:]))
+                  img.verify()
+                  if name.endswith('-settled.png'):
+                      first=Image.open(io.BytesIO(z.read(path.replace('-settled','-before')))).convert('RGB')
+                      current=Image.open(io.BytesIO(frame)).convert('RGB')
+                      diff=ImageChops.difference(first,current)
+                      print('CHANGE',name,diff.getbbox())
+                      assert not diff.crop((0,1554,w,h)).getbbox()
+                  (root/name).write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/enterprise-invite-215a4a04
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native Android invitation controls comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
