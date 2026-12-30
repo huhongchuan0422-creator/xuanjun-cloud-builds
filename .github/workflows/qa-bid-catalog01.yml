@@ -1,0 +1,115 @@
+name: Bid catalog 02 independent workbook QA
+on:
+  push:
+    branches: ['qa/bid-d6-78-core']
+    paths: ['.github/workflows/qa-bid-catalog01.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Original artifact and source comparison
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,io,hashlib,zipfile,json,subprocess
+          from pathlib import Path
+          assert os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+          def get(path):return subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+path])
+          sha='6de7cf2420ae6e8820f0f012413e712917eb1de8'
+          ref='actions/artifacts/18211711162'
+          m=json.loads(get(ref))
+          assert m['workflow_run']['id']==52680022304 and m['workflow_run']['head_sha']==sha
+          blob=get(ref+'/zip')
+          assert len(blob)==2558 and m['digest']=='sha256:'+hashlib.sha256(blob).hexdigest()=='sha256:a8913b3031e0afe3619b448ebb9d3814a2537aa11679fed9f0b28d1d41472f6d'
+          with zipfile.ZipFile(io.BytesIO(blob)) as z:
+              n,=[s for s in z.namelist() if s.split('/')[-1]=='bid-catalog-1.zip']
+              raw=z.read(n)
+          print('PIN bid-catalog-1.zip',len(raw),hashlib.sha256(raw).hexdigest())
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert sorted(z.namelist())==['catalog.py','requirements.txt']
+              for path in z.namelist():
+                  import base64
+                  data=z.read(path)
+                  assert data==base64.b64decode(json.loads(get('contents/jobs/bid-catalog/'+path+'?ref='+sha))['content'])
+                  Path(path).write_bytes(data)
+          PY
+      - run: python3 -m pip install -q -r requirements.txt
+      - name: CLI and independent synthetic sheets
+        run: |
+          python3 -B - <<'PY'
+          from pathlib import Path
+          from openpyxl import Workbook
+          import sys, subprocess, json, hashlib
+          p=Path('input.xlsx')
+          book=Workbook()
+          s=book.active;s.title='Sheet1'
+          s['B2']='网址名称'
+          s.append(['X01','云采甲','去甲站','甲行备注'])
+          s['C3'].hyperlink='https://one.invalid/a'
+          s.append(['X02','  采 购 Ａ ','https://two.invalid/r，www.two.invalid/2；https://two.invalid/r',''])
+          s.append(['X03','无网址'])
+          s.append(['X04','未登记','https://unlisted.invalid'])
+          s.append(['X05','限制'])
+          s.append(['X06','旧成新败'])
+          s.append(['X07','公式站','=HYPERLINK("https://formula.invalid","公式")'])
+          s.append(['X08','=1+2'])
+          s.append(['X09','早期成功'])
+          s.append(['X10','无状态'])
+          s.append(['X11','失败后恢复'])
+          u=book.create_sheet('补录')
+          u['D4']='平台名称'
+          u['D5']='采购A';u['A5']='跨表留证';u['E5']='https://three.invalid/'
+          u['A6']='无名数据';u['B6']='https://no-name.invalid'
+          book.create_sheet('无登记标题')['B3']='not-a-site'
+          book.save(p)
+          policy=dict(aliases={'云采甲':['采购A']},configured=['云采甲','旧成新败','早期成功','失败后恢复','无状态','限制'],restricted=['限制'],statuses=[])
+          for site,a,b,err in [('云采甲',10,10,''),('旧成新败',20,10,'unavailable'),('旧成新败',10,10,''),('限制',1,1,''),('早期成功',30,20,''),('失败后恢复',3,2,'offline'),('失败后恢复',4,4,'')]:
+              policy['statuses'].append(dict(site=site,lastAttempt=a,lastSuccess=b,error=err))
+          r=Path('registry.json')
+          r.write_text(json.dumps(policy,ensure_ascii=False),encoding='utf-8-sig')
+          saved={x:x.read_bytes() for x in [p,r]}
+          out=Path('result.json')
+          def run(target,success):
+              ret=subprocess.run([sys.executable,'-B','-c',"""import sys,runpy
+          def audit(event,args):
+              if event.startswith(('socket.','subprocess.','os.system')):raise RuntimeError('offline')
+          sys.addaudithook(audit)
+          runpy.run_path('catalog.py',run_name='__main__')""",str(p),str(target),'--registry',str(r)],capture_output=True,text=True)
+              assert (ret.returncode==0)==success,ret.stderr[-250:]
+              if not success:assert 'FileExistsError' in ret.stderr
+          run(out,True)
+          rows=json.loads(out.read_text())
+          groups={v['name']:v for v in rows if v['name']}
+          assert len(groups)==10 and len(rows)==12,(len(groups),len(rows))
+          g=groups['云采甲']['rows']
+          assert [(e['sheet'],e['row']) for e in g]==[('Sheet1',3),('Sheet1',4),('补录',5)]
+          assert g[0]['original']==['X01','云采甲','去甲站','甲行备注']
+          assert g[1]['original'][1]=='  采 购 Ａ ' and g[2]['original'][0]=='跨表留证'
+          assert [e['links'] for e in g]==[['https://one.invalid/a'],['https://two.invalid/r','www.two.invalid/2'],['https://three.invalid/']]
+          print('PASS blackbox B2 D4 cross-sheet grouping and original rows hyperlink URL text')
+          assert {v['status'] for v in rows}=={'正常','异常','待核实','缺网址','需授权'}
+          for name,state in [('云采甲','正常'),('无网址','缺网址'),('未登记','待核实'),('限制','需授权'),('旧成新败','异常'),('无状态','待核实'),('早期成功','待核实'),('失败后恢复','正常')]:
+              assert groups[name]['status']==state,name
+          print('PASS five states, latest error wins despite stale success, recovery')
+          assert groups['公式站']['rows'][0]['links']==[] and groups['公式站']['status']=='缺网址'
+          assert groups['公式站']['rows'][0]['original'][2].startswith('=HYPERLINK')
+          blank=[v['rows'][0] for v in rows if not v['name']]
+          assert blank[0]['original'][1]=='=1+2' and not blank[0]['links']
+          assert blank[1]['links']==['https://no-name.invalid']
+          print('PASS formula ignored and preserved, unnamed evidence retained separately')
+          saved[out]=out.read_bytes()
+          for target in [p,r,out]:
+              run(target,False)
+              assert all(x.read_bytes()==d for x,d in saved.items())
+          print('PASS CLI repeat rejects existing workbook, registry and output; all unchanged')
+          from catalog import catalog
+          try:catalog(p.read_bytes(),aliases={'甲':['Ａ'],'乙':['a']})
+          except ValueError:pass
+          else:raise AssertionError('ambiguous alias not rejected')
+          print('PASS ambiguous alias rejected')
+          PY
