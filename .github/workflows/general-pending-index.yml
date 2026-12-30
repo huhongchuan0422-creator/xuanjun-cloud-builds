@@ -1,0 +1,53 @@
+name: Archive desktop pending catalog UI frames
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/general-pending-index.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-pending-b2242ca1
+      - run: python -m pip install -q pillow
+      - name: Copy only allowlisted rendered PNGs from pinned public synthetic test jobs
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib,zipfile,io,subprocess,json,pathlib,re,struct
+          sources=[["52681492654","18212108557","e2732895f0de850244ce127b497135b6195955736b254f540ba4f9531914f437"]]
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          root=pathlib.Path('evidence/general-pending-b2242ca1')
+          index=[]
+          for run,ident,digest in sources:
+              blob=subprocess.check_output(['gh','api','repos/huhongchuan0422-creator/xuanjun-cloud-builds/actions/artifacts/'+ident+'/zip'])
+              assert sha(blob)==digest
+              z=zipfile.ZipFile(io.BytesIO(blob))
+              from PIL import Image
+              root.mkdir(parents=True,exist_ok=True)
+              wanted=['1276-top.png','868-top.png']
+              for name in wanted:
+                  path,=[k for k in z.namelist() if k.split('/')[-1]==name]
+                  frame=z.read(path)
+                  img=Image.open(io.BytesIO(frame))
+                  w,h=img.size
+                  assert img.format=='PNG'
+                  img.verify()
+                  (root/name).write_bytes(frame)
+                  index.append([run,ident,name,w,h,sha(frame),len(frame)])
+          manifest=root/'index.json'
+          manifest.write_text(json.dumps(index,indent=2))
+          print('INDEX',len(index),sha(manifest.read_bytes()),sum(row[-1] for row in index))
+      - name: Preserve only this evidence directory on the existing branch
+        run: |
+          git add -f -- evidence/general-pending-b2242ca1
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retain native enterprise optimization comparisons from hosted offline installations'
+          git push origin HEAD:refs/heads/codex/ui-native-1229
+          git rev-parse HEAD
