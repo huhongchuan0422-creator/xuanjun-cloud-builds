@@ -124,11 +124,11 @@ for(const c of catalog){c.start=names.length;names.push(...c.models.map(n=>c.tit
 function chooseVendor(v){
  const d=draft[page];if(d.vendor===v)return;
  if(page===2)Object.assign(d,readTask());
- d.vendor=v;if(page===2)d.rate='';delete d.model;delete d.account;delete d.lines;render()
+ d.vendor=v;d.vendorId=catalog[v].id;delete d.modelId;if(page===2)d.rate='';delete d.model;delete d.account;delete d.lines;render()
 }
 function chooseAccount(i){
  const d=draft[3],a=linked[i];if(!a||a.vendor!==d.vendor||d.account===i)return;
- d.account=i;d.lines={};render()
+ d.account=i;d.accountId=a.id;d.lines={};render()
 }
 function vendorOptions(d){
  return '<label>模型厂商<input type="search" placeholder="搜索厂商" oninput="filterVendor(this.value)"></label><div class="tags" id="vendors">'+catalog.map((c,i)=>button(c.title,'chooseVendor('+i+')',i===d.vendor?'on':'')).join('')+'</div>'
@@ -145,8 +145,8 @@ function accountOptions(d){
  return h+'<b>账号可用模型 · '+a.available.length+' 个</b>'+(a.available.length<3?note('此账号可用模型不足三个，请更换账号。'):'')+
  '<div class="costrow"><span>模型</span><span>供应量<br>百万</span><span>单价<br>元 / 百万</span></div>'+
  a.available.map(i=>{
-  const line=d.lines[i]||{};
-  return '<div class="costrow"><label><input type="checkbox" id="sel'+i+'" '+(line.sel?'checked':'')+'> '+c.models[i]+'</label><input aria-label="供应量'+i+'" id="stock'+i+'" type="number" step="0.01" value="'+esc(line.stock??'')+'"><input aria-label="单价'+i+'" id="rate'+i+'" type="number" step="0.01" value="'+esc(line.rate??'')+'"></div>'
+  const line=d.lines[c.models[i]]||{};
+  return '<div class="costrow"><label><input type="checkbox" data-model="'+esc(c.models[i])+'" id="sel'+i+'" '+(line.sel?'checked':'')+'> '+c.models[i]+'</label><input aria-label="供应量'+i+'" id="stock'+i+'" type="number" step="0.01" value="'+esc(line.stock??'')+'"><input aria-label="单价'+i+'" id="rate'+i+'" type="number" step="0.01" value="'+esc(line.rate??'')+'"></div>'
  }).join('')
 }
 function taskOptions(d){
@@ -154,7 +154,7 @@ function taskOptions(d){
  return '<b>任务模型</b><div class="tags">'+c.models.map((n,i)=>button(n,'selectModel('+(c.start+i)+')',d.model===c.start+i?'on':'')).join('')+'</div>'
 }
 function readTask(){let d=draft[2];return {...d,title:$('#jobtitle').value.trim(),detail:$('#detail').value.trim(),rate:$('#rate').value===''?'':+$('#rate').value,budget:+$('#limit').value}}
-function selectModel(i){let d=readTask();if(d.model!==i)d.rate='';draft[2]={...d,model:i};render()}
+function selectModel(i){let d=readTask();if(d.model!==i)d.rate='';draft[2]={...d,model:i,modelId:catalog[d.vendor].models[i-catalog[d.vendor].start]};render()}
 function permitted(d,sell){
  const c=catalog[d.vendor];if(!c||d.vendorId!==c.id)return false;
  if(!sell)return Number.isInteger(d.model)&&d.modelId===c.models[d.model-c.start]&&!!d.modelId;
@@ -163,19 +163,23 @@ function permitted(d,sell){
 function checkPost(){
  const valid=n=>Number.isFinite(n)&&n>0&&n<1e7&&Math.round(n*100)/100===n;
  const d=draft[page],c=catalog[d.vendor];
- if(!c||$('#vendors .on')?.hidden)return error('请先选择模型厂商。');
+ if(!c||d.vendorId!==c.id||$('#vendors .on')?.hidden)return error('请先选择模型厂商。');
  if(page===3){
   const a=linked[d.account];if(!a||a.vendor!==d.vendor)return error('请选择该厂商的已绑定账号。');
-  for(const i of a.available)d.lines[i]={sel:$('#sel'+i).checked,stock:$('#stock'+i).value,rate:$('#rate'+i).value};
-  const models=a.available.filter(i=>d.lines[i].sel);
+  const fields=[...document.querySelectorAll('[data-model]')];
+  if(a.id!==d.accountId||a.available.length!==fields.length||a.available.some(i=>$('#sel'+i)?.dataset.model!==c.models[i])){
+   delete d.account;delete d.lines;render();return error('可用模型已变化，请重新选择账号。')
+  }
+  for(const i of a.available)d.lines[c.models[i]]={sel:$('#sel'+i).checked,stock:$('#stock'+i).value,rate:$('#rate'+i).value};
+  const models=a.available.filter(i=>d.lines[c.models[i]].sel);
   if(models.length<3)return error('请至少选择三个当前账号可用的模型。');
-  if(models.some(i=>!valid(+d.lines[i].stock)||!valid(+d.lines[i].rate)))return error('请为每个已选模型填写有效价格和供应量。');
+  if(models.some(i=>!valid(+d.lines[c.models[i]].stock)||!valid(+d.lines[c.models[i]].rate)))return error('请为每个已选模型填写有效价格和供应量。');
   const stock=[],rates=[];
-  for(const i of models){stock[c.start+i]=+d.lines[i].stock;rates[c.start+i]=+d.lines[i].rate}
+  for(const i of models){stock[c.start+i]=+d.lines[c.models[i]].stock;rates[c.start+i]=+d.lines[c.models[i]].rate}
   posted={data:{name:'我的供应',vendor:d.vendor,vendorId:c.id,modelIds:models.map(i=>c.models[i]),account:d.account,accountId:a.id,models,stock,rates},preview:'<h2>'+c.title+'</h2><p>'+a.label+'</p>'+models.map(i=>'<p class="line">'+c.models[i]+' · '+stock[c.start+i]+' 百万 Token · '+money(rates[c.start+i])+' / 百万 Token</p>').join('')}
  }else{
   const data=draft[2]=readTask();
-  data.vendorId=c.id;data.modelId=c.models[data.model-c.start];
+
   if(!permitted(data,false))return error('请选择该厂商的任务模型。');
   if(!data.title||!data.detail||!valid(data.rate)||!valid(data.budget))return error('请补齐任务、交付要求和有效金额。');
   if(data.budget>cap)return error('钱包可用预算不足，请调整金额。');

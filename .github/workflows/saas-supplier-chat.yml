@@ -88,9 +88,16 @@ jobs:
                   assert p.locator('#sel1').count()==0 and p.locator('.costrow input[type=checkbox]').count()==2
                   click('核对发布内容');assert '三个' in p.inner_text('#error')
                   click('工作账号 · 01');assert p.input_value('#rate1')==''
+                  p.evaluate('linked[0].available.pop()')
+                  click('核对发布内容');assert '可用模型已变化' in p.inner_text('#error')
+                  p.evaluate('linked[0].available.push(3)')
+                  click('工作账号 · 01')
                   for i in range(3):
                       p.check('#sel'+str(i));p.fill('#stock'+str(i),str(40+i));p.fill('#rate'+str(i),str(15+i))
+                  p.evaluate('linked[0].available.reverse()')
                   shot('publish');click('核对发布内容')
+                  assert p.evaluate("posted.data.rates[catalog[0].start]===15&&posted.data.rates[catalog[0].start+2]===17")
+                  p.evaluate('linked[0].available.reverse()')
                   assert '工作账号 · 01' in p.inner_text('#view') and 'GPT-4o mini' not in p.inner_text('#view')
                   p.evaluate('linked[0].available.pop(); linked[0].available.pop()')
                   click('确认发布');assert '范围已变化' in p.inner_text('#error')
@@ -104,7 +111,11 @@ jobs:
                   p.fill('#rate','35');click('通义千问');assert p.input_value('#rate')==''
                   assert p.input_value('#jobtitle')=='核对目录' and p.input_value('#detail')=='交付清单'
                   click('核对发布内容');assert '任务模型' in p.inner_text('#error')
-                  click('Qwen Plus');p.fill('#rate','16');shot('task-model')
+                  click('Qwen Plus');p.fill('#rate','16')
+                  p.evaluate('catalog[1].models.reverse()')
+                  click('核对发布内容');assert '任务模型' in p.inner_text('#error')
+                  p.evaluate('catalog[1].models.reverse()')
+                  shot('task-model')
                   click('核对发布内容');assert '通义千问 · Qwen Plus' in p.inner_text('#view')
                   click('确认发布');shot('requests')
                   print('PROVIDER_OK',width)
