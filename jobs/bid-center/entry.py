@@ -16,9 +16,24 @@ def bind(app, *, full_profile, workspace, accounts, services, directory,
     config = app.providers.bid_configuration
 
     class BidHandler(base):
+        def end_headers(self):
+            # Rejections can precede reading the POST body. Match the center's
+            # one-request connection lifecycle even on persistent HTTP hosts.
+            if getattr(self, '_bid_request', False):
+                self.close_connection = True
+                if not getattr(self, '_bid_close_sent', False):
+                    self.send_header('Connection', 'close')
+            return super().end_headers()
+
+        def send_header(self, key, value):
+            if key.lower() == 'connection' and str(value).lower() == 'close':
+                self._bid_close_sent = True
+            return super().send_header(key, value)
+
         def execute(self):
             if not self.path.startswith(('/api/bid/', '/customer/center/api/bid/')):
                 return super().execute()
+            self._bid_request = True
             if getattr(app.providers, 'bid_configuration', None) is not config:
                 return super().reply(503, {'error': '投标服务已停用。'})
             self.connection.settimeout(30)

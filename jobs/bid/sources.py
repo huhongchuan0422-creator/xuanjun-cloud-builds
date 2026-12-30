@@ -17,8 +17,6 @@ import ssl
 import time
 from urllib.parse import urlsplit
 
-from defusedxml import ElementTree
-
 _BYTES = 2_000_000
 _NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 _FIELDS = ("title", "issuer", "code", "lot", "url", "date", "revision")
@@ -113,6 +111,7 @@ def _parse(body, fmt):
         if not isinstance(payload, list):
             raise ValueError("公告列表格式错误。")
         return payload
+    from defusedxml import ElementTree
     root = ElementTree.fromstring(body, forbid_dtd=True)
     if root.tag != "rss" or root.find("channel") is None:
         raise ValueError("需要 RSS 2.0 公告源。")

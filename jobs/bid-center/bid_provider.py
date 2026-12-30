@@ -3,6 +3,7 @@
 Pass the current project directory's query, never a snapshot from a client.
 The source owns membership and grant changes. This module cannot issue grants.
 """
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -32,7 +33,9 @@ class BidDirectory:
             if any(not isinstance(row.get(k),str) or not row[k].strip()
                    for k in ('subject','tenant','company','project','user')):
                 raise PermissionError()
-            if type(row.get('revision')) is not int or row['revision']<=0:
+            if type(row.get('revision')) is not int or not 0<row['revision']<2**53:
+                raise PermissionError()
+            if channel=='enterprise' and not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',row['project']):
                 raise PermissionError()
             epoch=row.get('version')
             if not ((type(epoch) is int and epoch>0) or
