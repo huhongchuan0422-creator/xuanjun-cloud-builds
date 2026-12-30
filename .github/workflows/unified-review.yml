@@ -1,0 +1,211 @@
+name: Unified desktop and mobile interactive preview
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths:
+      - '.github/workflows/unified-review.yml'
+      - 'jobs/unified-review/**'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            jobs/unified-review
+            work/acp-integration/family/shared-modules/brand
+            outputs/product-requirements/approved-ui/four-clients-20261227-0052/snapshot/outputs/general-app-review-current/screens
+      - run: python -m pip install -q playwright
+      - name: Inspect full viewports and isolated UI transitions with synthetic identities only
+        shell: python
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          import hashlib, json, os
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+
+          source=Path('jobs/unified-review/index.html').resolve()
+          out=Path('frames')
+          out.mkdir(exist_ok=True)
+          digest=lambda f: hashlib.sha256(f.read_bytes()).hexdigest()
+          manifest=dict(scope='Offline HTML preview only. No account, native installation, payment or network is tested.',
+                        source=digest(source),revision=os.environ['GITHUB_SHA'],run=os.environ['GITHUB_RUN_ID'],
+                        frames=[],cases=[])
+          failed=[]
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(channel='chrome')
+              for width,height in [(1366,900),(390,844),(320,720)]:
+                  def visible(sel):
+                      return p.locator(sel+':visible').first
+                  def settle():
+                      p.wait_for_timeout(280)
+                  def click(sel):
+                      visible(sel).click()
+                      settle()
+                  def go(dest):
+                      click('[data-go="'+dest+'"]')
+                  def name(sel,expected):
+                      node=visible(sel)
+                      assert expected in node.inner_text(),(sel,expected,node.inner_text())
+                  def choose(i):
+                      click('#identity')
+                      click('button[data-org="'+str(i)+'"]')
+                  def ready(sel):
+                      item=visible(sel)
+                      item.wait_for()
+                      box=item.bounding_box()
+                      assert box and box['x']>=-1 and box['x']+box['width']<=width+1,(sel,box)
+                      assert box['y']>=-1 and box['y']+box['height']<=height+1,(sel,box)
+                      assert item.evaluate('''e=>{const r=e.getBoundingClientRect();
+                        return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}'''),('covered',sel)
+                  def shot(label):
+                      settle()
+                      f=out/f'{width}-{label}.png'
+                      p.screenshot(path=f,full_page=False,animations='disabled')
+                      manifest['frames'].append(dict(name=f.name,bytes=f.stat().st_size,sha256=digest(f),width=width,height=height))
+                      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),('horizontal overflow',label)
+                      broken=p.evaluate('''Array.from(document.images).filter(e=>e.getClientRects().length&&!e.naturalWidth).map(e=>e.getAttribute("src"))''')
+                      assert not broken,('broken images',label,broken)
+                  def flip(sel):
+                      prev=visible(sel).get_attribute('aria-pressed')
+                      assert prev in ['true','false'],('unknown button state',sel)
+                      click(sel)
+                      assert visible(sel).get_attribute('aria-pressed')==('false' if prev=='true' else 'true'),sel
+                  def first_screen():
+                      name('#identity','个人')
+                      ready('#draft')
+                      if width<600:
+                          order=[]
+                          for dest in ['projects','messages','chat','share','settings']:
+                              sel='[data-go="'+dest+'"]'
+                              candidates=[x for x in p.locator(sel+':visible').all() if x.bounding_box()['y']>height*.65]
+                              assert candidates,('bottom navigation',dest)
+                              node=candidates[-1]
+                              node.click(trial=True)
+                              order.append(node.bounding_box()['x'])
+                          assert order==sorted(order) and len(set(order))==5,order
+                      shot('chat')
+                      click('#identity')
+                      shot('switch')
+                      flip('button[data-pin="1"]')
+                      visible('#orgsearch').fill('远山')
+                      shot('filtered')
+                      name('button[data-org="2"]','远山科技')
+                      click('button[data-org="2"]')
+                      name('#identity','远山科技')
+                      go('wallet')
+                      shot('wallet')
+                  def lists():
+                      for dest in ['projects','messages']:
+                          go(dest)
+                          shot(dest)
+                          visible('#search').fill('产品')
+                          settle()
+                          for i,label in [(1,'云桥科技'),(2,'远山科技')]:
+                              name('button[data-record="'+str(i)+'"]',label)
+                          choose(2 if dest=='projects' else 1)
+                          assert visible('#search').input_value()=='产品',dest
+                          for i in [1,2]:
+                              assert visible('button[data-record="'+str(i)+'"]').count()==1,(dest,i)
+                          shot(dest+'-filtered')
+                          visible('#search').fill('')
+                      flip('button[data-mute="1"]')
+                      shot('muted')
+                  def ownership():
+                      choose(1)
+                      go('messages')
+                      click('button[data-record="1"]')
+                      name('#sender','云桥科技')
+                      marker='核对产品清单'
+                      visible('#draft').fill(marker)
+                      choose(2)
+                      shot('retained')
+                      name('#identity','远山科技')
+                      name('#sender','云桥科技')
+                      assert visible('#draft').input_value()==marker
+                      click('#new')
+                      name('#sender','远山科技')
+                      assert visible('#draft').input_value()!=marker
+                      shot('new')
+                      go('messages')
+                      click('button[data-record="1"]')
+                      assert visible('#draft').input_value()==marker
+                  def membership():
+                      choose(1)
+                      go('settings')
+                      shot('settings')
+                      go('staff')
+                      shot('staff')
+                      choose(2)
+                      name('#identity','远山科技')
+                      shot('staff-other')
+                      go('share')
+                      shot('share')
+                  def revoke():
+                      choose(1)
+                      go('settings')
+                      click('#revoke')
+                      shot('revoke')
+                      click('#confirm')
+                      for dest in ['messages','projects']:
+                          go(dest)
+                          visible('#search').fill('产品')
+                          settle()
+                          assert visible('button[data-record="1"]').count()==0,dest
+                          name('button[data-record="2"]','远山科技')
+                          shot(dest+'-revoked')
+                  def no_org():
+                      name('#identity','个人')
+                      shot('personal-only')
+                      assert not visible('[data-go="staff"]').count()
+                  def many():
+                      click('#identity')
+                      last='button[data-org="20"]'
+                      visible(last).scroll_into_view_if_needed()
+                      shot('orgs-end')
+                      ready(last)
+                      click(last)
+                      for dest in ('projects','messages'):
+                          go(dest)
+                          entries=p.locator('button[data-record]:visible')
+                          assert entries.count()>=2
+                          entries.last.scroll_into_view_if_needed()
+                          shot(dest+'-end')
+                          entries.last.click(trial=True)
+                  for case,n in [(first_screen,2),(lists,2),(ownership,2),(membership,2),(revoke,2),(no_org,0),(many,20)]:
+                      p=browser.new_page(viewport=dict(width=width,height=height),locale='zh-CN',reduced_motion='reduce',offline=True)
+                      p.set_default_timeout(3500)
+                      errors=[]
+                      p.on('pageerror',lambda e:errors.append(str(e)[:180]))
+                      p.route('https://**/*',lambda r:r.abort())
+                      p.route('http://**/*',lambda r:r.abort())
+                      try:
+                          p.goto(source.as_uri()+'?orgs='+str(n))
+                          if case==first_screen: shot('login')
+                          click('#login')
+                          case()
+                          assert not errors,errors
+                      except Exception as exc:
+                          errors.append(str(exc)[:320] or type(exc).__name__)
+                          p.screenshot(path=out/f'{width}-{case.__name__}-failure.png',full_page=False)
+                          failed.append((width,case.__name__))
+                      finally:
+                          manifest['cases'].append(dict(name=case.__name__,width=width,companies=n,errors=errors))
+                          print('FAIL' if errors else 'PASS',width,case.__name__,errors)
+                          p.close()
+              browser.close()
+          (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf8')
+          if failed: raise SystemExit('Incomplete preview checks: '+str(failed))
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: unified-review
+          path: frames/
+          if-no-files-found: error
+          retention-days: 14
+
