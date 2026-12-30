@@ -1,0 +1,72 @@
+name: Build general Android with scoped pack preview and payment recovery
+on:
+  push:
+    paths: [.github/workflows/android-pack-9e02a70b54.yml]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /jobs/admin-wallet/pack-checks/
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: original
+          ref: 215a4a047c2705cee6148a257ef3aba961c09b2d
+          sparse-checkout: |
+            work/mobile-shell-1219-next
+            jobs/general-android
+            shared-modules
+            work/acp-integration/android
+            work/acp-integration/family/shared-modules
+            outputs/icon-study/official-v4
+            outputs/product-requirements/approved-ui/four-clients-20261227-0052/snapshot/outputs
+      - name: Compile and run Android checkout requests
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/pack"
+          cp -r "$GITHUB_WORKSPACE/original/work/mobile-shell-1219-next/." .
+          python3 -IB - <<'PY'
+          import hashlib,os,sys
+          from pathlib import Path
+          source=Path(os.environ['GITHUB_WORKSPACE'])/'jobs/admin-wallet/pack-checks'
+          for leaf,digest in {'android_pack_contract.py': '4261a2ac0d12cf122901dbcb936be473db8522a88f791dc0c0e63c358f58b7a5', 'CheckAndroidPack.java': '54ecc191a4a4f49503a5225892e7fd823dacda721dc81ef80d00708d6f282533', 'android_pack_page.py': 'f47b73f3e36c0f153707d89f1838311dc566c97a8e8bc021f08f21a905b0188d', 'android_pack_host.py': '03b85f6f6b25783d9d78fb42e11b7ce87aac774959776974b883f46e229f845d'}.items():
+              data=(source/digest[:12]/leaf).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==digest
+              Path(leaf).write_bytes(data)
+          sys.path.insert(0,os.getcwd())
+          import android_pack_page,android_pack_host
+          for file,transform in [('NativeWorkspaceActivity.java',android_pack_host.project),('WorkspacePages.java',android_pack_page.project)]:
+              f=Path(file)
+              f.write_text(transform(f.read_bytes().decode('utf-8-sig').replace('\r\r\n','\n').replace('\r\n','\n')))
+              print('PACK_SOURCE',file,hashlib.sha256(f.read_bytes()).hexdigest())
+          from android_pack_contract import project
+          java=Path('WalletOrder.java')
+          java.write_text(project(java.read_bytes().decode('utf-8-sig').replace('\r\r\n','\n').replace('\r\n','\n')))
+          print('ANDROID_PROJECTION',hashlib.sha256(java.read_bytes()).hexdigest())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libandroid-json-java
+          j=/usr/share/java/com.android.json.jar
+          javac --release 8 -cp "$j" -d . WalletOrder.java CheckAndroidPack.java
+          java -ea -cp ".:$j" com.xuanjun.customer.review.CheckAndroidPack
+          export XJ_ANDROID_BUILD_DIR="$RUNNER_TEMP/candidate" XJ_CLOUD_ONLY=1
+          mkdir -p "$XJ_ANDROID_BUILD_DIR"
+          cp WalletOrder.java NativeWorkspaceActivity.java WorkspacePages.java "$GITHUB_WORKSPACE/original/work/mobile-shell-1219-next/"
+          cd "$GITHUB_WORKSPACE/original/work/mobile-shell-1219-next"
+          python3 -B build.py
+          sha256sum "$XJ_ANDROID_BUILD_DIR"/*.apk
+          wc -c "$XJ_ANDROID_BUILD_DIR"/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: general-android-pack-unsigned
+          path: ${{ runner.temp }}/candidate/*.apk
+          if-no-files-found: error
