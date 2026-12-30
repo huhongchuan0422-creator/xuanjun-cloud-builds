@@ -1,0 +1,54 @@
+name: Read changed date and time fields in two installed Windows batches
+on:
+  push:
+    branches: [codex/ui-native-1229]
+    paths: ['.github/workflows/account-time-regions.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          sparse-checkout: |
+            evidence/general-installed-statement
+            evidence/general-installed-orbit
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+          python -m pip install pillow
+      - shell: python
+        run: |
+          from PIL import Image,ImageChops,ImageOps
+          from pathlib import Path
+          import subprocess,io,hashlib,json
+          sources=['general-installed-statement','general-installed-orbit']
+          def read(folder):
+              root=Path('evidence')/folder
+              return {path:(root/id/path,sha) for _,id,path,_,_,sha,_ in json.loads((root/'index.json').read_text())}
+          old,new=map(read,sources)
+          assert old.keys()==new.keys()
+          for key in sorted(old):
+              if old[key][1]==new[key][1]:continue
+              images=[]
+              for path,sha in [old[key],new[key]]:
+                  assert hashlib.sha256(path.read_bytes()).hexdigest()==sha
+                  images.append(Image.open(path).convert('RGB'))
+              diff=ImageChops.difference(*images)
+              rows=[y for y in range(diff.height) if diff.crop((0,y,diff.width,y+1)).getbbox()]
+              groups=[]
+              for y in rows:
+                  if not groups or y-groups[-1][-1]>5:groups.append([])
+                  groups[-1].append(y)
+              print('REGION',key,diff.getbbox(),[(g[0],g[-1]) for g in groups])
+              for g in groups[:2]:
+                  x0,x1=(140,299) if key.endswith('p16.png') else (219,383) if 'statement' in key else (338,493)
+                  for im in images:
+                      crop=im.crop((x0,g[0]-5,x1,g[-1]+6)).convert('L')
+                      crop=ImageOps.expand(crop.resize((crop.width*5,crop.height*5)),20,255)
+                      buf=io.BytesIO()
+                      crop.save(buf,format='PNG')
+                      text=subprocess.check_output(['tesseract','stdin','stdout','--psm','7','-c','tessedit_char_whitelist=0123456789-:/.'],input=buf.getvalue()).decode().strip()
+                      print('DIGITS',key,g[0],text[:40])
