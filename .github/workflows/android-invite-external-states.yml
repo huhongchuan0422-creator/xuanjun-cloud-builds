@@ -17,8 +17,8 @@ jobs:
         include:
           - product: enterprise-android
             version: 0.1.157
-            artifact: 18179623194
-            digest: c4e893e002ddb4978921f59563f57332ab450eb71f3bbd0ddfd673d78650036e
+            artifact: 18194653137
+            digest: ae75278123908c911537c0bd1775cd43ce9adaf910ed2765b4a477cc62d78a4b
             package: com.xuanjun.enterprise
             apk: Enterprise-0.1.157-ui-review-unsigned.apk
     defaults:
@@ -44,8 +44,9 @@ jobs:
           from pathlib import Path
           with zipfile.ZipFile('candidate.zip') as bundle:
               receipt = json.loads(bundle.read('receipt.json'))
-              assert receipt['run'] == '52606074270' and receipt['revision'] == 'da2b6ffccc153aa2d4dc21c3b360725f36a4b5ce'
+              assert receipt['run'] == '52639017177' and receipt['revision'] == '215a4a047c2705cee6148a257ef3aba961c09b2d'
               wanted, = (item for item in receipt['items'] if item['file'] == os.environ['APK'])
+              assert wanted['sha256']=='1a0dfd9806201f465895e5ef46b82cefa2d288d1d3a7a8ce68e3438aa12f202f'
               path = Path('unsigned.apk')
               with bundle.open(wanted['file']) as embedded, path.open('xb') as sink:
                   shutil.copyfileobj(embedded, sink)
@@ -200,7 +201,7 @@ jobs:
           adb('shell','settings','put','secure','show_ime_with_hard_keyboard','0')
           adb('shell','wm','size','780x1784')
           time.sleep(1)
-          for route in ('invite',):
+          for route in ('invite','meeting-invite'):
               adb('shell','am','force-stop',package)
               adb('shell','am','start','-W','-n',package+'/.ReviewActivity','--es','page',route)
               nodes=current();click(first());nodes=current();assert first().get('checked')=='true'
