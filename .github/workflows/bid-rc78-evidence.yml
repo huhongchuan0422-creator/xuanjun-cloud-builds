@@ -1,0 +1,43 @@
+name: Preserve RC7.8 isolated QA evidence
+on:
+  push:
+    branches: [archive/bid-rc78-native-evidence]
+    paths: ['.github/workflows/bid-rc78-evidence.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          repo=os.environ['GITHUB_REPOSITORY']
+          def get(route,raw=False):
+              headers=['-H','Accept: application/octet-stream'] if raw and route.startswith('releases/') else []
+              b=subprocess.check_output(['gh','api',*headers,'repos/'+repo+'/'+route])
+              return b if raw else json.loads(b)
+          tag='archive-bid-rc78-cbe89f37808c'
+          draft=next(r for r in get('releases?per_page=100') if r['tag_name']==tag)
+          assert draft['draft'] and draft['target_commitish']=='cbe89f37808c30667bb460c14890f5ce61051961'
+          ident=draft['id']
+          for rid,sha,aid,name,size,digest in [[52678199027,"0f6421626748abe22c212e74eae824dee639b14d",18209598616,"offline-install-enterprise-android",21856,"e667876af41f19240ad6d8e32661d2e24bbb1ebf76252dd09932f59d50af57ad"],[52678199027,"0f6421626748abe22c212e74eae824dee639b14d",18211435150,"offline-install-general-android",49501,"1f942092d80ae3d8bdfe72a0f0a601393ab7579047072203356ff736be8670c2"]]:
+              run=get(f'actions/runs/{rid}')
+              assert run['conclusion']=='success' and run['head_sha']==sha and run['head_repository']['full_name']==repo
+              meta=get(f'actions/artifacts/{aid}')
+              assert meta['workflow_run']['id']==rid and meta['name']==name and meta['digest']=='sha256:'+digest
+              data=get(f'actions/artifacts/{aid}/zip',True)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==digest
+              path=pathlib.Path(name+'.zip')
+              path.write_bytes(data)
+              assert get(f'releases/{ident}')['draft']
+              if not any(a['name']==path.name for a in get(f'releases/{ident}/assets')):
+                  subprocess.run(['gh','release','upload',tag,str(path),'--repo',repo],check=True)
+              asset=next(a for a in get(f'releases/{ident}/assets') if a['name']==path.name)
+              assert get('releases/assets/'+str(asset['id']),True)==data
+              print('VERIFIED',aid,asset['id'],size,digest)
+          assert get(f'releases/{ident}')['draft']
+          PY
