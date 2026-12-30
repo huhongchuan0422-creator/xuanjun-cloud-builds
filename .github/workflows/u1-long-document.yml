@@ -1,0 +1,134 @@
+name: Independent U1 knowledge selections
+on:
+  push:
+    branches: [qa/u1-1366-review-566aa607]
+    paths: [.github/workflows/u1-long-document.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: f8659ffa607d851c1685f5bfc9f7af06585d5903
+        persist-credentials: false
+        sparse-checkout: |
+          jobs/unified-review
+          work/acp-integration/family/shared-modules/brand
+          work/acp-integration/family/shared-modules/xj3/windows
+    - run: python -m pip install -q playwright
+    - shell: python
+      env:
+        PYTHONUTF8: '1'
+      run: |
+        import pathlib,subprocess
+        from playwright.sync_api import sync_playwright
+        root=pathlib.Path("jobs/unified-review").resolve()
+        dst=pathlib.Path("screens")
+        dst.mkdir()
+        for file,sha in [('index.html','83b6e31d17674abbb2e7928373771cef51b3d89d')]:
+            assert subprocess.check_output(['git','rev-parse','HEAD:jobs/unified-review/'+file],text=True).strip()==sha
+        with sync_playwright() as pw:
+            b=pw.chromium.launch(channel='chrome')
+            errors=[]
+            for width,height in [(320,724),(390,844),(1366,900)]:
+                p=b.new_page(viewport=dict(width=width,height=height),locale='zh-CN')
+                p.route('http**://**/*',lambda r:r.abort())
+                p.set_default_timeout(3500)
+                def shot(label):p.screenshot(path=dst/f'{width}-{label}.png')
+                def file(marker):
+                    return dict(name='企业制度'+('知识库项目规范第十三版ABC2026-'*3)+marker+'.txt',mimeType='text/plain',buffer=('synthetic '+marker).encode())
+                def hit(sel):
+                    item=p.locator(sel).first
+                    item.scroll_into_view_if_needed()
+                    box=item.evaluate('e=>{let r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),r.left>=-0.5&&r.right<=innerWidth+0.5&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))]}')
+                    print(width,sel,box,flush=True)
+                    if not box[-1]: errors.append((width,sel))
+                def preview(marker):
+                    p.click('.kb-file .outline[data-preview="0"]')
+                    d=p.locator('dialog[open]').last
+                    d.get_by_text('synthetic '+marker,exact=True).wait_for()
+                    d.get_by_text('关闭',exact=True).click()
+                    print(width,'PREVIEW',marker)
+                def grants():
+                    return p.locator('[data-grant]').evaluate_all('a=>a.map(e=>[+e.checked,+e.disabled])')
+                def edit(label):
+                    p.locator('.card').filter(has_text=label).locator('[data-edit]').last.click()
+                try:
+                    p.goto((root/'index.html').as_uri())
+                    p.fill('#u-mail','qa@example.invalid')
+                    p.fill('#u-pass','Synthetic-A1234')
+                    p.click('#login')
+                    p.click('#identity')
+                    p.click('[data-org="1"]')
+                    if width==1366:
+                        p.click('[data-group=staff]')
+                        p.click('.side [data-go=staff]')
+                    else:p.evaluate("mobileUnified.enter('staff')")
+                    p.click('[data-edit="-1"]')
+                    p.fill('#agentName','档案员甲')
+                    p.fill('#agentUnit','甲组')
+                    p.click('dialog [data-do=policies]')
+                    with p.expect_file_chooser() as fc:p.click('#choosePolicy')
+                    fc.value.set_files([file('A'),file('B'),file('C')])
+                    p.locator('.kb-row').nth(2).wait_for()
+                    for sel in ['#choosePolicy','.kb-file .outline[data-preview="0"]','[data-replace="0"]','#savePolicy']:hit(sel)
+                    shot('long')
+                    preview('A')
+                    with p.expect_file_chooser() as fc:p.click('[data-replace="0"]')
+                    fc.value.set_files(file('NEW'))
+                    preview('NEW')
+                    assert p.locator('.kb-row').count()==3
+                    p.check('[data-all="1"]')
+                    p.click('#savePolicy')
+                    print(width,'OWNER',grants())
+                    assert grants()==[[1,0],[1,1],[1,0]]
+                    p.click('[data-save-agent]')
+                    p.click('[data-edit="-1"]')
+                    p.fill('#agentName','档案员甲')
+                    p.fill('#agentUnit','乙组')
+                    print(width,'SAME NAME',grants())
+                    assert grants()==[[0,0],[1,1],[0,0]]
+                    p.click('[data-save-agent]')
+                    assert '不重复' in p.locator('#editError').inner_text()
+                    p.fill('#agentName','档案员乙')
+                    p.click('dialog [data-do=policies]')
+                    p.check('[data-units="2"][value="甲组"]')
+                    p.click('#savePolicy')
+                    p.check('[data-grant="0"]')
+                    p.click('[data-save-agent]')
+                    edit('档案员乙')
+                    print(width,'B direct',grants())
+                    assert grants()==[[1,0],[1,1],[0,0]]
+                    p.uncheck('[data-grant="0"]')
+                    p.click('[data-save-agent]')
+                    edit('档案员甲')
+                    print(width,'A inherited',grants())
+                    assert grants()==[[1,0],[1,1],[1,1]]
+                    p.click('dialog [data-do=policies]')
+                    preview('NEW')
+                    p.uncheck('[data-all="1"]')
+                    p.uncheck('[data-units="2"][value="甲组"]')
+                    p.click('#savePolicy')
+                    p.click('[data-save-agent]')
+                    edit('档案员乙')
+                    print(width,'B revoked',grants())
+                    assert grants()==[[0,0],[0,0],[0,0]]
+                    shot('revoked')
+                    p.click('[data-save-agent]')
+                    p.locator('[data-edit="-1"]').wait_for()
+                    print('PASS',width)
+                except Exception as ex:
+                    print('FAIL',width,repr(ex)[:300],grants(),flush=True)
+                    shot('failed')
+                    errors.append(width)
+                p.close()
+            b.close()
+            assert not errors,errors
+    - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      if: always()
+      with:
+        name: U1-desktop
+        path: screens
