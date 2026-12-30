@@ -240,10 +240,35 @@ function employees(){
  (state.invitations||[]).map((x,i)=>box(esc(x.title)+' · '+esc(x.scope)+button('接受','respond('+i+',true)')+button('拒绝','respond('+i+',false)'))).join('');
  const r=room();
  if(!r)return note('当前已无权查看此对话。')+button('返回','go(1)');
- if(sub==='manage')return head('管理权限',esc(r.title))+box(r.members.map((m,i)=>'<p>'+esc(m.name)+'　'+esc(m.accepted?'已加入':'待接受')+(m.manageable?button(m.accepted?'移除':'撤销邀请','removeMember('+i+')'):'')+'</p>').join('')+
- note('加入后仅可查看此后发言。')+(r.candidates||[]).map((x,i)=>button(esc(x.name),'invite='+i+';render()',invite===i?'on':'')).join('')+
- (invite!=null&&r.candidates?.[invite]?note('资料范围　'+esc(r.candidates[invite].scope))+button('确认邀请',"perform('invite',{member:room().candidates[invite].id,scope:room().candidates[invite].scope})"):'')+button('返回',"sub='room';render()"));
- return chat(r,'<div class="spread"><b>'+esc(r.title)+'</b>'+button('返回列表','go(1)')+(r.actions?.includes('invite')?button('邀请与权限',"invite=null;sub='manage';render()"):'')+'</div>')
+ if(sub==='manage')return manageRoom(r);
+ return chat(r,'<div class="spread"><b>'+esc(r.title)+'</b>'+button('返回列表','go(1)')+(r.actions?.includes('invite')?button('邀请与权限',"beginInvite()"):'')+'</div>')
+}
+let inviteTab=0,emails=[];
+function beginInvite(){inviteTab=0;emails=[''];invite=null;sub='manage';render()}
+function changeInviteTab(n){inviteTab=n;invite=null;render()}
+function manageRoom(r){
+ const back=button('返回',"emails=[];sub='room';render()");
+ if(!r.actions?.includes('invite'))return back+note('当前无邀请权限。');
+ const tabs=['数字员工','本企业成员','外部专家'].map((t,i)=>button(t,'changeInviteTab('+i+')',i===inviteTab?'on':'')).join('');
+ let fields='';
+ if(inviteTab===2){
+  fields='<div class="form">'+emails.map((v,i)=>'<div style="display:flex;gap:8px;align-items:center"><input style="min-width:0;flex:1" type="email" aria-label="外部邮箱'+(i+1)+'" placeholder="请输入外部人员邮箱" autocomplete="off" value="'+esc(v)+'" oninput="emails['+i+']=this.value">'+button(i?'−':'＋',i?'emails.splice('+i+',1);render()':"emails.push('');render()")+'</div>').join('')+'</div>'+
+   note('外部专家或其他人员接受邀请后，仅可查看加入后的本次对话，不开放企业资料库。')+button('确认邀请','inviteOutside()','primary')
+ }else{
+  fields=(r.candidates||[]).map((x,i)=>((x.kind==='ai'||x.isAI===true)?0:1)===inviteTab&&x.kind!=='external'?button(esc(x.name),'invite='+i+';render()',invite===i?'on':''):'').join('')||note('暂无可邀请成员。');
+  if(invite!=null&&r.candidates?.[invite])fields+=note('资料范围　'+esc(r.candidates[invite].scope))+button('确认邀请',"perform('invite',{member:room().candidates[invite].id,scope:room().candidates[invite].scope})",'primary')
+ }
+ return head('邀请与权限',esc(r.title))+box('<div class="tags">'+tabs+'</div>'+fields)+box('<b>对话成员</b><p>加入后仅可查看此后发言。</p>'+r.members.map((m,i)=>'<p>'+esc(m.name)+(m.kind==='external'?'　外部人员':'')+'　'+(m.accepted?'已加入':'待接受')+(m.manageable?button(m.accepted?'移除':'撤销邀请','removeMember('+i+')'):'')+'</p>').join('')+back)
+}
+function inviteOutside(){
+ const users=emails.map(e=>e.trim()),seen=new Set();
+ for(const [i,v] of users.entries()){
+  const input=document.querySelectorAll('#view input[type=email]')[i];
+  if(!v||!input.checkValidity()){input.focus();return error('请填写有效邮箱。')}
+  if(seen.has(v.toLowerCase())){input.focus();return error('请删除重复邮箱。')}
+  seen.add(v.toLowerCase())
+ }
+ perform('invite',{kind:'external',emails:users,scope:'room_after_join'})
 }
 function privateChat(i){ask('private',{role:roles[i]},res=>{active=res.roomId;page=1;sub='room';render()})}
 function respond(i,accept){ask('respond',{id:state.invitations[i].id,accept},render)}
