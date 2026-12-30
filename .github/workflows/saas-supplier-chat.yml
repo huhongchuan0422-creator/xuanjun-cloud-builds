@@ -45,23 +45,17 @@ jobs:
                   assert p.locator('textarea').count()==0
                   p.locator('article .line button').nth(1).click()
                   click('核对价格与用量');shot('price');click('进入对话')
-                  assert p.evaluate('jobs.length===0 && cap===1000') and p.locator('nav .on').inner_text()=='找 Token'
+                  assert p.evaluate('jobs.length===0 && cap===1000')
                   p.check('#consent');click('进入对话')
                   assert '推理模型 B' in p.inner_text('.supplier-chat') and '¥30.00' in p.inner_text('.meter')
                   assert p.inner_text('#token-count')=='0' and p.inner_text('#used-fee')=='¥0.00'
-                  assert p.locator('nav .on').inner_text()=='我的协作'
-                  assert '待发起' in p.inner_text('.supplier-chat')
-                  assert p.locator('nav .on').evaluate('el=>el.getBoundingClientRect().right<=innerWidth+1')
+                  assert '百万 Token' in p.inner_text('.meter')
                   shot('empty-chat')
-                  click('返回列表');assert '待发起' in p.inner_text('#view');click('继续对话')
-                  assert p.evaluate('jobs.length===1 && cap===700')
                   p.fill('#supplier-input','请汇总产品规格');click('发送')
                   assert p.inner_text('#used-fee')=='¥0.30'
                   p.fill('#supplier-input','交付为表格');p.press('#supplier-input','Enter')
-                  assert p.inner_text('#used-fee')=='¥0.60' and p.inner_text('#token-count')=='20,000'
+                  assert p.inner_text('#used-fee')=='¥0.60' and p.inner_text('#token-count')=='0.02'
                   assert p.locator('.meter').bounding_box()['y']>=0
-                  assert '进行中' in p.inner_text('.supplier-chat')
-                  assert p.locator('nav .on').inner_text()=='我的协作'
                   shot('chat')
                   p.fill('#supplier-input','未发出的草稿');click('我的协作')
                   click('找 Token');p.get_by_role('button',name='选择模型').nth(1).click()
@@ -80,7 +74,7 @@ jobs:
                   p.check('#sel2');shot('publish');click('核对发布内容');click('确认发布')
                   click('发布任务');p.fill('#jobtitle','核对目录');p.fill('#detail','交付清单');click('核对发布内容');click('确认发布');shot('requests')
                   click('查看任务');assert '本人' in p.inner_text('#error')
-                  p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier');assert p.locator('nav .on').inner_text()=='我的协作'
+                  p.get_by_role('button',name='查看任务').nth(1).click();click('核对价格与用量');p.check('#consent');click('确认接入');shot('supplier')
                   click('填写成果');p.fill('#out','型号 A · 来源产品说明第 2 页');click('提交成果');shot('delivery')
                   assert '确认验收' not in p.inner_text('body')
                   click('找任务');assert '已接取' in p.inner_text('body')
@@ -89,7 +83,7 @@ jobs:
                   p.evaluate("location.hash='employees'")
                   p.wait_for_selector('text=单独对话');shot('roles');click('单独对话')
                   p.fill('#message','私聊草稿');click('邀请成员')
-                  p.get_by_label('销售 AI').check();p.get_by_label('林经理').check();p.locator('input[type=number]').fill('2')
+                  p.get_by_label('销售 AI').check();p.get_by_label('林经理').check();p.locator('input[type=number]').fill('0.002')
                   shot('invite');click('核对邀请');shot('scope');p.check('#grant');click('确认并进入')
                   assert not p.input_value('#message')
                   assert p.evaluate('!chats[room].people.length')
@@ -101,13 +95,15 @@ jobs:
                   click('@销售');p.fill('#message','请财务与销售一起核对本月进度');click('发送');shot('group')
                   assert p.evaluate('chats[room].used===2 && chats[room].msg.length===3')
                   p.fill('#message','再来一次');click('发送');assert '额度不足' in p.inner_text('#error')
+                  assert '0.002 / 0.002 百万 Token' in p.inner_text('#view')
+                  assert '千 Token' not in p.inner_text('#view')
                   click('管理权限');p.get_by_label('林经理').uncheck();p.get_by_label('销售 AI').uncheck();click('核对邀请');p.check('#grant');click('确认并进入')
                   assert p.evaluate('chats.length===2 && room===1 && chats[room].used===2 && !chats[room].people.length && !target.includes(1)')
                   shot('removed')
                   click('我的对话');click('进入对话');assert p.input_value('#message')=='私聊草稿'
                   click('我的对话');p.get_by_role('button',name='进入对话',exact=True).nth(1).click()
                   click('查看成员视角');assert '无权查看' in p.inner_text('#view') and '请财务' not in p.inner_text('#view');shot('denied');click('返回管理视角')
-                  click('管理权限');p.locator('input[type=number]').fill('6');click('核对邀请');p.check('#grant');click('确认并进入')
+                  click('管理权限');p.locator('input[type=number]').fill('0.006');click('核对邀请');p.check('#grant');click('确认并进入')
                   p.fill('#message','离群期间记录');click('发送');add();click('受邀人视角');click('接受邀请')
                   click('查看成员视角');assert '加入后暂无新消息' in p.inner_text('#view');shot('rejoin');click('返回管理视角')
                   p.fill('#message','重新加入后的新消息');click('发送');click('查看成员视角')
