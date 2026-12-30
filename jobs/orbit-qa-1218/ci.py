@@ -1,17 +1,25 @@
 import os,subprocess,zipfile,hashlib,json
 from pathlib import Path
 assert os.environ["RUNNER_ENVIRONMENT"]=="github-hosted"
-url="repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18197276431/zip"
+url="repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/artifacts/18196973414/zip"
 os.chdir(os.environ["RUNNER_TEMP"])
+meta=json.loads(subprocess.check_output(['gh','api',url[:-4]]))
+assert meta['workflow_run']['id']==52644916344 and meta['workflow_run']['head_sha']=='457f1bf2323c108d9edd5219b0d1c46b021136a6'
 bundle=subprocess.check_output(["gh","api",url])
 os.environ.pop("GH_TOKEN",None)
-assert hashlib.sha256(bundle).hexdigest()=="02ee2095e45eeb475a0782545ec95e218b4934b9a83dac036c4452818916403b"
+assert hashlib.sha256(bundle).hexdigest()=="1127b0bb3bcaf04ab47cf3cf7a0fca3e731713cfbf4a55ae9f902d2efd966997"
 import io
 with zipfile.ZipFile(io.BytesIO(bundle)) as z:
- receipt=json.loads(z.read("receipt.json"))
- assert str(receipt['run'])=='52644421369' and receipt['revision']=='4c7d45a3749f5a042fa2625f855884251823c2dc'
- exe=Path(z.extract("Xuanjun.exe"))
-assert exe.stat().st_size==3655680 and hashlib.sha256(exe.read_bytes()).hexdigest()=="b6bfcd4f4681d1d953027cef18e7765dbca615ebc8830748c434d6231166c63b"
+ msi=Path(z.extract("Xuanjun-Native-0.1.157-x64.msi"))
+exe=Path(os.environ['LOCALAPPDATA'])/'XuanjunNativePreview/Xuanjun.exe'
+assert not exe.exists()
+with msi.open("rb") as f:assert msi.stat().st_size==647192576 and hashlib.file_digest(f,"sha256").hexdigest()=="cdbffeb5028f23b77fef6c942075faef764ace5acaeb924aac95efebb818030f"
+def install(op):
+ subprocess.run(["msiexec.exe",op,str(msi),"/qn","/norestart"],check=True)
+install('/i')
+import atexit
+atexit.register(install,'/x')
+assert exe.stat().st_size==3656192 and hashlib.sha256(exe.read_bytes()).hexdigest()=="ddd649898941883615ad91a637ff877f5e26a970d29685d06ca92c0b027dbb67"
 print("PASS host identity")
 subprocess.run(['powershell.exe','-NoProfile','-Command','Set-DisplayResolution -Width 1600 -Height 900 -Force'],check=True)
 Path("Probe.cs").write_text(r'''using System;
@@ -89,7 +97,7 @@ class Views:IWebRequestCreate {
  Func<Border[]> graphs=()=>Tree(w).OfType<Border>().Where(z=>z.ToolTip is string&&((string)z.ToolTip).Contains("UTC+8")&&((string)z.ToolTip).Contains("本发布方")).ToArray();
  for(int j=0;j<32&&graphs().Length<2;j++)await Task.Delay(260);
  var pair=graphs();
- Console.WriteLine("VIEW "+get("currentView")+" charts="+pair.Length);
+ Assert(typeof(OrbitIssued).Assembly.Location==w.GetType().Assembly.Location,"installed chart assembly");Console.WriteLine("VIEW "+get("currentView")+" charts="+pair.Length);
  Assert(pair.Length==2,"two issuer panels");
  var cutoff=stamp.AddSeconds(60);
  while(DateTime.UtcNow<cutoff.AddSeconds(-1)){
@@ -109,7 +117,7 @@ Environment.Exit(0);
     var listener=new HttpListener();listener.Prefixes.Add(loop);listener.Start();
     Task.Run(()=>Data(listener));
     if(!WebRequest.RegisterPrefix("https://xuanjunai.xin/",new Views()))throw new Exception();
-    var a=Assembly.LoadFrom(args[0]);var app=new Application();
+    var a=Assembly.LoadFrom(args[0]);AppDomain.CurrentDomain.AssemblyResolve+=(o,e)=>new AssemblyName(e.Name).Name==a.GetName().Name?a:null;var app=new Application();
     var t=a.GetTypes().Single(x=>x.Name=="Workspace");
     w=(Window)Activator.CreateInstance(t,true);
     w.MaxWidth=1276;w.MaxHeight=874;w.Width=1276;w.Height=874;
@@ -120,5 +128,10 @@ Environment.Exit(0);
 ''',encoding="utf-8-sig")
 fx=Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319"
 refs=["WindowsBase","PresentationCore","PresentationFramework","UIAutomationTypes","UIAutomationProvider"]
-subprocess.run([str(fx/"csc.exe"),"/nologo","/r:System.Web.Extensions.dll","/r:System.Xaml.dll","/r:Xuanjun.exe"]+["/r:"+str(fx/"WPF"/(r+".dll")) for r in refs]+["Probe.cs"],check=True)
+subprocess.run([str(fx/"csc.exe"),"/nologo","/r:System.Web.Extensions.dll","/r:System.Xaml.dll","/r:"+str(exe)]+["/r:"+str(fx/"WPF"/(r+".dll")) for r in refs]+["Probe.cs"],check=True)
 subprocess.run([str(Path.cwd()/"Probe.exe"),str(exe)],check=True,timeout=80)
+
+atexit.unregister(install)
+install('/x')
+assert not exe.exists()
+print("PASS removed")
