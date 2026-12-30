@@ -18,6 +18,7 @@ jobs:
           sparse-checkout: |
             jobs/unified-review
             work/acp-integration/family/shared-modules/brand
+            work/acp-integration/family/shared-modules/xj3/windows
             outputs/product-requirements/approved-ui/four-clients-20261227-0052/snapshot/outputs/general-app-review-current/screens
       - run: python -m pip install -q playwright
       - name: Inspect full viewports and isolated UI transitions with synthetic identities only
@@ -245,6 +246,20 @@ jobs:
                   page.wait_for_timeout(350)
                   assert page.frame_locator('iframe').locator('#draft').is_visible()
                   assert page.evaluate('document.querySelector("iframe").width')==str(size)
+                  assert page.locator('#pages button').count() >= (80 if size==1366 else 135)
+                  page.locator('button[data-id="company"]').click()
+                  inner=page.frame_locator('iframe')
+                  inner.locator('[data-go=staff]:visible').first.wait_for()
+                  page.locator('button[data-id="staff"]').click()
+                  inner.locator('button[data-agent]').first.wait_for()
+                  page.locator('button[data-id="settings"]').click()
+                  inner.locator('[data-do=allPages]:visible').last.click()
+                  inner.locator('dialog [data-original]').first.wait_for()
+                  assert inner.locator('dialog [data-original]').count()>40
+                  page.keyboard.press('Escape')
+                  page.locator('button[data-id="personal"]').click()
+                  inner.locator('#draft').wait_for()
+                  print('PASS',size,'navigation and catalog, external original targets excluded')
               page.close()
               browser.close()
           (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf8')
