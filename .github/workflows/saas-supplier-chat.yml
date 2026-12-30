@@ -40,8 +40,17 @@ jobs:
                       assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),key
                   def click(name):
                       p.get_by_role('button',name=name,exact=True).first.click()
+                  def one_nav(current):
+                      assert p.locator('nav button').count()==5 and p.locator('nav .on').inner_text()==current
+                      for label in ['找 Token','找任务']:
+                          assert p.get_by_role('button',name=label,exact=True).count()==1
+                      assert not p.locator('article .tabs').count()
+                  one_nav('找 Token')
                   shot('tokens')
                   click('找任务')
+                  one_nav('找任务')
+                  shot('find-tasks')
+                  print('ONE_NAV',width)
                   p.get_by_role('button',name='查看任务').nth(1).click()
                   for step in ['budget-offer','budget-check']:
                       assert p.locator('input[type=number]').count()==0
