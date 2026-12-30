@@ -11,64 +11,50 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a94f97ec328cd68d08512eb5936aaead40d54ec4
+          ref: ceaf9b9cfb36cd4f674c22c52b7d360f4d8995fc
           persist-credentials: false
           sparse-checkout: jobs/unified-review
       - run: pip install -q playwright && (fc-list :lang=zh | grep -q . || sudo apt-get install -y fonts-noto-cjk)
       - run: |
+          test "$(git rev-parse HEAD:jobs/unified-review/task-workspace.js)" = daf91ebbc4e587aade2f1ebe6422f198302df90c
           python3 - <<'PY'
           from pathlib import Path
-          import hashlib,traceback
-          from playwright.sync_api import sync_playwright,expect
-          f=Path('jobs/unified-review/preview.html').resolve()
-          for name in ['login.js','index.html','catalog.js','preview.html']:
-           raw=(f.parent/name).read_bytes();print('PIN',name,len(raw),hashlib.sha256(raw).hexdigest())
-          Path('proof').mkdir()
-          errors=[]
+          from playwright.sync_api import sync_playwright, expect
+          from hashlib import sha256
+          root=Path('jobs/unified-review').resolve()
+          raw=(root/'task-workspace.js').read_bytes()
+          print('PIN',len(raw),sha256(raw).hexdigest())
           with sync_playwright() as pw:
-           b=pw.chromium.launch(channel='chrome')
-           for w in (1366,390,320):
-            for mode in (['register','forgot'] if w==1366 else [])+['login','direct']:
-             p=b.new_page(viewport=dict(width=1580,height=1060))
-             p.set_default_timeout(3300)
-             external=[]
-             p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else (external.append(1),r.abort()))
-             p.goto(f.as_uri()+'#'+str(w))
-             L=p.frame_locator('iframe').first.locator
-             try:
-              m=L('#u-mail');s=L('#u-pass');expect(m).to_be_visible()
-              assert p.frames[1].evaluate('innerWidth')==w
-              if mode in ['register','forgot']:
-               L('[data-account='+mode+']:visible').first.click();expect(L('[data-back]')).to_be_visible()
-               assert len(p.frames)==2
-               m.fill('qa@example.invalid')
-               if mode=='register':L('#u-reg').fill('12345678')
-               m.press('Enter');expect(L('[role=alert]')).to_contain_text('不发送验证码')
-               p.screenshot(path=f'proof/{mode}-before.png')
-               L('[data-back]').click();expect(s).to_be_visible()
-              elif mode=='login':
-               m.fill('invalid');m.press('Enter');expect(m).to_be_focused();expect(L('#shell')).to_have_count(0)
-               m.fill('qa@example.invalid');s.fill('1234567');L('#login').click();expect(s).to_be_focused()
-               s.fill('12345678');s.press('Enter');expect(L('#shell')).to_be_visible()
-              else:
-               assert p.locator('#pages h4').all_inner_texts()[1:]==['个人 · 原版页面','企业 · 原版页面']
-               for key,owner in [('company','云桥'),('personal','个人'),('company','云桥')]:
-                item=p.locator(f'#pages [data-id="{key}"]');item.click()
-                expect(L('#identity')).to_contain_text(owner);expect(L('#sender')).to_contain_text(owner)
-                expect(item).to_have_class('on');expect(p.locator('#pages')).to_be_visible()
-               L('#draft').fill('原归属')
-               L('#identity').click();L('[data-org="2"]').click()
-               expect(L('#identity')).to_contain_text('远山');expect(L('#sender')).to_contain_text('云桥');expect(L('#draft')).to_have_value('原归属')
-              assert not external
-              print('PASS',w,mode)
-             except Exception as e:
-              print('ERROR',w,mode,traceback.extract_tb(e.__traceback__)[0].lineno,str(e)[:100]);errors.append((w,mode))
-             p.screenshot(path=f'proof/{w}-{mode}.png');p.close()
+           b=pw.chromium.launch(channel='chrome',args=['--allow-file-access-from-files'])
+           p=b.new_page(viewport=dict(width=320,height=844))
+           p.set_default_timeout(4500)
+           p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file:') else r.abort())
+           p.goto((root/'index.html').as_uri())
+           p.fill('#u-mail','qa@example.invalid');p.fill('#u-pass','qa-320-demo');p.click('#login')
+           p.evaluate("mobileUnified.enter('tasks')")
+           q=p.frame_locator('#mobileTasks')
+           q.get_by_text('选择模型',exact=True).first.click()
+           q.locator('input[aria-label^="选择 "]').first.check()
+           q.locator('#need').fill('0.4')
+           expect(q.locator('#estimate')).to_contain_text('4.80')
+           q.get_by_text('接入',exact=True).click()
+           t=q.locator('.supplier-chat textarea')
+           expect(t).to_be_visible()
+           p.wait_for_timeout(450)
+           p.screenshot(path='focus.png')
+           nav=q.locator('nav .on')
+           expect(nav).to_have_text('我的协作')
+           expect(t).to_be_focused()
+           bounds=nav.evaluate('''e=>{let r=e.getBoundingClientRect(),n=e.closest("nav").getBoundingClientRect();return [r.left,r.right,Math.max(0,n.left),Math.min(innerWidth,n.right),[r.left+1,r.right-1].every(x=>e.contains(document.elementFromPoint(x,r.top+r.height/2)))]}''')
+           print('OBS nav',bounds)
+           l,r,a,z,hit=bounds
+           assert l>=a-0.5 and r<=z+0.5 and hit
+           assert p.evaluate('document.activeElement.id')=='mobileTasks'
+           print('PASS 320 current tab fully visible, both edges and composer focus')
            b.close()
-          assert not errors,errors
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: U1-proof
-          path: proof/
+          name: U1-mobile-focus
+          path: focus.png
