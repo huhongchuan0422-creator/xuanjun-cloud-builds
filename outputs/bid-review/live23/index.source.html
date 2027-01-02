@@ -90,7 +90,7 @@ function mountBid(view){
  const zz=a=>a?.projectCode===zzCode&&a.lot==='A 包'
  const zreq=[['中小企业声明','原件第12、14页行业表述不同，需核实最终口径'],['资格承诺','核对财务、纳税、社保、履约能力和信用记录'],['关联关系','核实负责人、直接控股与管理关系']]
  notices.push({title:'郑州市不动产登记中心不动产信息系统运行维护经费项目 · 软件系统运行维护',projectCode:zzCode,lot:'A 包',city:'郑州',buyer:'郑州市不动产登记中心',origin:'real21/source.pdf',document:'招标文件正文 · 76 页',joint:'不接受',qual:'资格审查',obtain:'2025-09-30T23:59:00+08:00',deadline:'2025-10-16T09:30:00+08:00',price:'271.5',destination:'郑州市公共资源交易中心'})
- const chargeKey=()=>JSON.stringify([owner,d.projectCode===source23?source23:d.liveId||d.projectCode||d.origin,d.lot||d.title])
+ const chargeKey=()=>JSON.stringify([owner,d.liveId||d.projectCode||d.origin,d.lot||d.title])
  const chargeBar=()=>'<div class="guide"><div class="row"><b>辅助制标　¥999 / 件</b><span>'+(fees.has(chargeKey())?'本件已确认 · 再次生成 ¥0':'测试期实付 ¥0.00')+'</span></div><p>确认后开始研读、评分分析与制标。同一件不重复收费。</p></div>'
  function askCharge(){
   if(fees.has(chargeKey()))return false
@@ -128,22 +128,10 @@ const source23='信财公开招标-2025-99'
   if(!r.ok)throw Error('文件读取失败')
   let info=await r.json();if(info.error)throw Error('请核对文件内容和所选标包后重试');return info
  }
- async function sourceDate23(file,info){
-  if(info.xy)return notices.find(x=>x.projectCode===source23)?.deadline||''
-  if(info.pages===76){
-   try{
-    const original=notices.find(zz),res=await fetch(original.origin)
-    if(res.ok){
-     const digest=await crypto.subtle.digest('SHA-256',await res.arrayBuffer())
-     if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===info.id){info.businessNumber=original.projectCode;return original.deadline}
-    }
-   }catch{}
-  }
-  try{return readTender(await readLocal(file)).deadline||''}catch{return ''}
- }
+
  function progressText23(message){
   const part=/^起草 (\d+\/\d+)/.exec(message)
-  if(part)return '正在起草 '+part[1]+' · '+(d.analysis?.sections?.filter(r=>!d.analysis.packs?.length||d.analysis.packs.some(p=>p.name===d.lot&&r.page>=p.start&&r.page<=p.end))[Number(part[1].split('/')[0])-1]?.title||'响应条款')
+  if(part)return '正在起草 '+part[1]+' · '+(d.analysis?.packs.find(x=>x.name===d.lot)?.sections[Number(part[1].split('/')[0])-1]?.title||'响应条款')
   if(message==='已生成')return '已生成'
   if(message.includes('编排'))return '正在整理分册与核算表'
   if(message.includes('未生成'))return '正在核对待补条款'
@@ -155,7 +143,10 @@ const source23='信财公开招标-2025-99'
    if($('#progress23'))$('#progress23').textContent='正在逐页读取原文'
    const stored=zz(d)?'/real21/source.pdf':'/tender.pdf';let a=await post23('/read',file||await (await fetch(stored)).blob())
    if(ref!==d)return
-   if(file){const deadline=await sourceDate23(file,a);if(ref!==d)return;keep();accept(fresh());Object.assign(d,{deadline,projectCode:a.xy?source23:'PDF-'+a.id.slice(0,10),title:a.name,document:file.name,origin:'/file/'+a.id,lot:a.xy?'保洁服务':'整份文件',liveId:a.id});job.pack=d.lot}
+   const selected=a.packs.length===1?a.packs[0]:a.packs.find(x=>!file&&x.name.replace(/\s/g,'')===String(d.lot).replace(/\s/g,''))
+   if(file){keep();accept(fresh());Object.assign(d,{origin:'/file/'+a.id,document:file.name})}
+   Object.assign(d,{deadline:a.deadline,projectCode:a.code||'',title:a.name,lot:selected?.name||'待选标包'})
+   job.pack=d.lot
    d.analysis=a;d.liveId=a.id;move(3)
   }catch(e){msg(e.message)}
  }
@@ -164,7 +155,7 @@ const source23='信财公开招标-2025-99'
  progressBox.className='progress23'
  root.append(progressBox)
  let stage23='正在读取评分条款',count23=0,started23=0
- function todoCount(x){return x.analysis.sections.filter(r=>!x.analysis.packs?.length||x.analysis.packs.some(p=>p.name===x.lot&&r.page>=p.start&&r.page<=p.end)).length}
+ function todoCount(x){return x.analysis.packs.find(y=>y.name===x.lot)?.sections.length||0}
  function showStage23(total){
    const n=count23,seconds=Math.floor((Date.now()-started23)/1000)
    progressBox.innerHTML='<h2>正在生成投标文件</h2><p>'+esc(d.title)+'</p><progress style="width:100%;height:16px" max="'+(total+2)+'" value="'+n+'"></progress><p><b>'+esc(stage23)+'</b></p><p>共 '+total+' 项响应　已用 '+seconds+' 秒</p><p>整理文件、核对企业资料、编排分册完成后可下载。</p><footer><button id="hideProgress">收起进度</button></footer>'
@@ -183,39 +174,44 @@ const source23='信财公开招标-2025-99'
    let r=await post23('/generate',JSON.stringify({id:d.liveId,company:co23(),pack:d.lot,confirmTrial:fees.has(chargeKey())}))
    while(true){
     let job=await (await fetch('/status/'+r.key)).json()
-    if(job.error)throw Error('文件未生成，请核对原文后重试');stage23=progressText23(job.message);let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
+    if(job.error)throw Error('文件未生成，请核对原文及模型服务');stage23=progressText23(job.message);let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
     if(ref===d&&$('#progress23'))$('#progress23').textContent=stage23
-    if(job.done){ref.result=job;ref.co=co;ref.part=job.views.length===8?4:job.views.length?6:0;if(ref===d&&step===3&&co===JSON.stringify(co23())){render23();$('main').scrollTop=0};break}
+    if(job.done){ref.result=job;ref.co=co;ref.part=Math.max(0,job.chapters.findIndex(x=>/服务方案|技术部分|技术方案|技术响应/.test(x)));if(ref===d&&step===3&&co===JSON.stringify(co23())){render23();$('main').scrollTop=0};break}
     await new Promise(ok=>setTimeout(ok,1200))
    }
   }catch(e){msg(e.message)}finally{clearInterval(timer);busy23=false;progressBox.close();if(ref===d&&step===3&&!ref.result&&$('#progress23'))$('#progress23').textContent='请核对生成状态或重试'}
  }
  function render23(){
-  const a=d.analysis,z=d.co===JSON.stringify(co23())?d.result:null,i=d.part||0
-  const link=(url,title)=>'<a class="origin" target="_blank" href="'+esc(url)+'">'+esc(title)+'</a>'
-  const file=(name,title)=>'<a class="origin" download href="/download/'+z.key+'/'+name+'">'+esc(title)+'</a>'
+  const a=d.analysis,z=d.co===JSON.stringify(co23())?d.result:null,i=d.part||0,chosen=a?.packs.find(x=>x.name===d.lot)
+  const link=(url,title)=>'<a class="origin" target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(title)+'</a>'
+  const file=(name,title)=>'<a class="origin" download href="/download/'+z.key+'/'+encodeURIComponent(name)+'">'+esc(title)+'</a>'
   const panel=(t,h)=>wide('<div class="op"><h3>'+esc(t)+'</h3>'+h+'</div>')
-  const page=n=>link('/file/'+a.id+'#page='+n,'第 '+n+' 页')
-  const tabs=['投标函','授权委托书','资格文件','开标与人员费用','业绩','中小企业声明','服务方案','其他资料','廉洁承诺','融资告知']
+  const page=n=>n&&Number.isInteger(+n)?link('/file/'+a.id+'#page='+n,'第 '+n+' 页'):''
   const links=()=>file('bid.docx','下载 Word 合册')+'　'+file('核算.xlsx','评分与核算')+'　'+file('package.zip','全部资料')
-  let h=wide('<div class="guide"><b>'+esc(d.title)+'</b><p>'+esc(profile.body.name)+' · '+esc(profile.body.scope||'业务待核')+'</p><p id="progress23" role="status">'+(busy23?'模型正在起草':z?'已生成本次草稿':a?'已读 '+a.pages+' 页':'正在读取招标文件')+'</p></div>')
+  const cap=chosen?.limit!=null?Number(chosen.limit).toLocaleString('zh-CN')+' 元':'以原文件为准'
+  let h=wide('<div class="guide"><b>'+esc(d.title)+'</b><p>'+esc(profile.body.name)+' · '+esc(profile.body.scope||'业务待核')+'</p><p id="progress23" role="status">'+(busy23?'正在起草':z?'已生成本次草稿':a?'已读 '+a.pages+' 页':'正在读取招标文件')+'</p></div>')
   if(step===3){
    h+=wide(chargeBar())+wide(loadDoc('new23','更换招标文件 PDF').replace('.txt,.pdf,.docx,.xlsx,.csv','.pdf')+(z?btn('again23','重新生成'):''))
-   if(a?.packs?.length)h+=panel('选择标包',a.packs.map((x,j)=>panelBtn('pack23:'+j,x.name+' · 第 '+x.start+'–'+x.end+' 页',d.lot===x.name)).join(''));if(a&&fees.has(chargeKey()))h+=panel('研读与评分',a.xy?'<p>价格 20 分　技术 35 分　综合 45 分</p><p>3 年，一年一签。投标有效期 60 天，不接受联合体。'+page(6)+'　'+page(11)+'</p><p>工资预算风险　107 人 × 2,100 元 × 12 月＝2,696,400 元。距年预算仅余 321,000 元，须另计保险、耗材、税费等。'+page(31)+'　'+page(35)+'</p>':'<p>按当前原件提取，评分与格式须对照原文。</p>')+panel('评分条款',a.scores.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x[2]>=p.start&&x[2]<=p.end)).map(x=>'<p class="fact"><b>'+esc(x[0])+'</b><span>'+x[1]+' 分　'+page(x[2])+'</span></p>').join('')||'未确认分值')+panel('响应依据',a.sections.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x.page>=p.start&&x.page<=p.end)).map(x=>'<p><b>'+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.requirement)+'</p>').join(''))
+   if(a?.packs.length>1)h+=panel('选择标包',a.packs.map((x,j)=>panelBtn('pack23:'+j,x.name+' · 第 '+x.start+'–'+x.end+' 页',d.lot===x.name)).join(''))
+   if(chosen&&fees.has(chargeKey())){
+    h+=panel('研读与评分','<p>'+esc(chosen.name)+'　最高限价 '+esc(cap)+'</p><p>'+esc([a.duration,a.quality,a.validity].filter(Boolean).join(' · '))+'</p><p>'+esc(chosen.scope)+'</p>'+chosen.issues.map(x=>'<p class="due">'+esc(x)+'</p>').join(''))
+    h+=panel('评分条款',chosen.scores.map(x=>'<p class="fact"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+' 分　'+page(x[2])+'</span></p>').join('')+'<p>分项合计 '+chosen.scores.reduce((n,x)=>n+Number(x[1]),0).toFixed(2)+' / '+esc(chosen.total)+' 分</p>')
+    h+=panel('响应依据',chosen.sections.map(x=>'<p><b>'+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.requirement)+'</p>').join(''))
+   }
   }else if(!z)h+=panel('待生成','请在研读文件中根据当前企业资料生成标书。')
   else if(step===4){
    h+=panel('投标文件',links()+'<p>公司证明、实际报价与签章待核。</p>')
-   h+=wide('<div class="zz"><div class="tabs">'+(z.views.length===8?['投标函','法人身份证明','授权委托书','资格文件','技术方案','商务文件','廉洁承诺','其他材料']:z.views.length?tabs:a.sections.map(x=>x.title)).map((x,j)=>panelBtn('tab23:'+j,x,i===j)).join('')+'</div></div>')
-   h+=wide('<div class="zz"><div class="op">'+(z.views.length?file(z.names[i],'下载本分册')+z.views[i]:esc(z.answers[i]))+'</div></div>')
-  }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+(a.xy?'<p>年预算 3,017,400 元。工资按当年法定标准调整，文件底线为每人每月 2,100 元。</p><label>核算月工资<input type="number" id="w23" value="'+esc(d.wage||2100)+'"></label><p id="calc23"></p>':'<p>具体报价口径以新文件为准，未自动套用其他项目的金额。</p>'))
-  else if(step===6)h+=panel('审标待办','<p>未确认企业授权、报价和签章，不可直接递交。</p>'+esc(profile.body.cases||'缺少可核实业绩')+(a.xy?'<p>第 22–23 页　业绩需通知书、公告截图、合同三件齐全。体系证书需有效扫描件和查询截图。经理、主管分别核查学历、年限、证书与社保。</p>':'')+'<p>'+links()+'</p>')
-  else if(step===7)h+=panel('签章递交','未签章、未上传，无平台回执。'+(a.xy?'本项目已截止。核对单位公章及法定代表人或委托代理人签字。'+page(11):''))
-  else if(step===8)h+=panel('开标评标',a.xy?'2025-10-10 09:30　远程开标。价格分采用最低有效报价除以评审报价乘 20。明显低价须提供可履约的成本依据。'+page(22):'未提供开标记录，无实际评审得分。')
-  else h+=panel('归档',links()+(a.xy?'<p>2026-01-04　'+link('https://nanyang.zfcg.henan.gov.cn/henan/content?channelCode=H760605&infoId=1907127','采购人发布废标公告')+'。原因涉及报价达不到工资要求。本次生成未参与投标。</p>':'')+'<p>招标文件　'+esc(d.document||a.name)+' · 共 '+a.pages+' 页</p>')
+   h+=wide('<div class="zz"><div class="tabs">'+z.chapters.map((x,j)=>panelBtn('tab23:'+j,x,i===j)).join('')+'</div></div>')
+   h+=wide('<div class="zz"><div class="op">'+file(z.names[i],'下载本分册')+z.views[i]+'</div></div>')
+  }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+'<p>'+esc(d.lot)+'　最高限价 '+esc(cap)+'</p><label>试算报价（元）<input type="number" id="w23" value="'+esc(d.trial??'')+'"></label><p id="calc23"></p>')
+  else if(step===6)h+=panel('审标待办','<p>未确认企业授权、报价和签章，不可直接递交。</p>'+z.review.map(x=>'<p><b>'+esc(x.status)+' · '+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.reason)+'　'+esc(x.action)+'</p>').join('')+'<p>'+links()+'</p>')
+  else if(step===7)h+=panel('签章递交','未签章、未上传，无平台回执。'+(expired()?'本项目已截止。':'请核对投标截止时间。'))
+  else if(step===8)h+=panel('开标评标','未提供开标记录，无实际评审得分。')
+  else h+=panel('归档',links()+'<p>招标文件　'+esc(d.document||a.name)+' · 共 '+a.pages+' 页</p>')
   grid.innerHTML=h
   $('footer').innerHTML=btn('step:'+(step-1),'上一步')+btn(step===3&&!z?'again23':!z?'step:3':'next',step===3&&!z?(busy23?'查看生成进度':'确认并开始研读'):!z?'研读文件':step===9?'返回商机':steps[step+1],true)
   if(step===3&&!a&&!busy23){$('[data-act=again23]').disabled=true;read23()}
-  if($('#w23')){const el=$('#w23');el.oninput=()=>{d.wage=el.value;$('#calc23').textContent=+el.value<2100?'低于原件工资下限':'年工资 '+(+el.value*1284).toFixed(2)+' 元，剩余 '+(3017400-el.value*1284).toFixed(2)+' 元'};el.oninput()}
+  if($('#w23')){const el=$('#w23');el.oninput=()=>{d.trial=el.value;$('#calc23').textContent=!(+el.value>0)?'请填写正数金额':chosen.limit==null?'未确定限价，需复核原件':+el.value>chosen.limit?'超出本包限价':'在本包限价内，仍需核实成本'};el.oninput()}
  }
 
  const criteria=a=>zz(a)?zreq:live(a)?rules23:a.projectCode!==code?rules.slice(5):a.joint==='接受'?rules.slice(0,4):rules.slice(4,5)
@@ -1089,7 +1085,7 @@ loadDoc('coFile','读取营业执照或资质文件')+paste('coText','粘贴企�
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF'+bundle20()],{type:'text/plain;charset=utf-8'}));link.download=d.lot+'-'+(step===6?'标书草稿':'归档摘要')+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);return
   }
   if(cmd==='openFee'){askCharge();return}if(cmd==='acceptFee'){if(!profile.body.name?.trim()){dialog.close();showPanel('company');return}fees.add(chargeKey());dialog.close();if(live(d))write23();else draw();return}
-  if(cmd==='pack23'&&!busy23){let x=d.analysis.packs[n];if(!x||d.lot===x.name)return;d.lot=x.name;job.pack=x.name;delete d.result;draw();return}if(cmd==='again23'){if(d.analysis?.packs?.length&&!d.analysis.packs.some(x=>x.name===d.lot)){msg('请选择标包');return}if(!d.analysis){msg('正在读取文件，请稍候');return}if(!busy23&&d.analysis&&askCharge())return;write23();return}
+  if(cmd==='pack23'&&!busy23){let x=d.analysis.packs[n];if(!x||d.lot===x.name)return;d.lot=x.name;job.pack=x.name;delete d.result;delete d.trial;delete d.co;d.part=0;draw();return}if(cmd==='again23'){if(d.analysis?.packs?.length&&!d.analysis.packs.some(x=>x.name===d.lot)){msg('请选择标包');return}if(!d.analysis){msg('正在读取文件，请稍候');return}if(!busy23&&d.analysis&&askCharge())return;write23();return}
   if(cmd==='tab23'){d.part=n;render23();return}if(cmd==='next'&&live(d)&&step>=3){if(step===9){keep();move(0)}else move(step+1);return}if(!live(d)&&zz(d)&&cmd==='part'&&step===4){d.part=n;drawZ();return}
   if(zz(d)&&cmd==='next'&&step>=3){if(step===9){keep();move(0)}else move(step+1);return}
   if(cmd==='next'&&official()&&step>=3){
@@ -1203,7 +1199,7 @@ loadDoc('coFile','读取营业执照或资质文件')+paste('coText','粘贴企�
     delete d.eligibility;d.reviewed=false;change();draw();msg(skipped.length?'请核对未能读取或企业不一致的文件：'+skipped.join('、'):'已整理合作材料，请核对分工与证明')
    });return
   }
-  if(el.files?.length&&['file','supplement'].includes(el.id)){
+  if(el.files?.length&&['file','supplement'].includes(el.id)){if(/\.pdf$/i.test(el.files[0].name)){if(!busy23)read23(el.files[0]);return}
    const file=el.files[0]
 guard(async()=>extract(await readLocal(file),file.name))
 

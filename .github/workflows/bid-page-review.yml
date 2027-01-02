@@ -1,15 +1,17 @@
-name: Bid source archive and syntax check
+name: Bid source archive and public tender extraction
 on:
   push:
     branches: [feature/bid-live23-source]
     paths:
       - outputs/bid-review/live23/index.source.html
-      - outputs/bid-review/live23/document.py
+      - outputs/bid-review/live23/audit.py
+      - outputs/bid-review/live23/compose.py
+      - outputs/bid-review/live23/intake.py
+      - outputs/bid-review/live23/scoring.py
+      - outputs/bid-review/live23/requirements.lock
       - outputs/bid-review/live23/engine.py
       - outputs/bid-review/live23/runner.py
       - outputs/bid-review/live23/serve.py
-      - outputs/bid-review/real21/forms.py
-      - outputs/bid-review/real21/tech.py
       - jobs/bid-page-review/ci.py
       - .github/workflows/bid-page-review.yml
 permissions:

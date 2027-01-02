@@ -1,25 +1,62 @@
-"""Build the public source archive and check syntax without running product code."""
+"""Check the restored bid sources against a public tender on GitHub Actions."""
+import contextlib
 import hashlib
+import io
+import json
 import os
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
+from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
     raise SystemExit('GitHub-hosted runner required')
 
-sources = [Path('outputs/bid-review') / name for name in (
-    'live23/index.source.html',
-    'live23/document.py',
-    'live23/engine.py',
-    'live23/runner.py',
-    'live23/serve.py',
-    'real21/forms.py',
-    'real21/tech.py',
+source_dir = Path('outputs/bid-review/live23')
+sources = [source_dir / name for name in (
+    'index.source.html', 'requirements.lock', 'engine.py', 'runner.py',
+    'serve.py', 'audit.py', 'compose.py', 'intake.py', 'scoring.py',
 )]
 archive = Path(os.environ['XJ_OUT']) / 'bid-live23-source.zip'
 restored = Path(os.environ['XJ_EXTRACT'])
+public_pdf = ('https://luohe.zfcg.henan.gov.cn/cmsweb81e27e/nas/webfile2024/'
+              'luohe/rootfiles/2025/12/30/38ef444f7837454281dc3e20b4a97d77.pdf')
+
+
+def extract_summary():
+    # Only the restored modules and the locked wheel set enter the import path.
+    src = restored / source_dir
+    deps = Path(os.environ['XJ_WORK']) / 'deps'
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--target', str(deps),
+                    '--ignore-installed', '--require-hashes', '--only-binary=:all:',
+                    '--disable-pip-version-check', '-r', str(src / 'requirements.lock')], check=True)
+    sys.path[:0] = [str(src), str(deps)]
+    import intake
+    with urlopen(public_pdf, timeout=90) as response:
+        data = response.read(32 * 1024 * 1024 + 1)
+    if not data.startswith(b'%PDF-') or len(data) > 32 * 1024 * 1024:
+        raise SystemExit('Public tender endpoint did not return a supported PDF')
+    print('PUBLIC_PDF', len(data), hashlib.sha256(data).hexdigest(), flush=True)
+    # Keep PDF text, reader warnings, and raw error messages out of public logs.
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        info, pages = intake.read_pdf(data)
+    chapters = [str(x['title']).splitlines()[0][:48] for x in info['outline']]
+    rows = []
+    for pack in info['packs']:
+        scores = pack['scores']
+        rows.append(dict(pack=str(pack['name'])[:32], limit=pack.get('limit'),
+                         scope_chars=len(pack.get('scope') or ''),
+                         factors=len(scores), points=sum(Decimal(str(x[1])) for x in scores),
+                         issues=len(pack.get('issues') or [])))
+    report = dict(pages=len(pages), chapter_count=len(chapters), chapters=chapters,
+                  pack_count=len(rows), packs=rows)
+    print('EXTRACTION_SUMMARY', json.dumps(report, ensure_ascii=False, default=str), flush=True)
+    if not chapters or not rows or any(not row['factors'] for row in rows):
+        raise SystemExit('Empty outline, packs, or score factors in public tender')
+
+
 phase = sys.argv[1]
 if phase == 'build':
     with ZipFile(archive, 'x') as z:
@@ -39,7 +76,7 @@ elif phase == 'test':
             raise SystemExit(f'Archive mismatch: {source}')
         if source.suffix == '.py':
             compile(payload, source.as_posix(), 'exec')
-        else:
+        elif source.suffix == '.html':
             page = payload.decode('utf-8-sig')
             if page.count('<script>') != 1 or page.count('</script>') != 1:
                 raise SystemExit('Expected a single inline script in the review page')
@@ -48,5 +85,9 @@ elif phase == 'test':
                 raise SystemExit('Empty page script')
             subprocess.run(['node', '--check', '-'], input=script.encode(), check=True)
         print(source.as_posix(), len(payload), hashlib.sha256(payload).hexdigest())
+    try:
+        extract_summary()
+    except Exception as exc:
+        raise SystemExit(f'Public tender extraction failed ({type(exc).__name__})') from None
 else:
     raise SystemExit('Unknown archive phase')
