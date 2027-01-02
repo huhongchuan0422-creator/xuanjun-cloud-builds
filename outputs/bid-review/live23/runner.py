@@ -40,7 +40,7 @@ def run(out):
     if limit and not any(str(int(x)) in text if x==int(x) else str(x).rstrip('0') in text for x in (Decimal(str(limit)),Decimal(str(limit))/10000)):
         issues.append('无法核实限价，须对照原件或补遗')
         info['limit']=None
-    info['splitQuote']=split_quote(text,info.get('limit'))
+    info['splitQuote']=split_quote(re.sub(r'(?<=\d),(?=\d{3}(?:\D|$))','',intake.normalize(''.join(pages))),info.get('limit'))
     if info.get('payment'):
         terms=[]
         for line in info['payment'].splitlines():
