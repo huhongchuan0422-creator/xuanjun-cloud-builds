@@ -60,6 +60,7 @@ def activity():
     }
     private void restoreNativePage(){
         if(pages!=null&&(pages.active("company")||pages.active("company-chat")))pages.open("company");
+        else if(pages!=null&&pages.active("home"))pages.open("home");
         else if(pages!=null&&(pages.active("messages")||pages.active("meeting")||pages.active("meeting-invite")))pages.open("messages");
         else if(pages!=null&&pages.active("chat"))pages.open("chat");
     }''')
@@ -205,11 +206,8 @@ def pages():
         version.addView(value,versionSlot);
         main.addView(version,lp(-1,-2,6));''')
     s=section(s,'        default Runnable bindScreen(','        default void personalChat(')
-    s=replace(s,'        reward();tileRow("我的项目"','        tileRow("我的项目"')
+    s=replace(s,'        reward();tileRow("我的项目"','        homeCompanyActions();tileRow("我的项目"')
     s=replace(s,'"我的项目","管理聊天记录","任务调度中心"','"我的项目","查看聊天记录","任务调度中心"')
-    s=replace(s,'        group("最近项目");','''        enterpriseCreationEntry();
-        invitationEntry();
-        group("最近项目");''')
     s=section(s,'        default void personalChat(','\n    }','''        UnifiedMembership selectedCompany();
         void releaseCompany();
         void suspendCompany();
@@ -272,6 +270,7 @@ def pages():
             else host.uiLanguage().text(heading,"企业会话");
             heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
             heading.setContentDescription(heading.getText());
+            tap(heading,heading.getText()+" · "+host.uiLanguage().copy("选择企业"),()->openWorkspaceArea("company"));
             top.addView(heading,weight(-1));
             top.addView(new View(a),lp(dp(46),dp(46),0));
         }else if("company".equals(page)){
@@ -307,8 +306,9 @@ def pages():
     s=replace(s,'int color=key.equals(page)?BLUE:INK;',
               'int color=drawerRouteSelected(key)?BLUE:INK;')
     s=replace(s,'        v.addView(foot);d.setContentView(v);d.getWindow().setGravity(Gravity.START);',
-              '''        list.setPadding(0,0,0,dp(10));
+              '''        list.setPadding(0,0,0,dp(14));
         sc.setClipChildren(true);sc.setClipToPadding(true);
+        sc.setFillViewport(true);
         v.addView(divider(),lp(-1,dp(1),0));
         v.addView(foot,lp(-1,dp(46),4));
         v.setOnApplyWindowInsetsListener((view,insets)->{
@@ -378,9 +378,10 @@ def pages():
     s=replace(s,'TextView title=text(name,17,INK,true);','TextView title=uiLabel(name,17,INK,true);')
     s=replace(s,'private void link(String label,String next){row(label,',
               'private void link(String label,String next){row(host.uiLanguage().copy(label),')
-    s=replace(s,'TextView title=text(label,16,color,false);','TextView title=uiLabel(label,16,color,false);')
+    s=replace(s,'TextView title=text(label,16,color,false);',
+              'TextView title=key.startsWith("application:")?text(label,16,color,false):uiLabel(label,16,color,false);')
     s=replace(s,'tap(r,label,()->{d.dismiss();if(enterprise)',
-              'tap(r,host.uiLanguage().copy(label),()->{d.dismiss();if(enterprise)')
+              'tap(r,key.startsWith("application:")?label:host.uiLanguage().copy(label),()->{d.dismiss();if(enterprise)')
     s=replace(s,'tile.addView(text(title,small?16:17,INK,true),lp(-1,dp(26),0));',
               'tile.addView(uiLabel(title,small?16:17,INK,true),lp(-1,-2,0));')
     s=replace(s,'tap(tile,title,','tap(tile,host.uiLanguage().copy(title),')

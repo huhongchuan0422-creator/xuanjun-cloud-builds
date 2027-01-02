@@ -153,6 +153,9 @@ partial class Workspace {
  }
  bool IsBlankChat(ChatThread item){
   if(item==null||item.Title!="新对话"||item.GroupChat||item.SharedRoom!=null)return false;
+#if UNIFIED
+  if(HasUnassignedFiles(item)||item.Unified.CustomerModel!=null&&item.Unified.CustomerModel.Files.Count!=0)return false;
+#endif
   if(item==chatThread)return conversation.Count==0&&draft.Text.Length==0&&attached.Count==0;
   return item.Draft!=null&&String.IsNullOrEmpty(item.Draft.text)&&(item.Draft.files==null||item.Draft.files.Length==0)&&
    (item.Draft.turns==null||item.Draft.turns.Length==0);
@@ -877,13 +880,14 @@ partial class Workspace {
   if(!IsUnifiedEnterprise(chatThread)&&chatThread.Unified.CustomerModel!=null){await SendCustomerChat(original);return;}
    if(HasDirectEmployeeFiles(chatThread)){await SendUnifiedEnterprise(original);return;}
 #endif
-  if(String.IsNullOrWhiteSpace(original)&&attached.Count==0)return;
 #if UNIFIED
+  if(String.IsNullOrWhiteSpace(original)&&attached.Count==0&&!HasUnassignedFiles(chatThread))return;
   if(IsUnifiedEnterprise(chatThread)){await SendUnifiedEnterprise(original);return;}
   if(chatThread.Unified.Pro!=null){await SendPro(original);return;}
   chatHint.Text=EnterpriseAccountText("请先选择模型。草稿和附件已保留。");
   if(CustomerChatActive(session,chatThread))ShowDirectModels();
 #else
+  if(String.IsNullOrWhiteSpace(original)&&attached.Count==0)return;
   await SendLocalChat(original);
 #endif
  }
@@ -1788,7 +1792,11 @@ partial class Workspace {
   Action showAttachments=()=>{
 #if UNIFIED
    if(IsUnifiedEnterprise(chatThread)){ShowUnifiedAttachments(chatThread);return;}
-    if(chatThread!=null&&chatThread.Unified.CustomerModel!=null){PickCustomerChatFiles(chatThread);return;}
+   if(chatThread==null||!chatThread.GroupChat&&chatThread.SharedRoom==null){
+    if(chatThread!=null&&CustomerChatActive(session,chatThread))PickCustomerChatFiles(chatThread);
+    else chatHint.Text=EnterpriseAccountText("请先打开本人对话。附件未发送。");
+    return;
+   }
 #endif
    var source=session;
    if(source==null){chatHint.Text=traditional?"請先登入，再上傳聊天附件。":"请先登录，再上传聊天附件。";return;}
@@ -1802,21 +1810,42 @@ partial class Workspace {
   };
   bottom.Children.Add(actions);
 #if UNIFIED
+   var attachmentRows=new StackPanel();
+   var attachmentThread=chatThread;
    var customerSelection=chatThread==null||IsUnifiedEnterprise(chatThread)?null:chatThread.Unified.CustomerModel;
-   if(customerSelection!=null){
-    foreach(var file in customerSelection.Files){
-     string item=file;
-     bottom.Children.Add(Btn("发往客户接口："+Path.GetFileName(item)+"   ×",()=>{
-      if(!thinking){customerSelection.Files.Remove(item);customerSelection.ReusedFiles.Remove(item);ChatView();}
+   CustomerAttachmentDraft pending;
+   if(chatThread!=null&&CustomerChatActive(session,chatThread)&&unassignedFiles.TryGetValue(chatThread,out pending)&&pending.Files.Count>0){
+    var pendingLabels=CustomerFileLabels(pending.FileLabels,pending.Files);
+    foreach(var file in pending.Files){
+     string path=file;
+     attachmentRows.Children.Add(Btn(EnterpriseAccountText("本机待选模型：")+pendingLabels[path]+"   ×",()=>{
+      if(!thinking&&chatThread==attachmentThread&&!chatThread.Unified.Busy){pending.Files.Remove(path);pending.ReusedFiles.Remove(path);ChatView();}
      }));
     }
+   }
+   if(customerSelection!=null){
+    var fileNames=CustomerFileLabels(customerSelection,customerSelection.Files);
+    foreach(var file in customerSelection.Files){
+     string item=file;
+     attachmentRows.Children.Add(Btn(EnterpriseAccountText("本轮附件：")+fileNames[item]+"   ×",()=>{
+      if(!thinking&&chatThread==attachmentThread&&chatThread.Unified.CustomerModel==customerSelection){
+       customerSelection.Files.Remove(item);customerSelection.ReusedFiles.Remove(item);ChatView();
+      }
+     }));
+    }
+   }
+   if(attachmentRows.Children.Count>0){
+    var attachmentsView=new ScrollViewer{Content=attachmentRows,MaxHeight=96,
+     VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+    System.Windows.Automation.AutomationProperties.SetName(attachmentsView,EnterpriseAccountText("本轮附件"));
+    bottom.Children.Add(attachmentsView);
    }
 #endif
   foreach(string file in attached){
     string item=file;
     string caption=Path.GetFileName(item)+"   ×";
 #if UNIFIED
-    if(customerSelection!=null)caption="本机附件，不转发："+caption;
+    if(customerSelection!=null)caption=EnterpriseAccountText("本机附件，不转发：")+caption;
 #endif
     bottom.Children.Add(Btn(caption,()=>{if(!thinking){attached.Remove(item);ChatView();}}));
   }
@@ -1850,9 +1879,9 @@ partial class Workspace {
      var attachOptions=new MenuItem{Header=uploadItem.Header};
      StyleChatMenuItem(attachOptions,true);
      attachmentsMenu.Items.Remove(uploadItem);
-     uploadItem.Header=traditional?"選擇新附件":"选择新附件";
+     uploadItem.Header=EnterpriseAccountText("选择新附件");
      attachOptions.Items.Add(uploadItem);
-     var usedItem=new MenuItem{Header="重新选择已用附件"};
+     var usedItem=new MenuItem{Header=EnterpriseAccountText("重新选择已用附件")};
      StyleChatMenuItem(usedItem);
      usedItem.Click+=(s,e)=>PickUsedCustomerChatFiles(chatThread);
      attachOptions.Items.Add(usedItem);
@@ -1903,12 +1932,12 @@ partial class Workspace {
   if(personalSource&&PrivateProChat(chatThread)){
    var direct=chatThread.Unified.CustomerModel;
    var selected=direct!=null?direct.Model:platformSelected?chatThread.Unified.Pro.Model.title:null;
-   var caption=traditional?"選模型":"选模型";
+   var caption=EnterpriseAccountText("选模型");
    var chooseModel=ChatPill(caption,ShowDirectModels);
    chooseModel.Name="ChatSelectCloudModel";
    if(!String.IsNullOrEmpty(selected)){
     chooseModel.Content=new TextBlock{Text=selected,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=100};
-    chooseModel.ToolTip=caption+" · "+selected+(platformSelected?" · 服务待接通":"");
+    chooseModel.ToolTip=caption+" · "+selected+(platformSelected?" · "+EnterpriseAccountText("服务待接通"):"");
    }
    System.Windows.Automation.AutomationProperties.SetName(chooseModel,
        String.IsNullOrEmpty(selected)?caption:caption+" · "+selected);

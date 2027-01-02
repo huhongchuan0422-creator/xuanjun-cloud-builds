@@ -50,10 +50,13 @@
     }
     private void openWorkspaceArea(String key){
         if(host.frozen())return;
+        offsets.remove(key);
         if(active(key)){
+            scroll.scrollTo(0,0);
             if("company".equals(key)){
-                if(host.selectedCompany()==null||"company".equals(companyDrawerRoute))refreshCompanyAuthorization();
-                else companyHome();
+                refreshCompanyAuthorization();
+            }else if("home".equals(key)&&invitationBadge!=null){
+                invitationBadge.read();
             }
             return;
         }
@@ -135,7 +138,25 @@
             nav.addView(slot,weight(-1));
         }
         refreshWorkspaceDock=()->{for(Runnable update:updateSelection)update.run();};
-        root.addView(bar,lp(-1,dp(94),0));a.setContentView(root);root.requestApplyInsets();
+        root.addView(bar,lp(-1,dp(94),0));
+        if(active("chat")||active("company-chat")){
+            // On small screens leave room for the editor and send button while the IME is visible.
+            root.setOnApplyWindowInsetsListener((view,insets)->{
+                int bottom=insets.getSystemWindowInsetBottom();
+                boolean keyboard=android.os.Build.VERSION.SDK_INT>=30?
+                    insets.isVisible(android.view.WindowInsets.Type.ime()):bottom>dp(100);
+                boolean cramped=keyboard&&(a.getResources().getDisplayMetrics().heightPixels-bottom)<dp(480);
+                int height=dp(cramped?80:94);
+                if(bar.getLayoutParams().height!=height){
+                    bounds.topMargin=dp(cramped?12:17);bounds.bottomMargin=dp(cramped?0:9);
+                    nav.setLayoutParams(bounds);bar.setLayoutParams(lp(-1,height,0));
+                }
+                view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(),bottom);
+                return insets;
+            });
+        }
+        a.setContentView(root);root.requestApplyInsets();
         restoreAppPalette();
         ScrollView target=scroll;int y=offsets.containsKey(page)?offsets.get(page):0;
         target.post(()->target.scrollTo(0,y));
@@ -240,6 +261,7 @@
         return view;
     }
     private void personalAppearance(){
+        main.addView(uiLabel("首页入口仅在本机生效。配色可预览，应用前核对当前账号权益。",14,0xff536986,false),lp(-1,-2,4));
         link("App 配色","theme");
         link("首页入口","nav-settings");
         row(host.uiLanguage().copy("App 图标"),appearancePrice(1),this::chooseAppIcon);
@@ -428,8 +450,8 @@
             if(overlay!=null)overlay.dismiss();
             root.removeAllViews();companyThread=null;
         }
+        if((active("home")||active("company"))&&companyInvitationWindow!=null)companyInvitationWindow.dismiss();
         if(active("company")){
-            if(companyInvitationWindow!=null)companyInvitationWindow.dismiss();
             if(overlayShowing())overlay.dismiss();
             main.removeAllViews();heading.setText("企业");
         }
@@ -497,8 +519,12 @@
         companyDrawerRoute="company-select";
         privateChoice++;
         main.removeAllViews();
+        offsets.remove("company");
+        scroll.scrollTo(0,0);
         heading.setText("选择企业");
-        empty("正在读取企业授权…");
+        TextView loading=uiLabel("正在读取企业授权…",15,BLUE,false);
+        loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        main.addView(loading,lp(-1,-2,10));
         host.enterprise(resume?"resume":"memberships",null,entries->{
             main.removeAllViews();
             row("刷新企业授权","",this::companyChooser);
@@ -573,7 +599,21 @@
             return "";
         }catch(Exception error){return "暂时无法读取本机企业创建记录。";}
     }
+    private void homeCompanyActions(){
+        LinearLayout strip=line(),create=enterpriseCreationItem(),join=line();
+        join.setPadding(dp(10),0,dp(10),0);join.setMinimumHeight(dp(48));
+        join.addView(uiLabel("加入企业",16,INK,false),weight(-2));
+        tap(join,host.uiLanguage().copy("加入企业"),this::showCompanyInvitations);
+        strip.addView(create,weight(-2));
+        LinearLayout.LayoutParams slot=weight(-2);slot.setMarginStart(dp(12));strip.addView(join,slot);
+        main.addView(strip,lp(-1,-2,0));
+        invitationBadge=new InvitationBadge(join);
+        invitationBadge.read();
+    }
     private void enterpriseCreationEntry(){
+        main.addView(enterpriseCreationItem());main.addView(divider(),lp(-1,dp(1),0));
+    }
+    private LinearLayout enterpriseCreationItem(){
         boolean pending=!restoreEnterpriseCreation(host.personalAccount()).isEmpty()||enterpriseCreationRequest!=null;
         String label=pending?"核对创建结果":"新建企业";
         LinearLayout item=line();
@@ -585,7 +625,7 @@
             host.uiLanguage().text(title,currentLabel);
             host.uiLanguage().description(item,currentLabel);
         }));
-        main.addView(item);main.addView(divider(),lp(-1,dp(1),0));
+        return item;
     }
     private void showEnterpriseCreation(Runnable pendingEntry){
         if((!active("home")&&!active("company"))||host.frozen()||overlayShowing())return;
@@ -754,7 +794,8 @@
             });
         }
         boolean current(){
-            return invitationBadge==this&&active(origin)&&target.getParent()==main&&account.getAsBoolean();
+            return invitationBadge==this&&active(origin)&&target.getParent()!=null&&
+                (target.getParent()==main||target.getParent().getParent()==main)&&account.getAsBoolean();
         }
         void paint(int size){
             if(!current())return;
@@ -907,12 +948,29 @@
         }
     }
     private UnifiedMembership sectionOwner;
+    private UnifiedMembership applicationOwner;
+    private final java.util.LinkedHashMap<String,String> applicationLinks=new java.util.LinkedHashMap<>();
+    private void useApplicationLinks(UnifiedMembership member,org.json.JSONObject result){
+        applicationLinks.clear();applicationOwner=null;
+        if(member!=host.selectedCompany()||result==null||Boolean.FALSE.equals(result.opt("applicationsAvailable")))return;
+        org.json.JSONArray applications=result.optJSONArray("applications");
+        if(applications==null)return;
+        for(int i=0;i<applications.length();i++){
+            org.json.JSONObject app=applications.optJSONObject(i);
+            if(app==null||!Boolean.TRUE.equals(app.opt("active"))||
+                    !(app.opt("subject") instanceof String)||!(app.opt("name") instanceof String))continue;
+            String subject=app.optString("subject"),name=app.optString("name");
+            if(ApplicationWorkspace.validSubject(subject)&&!name.trim().isEmpty())applicationLinks.put("application:"+subject,name);
+        }
+        applicationOwner=member;
+    }
     private final java.util.LinkedHashMap<String,String> companySections=new java.util.LinkedHashMap<>();
     private java.util.LinkedHashMap<String,String> companyNavigation(){
         java.util.LinkedHashMap<String,String> menu=new java.util.LinkedHashMap<>();
         menu.put("projects","项目");menu.put("company-chat-entry","玄钧AI新");menu.put("company","企业服务");
         UnifiedMembership member=host.selectedCompany();
         if(member!=null){
+            if(member==applicationOwner)menu.putAll(applicationLinks);
             menu.put("my_applications","全部应用");menu.put("chat_list","聊天历史");
             if(member.localContent)menu.put("optimization","智能优化");
             if(member==sectionOwner)menu.putAll(companySections);
@@ -924,6 +982,7 @@
         return menu;
     }
     private int companyGlyph(String route,String title){
+        if(route.startsWith("application:"))return 0xf3fc;
         switch(route){
             case "projects":return 0xf3d9;
             case "company-chat-entry":return 0xf252;
@@ -938,7 +997,7 @@
         }
     }
     private String companyGroup(String route,String previous){
-        if("my_applications".equals(route))return "我的应用";
+        if(("my_applications".equals(route)||route.startsWith("application:"))&&!previous.startsWith("application:"))return "我的应用";
         if("chat_list".equals(route))return "聊天";
         if((route.startsWith("section:")||"employee_directory".equals(route))&&!previous.startsWith("section:"))return "企业管理";
         if("enterprise_plan".equals(route)||"bills".equals(route)&&!"enterprise_plan".equals(previous))return "服务";
@@ -978,7 +1037,7 @@
         heading.setText("主页");
         scroll.scrollTo(0,0);
         row(current.company,"admin".equals(current.role)?"管理员":"成员",this::companyChooser);
-        row("新建聊天","›",()->choosePrivate(null));
+        row("新建对话","›",()->choosePrivate(null));
         row("聊天记录","›",()->companyRows("聊天记录","chat_list"));
         row("我的应用","›",()->companyRows("我的应用","my_applications"));
         group("企业服务");
@@ -1007,6 +1066,15 @@
         if(ticket!=privateChoice||current!=host.selectedCompany())return;
         // Issue directory reads before the badge so none invalidate its authorization generation.
         loadCompanyCatalogue(current,ticket,catalogue);
+        useApplicationLinks(current,null);
+        host.enterprise("drawer_applications",null,null,result->{
+            if(ticket==privateChoice&&current==host.selectedCompany())useApplicationLinks(current,result);
+        },()->{
+            if(ticket!=privateChoice)return;
+            useApplicationLinks(current,null);
+            if(host.selectedCompany()!=current)companyUnavailable();
+        });
+        enterpriseCreationEntry();
         invitationEntry();
         row("刷新企业授权","›",this::refreshCompanyAuthorization);
     }
@@ -1295,7 +1363,7 @@
         main.addView(uiLabel(history?"聊天历史":caption,26,INK,true),lp(-1,-2,8));
         TextView refresh=button("刷新",false,()->companyRows(caption,action));
         if(history){
-            TextView start=button("新建聊天",true,()->choosePrivate(null));
+            TextView start=button("新建对话",true,()->choosePrivate(null));
             TextView services=button("企业服务",false,this::companyHome);
             if(member.canReadBills)
                 companyActionRow(start,button("钱包与账单",false,()->companyService("bills","钱包与账单")),services);
@@ -1312,6 +1380,7 @@
             if(attempt!=privateChoice||member!=host.selectedCompany()||progress.getParent()!=main)return;
             boolean employeeDirectory="employee_directory".equals(action);
             if(history)loadSections(member,result);
+            if(applications)useApplicationLinks(member,result);
             org.json.JSONArray items=result.optJSONArray(employeeDirectory?"employees":
                 history?"chats":"applications");
             if(items==null||applications&&Boolean.FALSE.equals(result.opt("applicationsAvailable"))||
@@ -1436,6 +1505,16 @@
         return Arrays.asList("messages","settings","account","language","backup","appearance","updates").contains(page);
     }
     private void openCompanyNavigation(String route,String label){
+        if(route.startsWith("application:")){
+            UnifiedMembership member=host.selectedCompany();
+            if(member==null||member!=applicationOwner||!label.equals(applicationLinks.get(route)))return;
+            if(!active("company"))show("company");
+            if(active("company")&&member==host.selectedCompany()){
+                companyDrawerRoute="my_applications";
+                openCompanyApplication(member,route.substring("application:".length()),label);
+            }
+            return;
+        }
         if("projects".equals(route)){
             enterpriseNavigation=true;
             if(!active("projects")&&!active("project"))show("projects");
@@ -1480,8 +1559,8 @@
         TextView area=text("通用区",14,BLUE,false);area.setGravity(Gravity.CENTER);
         host.uiLanguage().text(area,"通用区");
         area.setSingleLine(true);area.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        area.setContentDescription(area.getText());
-        top.addView(area,lp(dp(57),dp(36),0));
+        tap(area,host.uiLanguage().copy("通用区"),()->openWorkspaceArea("home"));
+        top.addView(area,lp(dp(57),dp(44),0));
         HorizontalScrollView shortcuts=new HorizontalScrollView(a);
         shortcuts.setFillViewport(true);
         LinearLayout actions=line();
@@ -1670,7 +1749,9 @@
             PersonalDiscussion(org.json.JSONObject row)throws Exception{
                 id=row.getString("id");title=row.getString("title");
                 if(!id.matches("[a-f0-9]{32}")||title.trim().isEmpty())throw new java.io.IOException();
-                area=row.isNull("area")?"归属待核":row.getString("area");
+                String source=row.opt("area") instanceof String?row.optString("area").trim():"";
+                area=source.isEmpty()?host.uiLanguage().copy("归属待核"):
+                    "通用区".equals(source)?host.uiLanguage().copy("通用区"):source;
                 long seconds=row.has("lastMessageAt")?row.getLong("lastMessageAt"):row.getLong("created");
                 if(seconds<0||seconds>Long.MAX_VALUE/1000)throw new java.io.IOException();
                 millis=seconds*1000;
@@ -1853,6 +1934,11 @@
                 if(!member.org.equals(other.org)&&member.company.equals(other.company))return member.company+" · "+member.org;
             return member.company;
         }
+        String roomLabel(MessageInbox.Link item,java.util.Set<String> collisions){
+            String suffix=item.chat.substring(Math.max(0,item.chat.length()-6));
+            return host.uiLanguage().copy("企业共享会话")+" · "+
+                (collisions.contains(item.org+"|"+suffix)?item.chat:suffix);
+        }
         void render(){
             items.removeAllViews();renderStatus();
             String filter=query.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -1871,10 +1957,15 @@
                     break;
                 }
             }
+            Set<String> knownLabels=new HashSet<>(),collisions=new HashSet<>();
+            for(MessageInbox.Link link:shared)if(grantFor(link)!=null){
+                String key=link.org+"|"+link.chat.substring(Math.max(0,link.chat.length()-6));
+                if(!knownLabels.add(key))collisions.add(key);
+            }
             for(MessageInbox.Link link:shared){
                 UnifiedMembership member=grantFor(link);
                 if(member!=null){
-                    String label=host.uiLanguage().copy("企业共享会话")+" · "+link.chat.substring(Math.max(0,link.chat.length()-6));
+                    String label=roomLabel(link,collisions);
                     rows.add(new MessageRow(label,area(member),link.millis(),()->openShared(link)));
                 }
             }
@@ -2698,8 +2789,8 @@
             compose.addView(tray,lp(-1,dp(47),0));
         }
         compose.addView(inputRow,lp(-1,-2,0));
-        compose.addView(controls,lp(-1,-2,10));
-        compose.addView(status,lp(-1,-2,8));
+        compose.addView(controls,lp(-1,-2,12));
+        compose.addView(status,lp(-1,-2,10));
         if(modelReady)bindSavedDirectSend(field,send,status,entry,selection,voiceCurrent,models);
         else{
             boolean reloadDraft=thread==null&&selection!=null&&conversations.local==null;
@@ -2871,7 +2962,7 @@
                 status.setText("正在读取本账号的 Pro 权益…");
                 host.personalProState(state->{
                     if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
-                    status.setText("Pro 对话暂不可用。");
+                    status.setText("已读取本人 Pro 权益。本次仅查看，未切换模型。");
                     org.json.JSONArray grants=state.optJSONArray("grants");
                     boolean usable=false;
                     for(int i=0;i<grants.length();i++){
@@ -2999,7 +3090,9 @@
         LinearLayout body=col();
         body.addView(text(selected==null?"仅操作当前对话，未读取画面。":
             "仅操作当前对话。画面需加入附件并手动发送。",14,INK,false));
-        TextView status=text("可说“向下翻页”“选择附件”或“停止协助”。",13,INK,false);
+        String voiceIssue=voiceUnavailable(selected);
+        TextView status=text(voiceIssue==null?"可说“向下翻页”“选择附件”或“停止协助”。":
+            "可输入“向下翻页”“选择附件”或“停止协助”。",13,INK,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         EditText command=input("本页操作指令",false);
         command.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
@@ -3007,6 +3100,8 @@
         body.addView(status,lp(-1,-2,6));
         TextView run=button("执行指令",true,()->{});
         TextView voice=button("开启语音",false,()->{});
+        voice.setEnabled(voiceIssue==null);
+        voice.setAlpha(voiceIssue==null?1f:.55f);
         TextView stop=button("停止协助",false,()->{});
         for(TextView action:new TextView[]{run,voice,stop}){
             action.setMinHeight(dp(48));
@@ -3021,7 +3116,7 @@
         body.addView(actions,lp(-1,-2,8));body.addView(stop,lp(-1,-2,8));
         TextView capture=button("预览当前对话画面",false,()->{});
         if(selected!=null)body.addView(capture,lp(-1,-2,8));
-        body.addView(text(selected==null?"未选模型，可手动输入指令。":voiceRoute(selected)+
+        body.addView(text(voiceIssue!=null?voiceIssue:voiceRoute(selected)+
             "。开启语音即同意录音逐句直发该模型转写并执行本页指令。点“暂停语音”关闭麦克风。",13,INK,false),lp(-1,-2,8));
         dialog("看屏协助",body);
         final Dialog window=overlay;

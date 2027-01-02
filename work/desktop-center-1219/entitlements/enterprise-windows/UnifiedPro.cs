@@ -61,9 +61,9 @@ partial class Workspace {
         new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ProChoice>();
     string ProChoiceHint(ProChoice choice){
         if(choice.ModelWithdrawn)
-            return "所选模型 "+choice.Model.title+" 已不在当前授权目录中。请选择可用模型，草稿已保留。";
+            return String.Format(EnterpriseAccountText("所选模型 {0} 已不在当前授权目录中。请选择可用模型，草稿已保留。"),choice.Model.title);
         return EnterpriseAccountText("超能力 Pro")+" · "+choice.Model.provider+" · "+choice.Model.title+" · "+
-            EnterpriseAccountText(choice.Grant.Label)+" · 平台直连暂不可用。草稿已保留。";
+            EnterpriseAccountText(choice.Grant.Label)+" · "+EnterpriseAccountText("平台直连暂不可用。草稿已保留。");
     }
     sealed class ProRequestSnapshot {
         public readonly string Id=Guid.NewGuid().ToString("N");
@@ -189,7 +189,7 @@ partial class Workspace {
     void ShowProModelPicker(string openingPrompt,string openingCaption,bool directOnly=false,bool free=false){
         if(thinking||closeAccountDialog!=null||!PersonalComputeAvailable())return;
         if(chatThread.GroupChat||chatThread.SharedRoom!=null||!chatThread.Scope.Equals(generalChat)){
-            chatHint.Text="请在通用版个人对话中选择 Pro。当前会话保留原权限和草稿。";
+            chatHint.Text=EnterpriseAccountText("请在通用版个人对话中选择 Pro。当前会话保留原权限和草稿。");
             return;
         }
         Func<string,string> tr=EnterpriseAccountText;
@@ -204,7 +204,7 @@ partial class Workspace {
             VerticalAlignment=VerticalAlignment.Center,Padding=new Thickness(20,14,20,16)};
         shade.Child=frame;
         var header=new DockPanel();
-        var close=Btn("×",DismissAccountDialog);close.Name="ProClose";close.ToolTip="关闭";
+        var close=Btn("×",DismissAccountDialog);close.Name="ProClose";close.ToolTip=CashierText("关闭");
         bool choosingDirect=directOnly||openingPrompt!=null;
         Add(header,close,Dock.Right);header.Children.Add(Text(tr(free?"免费算力":choosingDirect?"选模型":"超能力 Pro"),22,true));
         Add(box,header,Dock.Top);
@@ -251,7 +251,7 @@ partial class Workspace {
                 var binding=CustomerDraftBinding(profile);
                 var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
                 if(!listed){
-                    list.Children.Add(Text("本人可用模型",16,true));
+                    list.Children.Add(Text(EnterpriseAccountText("本人可用模型"),16,true));
                     listed=true;
                 }
                 Func<string,Button> modelButton=modelName=>{
@@ -261,19 +261,22 @@ partial class Workspace {
                     var bringDraft=!startQuestion&&thread.Unified.Pro==null&&thread.Unified.CustomerModel==null&&
                         thread.Unified.CustomerConnections==null&&draft.Text.Length!=0;
                     var original=bringDraft?draft.Text:null;
+                    CustomerAttachmentDraft pending=null;
+                    bool bringFiles=!startQuestion&&unassignedFiles.TryGetValue(thread,out pending)&&pending.Files.Count>0;
                     string explanation=startQuestion?
-                        "\n确认后由该模型发起「"+openingCaption+"」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。":
-                        "\n本次选择由本人连接的服务计费，不扣平台 Pro 额度。"+
-                        (bringDraft?"将当前文字带入新对话，附件需重新选择。再次点击发送后才会提交。":"原草稿保留，不自动发送。");
-                    if(free)explanation="\n免费专区，不使用 Pro 额度。"+(bringDraft?"当前文字将带入所选模型，附件需重新选择。":"原草稿保留。");
-                    if(!ConfirmEnterpriseAction(free?"免费算力":"使用本人直连模型",modelName+" · "+destination+
-                        explanation,startQuestion?"选择并开始提问":"选择模型")||
+                        "\n"+String.Format(tr("确认后由该模型发起「{0}」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。"),openingCaption):
+                        "\n"+tr("本次选择由本人连接的服务计费，不扣平台 Pro 额度。")+"\n"+
+                        (bringDraft?EnterpriseAccountText("将当前文字带入新对话。再次点击发送后才会提交。"):EnterpriseAccountText("原草稿保留，不自动发送。"));
+                    if(free)explanation="\n"+tr("免费专区，不使用 Pro 额度。")+"\n"+(bringDraft?EnterpriseAccountText("当前文字将带入所选模型。"):EnterpriseAccountText("原草稿保留。"));
+                    if(bringFiles)explanation+="\n"+String.Format(tr("将此前选择的 {0} 份本机附件加入该模型草稿，确认发送前不会上传。"),pending.Files.Count);
+                    if(!ConfirmEnterpriseAction(tr(free?"免费算力":"使用本人直连模型"),modelName+" · "+destination+
+                        explanation,startQuestion?EnterpriseAccountText("选择并开始提问"):EnterpriseAccountText("选择模型"))||
                         !current()||thread.Unified.Busy)return;
                     CustomerModelSettings latest;
                     try{latest=ReadCustomerProfile(ownerId,protocol,free);}
                     catch{latest=null;}
                     if(latest==null||CustomerDraftBinding(latest)!=binding||bringDraft&&draft.Text!=original){
-                        content.Children.Add(Text("连接已变更，请重新读取后选择。"));
+                        content.Children.Add(Text(EnterpriseAccountText("连接已变更，请重新读取后选择。")));
                         return;
                     }
                     var catalogSource=free?FreeBinding+binding:modelName==latest.Model?null:binding;
@@ -283,6 +286,14 @@ partial class Workspace {
                     }
                     thread.Unified.Pro=null;
                     SelectCustomerConnection(owner,thread,latest,catalogSource);
+                    if(bringFiles){
+                        var chosen=thread.Unified.CustomerModel;
+                        foreach(var path in pending.Files){
+                            chosen.ReusedFiles[path]=pending.ReusedFiles[path];
+                            if(!chosen.Files.Contains(path,StringComparer.OrdinalIgnoreCase))chosen.Files.Add(path);
+                        }
+                        unassignedFiles.Remove(thread);
+                    }
                     DismissAccountDialog();
                     ChatView();
                     if(bringDraft&&chatThread==thread&&CustomerChatActive(owner,thread)&&draft.Text.Length==0){
@@ -301,7 +312,7 @@ partial class Workspace {
                 var options=new StackPanel();
                 list.Children.Add(options);
                 if(!ClawCatalogAvailable(profile)){options.Children.Add(modelButton(profile.Model));continue;}
-                var loading=Text("正在读取本人授权模型…",14);
+                var loading=Text(EnterpriseAccountText("正在读取本人授权模型…"),14);
                 options.Children.Add(loading);
                 var token=catalogStop.Token;
                 Action discover=async()=>{
@@ -311,7 +322,7 @@ partial class Workspace {
                         if(token.IsCancellationRequested||!current()||list!=personal)return;
                         var latest=ReadCustomerProfile(ownerId,protocol,free);
                         if(latest==null||CustomerDraftBinding(latest)!=binding){
-                            loading.Text="模型连接已变更，请重新读取。";return;
+                            loading.Text=EnterpriseAccountText("模型连接已变更，请重新读取。");return;
                         }
                     }catch(Exception error){
                         var lookupError=error as WebException;
@@ -319,18 +330,18 @@ partial class Workspace {
                         int status=response==null?0:(int)response.StatusCode;
                         if(response!=null)response.Close();
                         if(token.IsCancellationRequested||!current()||list!=personal)return;
-                        loading.Text=status==401||status==403?"本人模型连接未获授权，请核对后重新读取。":
-                            status==429?"当前请求较多，请稍后重新读取。":"暂时无法读取本人授权模型。";
+                        loading.Text=status==401||status==403?EnterpriseAccountText("本人模型连接未获授权，请核对后重新读取。"):
+                            status==429?EnterpriseAccountText("当前请求较多，请稍后重新读取。"):EnterpriseAccountText("暂时无法读取本人授权模型。");
                         return;
                     }
                     options.Children.Clear();
-                    if(models.Length==0)options.Children.Add(Text("当前连接没有返回可选模型。",14));
+                    if(models.Length==0)options.Children.Add(Text(EnterpriseAccountText("当前连接没有返回可选模型。"),14));
                     foreach(var name in models)options.Children.Add(modelButton(name));
                 };
                 discover();
             }
-            if(unreadable)list.Children.Add(Text("部分直连模型授权未能读取，请核对当前账号后重试。草稿和附件已保留。",14));
-            else if(!listed)list.Children.Add(Text(free?"当前账号尚未连接免费专区。":"当前账号在这台设备上还没有可用的模型连接。原稿已保留。",14));
+            if(unreadable)list.Children.Add(Text(EnterpriseAccountText("部分直连模型授权未能读取，请核对当前账号后重试。草稿和附件已保留。"),14));
+            else if(!listed)list.Children.Add(Text(free?EnterpriseAccountText("当前账号尚未连接免费专区。"):EnterpriseAccountText("当前账号在这台设备上还没有可用的模型连接。原稿已保留。"),14));
         };
         Action<string> failure=message=>{
             reset();content.Children.Add(Text(message));

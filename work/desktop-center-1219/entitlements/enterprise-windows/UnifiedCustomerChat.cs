@@ -138,16 +138,24 @@ partial class Workspace {
     }
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ConnectionDraft> localChatDrafts=
         new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ConnectionDraft>();
-    sealed class CustomerChatSelection {
+    class CustomerAttachmentDraft {
+        internal readonly List<string> Files=new List<string>();
+        internal readonly Dictionary<string,string> ReusedFiles=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        internal readonly Dictionary<string,int> FileLabels=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+    }
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,CustomerAttachmentDraft> unassignedFiles=
+        new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,CustomerAttachmentDraft>();
+    bool HasUnassignedFiles(ChatThread thread){
+        CustomerAttachmentDraft files;
+        return thread!=null&&unassignedFiles.TryGetValue(thread,out files)&&files.Files.Count!=0;
+    }
+    sealed class CustomerChatSelection:CustomerAttachmentDraft {
         internal SpeechUsageBook SpeechUsage;
         internal readonly ConnectionDraft Draft=new ConnectionDraft();
         internal readonly string Endpoint,Model,Credential,Protocol;
         internal string DraftOwner,DraftBinding,CatalogSource;
         internal readonly List<string> Turns=new List<string>();
-        internal readonly List<string> Files=new List<string>();
         internal readonly Dictionary<string,string> UsedFiles=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-        internal readonly Dictionary<string,string> ReusedFiles=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-        internal readonly Dictionary<string,int> FileLabels=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         internal CustomerModelResponse Latest;
         internal StringBuilder StreamFrames;
         internal StringBuilder StreamText;
@@ -523,10 +531,11 @@ partial class Workspace {
         var owner=session;
         if(!CustomerChatActive(owner,thread)||thread.Unified.Busy)return;
         var selection=thread.Unified.CustomerModel;
-        if(selection==null)return;
+        CustomerAttachmentDraft files=selection;
+        if(files==null)files=unassignedFiles.GetValue(thread,key=>new CustomerAttachmentDraft());
         var picker=new Microsoft.Win32.OpenFileDialog{
-            Title="选择本次发送到客户接口的文件",CheckFileExists=true,Multiselect=true,DereferenceLinks=false,
-            Filter="所有文件|*.*|图片|*.png;*.jpg;*.jpeg;*.gif;*.webp|文档|*.pdf;*.txt;*.md;*.csv;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.json|音频|*.wav;*.mp3"
+            Title=EnterpriseAccountText("选择本轮附件"),CheckFileExists=true,Multiselect=true,DereferenceLinks=false,
+            Filter=EnterpriseAccountText("所有文件")+"|*.*|"+EnterpriseAccountText("图片")+"|*.png;*.jpg;*.jpeg;*.gif;*.webp|"+EnterpriseAccountText("文档")+"|*.pdf;*.txt;*.md;*.csv;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.json|"+EnterpriseAccountText("音频")+"|*.wav;*.mp3"
         };
         int epoch=chatEpoch;
         Func<bool> current=()=>CustomerChatActive(owner,thread)&&chatThread==thread&&chatEpoch==epoch&&
@@ -535,35 +544,43 @@ partial class Workspace {
         // Pin the selected versions before yielding. The send path compares the payload's existing digest.
         var opened=new Dictionary<string,FileStream>(StringComparer.OrdinalIgnoreCase);
         thread.Unified.Busy=true;submit.IsEnabled=false;
-        selection.Status="正在核对所选附件…";RenderCustomerChatHint(thread);
+        string status=EnterpriseAccountText("正在核对所选附件…");
+        if(selection!=null){selection.Status=status;RenderCustomerChatHint(thread);}
+        else chatHint.Text=status;
         try{
             foreach(var path in picker.FileNames){
                 if(opened.ContainsKey(path))continue;
                 CheckCustomerAttachmentPath(path);
                 opened.Add(path,new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read));
             }
-            var versions=await Task.Run(()=>{
-                using(var hash=SHA256.Create())
-                    return opened.ToDictionary(pair=>pair.Key,pair=>Convert.ToBase64String(hash.ComputeHash(pair.Value)),
-                        StringComparer.OrdinalIgnoreCase);
-            });
-            if(!current()){selection.Status="已离开原对话，本次未添加附件。";return;}
-            foreach(var pair in versions){
-                selection.ReusedFiles[pair.Key]=pair.Value;
-                if(!selection.Files.Contains(pair.Key,StringComparer.OrdinalIgnoreCase))selection.Files.Add(pair.Key);
+            var versions=await Task.Run(()=>HashSelectedFiles(opened));
+            if(!current()){status=EnterpriseAccountText("已离开原对话，本次未添加附件。");return;}
+            foreach(var path in picker.FileNames){
+                files.ReusedFiles[path]=versions[path];
+                if(!files.Files.Contains(path,StringComparer.OrdinalIgnoreCase))files.Files.Add(path);
             }
-            selection.Status="已选择本轮附件。";
+            status=selection==null?EnterpriseAccountText("附件已留在本机。请选择模型，确认后再发送。"):EnterpriseAccountText("已选择本轮附件。");
         }catch(Exception){
-            selection.Status="无法核对所选附件，本次未添加。请选择可读取的本机文件。";
+            status=EnterpriseAccountText("无法核对所选附件，本次未添加。请选择可读取的本机文件。");
         }finally{
             foreach(var stream in opened.Values)stream.Dispose();
             thread.Unified.Busy=false;
+            if(selection!=null)selection.Status=status;
             if(thread==chatThread&&thread.Unified.CustomerModel==selection&&CustomerChatActive(owner,thread)){
                 thinking=draft.IsReadOnly=false;
                 submit.IsEnabled=true;
-                if(currentView==labels["assistant"])ChatView();
+                if(currentView==labels["assistant"]){
+                    ChatView();
+                    if(selection==null)chatHint.Text=status;
+                }
             }
         }
+    }
+
+    static Dictionary<string,string> HashSelectedFiles(Dictionary<string,FileStream> opened){
+        using(var hash=SHA256.Create())
+            return opened.ToDictionary(pair=>pair.Key,pair=>Convert.ToBase64String(hash.ComputeHash(pair.Value)),
+                StringComparer.OrdinalIgnoreCase);
     }
 
     static Dictionary<string,string> CustomerFileLabels(CustomerChatSelection selection,IEnumerable<string> paths){
@@ -603,11 +620,11 @@ partial class Workspace {
         if(selection==null||selection.UsedFiles.Count==0)return;
         var shade=new Border{Background=Ink("#40000000")};
         var layout=new DockPanel();
-        Add(layout,Text("重新选择已用附件",22,true),Dock.Top);
+        Add(layout,Text(EnterpriseAccountText("重新选择已用附件"),22,true),Dock.Top);
         var actions=new WrapPanel();
         Add(layout,actions,Dock.Bottom);
         var options=new StackPanel();
-        options.Children.Add(Text("选择本轮要重新发送的本机附件。发送前将核对文件是否变化。"));
+        options.Children.Add(Text(EnterpriseAccountText("选择本轮要重新发送的本机附件。发送前将核对文件是否变化。")));
         var choices=new Dictionary<CheckBox,string>();
         var displayNames=CustomerFileLabels(selection,selection.UsedFiles.Keys);
         foreach(var path in selection.UsedFiles.Keys.OrderBy(Path.GetFileName,StringComparer.CurrentCultureIgnoreCase)){
@@ -620,7 +637,7 @@ partial class Workspace {
         shade.Child=new Border{Child=layout,Background=Ink("#FFFFFF"),CornerRadius=new CornerRadius(14),
             MaxWidth=520,Height=Math.Max(150,Math.Min(440,ActualHeight-42)),Margin=new Thickness(20),
             VerticalAlignment=VerticalAlignment.Center,Padding=new Thickness(20)};
-        var add=Primary("加入本轮",()=>{
+        var add=Primary(EnterpriseAccountText("加入本轮"),()=>{
             if(!CustomerChatActive(owner,thread)||chatThread!=thread||thread.Unified.CustomerModel!=selection||
                thread.Unified.Busy)return;
             foreach(var item in choices.Where(row=>row.Key.IsChecked==true)){
@@ -635,7 +652,7 @@ partial class Workspace {
             RoutedEventHandler refresh=(s,e)=>add.IsEnabled=choices.Keys.Any(item=>item.IsChecked==true);
             choice.Checked+=refresh;choice.Unchecked+=refresh;
         }
-        actions.Children.Add(add);actions.Children.Add(Btn("取消",DismissAccountDialog));
+        actions.Children.Add(add);actions.Children.Add(Btn(EnterpriseAccountText("取消"),DismissAccountDialog));
         closeAccountDialog=()=>{
             layers.Children.Remove(shade);layers.Children[0].IsEnabled=true;closeAccountDialog=null;
         };
@@ -648,11 +665,11 @@ partial class Workspace {
         var selection=thread.Unified.CustomerModel;
         if(selection==null||!CustomerChatActive(session,thread))return;
         thinking=draft.IsReadOnly=thread.Unified.Busy;
-        chatHint.Text=(IsFreeEndpoint(selection.Endpoint)?"免费算力 · ":"")+selection.Model+
+        chatHint.Text=(IsFreeEndpoint(selection.Endpoint)?EnterpriseAccountText("免费算力")+" · ":"")+selection.Model+
             (String.IsNullOrEmpty(selection.Status)?"":" · "+selection.Status);
         var owner=session;
         if(!thread.Unified.Busy){
-            string toolCaption=selection.AllowTextTool?"关闭本机文本工具":"启用本机文本工具";
+            string toolCaption=selection.AllowTextTool?EnterpriseAccountText("关闭本机文本工具"):EnterpriseAccountText("启用本机文本工具");
             var tool=new Hyperlink(new Run(toolCaption));
             System.Windows.Automation.AutomationProperties.SetName(tool,toolCaption);
             tool.Click+=(s,e)=>{
@@ -825,7 +842,7 @@ partial class Workspace {
                 await SendCustomerChat(input,null,reduced);
         };
         buttons.Children.Add(send);
-        buttons.Children.Add(Btn("取消",DismissAccountDialog));
+        buttons.Children.Add(Btn(EnterpriseAccountText("取消"),DismissAccountDialog));
         actions.Children.Add(buttons);
         Add(panel,actions,Dock.Bottom);
         panel.Children.Add(comparison);
@@ -875,7 +892,7 @@ partial class Workspace {
             chatHint.Text=ProDraftHint(item);
             return;
         }
-        chatHint.Text="当前对话暂无可用的直连模型。请先选择模型。草稿和附件已保留。";
+        chatHint.Text=EnterpriseAccountText("当前对话暂无可用的直连模型。请先选择模型。草稿和附件已保留。");
         if(CustomerChatActive(session,item)&&!item.Unified.Busy)
             ShowProModelPicker(prompt,caption);
     }
@@ -906,7 +923,7 @@ partial class Workspace {
         var files=openingCaption==null&&!voiceTurn?selection.Files.ToArray():new string[0];
         var displayNames=CustomerFileLabels(selection,selection.UsedFiles.Keys.Concat(files));
         if(String.IsNullOrWhiteSpace(input)&&files.Length==0){
-            if(attached.Count!=0)notice("原本机附件未选入客户接口。请从附件菜单明确选择。");
+            if(attached.Count!=0)notice(EnterpriseAccountText("原本机附件未选入客户接口。请从附件菜单明确选择。"));
             return;
         }
         CustomerModelSettings settings;
@@ -915,7 +932,7 @@ partial class Workspace {
         if(settings==null||settings.Endpoint!=selection.Endpoint||settings.Model!=selection.Model||
            settings.Protocol!=selection.Protocol||
            CustomerChatProfileKey(settings)!=selection.Credential){
-            notice("模型连接已变更，请点击“选模型”重新选择。草稿已保留。");return;
+            notice(EnterpriseAccountText("模型连接已变更，请点击“选模型”重新选择。草稿已保留。"));return;
         }
         var turns=contextPreview??selection.Turns.ToArray();
         var priorFiles=new Dictionary<string,string>(selection.ReusedFiles,StringComparer.OrdinalIgnoreCase);
@@ -1011,7 +1028,7 @@ partial class Workspace {
                 }
             }
             selection.PendingRequests[fingerprint]=requestId;
-            notice("正在直接请求 "+settings.Model+"…"+(files.Length==0?"":" 附件 "+String.Join("、",files.Select(path=>displayNames[path]))));
+            notice(String.Format(EnterpriseAccountText("正在直接请求 {0}…"),settings.Model)+(files.Length==0?"":" "+EnterpriseAccountText("附件")+" "+String.Join("、",files.Select(path=>displayNames[path]))));
             sent=true;
             toolMeter.Begin();
             var response=await SendCustomerModel(settings,data,stop.Token,receive,receiveRequestId:recordProviderRequest);
@@ -1031,7 +1048,7 @@ partial class Workspace {
                     var approved=ReviewCustomerTextTools(turn,toolCurrent,stop.Token,
                         files.Select(path=>displayNames[path]).ToArray(),settings.Protocol);
                     if(approved==null||!toolCurrent()){
-                        if(toolCurrent())notice("未将所选文本发送给模型。草稿已保留。"+toolMeter.Summary());
+                        if(toolCurrent())notice(EnterpriseAccountText("未将所选文本发送给模型。草稿已保留。")+toolMeter.Summary());
                         return;
                     }
                     var verified=ReadSelectedProfile(owner.Id,selection);
@@ -1075,7 +1092,7 @@ partial class Workspace {
                 (int)response.Status!=408);
             status+=toolMeter.Summary();
             if(answer!=null&&files.Length!=0)
-                status+="后续不会自动带入本轮附件。如需重看，请重新选择文件。";
+                status+=" "+EnterpriseAccountText("后续不会自动带入本轮附件。如需重看，请重新选择文件。");
             notice(status);
             if(answer==null)return;
             // Capture the viewport before replacing the streaming bubble or attachment row.
@@ -1083,7 +1100,7 @@ partial class Workspace {
                 state.Top=UnifiedHistoryPosition(unifiedHistory);
             selection.StreamText=null;
             if(customerBubbleOwner==selection)RemoveCustomerStreamBubble();
-            var visible=openingCaption==null?input+String.Concat(files.Select(path=>"\n[客户附件："+displayNames[path]+"]")):"";
+            var visible=openingCaption==null?input+String.Concat(files.Select(path=>"\n["+EnterpriseAccountText("客户附件：")+displayNames[path]+"]")):"";
             if(thread.Title=="新对话")thread.Title=UnifiedSummary(openingCaption??visible);
             var pair=new[]{visible,answer};
             var previousQuestion=input;
@@ -1120,11 +1137,11 @@ partial class Workspace {
             DrawChatList();
         }catch(CustomerFileChangedException){
             if(CustomerChatActive(owner,thread)&&state.CustomerModel==selection&&!stop.IsCancellationRequested)
-                notice("已用附件内容已变化，本次未发送。若确认发送新内容，请从本机重新选择该文件。");
+                notice(EnterpriseAccountText("已用附件内容已变化，本次未发送。若确认发送新内容，请从本机重新选择该文件。"));
         }catch(Exception){
             if(CustomerChatActive(owner,thread)&&state.CustomerModel==selection&&!stop.IsCancellationRequested)
-                notice(sent?"未确认客户接口回包。草稿和已选文件已保留。"+toolMeter.Summary():
-                    "本次未发送，草稿和已选文件已保留。请检查文件是否仍可读取，或移除附件后重试。");
+                notice(sent?EnterpriseAccountText("未确认客户接口回包。草稿和已选文件已保留。")+toolMeter.Summary():
+                    EnterpriseAccountText("本次未发送，草稿和已选文件已保留。请检查文件是否仍可读取，或移除附件后重试。"));
         }finally{
             if(durableAttempt&&resolved){
                 try{ResolveCustomerDraftAttempt(selection.DraftOwner,requestId);}

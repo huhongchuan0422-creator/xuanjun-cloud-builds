@@ -70,16 +70,33 @@ partial class Workspace {
         }
     }
 
-    // The direct thread has no Center room. Only a verified source room can offer the employee entry.
+    // A private source may open a separate local thread. Never bind a model to shared history.
     bool CustomerEnterpriseScope(CenterSession owner,ChatThread item){
         return owner!=null&&session==owner&&UnifiedBusinessActive()&&active==null&&
             currentView==labels["assistant"]&&item==chatThread&&UnifiedChatAllowed(item)&&
             IsUnifiedEnterprise(item)&&account.org==item.Unified.Org&&unifiedChatIdentity==account.org&&
             account.grantRevision==item.Unified.Revision&&account.localContent&&HasUnifiedMember(account)&&
             item.Scope.Equals(generalChat)&&!item.GroupChat&&item.SharedRoom==null&&
-            (item.Unified.Room==null||item.Unified.CustomerModel==null&&item.Unified.Employee!=null&&
-                item.Unified.Employee.Room==item.Unified.Room&&!String.IsNullOrEmpty(item.Unified.RoomRevision))&&
+            (item.Unified.Room==null||item.Unified.CustomerModel==null&&
+                (item.Unified.Employee==null?item.Unified.Owner:item.Unified.Employee.Room==item.Unified.Room)&&
+                !String.IsNullOrEmpty(item.Unified.RoomRevision))&&
             item.Unified.Project==null&&item.Unified.Request==null;
+    }
+
+    sealed class EnterpriseAttachmentDraft:CustomerAttachmentDraft {
+        public string User,Org,Member,Grant,Room,Revision;
+        public DirectEmployee Employee;
+        public bool Matches(CenterSession owner,EnterpriseClient.Item member,ChatThread item){
+            return owner!=null&&owner.Id==User&&member!=null&&member.id==Member&&member.org==Org&&
+                member.grantRevision==Grant&&item.Unified.Org==Org&&item.Unified.Revision==Grant&&
+                item.Unified.Room==Room&&item.Unified.RoomRevision==Revision&&item.Unified.Employee==Employee;
+        }
+    }
+    EnterpriseAttachmentDraft PendingEnterpriseFiles(ChatThread item){
+        CustomerAttachmentDraft value;
+        if(!unassignedFiles.TryGetValue(item,out value))return null;
+        var pending=value as EnterpriseAttachmentDraft;
+        return pending!=null&&pending.Matches(session,account,item)?pending:null;
     }
 
     bool HasDirectEmployeeFiles(ChatThread item){
@@ -98,44 +115,96 @@ partial class Workspace {
         }
         var selection=item.Unified.CustomerModel;
         var employee=item.Unified.Employee;
-        if(!await RecheckDirectEmployee(item)||!CustomerEnterpriseScope(owner,item)||item.Unified.Busy)return;
+        var member=account;
+        int epoch=chatEpoch;
+        var version=item.Unified.RoomRevision;
+        Func<bool> current=()=>epoch==chatEpoch&&SameMember(member,account)&&CustomerEnterpriseScope(owner,item)&&
+            !item.Unified.Busy&&employee==item.Unified.Employee&&selection==item.Unified.CustomerModel&&
+            version==item.Unified.RoomRevision;
+        if(employee!=null&&selection==null){
+            try{
+                var client=await UnifiedChannel(item);
+                if(!current())return;
+                if(!await employee.Bind(version).Authorized(client)){
+                    if(current())chatHint.Text=EnterpriseAccountText("岗位授权已变化，请重新打开数字员工。");
+                    return;
+                }
+            }catch(Exception){if(current())chatHint.Text=EnterpriseAccountText("暂时无法核对数字员工，请稍后重试。");return;}
+        }else if(!await RecheckDirectEmployee(item))return;
+        if(!current())return;
         var picker=new Microsoft.Win32.OpenFileDialog{
-            Title=employee==null?"选择本轮附件，仅发送至客户接口":"选择本轮岗位资料，仅发送至客户接口",
+            Title=employee==null?EnterpriseAccountText("选择本轮本机附件"):EnterpriseAccountText("选择本轮本机岗位资料"),
             Multiselect=true,CheckFileExists=true,DereferenceLinks=false,
-            Filter="文档和图片|*.txt;*.md;*.csv;*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.json;*.png;*.jpg;*.jpeg;*.webp;*.gif|所有文件|*.*"
+            Filter=EnterpriseAccountText("文档和图片")+"|*.txt;*.md;*.csv;*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.json;*.png;*.jpg;*.jpeg;*.webp;*.gif|"+EnterpriseAccountText("所有文件")+"|*.*"
         };
-        if(picker.ShowDialog(this)==true)
-            AcceptEmployeeFiles(item,owner,employee,selection,picker.FileNames);
+        if(picker.ShowDialog(this)!=true||!current())return;
+        var files=picker.FileNames.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var opened=new Dictionary<string,FileStream>(StringComparer.OrdinalIgnoreCase);
+        var originalSubmit=submit;
+        var wasEnabled=originalSubmit!=null&&originalSubmit.IsEnabled;
+        item.Unified.Busy=true;
+        if(originalSubmit!=null)originalSubmit.IsEnabled=false;
+        Dictionary<string,string> chosen;
+        try{
+            // Pin the selected handles now. Hashing large files must not block the dispatcher.
+            foreach(var path in files){
+                CheckCustomerAttachmentPath(path);
+                opened.Add(path,new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read));
+            }
+            chosen=await Task.Run(()=>HashSelectedFiles(opened));
+        }catch(Exception){
+            if(chatThread==item&&chatEpoch==epoch&&session==owner&&chatHint!=null)
+                chatHint.Text=EnterpriseAccountText("资料未能读取，原选择已保留。");
+            return;
+        }finally{
+            foreach(var file in opened.Values)file.Dispose();
+            item.Unified.Busy=false;
+            if(originalSubmit!=null&&originalSubmit==submit&&chatThread==item&&current())
+                originalSubmit.IsEnabled=wasEnabled;
+        }
+        if(current())AcceptEmployeeFiles(item,owner,employee,selection,files,chosen);
     }
 
     void AcceptEmployeeFiles(ChatThread item,CenterSession owner,DirectEmployee employee,
-            CustomerChatSelection selection,string[] files){
-        if(!CustomerEnterpriseScope(owner,item)||item.Unified.Busy||item.Unified.Room!=null||
-           employee!=item.Unified.Employee||selection==null||selection!=item.Unified.CustomerModel)return;
-        Dictionary<string,string> chosen;
-        try{chosen=SnapshotEnterpriseFiles(files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),CancellationToken.None);}
-        catch(Exception){selection.Status="资料未能读取，原选择已保留。";RenderCustomerEnterpriseHint(item);return;}
-        foreach(var entry in chosen){
-            if(!selection.Files.Contains(entry.Key,StringComparer.OrdinalIgnoreCase))selection.Files.Add(entry.Key);
-            selection.ReusedFiles[entry.Key]=entry.Value;
+            CustomerChatSelection selection,string[] files,Dictionary<string,string> chosen){
+        if(!CustomerEnterpriseScope(owner,item)||item.Unified.Busy||
+           employee!=item.Unified.Employee||selection!=item.Unified.CustomerModel)return;
+        CustomerAttachmentDraft target=selection;
+        if(target==null){
+            target=PendingEnterpriseFiles(item);
+            if(target==null){
+                target=new EnterpriseAttachmentDraft{User=owner.Id,Org=account.org,Member=account.id,
+                    Grant=account.grantRevision,Room=item.Unified.Room,Revision=item.Unified.RoomRevision,Employee=employee};
+                unassignedFiles.Remove(item);
+                unassignedFiles.Add(item,target);
+            }
         }
-        selection.Status="已选本机资料。发送前请核对，附件仅限本轮。";
+        foreach(var path in files){
+            if(!target.Files.Contains(path,StringComparer.OrdinalIgnoreCase))target.Files.Add(path);
+            target.ReusedFiles[path]=chosen[path];
+        }
+        if(selection!=null)selection.Status=EnterpriseAccountText("已选本机资料。发送前请核对，附件仅限本轮。");
         ChatView();
     }
 
-    void ShowEmployeeFiles(DockPanel row,ChatThread item,CustomerChatSelection selection){
-        var names=CustomerFileLabels(selection,selection.Files);
-        var button=ChatNavigation("本轮附件 "+names.Count,()=>{});
+    void ShowEmployeeFiles(DockPanel row,ChatThread item,CustomerAttachmentDraft selection){
+        var names=CustomerFileLabels(selection.FileLabels,selection.Files);
+        Func<bool> current=()=>CustomerEnterpriseScope(session,item)&&!item.Unified.Busy&&
+            (item.Unified.CustomerModel!=null?item.Unified.CustomerModel==selection:PendingEnterpriseFiles(item)==selection);
+        var button=ChatNavigation(EnterpriseAccountText("本轮附件")+" "+names.Count,()=>{});
         button.Name="EmployeeFiles";
-        button.ToolTip="查看或移除本轮附件";
+        button.ToolTip=EnterpriseAccountText("查看或移除本轮附件");
         button.Click+=(s,e)=>{
-            if(!HasDirectEmployeeFiles(item)||item.Unified.Busy||item.Unified.CustomerModel!=selection)return;
+            if(!current())return;
             var menu=new ContextMenu{PlacementTarget=button};
             foreach(var file in selection.Files){
-                var remove=new MenuItem{Header="移除 "+names[file],ToolTip=names[file]};
+                var remove=new MenuItem{Header=EnterpriseAccountText("移除")+" "+names[file],ToolTip=names[file]};
                 remove.Click+=(sender,args)=>{
-                    if(!HasDirectEmployeeFiles(item)||item.Unified.Busy||item.Unified.CustomerModel!=selection)return;
-                    selection.Files.Remove(file);selection.ReusedFiles.Remove(file);selection.Status=null;ChatView();
+                    if(!current())return;
+                    selection.Files.Remove(file);selection.ReusedFiles.Remove(file);
+                    if(item.Unified.CustomerModel!=null)item.Unified.CustomerModel.Status=null;
+                    else if(selection.Files.Count==0)unassignedFiles.Remove(item);
+                    ChatView();
                 };
                 menu.Items.Add(remove);
             }
@@ -161,17 +230,17 @@ partial class Workspace {
         var names=CustomerFileLabels(selection,files);
         var body=new DockPanel{Margin=new Thickness(16)};
         var employee=item.Unified.Employee;
-        var dialog=new Window{Title=employee==null?"核对本轮附件":"核对本轮岗位资料",Owner=this,Content=body,Width=440,MaxHeight=420,
+        var dialog=new Window{Title=employee==null?EnterpriseAccountText("核对本轮附件"):EnterpriseAccountText("核对本轮岗位资料"),Owner=this,Content=body,Width=440,MaxHeight=420,
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         Add(body,Text(UnifiedOwner(item.Unified.Org)+(employee==null?"":" · "+employee.Name)+"\n"+
             selection.Model+" · "+CustomerModelEndpoint(selection.Endpoint).Authority+
-            "\n仅本轮发送至该客户接口，不存入企业知识库，续问不自动重传。",13),Dock.Top);
+            "\n"+EnterpriseAccountText("仅本轮发送至该客户接口，不存入企业知识库，续问不自动重传。"),13),Dock.Top);
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-        var cancel=Btn("取消",()=>dialog.DialogResult=false);
+        var cancel=Btn(EnterpriseAccountText("取消"),()=>dialog.DialogResult=false);
         cancel.IsDefault=true;cancel.IsCancel=true;
         actions.Children.Add(cancel);
-        var send=Primary("确认发送",()=>dialog.DialogResult=current());
+        var send=Primary(EnterpriseAccountText("确认发送"),()=>dialog.DialogResult=current());
         send.Name="EmployeeFilesConfirm";actions.Children.Add(send);
         Add(body,actions,Dock.Bottom);
         var entries=new StackPanel();
@@ -199,28 +268,28 @@ partial class Workspace {
             bindings.Add(slot,CustomerDraftBinding(profile));
         }
         if(labels.Count==0){
-            MessageBox.Show(this,"当前没有可用的授权模型。消息未发送，草稿和附件已保留。",
-                "选模型",MessageBoxButton.OK,MessageBoxImage.Information);
+            MessageBox.Show(this,EnterpriseAccountText("当前没有可用的授权模型。消息未发送，草稿和附件已保留。"),
+                EnterpriseAccountText("选模型"),MessageBoxButton.OK,MessageBoxImage.Information);
             return null;
         }
         var slots=labels.Keys.OrderBy(i=>i).ToArray();
         var body=new StackPanel{Margin=new Thickness(16)};
-        var dialog=new Window{Title="选模型",Owner=this,Content=body,Width=420,
+        var dialog=new Window{Title=EnterpriseAccountText("选模型"),Owner=this,Content=body,Width=420,
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         var options=new ComboBox{Name="EnterpriseCustomerProtocol",MinHeight=32};
-        System.Windows.Automation.AutomationProperties.SetName(options,"已保存的本人直连模型");
+        System.Windows.Automation.AutomationProperties.SetName(options,EnterpriseAccountText("已保存的本人直连模型"));
         foreach(int slot in slots){
             var label=labels[slot];
             if(labels.Values.Count(s=>String.Equals(s,label,StringComparison.OrdinalIgnoreCase))>1)
-                label="连接 "+(slot+1)+" · "+label;
+                label=String.Format(EnterpriseAccountText("连接 {0}"),slot+1)+" · "+label;
             options.Items.Add(label);
         }
         body.Children.Add(options);
-        body.Children.Add(Text("使用本人已保存的模型，由本人连接的服务计费，不扣企业余额。",13));
+        body.Children.Add(Text(EnterpriseAccountText("使用本人已保存的模型，由本人连接的服务计费，不扣企业余额。"),13));
         var controls=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
-        var cancel=Btn("取消",()=>dialog.DialogResult=false);cancel.IsCancel=true;
-        var next=Primary("继续",()=>dialog.DialogResult=options.SelectedIndex>=0);
+        var cancel=Btn(EnterpriseAccountText("取消"),()=>dialog.DialogResult=false);cancel.IsCancel=true;
+        var next=Primary(EnterpriseAccountText("继续"),()=>dialog.DialogResult=options.SelectedIndex>=0);
         next.Name="EnterpriseCustomerProtocolContinue";next.IsEnabled=false;
         options.SelectionChanged+=(s,e)=>next.IsEnabled=options.SelectedIndex>=0;
         controls.Children.Add(cancel);controls.Children.Add(next);body.Children.Add(controls);
@@ -239,44 +308,59 @@ partial class Workspace {
         var owner=session;
         if(item.GroupChat){
             if(CustomerGroupScope(owner,item)){
-                var ask=ChatNavigation("本人问答",()=>OpenCustomerGroupQuestion(owner,item));
-                ask.Name="CustomerGroupOpen";ask.ToolTip="回复仅本人可见";
+                var ask=ChatNavigation(EnterpriseAccountText("本人问答"),()=>OpenCustomerGroupQuestion(owner,item));
+                ask.Name="CustomerGroupOpen";ask.ToolTip=EnterpriseAccountText("回复仅本人可见");
                 Add(row,ask,Dock.Right);
             }
             return;
         }
         var selection=item.Unified.CustomerModel;
         var employee=item.Unified.Employee;
-        if(selection==null&&(employee==null&&!UnifiedFresh(item)||!CustomerEnterpriseScope(owner,item)))return;
-        var button=ChatNavigation(selection!=null?"新建企业对话":"选模型",()=>{
+        if(selection==null&&!CustomerEnterpriseScope(owner,item))return;
+        var button=ChatNavigation(selection!=null?EnterpriseAccountText("新建企业对话"):EnterpriseAccountText("选模型"),()=>{
             if(!CustomerEnterpriseScope(owner,item)||item.Unified.Busy){
-                if(chatThread==item&&!item.Unified.Busy)chatHint.Text="请先切回本对话所属企业。";
+                if(chatThread==item&&!item.Unified.Busy)chatHint.Text=EnterpriseAccountText("请先切回本对话所属企业。");
                 return;
             }
             if(selection!=null){OpenUnifiedBlank(item.Unified.Org);ChatView();return;}
-            if(employee==null&&!UnifiedFresh(item))return;
+            var member=account;
+            var pending=PendingEnterpriseFiles(item);
+            var revision=item.Unified.RoomRevision;
+            int epoch=chatEpoch;
+            Func<bool> current=()=>epoch==chatEpoch&&SameMember(member,account)&&CustomerEnterpriseScope(owner,item)&&
+                employee==item.Unified.Employee&&revision==item.Unified.RoomRevision&&item.Unified.CustomerModel==null&&
+                !item.Unified.Busy&&PendingEnterpriseFiles(item)==pending;
             CustomerModelSettings settings;
             try{settings=ChooseCustomerEnterpriseProfile(owner.Id);}
-            catch(Exception){chatHint.Text="当前 AI 服务暂不可用。草稿已保留。";return;}
-            if(settings==null||!CustomerEnterpriseScope(owner,item)||employee!=item.Unified.Employee)return;
+            catch(Exception){chatHint.Text=EnterpriseAccountText("当前 AI 服务暂不可用。草稿已保留。");return;}
+            if(settings==null||!current())return;
             var org=UnifiedOwner(item.Unified.Org);
             var destination=CustomerModelEndpoint(settings.Endpoint).Authority;
-            var description=employee==null?"仅发送新私聊内容。":
-                "本次为 "+employee.Name+" 的基础岗位对话。将发送员工名称、岗位、部门和新私聊内容，不发送工作记忆或知识库。";
-            if(!ConfirmEnterpriseAction("新建私聊",org+" · "+settings.Model+"\n"+destination+
-                "\n由本人连接的服务计费，不扣企业余额。"+description+"不会带入原会话、草稿或本机附件。","新建私聊")||
-                !CustomerEnterpriseScope(owner,item)||employee!=item.Unified.Employee||employee==null&&!UnifiedFresh(item))return;
+            var description=employee==null?EnterpriseAccountText("仅发送新私聊内容。"):
+                String.Format(EnterpriseAccountText("本次为 {0} 的基础岗位对话。将发送员工名称、岗位、部门和新私聊内容，不发送工作记忆或知识库。"),employee.Name);
+            var attachments=pending==null?EnterpriseAccountText("不带入原会话、草稿或本机附件。"):
+                String.Format(EnterpriseAccountText("仅将本轮已选的 {0} 份本机附件加入新私聊草稿，不带入原对话文字。发送前须再次核对。"),pending.Files.Count);
+            if(!ConfirmEnterpriseAction(EnterpriseAccountText("新建私聊"),org+" · "+settings.Model+"\n"+destination+
+                "\n"+EnterpriseAccountText("由本人连接的服务计费，不扣企业余额。")+"\n"+description+"\n"+attachments,EnterpriseAccountText("新建私聊"))||!current())return;
             CustomerModelSettings latest;
             try{latest=ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);}
             catch(Exception){latest=null;}
             if(latest==null||CustomerDraftBinding(latest)!=CustomerDraftBinding(settings)){
-                chatHint.Text="模型连接已变化，请重新选择。原对话已保留。";return;
+                chatHint.Text=EnterpriseAccountText("模型连接已变化，请重新选择。原对话已保留。");return;
             }
             var thread=CreateChat(generalChat,"");
             BindUnifiedChat(thread,item.Unified.Org);
             SelectCustomerConnection(owner,thread,settings);
             if(employee!=null)thread.Unified.Employee=employee.Bind(item.Unified.RoomRevision);
-            thread.Title=employee==null?"客户直连":employee.Name+" · 基础岗位直连";
+            if(pending!=null){
+                var target=thread.Unified.CustomerModel;
+                foreach(var path in pending.Files){
+                    target.Files.Add(path);
+                    target.ReusedFiles[path]=pending.ReusedFiles[path];
+                }
+                unassignedFiles.Remove(item);
+            }
+            thread.Title=employee==null?EnterpriseAccountText("客户直连"):employee.Name+" · "+EnterpriseAccountText("基础岗位直连");
             SelectChat(thread);ChatView();
         });
         button.Name="EnterpriseCustomerChoice";
@@ -284,6 +368,12 @@ partial class Workspace {
         if(selection!=null){
             if(selection.Files.Count>0)ShowEmployeeFiles(row,item,selection);
             RenderCustomerEnterpriseHint(item);
+        }else{
+            var waiting=PendingEnterpriseFiles(item);
+            if(waiting!=null&&waiting.Files.Count>0){
+                ShowEmployeeFiles(row,item,waiting);
+                chatHint.Text=EnterpriseAccountText("附件仅留在本机。请先选择模型，发送前核对附件。");
+            }
         }
     }
 
@@ -300,13 +390,13 @@ partial class Workspace {
     void OpenCustomerGroupQuestion(CenterSession owner,ChatThread item){
         if(!CustomerGroupScope(owner,item)||closeCustomerGroup!=null||closeAccountDialog!=null)return;
         var selection=item.Unified.CustomerModel;
-        if(selection==null){chatHint.Text="当前群聊尚未接通已授权的模型。草稿已保留。";return;}
+        if(selection==null){chatHint.Text=EnterpriseAccountText("当前群聊尚未接通已授权的模型。草稿已保留。");return;}
         Func<CustomerModelSettings,bool> matches=settings=>settings!=null&&
             settings.Endpoint==selection.Endpoint&&settings.Model==selection.Model&&
             settings.Protocol==selection.Protocol&&CustomerChatProfileKey(settings)==selection.Credential;
         CustomerModelSettings saved;
         try{saved=ReadBoundEnterpriseProfile(owner.Id,selection);}catch(Exception){saved=null;}
-        if(!matches(saved)){chatHint.Text="当前群聊的模型连接已变更。草稿已保留。";return;}
+        if(!matches(saved)){chatHint.Text=EnterpriseAccountText("当前群聊的模型连接已变更。草稿已保留。");return;}
         var turns=new System.Collections.Generic.List<string>();
         var member=account;
         var room=item.Unified.Room;
@@ -316,7 +406,7 @@ partial class Workspace {
         var shade=new Border{Name="CustomerGroupPanel",Background=Ink("#40000000")};
         var box=new DockPanel();
         var heading=new StackPanel();
-        heading.Children.Add(Text("本人问答 · "+UnifiedOwner(member.org),18,true));
+        heading.Children.Add(Text(EnterpriseAccountText("本人问答")+" · "+UnifiedOwner(member.org),18,true));
         heading.Children.Add(Text(saved.Model+" · "+CustomerModelEndpoint(saved.Endpoint).Authority,13));
         heading.Children.Add(Text("客户接口按本面板内的成功问答和本次问题计费。不带群消息，不发到群里。关闭后清空。",13));
         Add(box,heading,Dock.Top);
@@ -457,31 +547,31 @@ partial class Workspace {
             var store=new UnifiedEmployeeSources(scope,_=>current());
             var snapshot=store.Load();
             if(snapshot.Files.Count==0&&!snapshot.HasExperience){
-                selection.Status="当前岗位目录版本下没有本机引用。岗位目录版本已变化时，请重新核对本机引用。";
+                selection.Status=EnterpriseAccountText("当前岗位目录版本下没有本机引用。岗位目录版本已变化时，请重新核对本机引用。");
                 RenderCustomerEnterpriseHint(item);return;
             }
             var form=new StackPanel{Margin=new Thickness(18)};
-            var dialog=WorkforceDialog("选择本轮本机资料",form);
+            var dialog=WorkforceDialog(EnterpriseAccountText("选择本轮本机资料"),form);
             form.Children.Add(EnterpriseLabel(UnifiedOwner(member.org)+" · "+employee.Name+" · "+selection.Model+"\n"+
-                CustomerModelEndpoint(selection.Endpoint).Authority+" · 只用于本轮。"));
+                CustomerModelEndpoint(selection.Endpoint).Authority+" · "+EnterpriseAccountText("只用于本轮。")));
             var options=snapshot.Files.Select(file=>new CheckBox{Content=file.Name+" · "+file.Size+" B",Tag=file.Id,Margin=new Thickness(4)}).ToArray();
             foreach(var option in options)form.Children.Add(option);
-            var experience=new CheckBox{Content="选入本机工作经验",Margin=new Thickness(4)};
+            var experience=new CheckBox{Content=EnterpriseAccountText("选入本机工作经验"),Margin=new Thickness(4)};
             if(snapshot.HasExperience){
                 form.Children.Add(experience);
                 form.Children.Add(new TextBox{Text=store.ReadExperience(snapshot),IsReadOnly=true,MaxHeight=120,
                     TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             }
             var controls=new WrapPanel();form.Children.Add(controls);
-            var cancel=Btn("取消",()=>dialog.DialogResult=false);cancel.IsCancel=true;controls.Children.Add(cancel);
-            controls.Children.Add(Primary("选入本轮",()=>dialog.DialogResult=current()&&
+            var cancel=Btn(EnterpriseAccountText("取消"),()=>dialog.DialogResult=false);cancel.IsCancel=true;controls.Children.Add(cancel);
+            controls.Children.Add(Primary(EnterpriseAccountText("选入本轮"),()=>dialog.DialogResult=current()&&
                 (experience.IsChecked==true||options.Any(x=>x.IsChecked==true))));
             if(dialog.ShowDialog()!=true||!current())return;
             employeeSourceChoices.Remove(selection);
             employeeSourceChoices.Add(selection,new EmployeeSourceChoice{Scope=scope,Snapshot=snapshot,
                 Ids=options.Where(x=>x.IsChecked==true).Select(x=>(string)x.Tag).ToArray(),
                 IncludeExperience=experience.IsChecked==true,Epoch=epoch});
-            selection.Status="已选择本机资料，发送前请核对。";
+            selection.Status=EnterpriseAccountText("已选择本机资料，发送前请核对。");
             RenderCustomerEnterpriseHint(item);
         }catch(Exception){if(current()){selection.Status=EmployeeDirectoryChanged;RenderCustomerEnterpriseHint(item);}}
     }
@@ -489,13 +579,13 @@ partial class Workspace {
     void RenderCustomerEnterpriseHint(ChatThread item){
         var selection=item.Unified.CustomerModel;
         thinking=draft.IsReadOnly=item.Unified.Busy;
-        chatHint.Text=(item.Unified.Employee==null?"客户直连":"基础岗位直连")+" · "+selection.Model+" · "+
-            (selection.Status??(item.Unified.Employee==null?"仅本次私聊，不共享到企业会话。":"不带知识库、工作记忆或原会话。"));
+        chatHint.Text=(item.Unified.Employee==null?EnterpriseAccountText("客户直连"):EnterpriseAccountText("基础岗位直连"))+" · "+selection.Model+" · "+
+            (selection.Status??(item.Unified.Employee==null?EnterpriseAccountText("仅本次私聊，不共享到企业会话。"):EnterpriseAccountText("不带知识库、工作记忆或原会话。")));
         var owner=session;
         if(item.Unified.Employee!=null&&item.Unified.Room==null&&!item.Unified.Busy){
             EmployeeSourceChoice chosen;
             bool hasChoice=employeeSourceChoices.TryGetValue(selection,out chosen)&&chosen.Epoch==chatEpoch;
-            var local=new Hyperlink(new Run(hasChoice?"清除本轮本机资料":"选择本轮本机资料"));
+            var local=new Hyperlink(new Run(hasChoice?EnterpriseAccountText("清除本轮本机资料"):EnterpriseAccountText("选择本轮本机资料")));
             local.Click+=async(s,e)=>{
                 if(!CustomerEnterpriseScope(owner,item)||item.Unified.CustomerModel!=selection||item.Unified.Busy)return;
                 if(hasChoice){employeeSourceChoices.Remove(selection);selection.Status=null;RenderCustomerEnterpriseHint(item);}
@@ -510,7 +600,7 @@ partial class Workspace {
                     OpenUnifiedOptimization(item,0);
             };
             chatHint.Inlines.Add(new Run("  "));chatHint.Inlines.Add(optimize);
-            var caption=selection.AllowTextTool?"关闭本机文本工具":"启用本机文本工具";
+            var caption=selection.AllowTextTool?EnterpriseAccountText("关闭本机文本工具"):EnterpriseAccountText("启用本机文本工具");
             var tool=new Hyperlink(new Run(caption));
             System.Windows.Automation.AutomationProperties.SetName(tool,caption);
             tool.Click+=(s,e)=>{
@@ -530,7 +620,7 @@ partial class Workspace {
             if(await employee.Authorized(client))return UnifiedChatAllowed(item);
         }catch(UnauthorizedAccessException){}
         catch(Exception){
-            if(chatHint!=null&&UnifiedChatAllowed(item))chatHint.Text="暂时无法核对数字员工，请稍后重试。";
+            if(chatHint!=null&&UnifiedChatAllowed(item))chatHint.Text=EnterpriseAccountText("暂时无法核对数字员工，请稍后重试。");
             return false;
         }
         if(UnifiedChatAllowed(item)){
@@ -577,7 +667,7 @@ partial class Workspace {
         EmployeeSourceChoice sourceChoice=null;
         if(!voiceTurn&&openingCaption==null&&employeeSourceChoices.TryGetValue(selection,out sourceChoice)&&sourceChoice.Epoch!=chatEpoch){
             employeeSourceChoices.Remove(selection);
-            selection.Status="本轮本机资料选择已失效，请重新选择。";
+            selection.Status=EnterpriseAccountText("本轮本机资料选择已失效，请重新选择。");
             RenderCustomerEnterpriseHint(item);return;
         }
         if(String.IsNullOrWhiteSpace(input)&&!HasDirectEmployeeFiles(item)&&sourceChoice==null)return;
@@ -627,7 +717,7 @@ partial class Workspace {
                     var sources=new UnifiedEmployeeSources(sourceChoice.Scope,_=>current());
                     sourceFiles=sources.ReadSelected(sourceChoice.Snapshot,sourceChoice.Ids,sourceChoice.IncludeExperience,current);
                     if(sourceFiles.Paths.Intersect(chosenFiles,StringComparer.OrdinalIgnoreCase).Any()){
-                        selection.Status="同一文件已从本机资料和附件各选一次，请去掉重复选择。";return;
+                        selection.Status=EnterpriseAccountText("同一文件已从本机资料和附件各选一次，请去掉重复选择。");return;
                     }
                     files=chosenFiles.Concat(sourceFiles.Paths).ToArray();
                 }catch(Exception){
@@ -653,7 +743,7 @@ partial class Workspace {
                     string chosen;
                     return !selection.ReusedFiles.TryGetValue(entry.Key,out chosen)||chosen!=entry.Value;
                 })){
-                    selection.Status="本机附件已变化，未发送。请重新选择该文件。草稿已保留。";return;
+                    selection.Status=EnterpriseAccountText("本机附件已变化，未发送。请重新选择该文件。草稿已保留。");return;
                 }
                 observed=(file,digest)=>{
                     string expected;
@@ -663,15 +753,15 @@ partial class Workspace {
                     if(sourceFiles!=null&&sourceFiles.Paths.Contains(file,StringComparer.OrdinalIgnoreCase))sourceFiles.Observe(file,digest);
                 };
                 if(!ConfirmEmployeeFiles(item,selection,files,current)){
-                    selection.Status="已取消，草稿和选中资料保留。";return;
+                    selection.Status=EnterpriseAccountText("已取消，草稿和选中资料保留。");return;
                 }
                 if(!current()||draft.Text!=input||!selection.Files.SequenceEqual(chosenFiles))return;
-                selection.Status="正在读取本次确认的资料…";RenderCustomerEnterpriseHint(item);
+                selection.Status=EnterpriseAccountText("正在读取本次确认的资料…");RenderCustomerEnterpriseHint(item);
                 try{
                     data=await Task.Run(payload,stop.Token);
                     if(confirmedFiles.Count!=0)throw new CustomerFileChangedException();
                 }catch(CustomerFileChangedException){
-                    selection.Status="本机附件已变化，未发送。请重新核对并确认本轮附件。草稿已保留。";return;
+                    selection.Status=EnterpriseAccountText("本机附件已变化，未发送。请重新核对并确认本轮附件。草稿已保留。");return;
                 }
                 catch(Exception){selection.Status="资料未能读取，请核对本机文件后重试。未发送。";return;}
                 if(!current())return;
@@ -734,7 +824,7 @@ partial class Workspace {
                         try{
                             var sources=new UnifiedEmployeeSources(sourceChoice.Scope,_=>current());
                             sources.ReadExperience(sourceChoice.Snapshot);
-                        }catch(Exception){selection.Status="本机工作经验已更新。本轮不再续发。";return false;}
+                        }catch(Exception){selection.Status=EnterpriseAccountText("本机工作经验已更新。本轮不再续发。");return false;}
                     }
                 }
                 return current()&&state.Employee==employee;
@@ -760,12 +850,12 @@ partial class Workspace {
                 var approved=ReviewCustomerTextTools(turn,current,stop.Token,
                     files.Select(f=>labelsByPath[f]).ToArray(),settings.Protocol);
                 if(approved==null||!voiceTurn&&!selection.Files.SequenceEqual(chosenFiles)){
-                    selection.Status="本机文本未回传。草稿和原始回包已保留。";return;
+                    selection.Status=EnterpriseAccountText("本机文本未回传。草稿和原始回包已保留。");return;
                 }
                 if(!await stillAuthorized())return;
                 var verified=ReadBoundEnterpriseProfile(owner.Id,selection);
                 if(!turn.Matches(verified)){
-                    selection.Status="客户连接已变更，本机文本未回传。";return;
+                    selection.Status=EnterpriseAccountText("客户连接已变更，本机文本未回传。");return;
                 }
                 var next=native?((CustomerNativeToolTurn)turn).Continue(verified,approved,current,stop.Token):
                     ((CustomerToolTurn)turn).Continue(verified,approved,current,stop.Token);
@@ -787,15 +877,15 @@ partial class Workspace {
             var historyText=input;
             if(files.Length!=0){
                 var names=CustomerFileLabels(selection,files);
-                visible=String.Join("\n",new[]{input}.Where(x=>!String.IsNullOrEmpty(x)).Concat(files.Select(p=>(employee==null?"[客户附件：":"[岗位附件：")+names[p]+"]")));
+                visible=String.Join("\n",new[]{input}.Where(x=>!String.IsNullOrEmpty(x)).Concat(files.Select(p=>"["+EnterpriseAccountText(employee==null?"客户附件：":"岗位附件：")+names[p]+"]")));
                 historyText=(String.IsNullOrEmpty(input)?"":input+"\n")+"[本轮曾附文件，未随当前请求重传。]";
                 selection.Files.Clear();selection.ReusedFiles.Clear();
-                selection.Status+=" 续问不会自动重传附件。";
+                selection.Status+=" "+EnterpriseAccountText("续问不会自动重传附件。");
             }
-            if(selection.Turns.Count==0)item.Title=(employee==null?"客户直连":employee.Name+" · 基础岗位直连")+" · "+UnifiedSummary(openingCaption??visible);
+            if(selection.Turns.Count==0)item.Title=(employee==null?EnterpriseAccountText("客户直连"):employee.Name+" · "+EnterpriseAccountText("基础岗位直连"))+" · "+UnifiedSummary(openingCaption??visible);
             var pair=new[]{visible,answer};
             if(sourceFiles==null){selection.Turns.Add(historyText);selection.Turns.Add(answer);}
-            else selection.Status+=" 本机资料及本轮回复不会进入续问上下文。";
+            else selection.Status+=" "+EnterpriseAccountText("本机资料及本轮回复不会进入续问上下文。");
             state.Own.Add(true);state.Own.Add(false);
             conversation.AddRange(pair);displayed.AddRange(pair);
             if(!voiceTurn&&openingCaption==null&&draft.Text==input)draft.Clear();

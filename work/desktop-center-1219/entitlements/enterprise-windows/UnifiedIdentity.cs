@@ -200,6 +200,55 @@ partial class Workspace {
             MaxHeight=Math.Max(100,Math.Min(338,ActualHeight-330))};
         form.Children.Add(list);
         form.Children.Add(note);
+        var joinTitle=WalletCopy("加入企业");
+        var join=IdentityChoiceButton(joinTitle,ShowMembershipInvitations);
+        var joinLayer=new Grid();
+        joinLayer.Children.Add(join);
+        var badgeText=new TextBlock{FontSize=11,FontWeight=FontWeights.SemiBold,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var badge=new Border{Child=badgeText,MinWidth=17,Height=17,Padding=new Thickness(4,0,4,0),
+            CornerRadius=new CornerRadius(9),HorizontalAlignment=HorizontalAlignment.Right,
+            VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false,Margin=new Thickness(0,-2,0,0)};
+        joinLayer.Children.Add(badge);
+        var idleBackground=join.Background;
+        var idleBorder=join.BorderBrush;
+        var idleForeground=join.Foreground;
+        Action<int?> showInvitations=count=>{
+            bool pending=count.GetValueOrDefault()>0;
+            join.Background=pending?Ink("#0759c7"):idleBackground;
+            join.BorderBrush=pending?Ink("#0759c7"):idleBorder;
+            join.Foreground=pending?System.Windows.Media.Brushes.White:idleForeground;
+            badge.Visibility=count==0?Visibility.Collapsed:Visibility.Visible;
+            badge.Background=pending?Ink("#CC391F"):Ink("#E7EEF8");
+            badgeText.Foreground=pending?System.Windows.Media.Brushes.White:Ink("#526B85");
+            badgeText.Text=count.HasValue?count.Value.ToString():"…";
+            var status=count.HasValue?
+                String.Format(EnterpriseAccountText("待处理邀请：{0}"),count.Value):
+                EnterpriseAccountText("邀请数量未核实");
+            join.ToolTip=status;
+            System.Windows.Automation.AutomationProperties.SetName(join,joinTitle+" · "+status);
+        };
+        int inviteRead=0;
+        Func<Task> refreshInvitations=async()=>{
+            var source=session;
+            int attempt=++inviteRead;
+            showInvitations(null);
+            if(source==null)return;
+            Func<bool> active=()=>session==source&&attempt==inviteRead&&identityPopup.IsOpen&&
+                ReferenceEquals(identityPopup.Child,form.Parent);
+            try{
+                var reply=await Task.Run(()=>source.MembershipRequest(new{action="invitations"}));
+                if(!active()||reply==null||reply.items==null)return;
+                var ids=new HashSet<string>(StringComparer.Ordinal);
+                foreach(var item in reply.items){
+                    if(item==null||item.state!="pending"||item.role!="staff"||String.IsNullOrWhiteSpace(item.id)||
+                       String.IsNullOrWhiteSpace(item.org)||String.IsNullOrWhiteSpace(item.company)||
+                       String.IsNullOrWhiteSpace(item.name)||!ids.Add(item.id))return;
+                }
+                showInvitations(ids.Count);
+            }catch(CenterSession.Expired){if(active())ForgetAccount();}
+            catch(Exception){if(active())showInvitations(null);}
+        };
         var reload=IdentityChoiceButton(WalletCopy("刷新企业列表"),()=>{});
         reload.Click+=async(s,e)=>{
             var owner=session;
@@ -207,11 +256,11 @@ partial class Workspace {
             reload.IsEnabled=false;
             membershipStatus=WalletCopy("正在读取企业授权…");
             if(refreshIdentityChoices!=null)refreshIdentityChoices();
-            try{await RefreshUnifiedIdentities(owner);}
+            try{await Task.WhenAll(RefreshUnifiedIdentities(owner),refreshInvitations());}
             finally{reload.IsEnabled=true;}
         };
         var actions=new WrapPanel();
-        actions.Children.Add(IdentityChoiceButton(WalletCopy("加入企业"),ShowMembershipInvitations));
+        actions.Children.Add(joinLayer);
         actions.Children.Add(IdentityChoiceButton(WalletCopy("新建企业"),ShowEnterpriseApplication));
         actions.Children.Add(reload);
         form.Children.Add(actions);
@@ -269,6 +318,7 @@ partial class Workspace {
             list.ScrollToVerticalOffset(offset);
         };
         search.TextChanged+=(s,e)=>{if(refreshIdentityChoices!=null)refreshIdentityChoices();};
+        form.Loaded+=async(s,e)=>await refreshInvitations();
         refreshIdentityChoices();identityPopup.IsOpen=true;search.Focus();
     }
 

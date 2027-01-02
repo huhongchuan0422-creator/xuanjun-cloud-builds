@@ -2675,6 +2675,21 @@ partial class Workspace {
             return mark;
         }
     }
+    void AddNicknameRate(StackPanel body,Action<Action> translate){
+        var rate=EnterpriseLabel("");
+        rate.Foreground=Ink("#526B85");
+        rate.Margin=new Thickness(0,rate.Margin.Top,rate.Margin.Right,rate.Margin.Bottom);
+        rate.TextWrapping=TextWrapping.Wrap;
+        body.Children.Add(rate);
+        translate(()=>{
+#if UNIFIED
+            rate.Text=WalletCopy("人民币 ¥9.90 / 次")+StyleUsdtReference(1)+
+                (enterpriseLanguageIndex==0?"。付款确认后生效。":"");
+#else
+            rate.Text=enterpriseLanguageIndex==0?"人民币 ¥9.90 / 次。付款确认后生效。":Yuan(990);
+#endif
+        });
+    }
     async Task NicknameSettings(StackPanel body,Action<Action> translate){
         var chat=activeChat;
 #if UNIFIED
@@ -2692,6 +2707,7 @@ partial class Workspace {
         if(!String.IsNullOrEmpty(chat)&&!current())throw new UnauthorizedAccessException();
 #endif
         if(String.IsNullOrEmpty(chat)){
+            AddNicknameRate(body,translate);
             var empty=EnterpriseLabel("",BodySize);
             translate(()=>empty.Text=SettingText("请先打开要修改 AI 昵称的对话。"));
             body.Children.Add(empty);
@@ -2769,18 +2785,8 @@ partial class Workspace {
 #endif
             await ShowBrandPayment(order,"nickname");
         },true);
-        var rate=EnterpriseLabel("");
-        rate.Foreground=Ink("#526B85");
-        rate.Margin=new Thickness(0,rate.Margin.Top,rate.Margin.Right,rate.Margin.Bottom);
-        body.Children.Add(rate);
+        AddNicknameRate(body,translate);
         translate(()=>{
-#if UNIFIED
-            rate.TextWrapping=TextWrapping.Wrap;
-            rate.Text=WalletCopy("人民币 ¥9.90 / 次")+StyleUsdtReference(1)+
-                (enterpriseLanguageIndex==0?"。付款确认后生效。":"");
-#else
-            rate.Text=enterpriseLanguageIndex==0?"人民币 ¥9.90 / 次。付款确认后生效。":Yuan(990);
-#endif
             checkout.Content=enterpriseLanguageIndex==0?"确认预览并查看报价":String.Format(SettingText("确认预览并下单 · {0} / 次"),Yuan(990));
         });
         checkout.Template=InviteMemberFace;
@@ -2944,7 +2950,14 @@ partial class Workspace {
         },true);
         translate(()=>saveSlogan.Content=SettingText("保存宣传语"));
         row.Children.Add(saveSlogan);
-        var history=await enterprise.Send(new{action="brand_history"});
+        translate(()=>loginPreview.ToolTip=SettingText("登录页宣传语"));
+        welcome.Visibility=row.Visibility=Visibility.Collapsed;
+        previewPanel.Children.Add(welcome);previewPanel.Children.Add(row);
+        loginPreview.Click+=(s,a)=>{
+            bool open=welcome.Visibility!=Visibility.Visible;
+            welcome.Visibility=row.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+            if(open)slogan.Focus();
+        };
         var historyBody=new StackPanel();
         var historyFrame=new Border{Child=historyBody,Padding=new Thickness(16),BorderThickness=new Thickness(1),
             BorderBrush=Ink("#C9DEFF"),CornerRadius=new CornerRadius(10)};
@@ -2952,6 +2965,41 @@ partial class Workspace {
         var purchasedHeading=EnterpriseLabel("",SectionSize,true);
         purchasedHeading.Margin=new Thickness(0,0,0,10);historyBody.Children.Add(purchasedHeading);
         translate(()=>purchasedHeading.Text=enterpriseLanguageIndex==0?"已购样式 · 免费回退":SettingText("已购样式"));
+        var member=account;
+        var revision=enterprise.SessionRevision;
+        Func<bool> historyCurrent=()=>enterprisePageSurface==body&&currentSettingsSection=="brand"&&
+            enterprise.SessionRevision==revision&&member!=null&&member==account&&member.role=="admin";
+        EnterpriseClient.Item history=null;
+#if UNIFIED
+        var owner=session;
+        bool historyDenied=false;
+        try{
+            history=await enterprise.Send(new{action="brand_history"});
+        }catch(UnauthorizedAccessException){
+            historyDenied=true;
+        }
+        if(historyDenied){
+            // Recheck membership just like the general enterprise denial handler.
+            await RefreshUnifiedIdentities(owner);
+            if(owner!=null&&owner==session&&historyCurrent()&&HasUnifiedMember(member)){
+                Func<string> reason=()=>SettingText("已购样式")+" · "+EnterpriseAccountText("未授权");
+                var denied=EnterpriseLabel("");
+                translate(()=>denied.Text=reason());
+                historyBody.Children.Add(denied);
+                ShowLocalizedNotice(reason);
+            }
+            return;
+        }
+#else
+        history=await enterprise.Send(new{action="brand_history"});
+#endif
+        if(!historyCurrent())return;
+        if(history==null||history.items==null){
+            var missing=EnterpriseLabel("");
+            translate(()=>missing.Text=SettingText("已购样式")+" · "+EnterpriseAccountText("暂时无法读取此页数据，请重试。"));
+            historyBody.Children.Add(missing);
+            return;
+        }
         Action<bool,FrameworkElement[]> addStyleRow=(header,cells)=>{
             var tableRow=new Grid{MinHeight=header?36:52,Background=header?Ink("#EDF4FD"):Brushes.White};
             foreach(var part in new[]{46,20,34})tableRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(part,GridUnitType.Star)});
@@ -2964,7 +3012,7 @@ partial class Workspace {
             historyBody.Children.Add(new Border{Child=tableRow,BorderThickness=new Thickness(0,0,0,1),BorderBrush=Ink("#E1E9F3"),SnapsToDevicePixels=true});
         };
         addStyleRow(true,new FrameworkElement[]{EnterpriseLabel("样式",BodySize,true),EnterpriseLabel("状态",BodySize,true),EnterpriseLabel("操作",BodySize,true)});
-        foreach(var item in history.items??new EnterpriseClient.Item[0]){
+        foreach(var item in history.items){
             var restore=CommandButton("",async()=>{
                 var result=await enterprise.Send(new{action="brand_restore",reference=item.reference,kind=item.kind});
                 if(!result.saved||result.reference!=item.reference)throw new InvalidDataException();
@@ -2981,14 +3029,6 @@ partial class Workspace {
             restore.Height=restore.MinHeight=32;restore.Foreground=Ink("#18324F");restore.BorderBrush=Ink("#B9CCE3");
             addStyleRow(false,new FrameworkElement[]{record,EnterpriseLabel("已购买"),restore});
         }
-        translate(()=>loginPreview.ToolTip=SettingText("登录页宣传语"));
-        welcome.Visibility=row.Visibility=Visibility.Collapsed;
-        previewPanel.Children.Add(welcome);previewPanel.Children.Add(row);
-        loginPreview.Click+=(s,a)=>{
-            bool open=welcome.Visibility!=Visibility.Visible;
-            welcome.Visibility=row.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-            if(open)slogan.Focus();
-        };
     }
     static bool IsBrandService(string service){
         return service=="brand_bundle"||service=="brand_logo"||service=="brand_background"||service=="brand_nickname";

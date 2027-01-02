@@ -2114,7 +2114,14 @@ partial class Workspace:Window{
   dismiss.Name="CloseServiceUsage";dismiss.HorizontalAlignment=HorizontalAlignment.Left;body.Children.Add(dismiss);
   var previous=layers.Children[0];
   var previousOffset=scroll.VerticalOffset;
+  // The detail overlay can open before a child receives keyboard focus.
+  KeyEventHandler dismissUsage=(s,e)=>{
+   if(e.Key!=Key.Escape||!shade.IsVisible)return;
+   e.Handled=true;
+   DismissAccountDialog();
+  };
   closeAccountDialog=()=>{
+   PreviewKeyDown-=dismissUsage;
    if(choice!=null)body.Children.Remove(choice);
    layers.Children.Remove(shade);previous.IsEnabled=true;closeAccountDialog=null;
    if(origin.IsVisible&&origin.IsEnabled){
@@ -2123,13 +2130,14 @@ partial class Workspace:Window{
    }
   };
   KeyboardNavigation.SetTabNavigation(shade,KeyboardNavigationMode.Cycle);
-  shade.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;DismissAccountDialog();}};
+  PreviewKeyDown+=dismissUsage;
+  shade.Loaded+=(s,e)=>{if(IsActive&&shade.IsVisible&&!shade.IsKeyboardFocusWithin)cross.Focus();};
   shade.MouseLeftButtonDown+=(s,e)=>{
    if(!ReferenceEquals(e.OriginalSource,shade))return;
    e.Handled=true;
    DismissAccountDialog();
   };
-  previous.IsEnabled=false;layers.Children.Add(shade);cross.Focus();
+  previous.IsEnabled=false;layers.Children.Add(shade);
  }
  void Shop(Func<Task<Catalog>> readCatalog,bool showCart){
  var offers=new Dictionary<string,string>();var productRows=products;

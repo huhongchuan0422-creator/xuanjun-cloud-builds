@@ -127,6 +127,7 @@ partial class Workspace {
         draft.TextChanged-=UnifiedDraftChanged;
     }
     void RemoveUnifiedChat(ChatThread item){
+        unassignedFiles.Remove(item);
         ForgetCustomerDraft(item);
         var selection=item.Unified.CustomerModel;
         if(selection!=null&&selection.Request!=null)selection.Request.Cancel();
@@ -259,6 +260,8 @@ partial class Workspace {
         return value.Substring(start,Char.IsHighSurrogate(value[start+19])?19:20)+"…";
     }
     bool HasUnifiedDraft(ChatThread item){
+        if(item==null)return false;
+        if(HasUnassignedFiles(item)||item.Unified.CustomerModel!=null&&item.Unified.CustomerModel.Files.Count>0)return true;
         return item==chatThread?draft.Text.Length!=0||attached.Count!=0:
             item.Draft!=null&&(!String.IsNullOrEmpty(item.Draft.text)||item.Draft.files.Length>0);
     }
@@ -340,7 +343,7 @@ partial class Workspace {
             WalletValue(sender,"",UnifiedOwner(item.Unified.Org));
             Add(row,sender,Dock.Left);
             var receive=ChatNavigation("",()=>{
-                if(item==chatThread&&UnifiedChatAllowed(item))ShowUnifiedAttachments(item);
+                if(item==chatThread&&UnifiedChatAllowed(item)&&item.Unified.Room!=null)ShowUnifiedSharedFiles(item);
             });
             receive.Name="IncomingFiles";receive.Visibility=Visibility.Collapsed;
             receive.Padding=new Thickness(5,0,5,0);receive.Margin=new Thickness(2,0,2,0);
@@ -376,7 +379,7 @@ partial class Workspace {
     internal void OpenUnifiedConversations(){
         if(session==null)return;
         if((chatThread==null||UnifiedFresh(chatThread)&&chatThread.Unified.Org==unifiedChatIdentity&&
-            draft.Text.Length==0&&attached.Count==0)&&TryRestoreCustomerDraft()){
+            !HasUnifiedDraft(chatThread))&&TryRestoreCustomerDraft()){
             OpenChat(chatThread);
             return;
         }
@@ -728,6 +731,8 @@ partial class Workspace {
                 foreach(var room in rooms){
                     var item=UnifiedRoom(org,room.id);
                     var state=item.Unified;
+                    if(room.groupChat||state.RoomRevision!=null&&state.RoomRevision!=room.roomRevision)
+                        unassignedFiles.Remove(item);
                     if(seen&&!state.Busy&&room.seq>state.LastSeq)state.Unread=true;
                     state.PendingFiles=room.pendingFiles;
                     if(room.lastMessageAt>0)state.MessageTime=room.lastMessageAt;
@@ -890,6 +895,8 @@ partial class Workspace {
                     messages.Add(message);cursor=message.seq;
                 }
             }while(result.more);
+            if(result.groupChat||state.RoomRevision!=null&&state.RoomRevision!=roomRevision)
+                unassignedFiles.Remove(item);
             if(state.RoomRevision!=null&&state.RoomRevision!=roomRevision){
                 item.Draft=null;
                 if(chatThread==item){draft.Clear();attached.Clear();}
@@ -973,10 +980,14 @@ partial class Workspace {
         }catch(Exception){if(current())chatHint.Text="成员名单或邀请结果未确认，请重试。";}
     }
     async void ShowUnifiedAttachments(ChatThread item){
-        if(item.Unified.CustomerModel!=null&&item.Unified.Room==null){
+        if(!item.GroupChat&&item.SharedRoom==null){
             await PickEmployeeFiles(item);return;
         }
-        if(item.Unified.CustomerModel!=null){chatHint.Text="本直连私聊仅发送文字。共享文件请先新建企业对话。";return;}
+        ShowUnifiedSharedFiles(item);
+    }
+    async void ShowUnifiedSharedFiles(ChatThread item){
+        if(item!=chatThread||!UnifiedChatAllowed(item)||item.Unified.CustomerModel!=null||
+           item.Unified.Room==null&&!item.GroupChat&&item.SharedRoom==null)return;
         try{
             var client=await UnifiedChannel(item);
             if(chatThread!=item)return;
@@ -1020,16 +1031,16 @@ partial class Workspace {
         var state=item.Unified;
         if(state.Busy||openingUnifiedThread!=null||!UnifiedChatAllowed(item))return;
         if(state.CustomerModel!=null){await SendCustomerEnterprise(item,input);return;}
-        if(String.IsNullOrWhiteSpace(input))return;
+        if(String.IsNullOrWhiteSpace(input)&&(item.GroupChat||!HasUnassignedFiles(item)))return;
         if(!item.GroupChat){
-            if(state.Org!=unifiedChatIdentity)chatHint.Text="请先切回本对话所属企业，草稿已保留。";
+            if(state.Org!=unifiedChatIdentity)chatHint.Text=EnterpriseAccountText("请先切回本对话所属企业，草稿已保留。");
             else if(!CustomerEnterpriseScope(session,item))
-                chatHint.Text="请新建企业对话并选择客户直连。原会话和草稿已保留。";
+                chatHint.Text=EnterpriseAccountText("请新建企业对话并选择客户直连。原会话和草稿已保留。");
             else if(!HasCustomerEnterpriseProfile(session.Id,null)&&!HasCustomerEnterpriseProfile(session.Id,CustomerMessages)&&
                     !HasCustomerEnterpriseProfile(session.Id,CustomerGenerateContent))
-                chatHint.Text="当前 AI 服务暂不可用。草稿已保留。";
-            else chatHint.Text=state.Employee==null?"请选择客户直连后在新私聊提问。原草稿已保留。":
-                "请选择基础岗位直连后在新私聊提问。原草稿已保留。";
+                chatHint.Text=EnterpriseAccountText("当前 AI 服务暂不可用。草稿已保留。");
+            else chatHint.Text=state.Employee==null?EnterpriseAccountText("请选择客户直连后在新私聊提问。原草稿已保留。"):
+                EnterpriseAccountText("请选择基础岗位直连后在新私聊提问。原草稿已保留。");
             return;
         }
         // Preserve explicit AI questions in the composer, away from the shared discussion.
