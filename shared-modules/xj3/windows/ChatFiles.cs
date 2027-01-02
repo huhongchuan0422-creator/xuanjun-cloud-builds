@@ -290,7 +290,8 @@ partial class Workspace {
                     paths.AddRange(additions);
                     render();
                     showStatus("",new object[0]);
-                }catch(Exception error) when(error is IOException||error is UnauthorizedAccessException){
+                }catch(Exception error){
+                    if(!(error is IOException)&&!(error is UnauthorizedAccessException))throw;
                     ct.ThrowIfCancellationRequested();
                     showStatus("无法读取所选文件，请重新选择。",new object[0]);
                 }

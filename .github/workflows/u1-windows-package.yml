@@ -6,6 +6,7 @@ on:
     branches: [qa/u1-235-016-candidate]
     paths:
       - '.github/workflows/u1-windows-package.yml'
+      - 'shared-modules/xj3/windows/ChatFiles.cs'
 
 permissions:
   actions: read
