@@ -20,6 +20,7 @@ sealed class EnterpriseWindowCapture : IDisposable
     [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr hwnd, out uint affinity);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out ScreenBounds bounds);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out ScreenBounds bounds);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
     [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr hwnd);
@@ -283,7 +284,7 @@ sealed class EnterpriseWindowCapture : IDisposable
             before.Select((window, i) => window.Same(after[i])).All(same => same);
     }
 
-    static bool AvailableWindow(IntPtr window)
+    internal static bool AvailableWindow(IntPtr window)
     {
         uint affinity;
         int cloaked;
@@ -292,7 +293,7 @@ sealed class EnterpriseWindowCapture : IDisposable
             && GetWindowDisplayAffinity(window, out affinity) && affinity == 0;
     }
 
-    static long WindowStart(int pid)
+    internal static long WindowStart(int pid)
     {
         try { using (var process = Process.GetProcessById(pid)) return process.StartTime.ToUniversalTime().Ticks; }
         catch (ArgumentException) { return 0; }
@@ -342,13 +343,25 @@ sealed class EnterpriseWindowCapture : IDisposable
         finally { SetThreadDpiAwarenessContext(previous); }
     }
 
-    public async Task<BitmapSource> CaptureAsync(IntPtr hwnd, int pid, long processStartTicks)
+    public Task<BitmapSource> CaptureAsync(IntPtr hwnd, int pid, long processStartTicks)
     {
-        if (Volatile.Read(ref disposed) != 0 || !Printable(hwnd, pid, processStartTicks) || !captureSlot.Wait(0))
+        return CaptureBoundAsync(hwnd, pid, processStartTicks, false);
+    }
+
+    // The assistant's confirmation dialog can remain in front. PrintWindow renders
+    // the selected client surface directly, without sampling the composited desktop.
+    internal Task<BitmapSource> CaptureClientAsync(IntPtr hwnd, int pid, long processStartTicks)
+    {
+        return CaptureBoundAsync(hwnd, pid, processStartTicks, true);
+    }
+
+    async Task<BitmapSource> CaptureBoundAsync(IntPtr hwnd, int pid, long processStartTicks, bool clientOnly)
+    {
+        if (!Printable(hwnd, pid, processStartTicks, clientOnly) || !captureSlot.Wait(0))
             return null;
         // A hung PrintWindow call keeps the sole native slot until it exits; no endless background queue.
         var work = Task.Run(() => {
-            try { return AtPhysicalDpi(() => RenderBoundWindow(hwnd, pid, processStartTicks)); }
+            try { return AtPhysicalDpi(() => RenderBoundWindow(hwnd, pid, processStartTicks, clientOnly)); }
             catch (InvalidOperationException) { return null; }
             catch (ArgumentException) { return null; }
             catch (ExternalException) { return null; }
@@ -357,26 +370,34 @@ sealed class EnterpriseWindowCapture : IDisposable
         var deadline = Task.Delay(TimeSpan.FromSeconds(2), stop.Token);
         if (await Task.WhenAny(work, deadline).ConfigureAwait(false) != work) return null;
         var frame = await work.ConfigureAwait(false);
-        return Printable(hwnd, pid, processStartTicks) ? frame : null;
+        return Printable(hwnd, pid, processStartTicks, clientOnly) ? frame : null;
     }
 
-    bool Printable(IntPtr hwnd, int pid, long ticks)
+    bool Printable(IntPtr hwnd, int pid, long ticks, bool clientOnly)
     {
         uint affinity;
         int cloaked;
         bool enabled;
         var popup = GetLastActivePopup(hwnd);
-        return Volatile.Read(ref disposed) == 0 && Active(hwnd, pid, ticks) && IsWindowEnabled(hwnd)
+        return Volatile.Read(ref disposed) == 0 && IsWindowEnabled(hwnd)
+            && (clientOnly ? OrdinaryDesktop() && Matches(hwnd, pid, ticks) && IsWindowVisible(hwnd) && !IsIconic(hwnd)
+                           : Active(hwnd, pid, ticks))
             && (popup == hwnd || popup == IntPtr.Zero || !IsWindowVisible(popup)) && !IsHungAppWindow(hwnd)
             && DwmIsCompositionEnabled(out enabled) == 0 && enabled
             && DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked == 0
             && GetWindowDisplayAffinity(hwnd, out affinity) && affinity == 0;
     }
 
-    BitmapSource RenderBoundWindow(IntPtr hwnd, int pid, long ticks)
+    static bool RenderBounds(IntPtr hwnd, bool clientOnly, out ScreenBounds bounds)
+    {
+        if (!clientOnly) return PhysicalBounds(hwnd, out bounds);
+        return GetClientRect(hwnd, out bounds) && bounds.Width > 0 && bounds.Height > 0;
+    }
+
+    BitmapSource RenderBoundWindow(IntPtr hwnd, int pid, long ticks, bool clientOnly)
     {
         ScreenBounds bounds, after;
-        if (!Printable(hwnd, pid, ticks) || !PhysicalBounds(hwnd, out bounds)) return null;
+        if (!Printable(hwnd, pid, ticks, clientOnly) || !RenderBounds(hwnd, clientOnly, out bounds)) return null;
         int width = bounds.Width, height = bounds.Height, stride = width * 4;
         if (width > 8192 || height > 8192 || (long)width * height > 16777216) return null;
         var info = new Dib { Size = 40, Width = width, Height = -height, Planes = 1, Bits = 32 };
@@ -387,12 +408,14 @@ sealed class EnterpriseWindowCapture : IDisposable
             bitmap = CreateDIBSection(dc, ref info, 0, out pixels, IntPtr.Zero, 0);
             if (bitmap == IntPtr.Zero || pixels == IntPtr.Zero) return null;
             previous = SelectObject(dc, bitmap);
-            if (previous == IntPtr.Zero || previous == new IntPtr(-1) || !Printable(hwnd, pid, ticks)
-                || !PrintWindow(hwnd, dc, 2) || !GdiFlush() || !Printable(hwnd, pid, ticks)
-                || !PhysicalBounds(hwnd, out after) || !bounds.Same(after)) return null;
+            const uint renderFullContent = 2, clientArea = 1;
+            if (previous == IntPtr.Zero || previous == new IntPtr(-1) || !Printable(hwnd, pid, ticks, clientOnly)
+                || !PrintWindow(hwnd, dc, clientOnly ? renderFullContent | clientArea : renderFullContent)
+                || !GdiFlush() || !Printable(hwnd, pid, ticks, clientOnly)
+                || !RenderBounds(hwnd, clientOnly, out after) || !bounds.Same(after)) return null;
             var bytes = new byte[stride * height];
             Marshal.Copy(pixels, bytes, 0, bytes.Length);
-            if (!HasPixels(bytes) || !Printable(hwnd, pid, ticks)) return null;
+            if (!HasPixels(bytes) || !Printable(hwnd, pid, ticks, clientOnly)) return null;
             var frame = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, bytes, stride);
             frame.Freeze();
             return frame;

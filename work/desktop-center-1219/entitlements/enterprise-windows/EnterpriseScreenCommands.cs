@@ -489,3 +489,123 @@ partial class Workspace {
         };
     }
 }
+
+#if UNIFIED
+internal static class VisionWindowCapture {
+    delegate bool WindowVisitor(IntPtr hwnd,IntPtr arg);
+    [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visitor,IntPtr arg);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out int pid);
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr hwnd,System.Text.StringBuilder title,int capacity);
+
+    internal sealed class Target {
+        internal readonly IntPtr Window;
+        internal readonly string Title;
+        internal readonly int Process;
+        internal readonly long Started;
+        internal readonly uint ThreadId;
+        internal int Width,Height;
+        internal IntPtr CapturedFocus;
+
+        internal Target(IntPtr hwnd,string title,int pid,long started,uint threadId){
+            Window=hwnd;Title=title;Process=pid;Started=started;ThreadId=threadId;
+        }
+        public override string ToString(){
+            return Title+"  ·  "+Process+" / "+Window.ToInt64().ToString("X");
+        }
+    }
+
+    internal static bool IsCurrent(Target target){
+        if(target==null||target.Started<=0)return false;
+        int pid;
+        return GetWindowThreadProcessId(target.Window,out pid)==target.ThreadId&&pid==target.Process&&
+            EnterpriseWindowCapture.Matches(target.Window,pid,target.Started)&&
+            EnterpriseWindowCapture.AvailableWindow(target.Window);
+    }
+
+    internal static Target Pick(Window owner){
+        if(owner==null||!owner.IsVisible)return null;
+        var picker=new Window{
+            Owner=owner,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Title="选择协助窗口",Width=480,Height=390,ShowInTaskbar=false,
+            Background=System.Windows.Media.Brushes.White,FlowDirection=owner.FlowDirection
+        };
+        var pane=new DockPanel{Margin=new Thickness(18)};
+        picker.Content=pane;
+        var status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,12)};
+        DockPanel.SetDock(status,Dock.Top);
+        pane.Children.Add(status);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,
+            Margin=new Thickness(0,12,0,0)};
+        DockPanel.SetDock(actions,Dock.Bottom);
+        pane.Children.Add(actions);
+        var windows=new ListBox{HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        System.Windows.Automation.AutomationProperties.SetName(windows,"可选窗口");
+        pane.Children.Add(windows);
+        Func<string,Button> add=caption=>{
+            var button=new Button{Content=caption,MinHeight=34,Padding=new Thickness(12,4,12,4),
+                Margin=new Thickness(6,0,0,0)};
+            actions.Children.Add(button);
+            return button;
+        };
+        var refresh=add("刷新");
+        add("取消").IsCancel=true;
+        var confirm=add("选择此窗口");
+        confirm.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(19,86,181));
+        confirm.Foreground=System.Windows.Media.Brushes.White;
+        confirm.IsEnabled=false;
+        windows.SelectionChanged+=(s,e)=>confirm.IsEnabled=windows.SelectedItem is Target;
+        int self;
+        using(var process=System.Diagnostics.Process.GetCurrentProcess())self=process.Id;
+        Action load=()=>{
+            windows.Items.Clear();
+            var shell=GetShellWindow();
+            var title=new System.Text.StringBuilder(1024);
+            EnumWindows((hwnd,arg)=>{
+                int pid;
+                var threadId=GetWindowThreadProcessId(hwnd,out pid);
+                if(threadId==0||pid<=0||pid==self||hwnd==shell||
+                   !EnterpriseWindowCapture.AvailableWindow(hwnd)||GetWindowText(hwnd,title,title.Capacity)==0)return true;
+                long started=EnterpriseWindowCapture.WindowStart(pid);
+                if(started>0)windows.Items.Add(new Target(hwnd,title.ToString(),pid,started,threadId));
+                return true;
+            },IntPtr.Zero);
+            status.Text=windows.Items.Count==0?"暂无可选窗口，请先打开或还原目标窗口，再刷新。":
+                "仅共享所选窗口的内容区域。请选择窗口，再确认本次协助。";
+        };
+        refresh.Click+=(s,e)=>load();
+        confirm.Click+=(s,e)=>{
+            var selected=windows.SelectedItem as Target;
+            if(!IsCurrent(selected)){
+                load();
+                status.Text="窗口已变化，请重新选择。";
+                return;
+            }
+            picker.DialogResult=true;
+        };
+        load();
+        return picker.ShowDialog()==true?windows.SelectedItem as Target:null;
+    }
+
+    internal static byte[] Capture(Target target){
+        if(!IsCurrent(target))throw new InvalidOperationException("所选窗口不可用，请重新选择。");
+        var focus=VisionWindowActions.FocusedControl(target.Window);
+        BitmapSource frame;
+        using(var reader=new EnterpriseWindowCapture()){
+            frame=reader.CaptureClientAsync(target.Window,target.Process,target.Started).GetAwaiter().GetResult();
+        }
+        if(frame==null||!IsCurrent(target))throw new InvalidOperationException("无法读取所选窗口，请检查窗口状态。");
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(frame));
+        using(var buffer=new MemoryStream()){
+            encoder.Save(buffer);
+            if(!IsCurrent(target))throw new InvalidOperationException("窗口已变化，请重新选择。");
+            target.CapturedFocus=focus==VisionWindowActions.FocusedControl(target.Window)?focus:IntPtr.Zero;
+            target.Width=frame.PixelWidth;
+            target.Height=frame.PixelHeight;
+            return buffer.ToArray();
+        }
+    }
+}
+#endif
