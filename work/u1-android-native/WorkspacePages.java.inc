@@ -224,7 +224,7 @@
         host.uiLanguage().text(note,"仅供参考，暂未开通收银。");
         parent.addView(note,lp(-1,-2,6));
         final List<String> selection=new ArrayList<>(targets);
-        TextView verify=button("核对报价",false,()->{});
+        TextView verify=button("核对报价",true,()->{});
         host.uiLanguage().text(verify,"核对报价");
         host.uiLanguage().description(verify,"核对报价");
         verify.setOnClickListener(v->{
@@ -360,6 +360,101 @@
             });
         },"U1-icon-preview").start();
     }
+    private void colorPurchase(LinearLayout settings,TextView choice,String owner){
+        TextView price=text("",15,BLUE,true);
+        host.uiLanguage().rawText(price,appearancePrice(1));
+        settings.addView(price,lp(-1,-2,10));
+        TextView note=text("",13,0xff536986,false);
+        String key="pending-color:"+owner;
+        String pending=appPalettes().getString(key,"");
+        TextView buy=button(pending.isEmpty()?"购买":"查询原订单",true,()->{});
+        settings.addView(buy,lp(-1,dp(45),8));
+        settings.addView(note,lp(-1,-2,6));
+        java.util.function.BooleanSupplier current=()->owner!=null&&owner.equals(startupPageKey())&&
+            buy.isAttachedToWindow()&&active("theme")&&!host.frozen();
+        buy.setOnClickListener(v->{
+            if(!buy.isEnabled()||!current.getAsBoolean())return;
+            String last=appPalettes().getString(key,"");
+            String[] prior=last.split(":",-1);
+            boolean check=!last.isEmpty();
+            if(check&&prior.length!=3){note.setText("请先核对钱包中的原订单。");return;}
+            int index=check?Arrays.asList(APP_COLORS).indexOf(prior[0]):
+                Arrays.asList(APP_COLOR_LABELS).indexOf(choice.getText().toString());
+            if(index<=0||index>=APP_COLORS.length){note.setText("默认配色免费，请选择其他配色购买。");return;}
+            String color=APP_COLORS[index];
+            buy.setEnabled(false);
+            note.setText(check?"正在查询原订单…":"正在核对报价…");
+            Runnable loadOrder=()->host.appColorOrder(color,check?prior[1]:null,check?prior[2]:null,false,order->{
+                if(!current.getAsBoolean())return;
+                buy.setEnabled(true);
+                if(order==null){
+                    note.setText(check?"支付结果待核，请查询原订单。":"暂未取得有效报价，未付款。");return;
+                }
+                if(check){
+                    if(!last.equals(appPalettes().getString(key,"")))return;
+                    if("PAID".equals(order.opt("state"))){
+                        appPalettes().edit().remove(key).apply();
+                        applyPurchasedColor(owner,index,note,buy,choice);
+                    }else note.setText("原订单尚未确认支付，请稍后再查。");
+                    return;
+                }
+                if(!APP_COLOR_LABELS[index].equals(choice.getText().toString())){
+                    note.setText("配色已变更，请重新核对。");return;
+                }
+                if(!"QUOTED".equals(order.opt("state"))){note.setText("请在预览中恢复已购配色。");return;}
+                long balance=order.optLong("storedFen",-1);
+                if(balance<990){note.setText(balance<0?"暂未取得储值余额。":"储值余额不足，请先到钱包充值。");return;}
+                String ref=order.optString("reference"),version=order.optString("version");
+                note.setText("使用人民币储值余额支付，USDT 仅为折算价。");
+                new android.app.AlertDialog.Builder(a).setTitle("确认购买")
+                    .setMessage("App 配色 · "+APP_COLOR_LABELS[index]+"\n储值余额支付 ¥9.90")
+                    .setNegativeButton("取消",null)
+                    .setPositiveButton("确认支付 ¥9.90",(d,which)->{
+                        if(!current.getAsBoolean()||!buy.isEnabled()||appPalettes().contains(key)||
+                           !APP_COLOR_LABELS[index].equals(choice.getText().toString()))return;
+                        String saved=color+":"+ref+":"+version;
+                        if(!appPalettes().edit().putString(key,saved).commit()){
+                            note.setText("无法保存订单号，未付款。");return;
+                        }
+                        buy.setEnabled(false);
+                        buy.setText("查询原订单");buy.setContentDescription(buy.getText());
+                        note.setText("正在支付…");
+                        host.appColorOrder(color,ref,version,true,receipt->{
+                            if(!current.getAsBoolean()||!saved.equals(appPalettes().getString(key,"")))return;
+                            buy.setEnabled(true);
+                            if(receipt==null||!"PAID".equals(receipt.opt("state"))){
+                                note.setText("支付结果待核，请查询原订单。");return;
+                            }
+                            appPalettes().edit().remove(key).apply();
+                            applyPurchasedColor(owner,index,note,buy,choice);
+                        });
+                    }).show();
+            });
+            if(check){loadOrder.run();return;}
+            host.readAppColors(colors->{
+                if(!current.getAsBoolean())return;
+                if(!APP_COLOR_LABELS[index].equals(choice.getText().toString())){
+                    buy.setEnabled(true);note.setText("配色已变更，请重新核对。");return;
+                }
+                if(colors.contains(color)){
+                    buy.setEnabled(true);note.setText("已购此配色，可在预览中免费恢复。");return;
+                }
+                loadOrder.run();
+            },()->{
+                if(!current.getAsBoolean())return;
+                buy.setEnabled(true);note.setText("暂未能核对已购配色，未付款。");
+            });
+        });
+    }
+    private void applyPurchasedColor(String owner,int index,TextView note,TextView buy,TextView choice){
+        ++paletteRequest;
+        appPalettes().edit().putString(owner,APP_COLORS[index]).apply();
+        paletteOwner=owner;paletteIndex=index;
+        scroll.setBackgroundColor(APP_SURFACES[index]);
+        choice.setText(APP_COLOR_LABELS[index]);
+        buy.setText("购买");buy.setContentDescription(buy.getText());
+        note.setText("已购买并应用"+APP_COLOR_LABELS[index]+"配色。");
+    }
     private void personalPalette(){
         host.uiLanguage().text(heading,"App 配色");
         LinearLayout settings=card(null);
@@ -368,8 +463,8 @@
         choice.setText(APP_COLOR_LABELS[savedAppPalette(owner)]);
         fieldView(settings,"配色",choice);
         settings.addView(text(host.uiLanguage().copy("新配色"),14,INK,true),lp(-1,-2,10));
-        appearanceCharge(settings,"app-color",Collections.emptyList());
-        settings.addView(button("预览配色",true,()->{
+        colorPurchase(settings,choice,owner);
+        settings.addView(button("预览配色",false,()->{
             int picked=Arrays.asList(APP_COLOR_LABELS).indexOf(choice.getText().toString());
             if(picked<0)return;
             final int index=picked==APP_COLORS.length?0:picked;
@@ -416,7 +511,7 @@
                     apply.setEnabled(true);
                 });
             });
-        }),lp(-2,dp(45),12));
+        }),lp(-1,dp(45),8));
     }
     private void personalStartupSettings(){
         host.uiLanguage().text(heading,"首页入口");
@@ -519,6 +614,7 @@
     private void companyChooser(){companyChooser(false);}
     private void refreshCompanyAuthorization(){companyChooser(host.selectedCompany()!=null);}
     private void companyChooser(boolean resume){
+        if(!resume)clearCompanyDirectories();
         companyHeader(null);
         companyDrawerRoute="company-select";
         privateChoice++;
@@ -577,6 +673,7 @@
         },null,this::companyUnavailable);
     }
     private void companyUnavailable(){
+        clearCompanyDirectories();
         companyHeader(null);
         companyDrawerRoute="company-select";
         main.removeAllViews();heading.setText("企业授权");
@@ -954,9 +1051,58 @@
     private UnifiedMembership sectionOwner;
     private UnifiedMembership applicationOwner;
     private final java.util.LinkedHashMap<String,String> applicationLinks=new java.util.LinkedHashMap<>();
+    private Runnable updateCompanyDrawer;
+    private int restoredDrawerOffset=-1;
+    private void bindCompanyDrawer(Dialog dialog,ScrollView sc,String[] routes,String[] labels){
+        int y=restoredDrawerOffset;
+        restoredDrawerOffset=-1;
+        if(y>0)sc.post(()->{if(overlay==dialog&&dialog.isShowing())sc.scrollTo(0,y);});
+        Runnable refresh=()->{
+            if(overlay!=dialog||!dialog.isShowing()||host.frozen()||!enterpriseDrawer())return;
+            java.util.LinkedHashMap<String,String> current=companyNavigation();
+            if(Arrays.equals(routes,current.keySet().toArray(new String[0]))&&
+                    Arrays.equals(labels,current.values().toArray(new String[0])))return;
+            restoredDrawerOffset=sc.getScrollY();
+            drawer();
+        };
+        updateCompanyDrawer=refresh;
+        dialog.setOnDismissListener(ignored->{if(updateCompanyDrawer==refresh)updateCompanyDrawer=null;});
+        // The home page already starts these reads. A chat or secondary page can be opened
+        // directly, or before the home reads finish. Rebuilding the list must not dispatch again.
+        UnifiedMembership member=host.selectedCompany();
+        if(y>=0||member==null||active("company")&&"company".equals(companyDrawerRoute)||
+                !(active("company")||active("company-chat")))return;
+        if(member.localContent)
+            host.enterprise("drawer_sections",null,null,result->loadSections(member,result),
+                ()->drawerReadFailed(true));
+        if(member==host.selectedCompany())
+            host.enterprise("drawer_applications",null,null,result->useApplicationLinks(member,result),
+                ()->drawerReadFailed(false));
+    }
+    private void drawerReadFailed(boolean sections){
+        if(host.selectedCompany()!=null){
+            if(sections){sectionOwner=null;companySections.clear();}
+            else{applicationOwner=null;applicationLinks.clear();}
+            refreshCompanyDrawer();return;
+        }
+        if(overlayShowing())overlay.dismiss();
+        if(active("company-chat")){clearCompanyDirectories();open("company");}
+        else if(active("company"))companyUnavailable();
+    }
+    private void refreshCompanyDrawer(){
+        Runnable refresh=updateCompanyDrawer;
+        if(refresh!=null)main.post(refresh);
+    }
+    private void clearCompanyDirectories(){
+        sectionOwner=null;companySections.clear();
+        applicationOwner=null;applicationLinks.clear();
+        refreshCompanyDrawer();
+    }
     private void useApplicationLinks(UnifiedMembership member,org.json.JSONObject result){
+        if(member!=host.selectedCompany())return;
         applicationLinks.clear();applicationOwner=null;
-        if(member!=host.selectedCompany()||result==null||Boolean.FALSE.equals(result.opt("applicationsAvailable")))return;
+        refreshCompanyDrawer();
+        if(result==null||Boolean.FALSE.equals(result.opt("applicationsAvailable")))return;
         org.json.JSONArray applications=result.optJSONArray("applications");
         if(applications==null)return;
         for(int i=0;i<applications.length();i++){
@@ -1008,7 +1154,9 @@
         return null;
     }
     private void loadSections(UnifiedMembership member,org.json.JSONObject result){
+        if(member!=host.selectedCompany())return;
         sectionOwner=member;companySections.clear();
+        refreshCompanyDrawer();
         org.json.JSONArray sections=result.optJSONArray("sections");
         if(sections==null||!member.localContent)return;
         for(int i=0;i<sections.length();i++){
@@ -1035,7 +1183,10 @@
             }
         }
         if(current==null){companyChooser(true);return;}
+        if((applicationOwner!=null&&current!=applicationOwner)||(sectionOwner!=null&&current!=sectionOwner))
+            clearCompanyDirectories();
         companyDrawerRoute="company";
+        refreshCompanyDrawer();
         companyHeader(current);
         main.removeAllViews();
         heading.setText("主页");
@@ -1063,21 +1214,15 @@
             companySections.forEach((key,title)->row(title,"›",()->companyService(key,title)));
         },()->{
             if(ticket!=privateChoice)return;
-            sectionOwner=null;companySections.clear();
+            sectionOwner=null;companySections.clear();refreshCompanyDrawer();
             if(host.selectedCompany()!=current)companyUnavailable();
             else row("暂未取得企业管理栏目","重新读取",this::companyHome);
         });
         if(ticket!=privateChoice||current!=host.selectedCompany())return;
         // Issue directory reads before the badge so none invalidate its authorization generation.
         loadCompanyCatalogue(current,ticket,catalogue);
-        useApplicationLinks(current,null);
-        host.enterprise("drawer_applications",null,null,result->{
-            if(ticket==privateChoice&&current==host.selectedCompany())useApplicationLinks(current,result);
-        },()->{
-            if(ticket!=privateChoice)return;
-            useApplicationLinks(current,null);
-            if(host.selectedCompany()!=current)companyUnavailable();
-        });
+        host.enterprise("drawer_applications",null,null,result->useApplicationLinks(current,result),
+            ()->drawerReadFailed(false));
         enterpriseCreationEntry();
         invitationEntry();
         row("刷新企业授权","›",this::refreshCompanyAuthorization);
@@ -1514,7 +1659,7 @@
             if(member==null||member!=applicationOwner||!label.equals(applicationLinks.get(route)))return;
             if(!active("company"))show("company");
             if(active("company")&&member==host.selectedCompany()){
-                companyDrawerRoute="my_applications";
+                companyDrawerRoute=route;
                 openCompanyApplication(member,route.substring("application:".length()),label);
             }
             return;

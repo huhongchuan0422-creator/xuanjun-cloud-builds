@@ -240,7 +240,7 @@ namespace Xuanjun.BusinessFlows
             internal string PreparedFields(string order,string title,string preparation)
             {
                 if(closed||String.IsNullOrEmpty(preparation)||preparedId!=preparation||walletRef!=order||
-                    prepared!=title||mark.Trim()!=title||Call("scope",null,null)==null||!Complete()||remaining<=0)return null;
+                    prepared!=title||mark.Trim()!=title||Call("scope",null,null)==null||!fromRisk||!Complete()||remaining<=0)return null;
                 return json.Serialize(new {
                     service="trademark",reference=order,title,applicant=applicant.Trim(),applicantType=type.Trim(),
                     contact=contact.Trim(),address=address.Trim(),agent=false,
@@ -347,11 +347,12 @@ namespace Xuanjun.BusinessFlows
                         string original=Str(row,"reference");
                         if(original=="" || (walletRef!="" && original!=walletRef)) { Revoke();return null; }
                         scope=next; walletRef=original; remaining=Number(row,"remaining"); profile=Get(row,"profile") as Json;
-                        if(online==null&&canSearch && !Yes(row,"riskAvailable")){
-                            checkedRisk=confirm=false;
-                            result="";
+                        if((online==null&&canSearch&&!Yes(row,"riskAvailable"))||
+                            (canImage&&artwork!=null&&!Yes(row,"imageAvailable"))){
+                            checkedRisk=confirm=eligible=imageVerified=fromRisk=false;
+                            earlierResults=result="";
+                            version++;
                         }
-                        if(canImage&&!Yes(row,"imageAvailable")){checkedRisk=confirm=eligible=false;result="";}
                         canImage=Yes(row,"imageAvailable");
                         canSearch=online!=null||Yes(row,"riskAvailable");
                     }
@@ -1036,7 +1037,7 @@ namespace Xuanjun.BusinessFlows
             }
             void Prepare()
             {
-                if(!Complete() || remaining<=0)return;
+                if(!fromRisk || !Complete() || remaining<=0)return;
                 string title=mark.Trim();
                 if(title==prepared)return;
                 if(pending=="" || pendingTitle!=title){pendingTitle=title;pending=Guid.NewGuid().ToString("N");}

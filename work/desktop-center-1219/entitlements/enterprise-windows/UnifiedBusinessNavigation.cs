@@ -20,6 +20,7 @@ partial class Workspace {
 
     Button UnifiedRailLink(string caption,string icon){
         var link=Nav(caption,caption,icon);
+        ToolTipService.SetIsEnabled(link,false);
         // Fit the approved 24-unit drawings into the original 16-DIP icon slots.
         var path=(System.Windows.Shapes.Path)((StackPanel)link.Content).Children[0];
         path.Stretch=Stretch.Uniform;
@@ -121,7 +122,7 @@ partial class Workspace {
             projectTree.Visibility=Visibility.Visible;
         }
         projectCaption.Visibility=loggedIn?Visibility.Collapsed:Visibility.Visible;
-        ((StackPanel)links["我的应用"].Content).Children[0].Visibility=projectCaption.Visibility;
+        foreach(var link in links.Values)ToolTipService.SetIsEnabled(link,false);
         int revision=enterpriseActive&&loggedIn&&account!=null?enterprise.SessionRevision:-1;
         if(revision==unifiedBusinessRevision)return;
         LeaveUnifiedBusiness();
@@ -137,7 +138,6 @@ partial class Workspace {
         if(revision<0||account.role=="guest")return;
         enterpriseLanguageIndex=Math.Max(0,languages.SelectedIndex);
         var group=enterpriseNavigationRoot;
-        AddUnifiedBusinessLink(group,"数字员工",()=>OpenUnifiedBusiness("数字员工",()=>OpenUnifiedWorkforce()));
         AddUnifiedBusinessLink(group,"我的应用",()=>OpenUnifiedBusiness("我的应用",EnterpriseMyApplications));
         if(account.role=="admin"){
             var services=new StackPanel{Tag="企业服务",Visibility=Visibility.Collapsed};
@@ -174,41 +174,38 @@ partial class Workspace {
                     ?OpenUnifiedBusiness(key=="query"?"知识产权查询":BusinessName(key),()=>EnterpriseServices(key))
                     :Task.CompletedTask);
                 foreach(Button link in services.Children){
-                    string service=Array.Find(new[]{"patent","copyright","trademark","geo"},key=>Equals(link.Tag,BusinessName(key)));
-                    if(service!=null){
-                        string original=ServiceListPrice(catalog,service);
-                        var line=link.Content as DockPanel;
-                        if(line==null&&original.Length>0){
-                            line=new DockPanel();
-                            var unit=EnterpriseLabel("",12);unit.Tag="service-unit";
-                            Add(line,unit,Dock.Right);
-                            line.Children.Add(new TextBlock{Text=(string)link.Tag,Tag=link.Tag});
-                            link.Content=line;
-                            link.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-                        }
-                        if(line!=null){
-                            var published=line.Children.OfType<TextBlock>().FirstOrDefault(t=>t.Tag is long);
-                            var perUnit=line.Children.OfType<TextBlock>().First(t=>Equals(t.Tag,"service-unit"));
-                            var listLabel=original.Length==0?null:EnterpriseLabel(original,12);
-                            if(listLabel!=null){
-                                listLabel.TextWrapping=TextWrapping.Wrap;
-                                listLabel.Foreground=Ink("#48627D");
-                                DockPanel.SetDock(listLabel,Dock.Bottom);
-                                line.Children.Insert(published==null?0:1,listLabel);
-                            }
-                            var entry=link;
-                            unifiedServicePriceLabels.Add(()=>{
-                                if(listLabel!=null)listLabel.Text=ServiceListPrice(catalog,service);
-                                if(published!=null){
-                                    published.TextWrapping=TextWrapping.Wrap;
-                                    published.Text=CashierText("已发布价")+" "+Yuan((long)published.Tag)+UnitEstimate(catalog,service);
-                                }
-                                var prices=new[]{perUnit,listLabel,published}.Where(t=>t!=null).Select(t=>t.Text);
-                                System.Windows.Automation.AutomationProperties.SetHelpText(entry,String.Join(" · ",prices));
-                            });
-                        }
+                    ToolTipService.SetIsEnabled(link,false);
+                    var line=link.Content as DockPanel;
+                    if(line==null&&Array.Exists(new[]{"patent","copyright","trademark","geo"},key=>Equals(link.Tag,BusinessName(key)))){
+                        line=new DockPanel();
+                        var missing=EnterpriseLabel("",12);missing.Tag="missing-price";
+                        Add(line,missing,Dock.Bottom);
+                        var unit=EnterpriseLabel("",12);unit.Tag="service-unit";
+                        Add(line,unit,Dock.Right);
+                        line.Children.Add(new TextBlock{Text=(string)link.Tag,Tag=link.Tag});
+                        link.Content=line;
+                        link.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                     }
-                    if(link.Content is DockPanel)link.MinHeight=54.5;
+                    if(line!=null){
+                        // Keep the current quote from FillEnterpriseServices, including its currency estimate.
+                        var cells=line.Children.OfType<TextBlock>();
+                        var price=cells.First(t=>t.Tag is long||Equals(t.Tag,"missing-price"));
+                        var perUnit=cells.First(t=>Equals(t.Tag,"service-unit"));
+                        var title=cells.First(t=>Equals(t.Tag,link.Tag));
+                        title.TextWrapping=TextWrapping.Wrap;
+                        title.TextTrimming=TextTrimming.None;
+                        perUnit.Margin=new Thickness(5,1,0,0);
+                        perUnit.Foreground=Ink("#526A84");
+                        price.Margin=new Thickness(0,3,0,0);
+                        price.TextWrapping=TextWrapping.Wrap;
+                        link.MinHeight=54.5;
+                        var entry=link;
+                        bool unavailable=!(price.Tag is long)||(long)price.Tag<=0;
+                        unifiedServicePriceLabels.Add(()=>{
+                            if(unavailable)price.Text=MeetingText("暂无报价");
+                            System.Windows.Automation.AutomationProperties.SetHelpText(entry,perUnit.Text+" · "+price.Text);
+                        });
+                    }
                     navigationItems.Add(link);
                 }
                 ApplyEnterpriseNavigationLanguage();
@@ -228,12 +225,25 @@ partial class Workspace {
             if(unifiedManagement.Children.Count==0)
                 ShowLocalizedNotice(()=>"当前企业未授权管理板块。");
         });
+        AddUnifiedBusinessLink(group,"数字员工",()=>OpenUnifiedBusiness("数字员工",()=>OpenUnifiedWorkforce()));
         ApplyEnterpriseNavigationLanguage();
     }
     void AddUnifiedBusinessLink(StackPanel parent,string caption,Func<Task> open){
         int revision=unifiedBusinessRevision;
         var button=Quiet(CommandButton(caption,()=>revision==unifiedBusinessRevision?open():Task.CompletedTask));
         button.Tag=caption;
+        ToolTipService.SetIsEnabled(button,false);
+        if(caption=="我的应用"){
+            var row=new DockPanel();
+            var icon=new System.Windows.Shapes.Path{
+                Data=((System.Windows.Shapes.Path)((StackPanel)links[caption].Content).Children[0]).Data,
+                Width=16,Height=16,Stretch=Stretch.Uniform,StrokeThickness=1.55,
+                Margin=new Thickness(0,0,9,0),VerticalAlignment=VerticalAlignment.Center};
+            icon.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,new Binding("Foreground"){Source=button});
+            Add(row,icon,Dock.Left);
+            row.Children.Add(new TextBlock{Tag=caption,Text=caption,VerticalAlignment=VerticalAlignment.Center});
+            button.Content=row;
+        }
         parent.Children.Add(button);
         navigationItems.Add(button);
     }
@@ -249,7 +259,10 @@ partial class Workspace {
             ((b.Tag as string)??"").StartsWith("conversation:",StringComparison.Ordinal));
         unifiedManagement.Children.Clear();
         ManagementNavigation(unifiedManagement,directory.sections,target);
-        foreach(var button in unifiedManagement.Children.OfType<Button>())navigationItems.Add(Quiet(button));
+        foreach(var button in unifiedManagement.Children.OfType<Button>()){
+            ToolTipService.SetIsEnabled(button,false);
+            navigationItems.Add(Quiet(button));
+        }
         ApplyEnterpriseNavigationLanguage();
     }
     void LeaveUnifiedBusiness(){

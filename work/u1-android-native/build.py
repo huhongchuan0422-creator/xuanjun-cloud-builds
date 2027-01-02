@@ -242,6 +242,8 @@ def pages():
         void rememberCompany(String org);
         String personalAccount();
         void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable);
+        void appColorOrder(String color,String reference,String version,boolean pay,
+            java.util.function.Consumer<org.json.JSONObject> complete);
         void appearanceQuote(String kind,List<String> targets,java.util.function.Consumer<Boolean> complete);
         com.xuanjun.mobile.UiLanguage uiLanguage();
         void personalProState(java.util.function.Consumer<org.json.JSONObject> loaded,Runnable unavailable);
@@ -293,8 +295,24 @@ def pages():
         }
         root.addView(top,lp(-1,dp(65),0));''')
     s=replace(s,'head.addView(close,lp(dp(44),dp(44),0));v.addView(head);',
-              'head.addView(close,lp(dp(44),dp(44),0));v.addView(head);addWorkspaceNavigationSwitch(v);')
-    s=replace(s,'        for(int i=0;i<route.length;i++){\n            String key=route[i],label=copy[i];','''        boolean enterprise=enterpriseDrawer();
+              '''boolean enterprise=enterpriseDrawer();
+        int drawerWidth=Math.min(dp(enterprise?365:328),(int)(a.getResources().getDisplayMetrics().widthPixels*(enterprise?.81f:.84f)));
+        if(enterprise){
+            GradientDrawable paper=bg(WHITE,0,0);
+            float radius=dp(20);
+            paper.setCornerRadii(new float[]{0,0,radius,radius,radius,radius,0,0});
+            v.setBackground(paper);
+            brand.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            brand.setLayoutParams(lp(dp(92),dp(32),0));
+            head.addView(new View(a),weight(1));
+            close.setBackground(bg(0xfff4f8fd,23,0));
+            head.setPadding(dp(14),dp(12),dp(14),dp(12));
+            head.addView(close,lp(dp(46),dp(46),0));
+        }else head.addView(close,lp(dp(44),dp(44),0));
+        v.addView(head);
+        if(enterprise)v.addView(divider(),lp(-1,dp(1),0));
+        addWorkspaceNavigationSwitch(v);''')
+    s=replace(s,'        for(int i=0;i<route.length;i++){\n            String key=route[i],label=copy[i];','''        if(enterprise)list.setPadding(dp(16),dp(7),dp(16),dp(10));
         if(enterprise){
             java.util.LinkedHashMap<String,String> menu=companyNavigation();
             route=menu.keySet().toArray(new String[0]);
@@ -306,31 +324,53 @@ def pages():
             String key=route[i],label=copy[i];''')
     s=replace(s,'            if(i==3||i==4||i==5||i==9)list.addView','''            String group=enterprise?companyGroup(key,i==0?"":route[i-1]):null;
             if(group!=null){
-                TextView heading=text(group,14,0xff597291,true);
+                list.addView(divider(0xffedf1f6),lp(-1,dp(1),15));
+                TextView heading=text(group,16,INK,true);
+                heading.setPadding(dp(12),dp(12),dp(12),dp(6));
                 host.uiLanguage().text(heading,group);
-                list.addView(heading,lp(-1,dp(36),8));
+                list.addView(heading,lp(-1,-2,0));
             }
             if(!enterprise&&(i==3||i==4||i==5||i==9))list.addView''')
     s=replace(s,'int color=key.equals(page)?BLUE:INK;',
               'int color=drawerRouteSelected(key)?BLUE:INK;')
     s=replace(s,'        v.addView(foot);d.setContentView(v);d.getWindow().setGravity(Gravity.START);',
-              '''        list.setPadding(0,0,0,dp(14));
+              '''        if(!enterprise)list.setPadding(0,0,0,dp(14));
         sc.setClipChildren(true);sc.setClipToPadding(true);
         sc.setFillViewport(true);
         v.addView(divider(),lp(-1,dp(1),0));
-        v.addView(foot,lp(-1,dp(46),4));
+        if(enterprise)foot.setPadding(dp(12),0,dp(12),0);
+        v.addView(foot,lp(-1,dp(46),enterprise?10:4));
         v.setOnApplyWindowInsetsListener((view,insets)->{
-            view.setPadding(dp(14),Math.max(dp(20),insets.getSystemWindowInsetTop()),dp(14),
-                Math.max(dp(14),insets.getSystemWindowInsetBottom()));return insets;
+            int edge=enterprise?0:dp(14);
+            view.setPadding(edge,Math.max(enterprise?0:dp(20),insets.getSystemWindowInsetTop()),edge,
+                Math.max(dp(enterprise?10:14),insets.getSystemWindowInsetBottom()));return insets;
         });
         d.setContentView(v);d.getWindow().setGravity(Gravity.START);''')
     s=replace(s,'d.getWindow().setLayout(Math.min(dp(328),(int)(a.getResources().getDisplayMetrics().widthPixels*.84f)),-1);d.show();',
-              '''int drawerWidth=Math.min(dp(328),(int)(a.getResources().getDisplayMetrics().widthPixels*.84f));
-        d.show();d.getWindow().setLayout(drawerWidth,-1);v.requestApplyInsets();''')
+              '''d.show();d.getWindow().setLayout(drawerWidth,-1);v.requestApplyInsets();
+        if(enterprise)bindCompanyDrawer(d,sc,route,copy);''')
     s=replace(s,'tap(r,label,()->{d.dismiss();show(key);});list.addView(r,lp(-1,dp(48),3));',
               'tap(r,label,()->{d.dismiss();if(enterprise)openCompanyNavigation(key,label);else show(key);});list.addView(r,lp(-1,dp(48),3));')
+    s=replace(s,'params.leftMargin=dp(8);foot.addView(option,params);continue;',
+              '''if(enterprise){
+                    if(key.equals("search"))foot.addView(new View(a),weight(1));
+                    if(option instanceof TextView)((TextView)option).setTextSize(20*scale());
+                }
+                params.leftMargin=dp(enterprise?5:8);foot.addView(option,params);continue;''')
     s=replace(s,'TextView b=button("新建对话",true,()->{d.dismiss();newChat();show(key);});',
-              'TextView b=button("新建对话",true,()->{d.dismiss();newDrawerConversation(enterprise);});')
+              '''if(enterprise){
+                LinearLayout compose=line();compose.setGravity(Gravity.CENTER);
+                compose.setPadding(dp(14),0,dp(14),0);compose.setBackground(bg(0xff1455b8,24,0));
+                compose.addView(icon(0xf4ca,19,WHITE),lp(dp(20),dp(22),0));
+                TextView caption=uiLabel("新建对话",16,WHITE,true);
+                caption.setPadding(dp(4),0,0,0);
+                caption.setMaxWidth(Math.max(dp(60),drawerWidth-dp(182)));
+                compose.addView(caption);
+                tap(compose,host.uiLanguage().copy("新建对话"),()->{d.dismiss();newDrawerConversation(true);});
+                foot.addView(compose,lp(-2,dp(44),0));
+                continue;
+            }
+            TextView b=button("新建对话",true,()->{d.dismiss();newDrawerConversation(false);});''')
     s=replace(s,'        case "chat":chat();break;','''        case "chat":unifiedChat();break;
         case "company":companyHome();break;
         case "company-chat":unifiedChat();break;
@@ -387,7 +427,9 @@ def pages():
     s=replace(s,'private void link(String label,String next){row(label,',
               'private void link(String label,String next){row(host.uiLanguage().copy(label),')
     s=replace(s,'TextView title=text(label,16,color,false);',
-              'TextView title=key.startsWith("application:")?text(label,16,color,false):uiLabel(label,16,color,false);')
+              '''boolean selected=enterprise&&color==BLUE;
+            if(enterprise)r.setSelected(selected);
+            TextView title=key.startsWith("application:")?text(label,16,color,selected):uiLabel(label,16,color,selected);''')
     s=replace(s,'tap(r,label,()->{d.dismiss();if(enterprise)',
               'tap(r,key.startsWith("application:")?label:host.uiLanguage().copy(label),()->{d.dismiss();if(enterprise)')
     s=replace(s,'tile.addView(text(title,small?16:17,INK,true),lp(-1,dp(26),0));',

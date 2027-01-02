@@ -67,6 +67,51 @@
                 runOnUiThread(()->{if(started&&scope.live()&&pages==view)complete.accept(verified);});
             });
         }
+        public void appColorOrder(String color,String reference,String version,boolean pay,
+                                  java.util.function.Consumer<JSONObject> complete){
+            final RequestScope scope=new RequestScope();
+            final WorkspacePages view=pages;
+            if(!started||view==null||scope.member==null||scope.csrf==null||
+               !("light-gray".equals(color)||"light-green".equals(color)||"light-purple".equals(color))){
+                complete.accept(null);return;
+            }
+            network.submit(()->{
+                if(!scope.current()||!started)return;
+                JSONObject verified=null;
+                try{
+                    JSONObject body=new JSONObject();
+                    boolean prepare=reference==null;
+                    if(prepare){
+                        if(pay||version!=null)throw new IOException();
+                        JSONObject settings=http(scope,"wallet_order",new JSONObject().put("op","appearance_state"));
+                        if(!scope.member.equals(settings.opt("user_id"))||settings.getLong("settingsVersion")<0||
+                           !scope.current()||!started)throw new IOException();
+                        body.put("op","appearance_prepare").put("kind","app-color").put("color",color)
+                            .put("settingsVersion",settings.getLong("settingsVersion"))
+                            .put("request_id",java.util.UUID.randomUUID().toString().replace("-",""));
+                    }else{
+                        if(!reference.matches("[a-f0-9]{32}")||version==null||!version.matches("[a-f0-9]{32}"))
+                            throw new IOException();
+                        body.put("op",pay?"appearance_pay":"appearance_read").put("reference",reference).put("version",version);
+                        if(pay)body.put("expectedFen",990);
+                    }
+                    JSONObject order=http(scope,"wallet_order",body);
+                    org.json.JSONArray lines=order.getJSONArray("lines");
+                    if(!scope.member.equals(order.opt("user_id"))||!"CNY".equals(order.opt("currency"))||
+                       !"990".equals(order.getString("dueFen"))||lines.length()!=1||
+                       !"app-color".equals(lines.getJSONObject(0).opt("kind"))||
+                       !color.equals(lines.getJSONObject(0).opt("color"))||
+                       !"990".equals(lines.getJSONObject(0).getString("amountFen"))||
+                       !order.getString("reference").matches("[a-f0-9]{32}")||
+                       !order.getString("version").matches("[a-f0-9]{32}")||
+                       (!prepare&&(!reference.equals(order.opt("reference"))||!version.equals(order.opt("version"))))||
+                       !("QUOTED".equals(order.opt("state"))||"PAID".equals(order.opt("state"))))throw new IOException();
+                    verified=order;
+                }catch(Exception unavailable){/* A failed payment response never authorizes a second debit. */}
+                final JSONObject result=verified;
+                runOnUiThread(()->{if(started&&scope.live()&&pages==view)complete.accept(result);});
+            });
+        }
         public void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable){
             RequestScope scope=new RequestScope();
             WorkspacePages view=pages;
@@ -461,7 +506,10 @@
         public void enterprise(final String action,UnifiedMembership picked,
                                java.util.function.Consumer<List<UnifiedMembership>> list,
                                java.util.function.Consumer<JSONObject> rows,Runnable unavailable){
-            if(frozen()||pages==null||!pages.active("company"))return;
+            // A chat can read its own drawer. Selection, billing and service actions stay on the enterprise page.
+            boolean directory=action.equals("drawer_sections")||action.equals("drawer_applications");
+            if(frozen()||pages==null||!(pages.active("company")||directory&&pages.active("company-chat")))return;
+            if(directory&&selectedCompany()==null)return;
             if(!started||proof==null){
                 releaseCompany();
                 companyIssue="无法核对当前账号会话，请重新登录后读取企业授权。";
@@ -471,7 +519,7 @@
             companyIssue="";
             RequestScope scope=new RequestScope();
             // A read-only catalogue shares the current identity generation with the home page.
-            int attempt=action.equals("services")||action.equals("drawer_applications")?choice:++choice;
+            int attempt=action.equals("services")||directory?choice:++choice;
             if(action.equals("memberships")||action.equals("select")){companySession=null;companyVisible=false;}
             UnifiedMembership.Session selected=companySession;
             UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
@@ -480,7 +528,8 @@
                 return UnifiedMembership.CENTER.read(token,op);
             };
             java.util.function.BooleanSupplier live=()->scope.live()&&started&&attempt==choice
-                &&pages!=null&&pages.active("company");
+                &&pages!=null&&(pages.active("company")||directory&&pages.active("company-chat"))
+                &&(!directory||selected==companySession&&companyVisible);
             network.submit(()->{
                 try{
                     if(!scope.current()||!started||attempt!=choice)return;
@@ -512,7 +561,7 @@
                         if(selected==null)throw new IOException();
                         JSONObject result=action.startsWith("section:")||action.equals("bills")||action.equals("enterprise_plan")||action.equals("services")
                             ?selected.openService(action,enterprise,live)
-                            :selected.read(action.equals("company_sections")?"chat_list":
+                            :selected.read(action.equals("company_sections")||action.equals("drawer_sections")?"chat_list":
                                 action.equals("drawer_applications")?"my_applications":action,enterprise);
                         runOnUiThread(()->{if(live.getAsBoolean()&&companySession==selected)rows.accept(result);});
                     }
@@ -521,7 +570,7 @@
                     runOnUiThread(()->{
                         if(!live.getAsBoolean())return;
                         if(!expired&&companySession==selected&&!(e instanceof com.xuanjun.mobile.CenterApi.AccessDenied)
-                                &&(action.equals("company_sections")||action.equals("services")||action.equals("drawer_applications")||action.startsWith("section:")||
+                                &&(action.equals("company_sections")||action.equals("services")||directory||action.startsWith("section:")||
                                    action.equals("enterprise_plan")||action.equals("bills"))){
                             unavailable.run();return;
                         }

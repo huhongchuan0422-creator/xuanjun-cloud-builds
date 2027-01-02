@@ -298,6 +298,12 @@ public static class CopyrightFlow {
             if(!paired){message.Text="资料预检已通过。请核对签章页和流水号。";return;}
             Prepare();
         }
+        void PortalAddress(Panel page,string key){
+            Add(page,key,"复制版权中心官网地址",()=>{
+                System.Windows.Clipboard.SetText("https://www.ccopyright.com.cn/");
+                message.Text="已复制官网地址。请在可访问官网的浏览器中本人登录，核对后返回本页继续。";
+            });
+        }
         void Build(){
             var p=pages[0];
             p.Children.Add(Label("拍摄或扫描填好的信息确认表，识别仅在本机进行。也可直接手工填写。"));
@@ -316,7 +322,8 @@ public static class CopyrightFlow {
             row=Row(p);
             Add(row,"reviewNext","核对并继续",()=>{if(Review())Show(2);},true);
             Add(row,"exportReview","下载内部核对记录",ExportReview);
-            p=pages[2];p.Children.Add(caseSummary[0]);p.Children.Add(Label("本步核对表单与材料。登录中国版权保护中心官网，进入软件著作权登记，逐项比对 R11 表单，确认同版本材料齐全。下一步只关联签章文件，无需重复核表。\n开发、文档和登记材料的 AI 使用情况"));
+            p=pages[2];p.Children.Add(caseSummary[0]);p.Children.Add(Label("本步核对表单与材料。请本人使用已实名账号登录中国版权保护中心官网（www.ccopyright.com.cn），进入软件著作权登记，逐项比对 R11 表单，确认同版本材料齐全。下一步只关联签章文件，无需重复核表。\n开发、文档和登记材料的 AI 使用情况"));
+            PortalAddress(p,"portalCheckAddress");
             row=Row(p);Radio(row,"ai","used","有相关使用");Radio(row,"ai","none","经办人已核对，未使用");
             Field(p,"existingText","现有功能说明（参考 500–1300 字，不计空白）",560,true);p.Children.Add(count);
             Check(p,"fieldCheck","已逐项核对当次官网表单",2);
@@ -350,7 +357,8 @@ public static class CopyrightFlow {
             Add(row,"editDescription","核对功能说明与材料",()=>Show(2));
             receipt=Add(row,"receipt","查询业务回执",()=>OrderAction("receipt"));
             wallet=Add(row,"wallet","查看原单钱包",()=>OrderAction("wallet"));
-            p.Children.Add(Label("本页不能直接申报。请本人登录中国版权保护中心官网，在软件著作权登记中提交并保存流水号。"));
+            p.Children.Add(Label("原单预览不代表已申报。请本人在中国版权保护中心（www.ccopyright.com.cn）核对后提交，并保存流水号。"));
+            PortalAddress(p,"portalReviewAddress");
             Add(p,"back","返回签章关联",()=>Show(3));
         }
 

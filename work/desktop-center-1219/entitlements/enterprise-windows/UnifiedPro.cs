@@ -140,10 +140,7 @@ partial class Workspace {
         return true;
     }
     void ShowPro(){ShowProModelPicker(null,null);}
-    void ShowDirectModels(){
-        var selected=chatThread==null||chatThread.Unified==null?null:chatThread.Unified.CustomerModel;
-        ShowProModelPicker(null,null,true,selected!=null&&IsFreeEndpoint(selected.Endpoint));
-    }
+    void ShowDirectModels(){ShowProModelPicker(null,null,true);}
     void ShowFreeModels(){ShowProModelPicker(null,null,true,true);}
 
     sealed class ClawDirectory {
@@ -242,17 +239,21 @@ partial class Workspace {
             if(personal!=null){content.Children.Add(personal);return;}
             var list=personal=new StackPanel();
             content.Children.Add(list);
-            bool listed=false,unreadable=false;
-            foreach(var protocol in free?new string[]{null}:new[]{(string)null,CustomerMessages,CustomerGenerateContent}){
+            bool unreadable=false;
+            // General picker and command prompts include both authorized catalogs.
+            // The dedicated Free and Pro buttons keep their respective scopes.
+            bool? listedFreeSlot=null;
+            foreach(var freeSlot in free?new[]{true}:choosingDirect?new[]{true,false}:new[]{false})
+            foreach(var protocol in freeSlot?new string[]{null}:new[]{(string)null,CustomerMessages,CustomerGenerateContent}){
                 CustomerModelSettings profile;
-                try{profile=ReadCustomerProfile(ownerId,protocol,free);}
+                try{profile=ReadCustomerProfile(ownerId,protocol,freeSlot);}
                 catch{unreadable=true;continue;}
-                if(profile==null||free!=IsFreeEndpoint(profile.Endpoint))continue;
+                if(profile==null||freeSlot!=IsFreeEndpoint(profile.Endpoint))continue;
                 var binding=CustomerDraftBinding(profile);
                 var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
-                if(!listed){
-                    list.Children.Add(Text(EnterpriseAccountText("本人可用模型"),16,true));
-                    listed=true;
+                if(listedFreeSlot!=freeSlot){
+                    list.Children.Add(Text(tr(freeSlot?"免费算力":"本人可用模型"),16,true));
+                    listedFreeSlot=freeSlot;
                 }
                 Func<string,Button> modelButton=modelName=>{
                 var option=Btn(modelName,async()=>{
@@ -267,19 +268,21 @@ partial class Workspace {
                         "\n"+String.Format(tr("确认后由该模型发起「{0}」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。"),openingCaption):
                         "\n"+tr("本次选择由本人连接的服务计费，不扣平台 Pro 额度。")+"\n"+
                         (bringDraft?EnterpriseAccountText("将当前文字带入新对话。再次点击发送后才会提交。"):EnterpriseAccountText("原草稿保留，不自动发送。"));
-                    if(free)explanation="\n"+tr("免费专区，不使用 Pro 额度。")+"\n"+(bringDraft?EnterpriseAccountText("当前文字将带入所选模型。"):EnterpriseAccountText("原草稿保留。"));
+                    if(freeSlot)explanation="\n"+tr("免费专区，不使用 Pro 额度。")+"\n"+(startQuestion?
+                        String.Format(tr("确认后由该模型发起「{0}」需求对话。原草稿和未发送附件不会随首问发送。"),openingCaption):
+                        bringDraft?EnterpriseAccountText("当前文字将带入所选模型。"):EnterpriseAccountText("原草稿保留。"));
                     if(bringFiles)explanation+="\n"+String.Format(tr("将此前选择的 {0} 份本机附件加入该模型草稿，确认发送前不会上传。"),pending.Files.Count);
-                    if(!ConfirmEnterpriseAction(tr(free?"免费算力":"使用本人直连模型"),modelName+" · "+destination+
+                    if(!ConfirmEnterpriseAction(tr(freeSlot?"免费算力":"使用本人直连模型"),modelName+" · "+destination+
                         explanation,startQuestion?EnterpriseAccountText("选择并开始提问"):EnterpriseAccountText("选择模型"))||
                         !current()||thread.Unified.Busy)return;
                     CustomerModelSettings latest;
-                    try{latest=ReadCustomerProfile(ownerId,protocol,free);}
+                    try{latest=ReadCustomerProfile(ownerId,protocol,freeSlot);}
                     catch{latest=null;}
                     if(latest==null||CustomerDraftBinding(latest)!=binding||bringDraft&&draft.Text!=original){
                         content.Children.Add(Text(EnterpriseAccountText("连接已变更，请重新读取后选择。")));
                         return;
                     }
-                    var catalogSource=free?FreeBinding+binding:modelName==latest.Model?null:binding;
+                    var catalogSource=freeSlot?FreeBinding+binding:modelName==latest.Model?null:binding;
                     if(catalogSource!=null){
                         if(!ClawCatalogAvailable(latest))return;
                         latest.Model=modelName;
@@ -320,7 +323,7 @@ partial class Workspace {
                     try{
                         models=await ClawAccountModels(profile,token);
                         if(token.IsCancellationRequested||!current()||list!=personal)return;
-                        var latest=ReadCustomerProfile(ownerId,protocol,free);
+                        var latest=ReadCustomerProfile(ownerId,protocol,freeSlot);
                         if(latest==null||CustomerDraftBinding(latest)!=binding){
                             loading.Text=EnterpriseAccountText("模型连接已变更，请重新读取。");return;
                         }
@@ -341,7 +344,7 @@ partial class Workspace {
                 discover();
             }
             if(unreadable)list.Children.Add(Text(EnterpriseAccountText("部分直连模型授权未能读取，请核对当前账号后重试。草稿和附件已保留。"),14));
-            else if(!listed)list.Children.Add(Text(free?EnterpriseAccountText("当前账号尚未连接免费专区。"):EnterpriseAccountText("当前账号在这台设备上还没有可用的模型连接。原稿已保留。"),14));
+            else if(!listedFreeSlot.HasValue)list.Children.Add(Text(free?EnterpriseAccountText("当前账号尚未连接免费专区。"):EnterpriseAccountText("当前账号在这台设备上还没有可用的模型连接。原稿已保留。"),14));
         };
         Action<string> failure=message=>{
             reset();content.Children.Add(Text(message));
@@ -483,7 +486,7 @@ partial class Workspace {
                 back();
             }catch(CenterSession.Expired){if(current())ForgetAccount();}
             catch(CenterSession.AccountServiceUnavailable){if(current())failure(tr("平台 Pro 服务暂不可用，请稍后重试。"));}
-            catch(UnauthorizedAccessException){if(current())failure("平台未开放本次 Pro 权益查询，无法核实额度与平台模型。");}
+            catch(UnauthorizedAccessException){if(current())failure(tr("本次 Pro 权益查询未获授权，无法核实额度与平台模型。"));}
             catch{if(current())failure(tr("暂未取得本人 Pro 权益和模型清单。当前算力与草稿保持不变。"));}
         };
         if(choosingDirect){
