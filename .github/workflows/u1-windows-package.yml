@@ -1,4 +1,4 @@
-run-name: U1 windows 132-item device verification batch 01 compile repair
+run-name: U1 windows 132-item device verification 240 model lookup scope fix
 name: U1 Windows QA package
 
 on:

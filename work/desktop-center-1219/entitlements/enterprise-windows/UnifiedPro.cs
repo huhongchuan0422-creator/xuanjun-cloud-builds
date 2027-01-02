@@ -306,8 +306,8 @@ partial class Workspace {
                             loading.Text="模型连接已变更，请重新读取。";return;
                         }
                     }catch(Exception error){
-                        var failure=error as WebException;
-                        var response=failure==null?null:failure.Response as HttpWebResponse;
+                        var lookupError=error as WebException;
+                        var response=lookupError==null?null:lookupError.Response as HttpWebResponse;
                         int status=response==null?0:(int)response.StatusCode;
                         if(response!=null)response.Close();
                         if(token.IsCancellationRequested||!current()||list!=personal)return;
