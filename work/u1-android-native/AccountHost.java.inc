@@ -169,7 +169,7 @@
                 runOnUiThread(()->{if(current.getAsBoolean())complete.accept(message);});
             });
         }
-        public java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee){
+        public java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee,CompanyThread topic){
             final UnifiedMembership.Session selected=companySession;
             final int attempt=choice;
             final java.util.function.BooleanSupplier current=currentChat();
@@ -177,7 +177,13 @@
                 if(selected==null||!selected.member.sameGrant(member)||!current.getAsBoolean()||choice!=attempt)
                     return UnifiedMembership.PrivateAccess.DENIED;
                 try{
-                    boolean allowed=employee==null?selected.privateContent(UnifiedMembership.CENTER):
+                    boolean allowed;
+                    if(topic!=null&&topic.localSection()){
+                        if(!topic.belongs(personalAccount(),selected.member))return UnifiedMembership.PrivateAccess.DENIED;
+                        JSONObject opened=selected.openService(topic.businessKey,UnifiedMembership.CENTER,
+                            ()->current.getAsBoolean()&&choice==attempt&&companySession==selected);
+                        allowed=topic.businessTitle.equals(opened.opt("title"));
+                    }else allowed=employee==null?selected.privateContent(UnifiedMembership.CENTER):
                         selected.employeeContent(employee,UnifiedMembership.CENTER);
                     return allowed&&current.getAsBoolean()&&choice==attempt?
                         UnifiedMembership.PrivateAccess.ALLOWED:UnifiedMembership.PrivateAccess.DENIED;
@@ -206,7 +212,7 @@
         public void suspendCompany(){choice++;companyVisible=false;}
         public void releaseCompany(){suspendCompany();companySession=null;}
         public void createEnterprise(String company,String request,
-                java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> created,Runnable unavailable){
+                java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> created,Runnable duplicate,Runnable unavailable){
             RequestScope scope=new RequestScope();
             java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
             companyIssue="";
@@ -231,9 +237,11 @@
                         if(expired){login();return;}
                         String action=company==null?"核对创建结果":"创建企业";
                         if(error instanceof EnterpriseIdentityResponse){
-                            int status=((EnterpriseIdentityResponse)error).status;
+                            EnterpriseIdentityResponse response=(EnterpriseIdentityResponse)error;
+                            if(company!=null&&response.duplicate){duplicate.run();return;}
+                            int status=response.status;
                             if(status==404||status==405)companyIssue=action+"的服务入口暂不可用（HTTP "+status+"）。";
-                            else if(status==409)companyIssue="企业名称或创建状态存在冲突，请先核对企业列表（HTTP 409）。";
+                            else if(status==409)companyIssue="企业创建结果未确认（HTTP 409）。";
                             else if(status==429)companyIssue="请求过于频繁，请稍后核对。";
                             else companyIssue=action+"请求未获确认（HTTP "+status+"）。";
                         }else if(error instanceof AccessDenied)
@@ -468,13 +476,20 @@
                         });
                     }else{
                         if(selected==null)throw new IOException();
-                        JSONObject result=selected.read(action,enterprise);
+                        JSONObject result=action.startsWith("section:")||action.equals("bills")||action.equals("enterprise_plan")
+                            ?selected.openService(action,enterprise,live)
+                            :selected.read(action.equals("company_sections")?"chat_list":action,enterprise);
                         runOnUiThread(()->{if(live.getAsBoolean()&&companySession==selected)rows.accept(result);});
                     }
                 }catch(Exception e){
                     boolean expired=e instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)e);
                     runOnUiThread(()->{
                         if(!live.getAsBoolean())return;
+                        if(!expired&&companySession==selected&&!(e instanceof com.xuanjun.mobile.CenterApi.AccessDenied)
+                                &&(action.equals("company_sections")||action.startsWith("section:")||
+                                   action.equals("enterprise_plan")||action.equals("bills"))){
+                            unavailable.run();return;
+                        }
                         releaseCompany();
                         if(expired)login();else{
                             if(e instanceof EnterpriseIdentityResponse){

@@ -154,6 +154,59 @@ partial class Workspace {
         return true;
     }
 
+    Action<string> refreshEnterpriseProjectSettings;
+    FrameworkElement EnterpriseProjectSettings(EnterpriseClient.Item member,Func<bool> current){
+        // Enterprise projects are the same grants used by the Projects page. Never attach
+        // this view to the personal workspace's connections panel or its backup directory.
+        var org=member.org;
+        var revision=member.grantRevision;
+        var box=new StackPanel{Name="EnterpriseProjectSettings"};
+        var status=EnterpriseLabel("");
+        var actions=new WrapPanel();
+        box.Children.Add(status);box.Children.Add(actions);
+        Func<bool> allowed=()=>current()&&account.role=="admin"&&HasUnifiedMember(member)&&UnifiedGrant(org,revision);
+        var retry=Btn(EnterpriseAccountText("刷新项目"),()=>{
+            if(!allowed()||!box.IsLoaded)return;
+            actions.Children.Clear();
+            status.Text=EnterpriseAccountText("正在读取项目…");
+            RefreshUnifiedCompanyRooms(org);
+        });
+        Action<string> render=changedOrg=>{
+            if(changedOrg!=null&&changedOrg!=org)return;
+            actions.Children.Clear();
+            if(!allowed()){
+                status.Text=EnterpriseAccountText("当前企业或项目授权已变更。");
+                return;
+            }
+            EnterpriseClient.Item[] projects;
+            if(unifiedRoomErrors.Contains(org)||unifiedProjectDenied.Contains(org)){
+                status.Text=EnterpriseAccountText("项目读取失败，请重试");
+            }else if(!unifiedProjects.TryGetValue(org,out projects)){
+                status.Text=EnterpriseAccountText("正在读取项目…");
+            }else{
+                status.Text=projects.Length==0?EnterpriseAccountText("当前没有项目"):WalletCopy("项目");
+                foreach(var project in projects){
+                    var id=project.id;
+                    actions.Children.Add(Btn(project.title,()=>{
+                        EnterpriseClient.Item[] latest;
+                        if(allowed()&&box.IsLoaded&&!unifiedRoomErrors.Contains(org)&&!unifiedProjectDenied.Contains(org)&&
+                           unifiedProjects.TryGetValue(org,out latest)&&latest.Any(x=>x.id==id))
+                            OpenUnifiedProjectPage(id,org);
+                    }));
+                }
+            }
+            actions.Children.Add(retry);
+        };
+        box.Loaded+=(s,e)=>{
+            refreshEnterpriseProjectSettings=render;
+            render(org);
+            if(allowed()&&!unifiedProjects.ContainsKey(org)&&!unifiedRoomErrors.Contains(org)&&
+               !unifiedProjectDenied.Contains(org))RefreshUnifiedCompanyRooms(org);
+        };
+        box.Unloaded+=(s,e)=>{if(refreshEnterpriseProjectSettings==render)refreshEnterpriseProjectSettings=null;};
+        return box;
+    }
+
     async void OpenUnifiedAccountPage(string page){
         var owner=account;
         var center=session;
@@ -183,12 +236,7 @@ partial class Workspace {
                     if(current())AccountDialog(title);
                     return Task.CompletedTask;
                 };
-                settings.Backup=()=>{
-                    if(!current())return null;
-                    connections=new StackPanel();
-                    DrawConnections(center.Settings,featureButtons.Keys.ToArray());
-                    return connections;
-                };
+                settings.Backup=()=>EnterpriseProjectSettings(owner,current);
                 if(!ShowUnifiedEnterpriseSettings(settings))throw new UnauthorizedAccessException();
             }else if(page==labels["eco"]){
                 var source=new EnterpriseReferralContent(owner.org,owner.id,revision);

@@ -16,6 +16,12 @@ final class UnifiedMembership {
     interface ApplicationBinding { JSONObject read(String bearer,String subject) throws Exception; }
     static final Enterprise CENTER=(token,action)->CenterApi.post(false,token,action,new String[0]);
     final String id,org,revision,company,name,role;
+    final boolean canReadBills,localContent;
+    static boolean localSection(JSONObject item,String id){
+        return id!=null&&id.matches("local-default-v1-[a-f0-9]{64}")&&id.equals(item.opt("id"))
+            &&Boolean.TRUE.equals(item.opt("localOnly"))&&!item.has("chat")&&!item.has("roomRevision")
+            &&java.util.Arrays.asList("综合管理","财务管理","采购管理","销售管理").contains(item.opt("title"));
+    }
 
     private static String value(JSONObject item,String field) throws IOException {
         Object v=item.opt(field);
@@ -25,12 +31,28 @@ final class UnifiedMembership {
     private UnifiedMembership(JSONObject item) throws Exception {
         id=value(item,"id");org=value(item,"org");revision=value(item,"grantRevision");
         company=value(item,"company");name=value(item,"name");role=value(item,"role");
+        canReadBills=Boolean.TRUE.equals(item.opt("canReadBills"));
+        localContent=Boolean.TRUE.equals(item.opt("localContent"));
     }
     static List<UnifiedMembership> list(Identity center) throws Exception {
         JSONArray entries=center.post(new JSONObject().put("action","memberships")).getJSONArray("members");
         ArrayList<UnifiedMembership> result=new ArrayList<>();
         for(int i=0;i<entries.length();i++)result.add(new UnifiedMembership(entries.getJSONObject(i)));
         return Collections.unmodifiableList(result);
+    }
+    static boolean duplicateName(JSONObject input,java.io.InputStream error){
+        if(error==null)return false;
+        try(java.io.InputStream stream=error;java.io.ByteArrayOutputStream output=new java.io.ByteArrayOutputStream()){
+            byte[] buffer=new byte[4096];int count;
+            while((count=stream.read(buffer))!=-1){
+                if(output.size()+count>1024*1024)return false;
+                output.write(buffer,0,count);
+            }
+            JSONObject reply=new JSONObject(output.toString("UTF-8"));
+            Object request=input.opt("request_id");
+            return request instanceof String&&!((String)request).isEmpty()&&request.equals(reply.opt("request_id"))
+                &&"COMPANY_EXISTS".equals(reply.opt("code"))&&"not_created".equals(reply.opt("state"));
+        }catch(Exception unreadable){return false;}
     }
     static String create(Identity center,String company,String request) throws Exception {
         JSONObject reply=center.post(new JSONObject().put("action","enterprise_create_self")
@@ -106,6 +128,38 @@ final class UnifiedMembership {
                 return new Session(new UnifiedMembership(me),bearer);
             }
             return null;
+        }
+        JSONObject openService(String action,Enterprise api,java.util.function.BooleanSupplier current)throws Exception{
+            if("enterprise_plan".equals(action)||"bills".equals(action)||action.startsWith("section:")){
+                JSONObject me=api.read(bearer,"me");
+                member.verify(me);
+                if(!current.getAsBoolean())throw new IOException();
+                JSONObject result;
+                if("enterprise_plan".equals(action)){
+                    if(!"admin".equals(member.role))throw new IOException();
+                    result=api.read(bearer,action);
+                }else if("bills".equals(action)){
+                    if(!Boolean.TRUE.equals(me.opt("canReadBills")))throw new IOException();
+                    java.time.LocalDate end=java.time.LocalDate.now(java.time.ZoneOffset.ofHours(8));
+                    String from=end.withDayOfMonth(1).toString(),to=end.toString();
+                    result=CenterApi.post(false,bearer,action,new String[]{"from",from,"to",to});
+                    result.put("period",from+" — "+to);
+                }else{
+                    String section=action.substring(8);
+                    boolean local=section.matches("local-default-v1-[a-f0-9]{64}");
+                    if((!local&&!section.matches("[a-f0-9]{32}"))||!Boolean.TRUE.equals(me.opt("localContent")))
+                        throw new IOException();
+                    result=CenterApi.post(false,bearer,"section_open",new String[]{"section",section});
+                    if(local){
+                        if(!localSection(result,section))throw new IOException();
+                    }else if(Boolean.TRUE.equals(result.opt("localOnly"))||
+                            !value(result,"chat").matches("[a-f0-9]{32}"))throw new IOException();
+                    value(result,"title");
+                }
+                member.verify(api.read(bearer,"me"));
+                return result;
+            }
+            throw new IOException();
         }
         JSONObject read(String action,Enterprise api) throws Exception {
             if(!"employee_directory".equals(action)&&!"chat_list".equals(action)

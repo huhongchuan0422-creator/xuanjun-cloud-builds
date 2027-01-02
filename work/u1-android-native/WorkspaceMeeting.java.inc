@@ -44,7 +44,7 @@
                       java.util.function.BooleanSupplier accountLive){
             this.entry=entry;this.thread=thread;this.selected=selected;this.accountLive=accountLive;
             records=thread==null?conversations:thread.records;
-            verify=thread==null?null:host.privateAuthority(thread.member,thread.employee);
+            verify=thread==null?null:host.privateAuthority(thread.member,thread.employee,thread);
         }
         boolean current(){
             return !closed&&assistantCall==this&&accountLive.getAsBoolean()&&companyThread==thread&&

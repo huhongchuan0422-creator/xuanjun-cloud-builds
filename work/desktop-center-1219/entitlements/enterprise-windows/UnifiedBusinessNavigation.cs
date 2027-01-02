@@ -188,6 +188,7 @@ partial class Workspace {
     void DrawUnifiedManagement(EnterpriseClient.Item directory,string target){
         if(unifiedManagement==null)return;
         navigationItems.RemoveAll(b=>Equals(b.Tag,"企业管理")||
+            ((b.Tag as string)??"").StartsWith("local-section:",StringComparison.Ordinal)||
             ((b.Tag as string)??"").StartsWith("conversation:",StringComparison.Ordinal));
         unifiedManagement.Children.Clear();
         ManagementNavigation(unifiedManagement,directory.sections,target);
@@ -279,9 +280,13 @@ partial class Workspace {
                 var current=BeginEnterpriseNavigation();
                 // An optimization is private to this device. A new conversation needs no server room.
                 string target=item.Unified.Room;
-                var directory=await enterprise.Send(new{action="chat_list"});
+                // Unbound private drafts do not require a group directory. Verify the
+                // current membership instead, retaining the directory checks for rooms/projects.
+                bool personalDraft=target==null&&item.Unified.Project==null;
+                var directory=await enterprise.Send(new{action=personalDraft?"me":"chat_list"});
                 if(!current()||!valid())return;
-                if(!OptimizationAllowed(item,directory,target,item.Unified.Project,item.Unified.RoomRevision))
+                if((personalDraft&&(!SameMember(account,directory)||directory.role=="guest"))||
+                   !OptimizationAllowed(item,directory,target,item.Unified.Project,item.Unified.RoomRevision))
                     throw new UnauthorizedAccessException();
                 await RenderEnterpriseConversation(target,directory,tab);
                 if(valid()&&activeChat==target)SelectUnifiedShortcut(unifiedChatButton);
@@ -289,6 +294,43 @@ partial class Workspace {
         }catch(OperationCanceledException){}
         catch(UnauthorizedAccessException){if(valid())HandleUnifiedDenial();}
         catch(Exception){if(valid()&&panel.Children.Contains(unifiedBusinessBody))ShowAccountNotice("未能打开智能优化，请重试。");}
+    }
+    static bool LocalManagementGrant(EnterpriseClient.Item item){
+        return item!=null&&item.localOnly&&String.IsNullOrEmpty(item.chat)&&String.IsNullOrEmpty(item.roomRevision)&&
+            item.id!=null&&System.Text.RegularExpressions.Regex.IsMatch(item.id,@"\Alocal-default-v1-[0-9a-f]{64}\z")&&
+            defaultManagementSections.Contains(item.title);
+    }
+    static bool SameLocalManagementGrant(EnterpriseClient.Item expected,EnterpriseClient.Item actual){
+        return LocalManagementGrant(expected)&&LocalManagementGrant(actual)&&
+            actual.id==expected.id&&actual.title==expected.title;
+    }
+    string LocalManagementKey(EnterpriseClient.Item section){
+        if(!UnifiedBusinessActive()||!HasUnifiedMember(account)||!LocalManagementGrant(section))
+            throw new UnauthorizedAccessException();
+        return "local-section:"+new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(
+            new[]{session.Id,account.org,account.id,account.grantRevision,section.id});
+    }
+    async Task OpenLocalManagement(EnterpriseClient.Item expected){
+        if(!LocalManagementGrant(expected)||!UnifiedBusinessActive()||!HasUnifiedMember(account)||account.role=="guest")
+            throw new UnauthorizedAccessException();
+        var owner=session;
+        var member=account;
+        int epoch=enterprise.SessionRevision;
+        Func<bool> valid=()=>owner==session&&SameMember(member,account)&&UnifiedBusinessActive()&&
+            epoch==enterprise.SessionRevision&&HasUnifiedMember(member);
+        await OpenUnifiedBusiness("local-section:"+expected.id,async()=>{
+            if(!valid())return;
+            var current=BeginEnterpriseNavigation();
+            var directory=await enterprise.Send(new{action="chat_list"});
+            if(!current()||!valid())return;
+            var section=directory.sections==null?null:directory.sections.SingleOrDefault(
+                item=>SameLocalManagementGrant(expected,item));
+            if(section==null)throw new UnauthorizedAccessException();
+            var grant=await enterprise.Send(new{action="section_open",section=section.id});
+            if(!current()||!valid())return;
+            if(!SameLocalManagementGrant(section,grant))throw new UnauthorizedAccessException();
+            await RenderEnterpriseConversation(null,directory,-1,section);
+        });
     }
     static bool OptimizationAllowed(ChatThread item,EnterpriseClient.Item directory,string room,string project,string revision){
         if(item.Unified.Room!=room||item.Unified.Project!=project||directory==null)return false;
@@ -310,16 +352,20 @@ partial class Workspace {
         var member=account;
         int tab=view.Tab,epoch=enterprise.SessionRevision;
         bool management=section!=null;
+        bool localManagement=management&&section.localOnly;
         if(tab==3){ShowAccountNotice("请在系统报价中核对项目和价格。提交需求请切换到对应栏目。");return;}
-        if((management?(tab< -1||section.chat!=target||String.IsNullOrEmpty(section.id)||
-                         String.IsNullOrEmpty(section.roomRevision)):tab<0||thread==null||!UnifiedChatAllowed(thread))||
+        if((management?(tab< -1||String.IsNullOrEmpty(section.id)||
+                         (localManagement?!LocalManagementGrant(section):
+                             section.chat!=target||String.IsNullOrEmpty(section.roomRevision))):
+                     tab<0||thread==null||!UnifiedChatAllowed(thread))||
            tab>2||view.DirectRequest!=null||
            owner==null||member==null||member.role=="guest"||!member.localContent){
             ShowAccountNotice("请从获授权的企业对话进入智能优化。未发送。");return;
         }
-        var room=management?target:thread.Unified.Room;
+        var room=management?section.chat:thread.Unified.Room;
         var project=management?section.id:thread.Unified.Project;
-        var revision=management?section.roomRevision:roomInfo==null?null:roomInfo.roomRevision;
+        var revision=localManagement?LocalManagementKey(section):
+            management?section.roomRevision:roomInfo==null?null:roomInfo.roomRevision;
         var selected=management?null:thread.Unified.CustomerModel;
         object historyOwner=management?(object)(enterprise.UnifiedMember??member):thread;
         Func<bool> current=()=>{
@@ -328,6 +374,7 @@ partial class Workspace {
                epoch!=enterprise.SessionRevision||!UnifiedBusinessActive()||!HasUnifiedMember(member))return false;
             bool optimizing=enterpriseOptimizationViews.TryGetValue(target,out shown);
             if(tab==-1?optimizing:!optimizing||shown!=view||view.Tab!=tab)return false;
+            if(localManagement)return activeChat==null&&target==revision&&LocalManagementKey(section)==revision;
             if(management)return activeChat==target&&section.chat==target&&section.roomRevision==revision;
             return thread==chatThread&&UnifiedChatAllowed(thread)&&thread.Unified.Org==member.org&&
                 thread.Unified.Revision==member.grantRevision&&thread.Unified.CustomerModel==selected&&
@@ -336,9 +383,13 @@ partial class Workspace {
         };
         if(!current()){ShowAccountNotice("企业或项目已变化，未发送。");return;}
         CustomerModelSettings settings;
-        try{settings=ReadCustomerModel(owner.Id);}catch(Exception){settings=null;}
-        if(settings==null){ShowAccountNotice("请在设置中保存客户模型连接。未发送，草稿已保留。");return;}
-        string credential=CustomerCredential(settings.Key);
+        try{
+            settings=selected!=null?ReadSelectedProfile(owner.Id,selected):
+                management?ReadCustomerModel(owner.Id):ChooseCustomerEnterpriseProfile(owner.Id);
+        }catch(Exception){settings=null;}
+        if(!current())return;
+        if(settings==null){ShowAccountNotice("未选择可用模型，未发送。草稿已保留。");return;}
+        string credential=CustomerChatProfileKey(settings);
         if(selected!=null&&(selected.Endpoint!=settings.Endpoint||selected.Model!=settings.Model||
            selected.Protocol!=settings.Protocol||selected.Credential!=credential)){
             ShowAccountNotice("客户连接已变更，请重新选择。未发送，草稿已保留。");return;
@@ -372,7 +423,11 @@ partial class Workspace {
             var me=await enterprise.Send(new{action="me"});
             if(!current())throw new OperationCanceledException();
             if(!SameMember(member,me)||me.role=="guest"||!me.localContent)throw new UnauthorizedAccessException();
-            if(room!=null||project!=null){
+            if(localManagement){
+                var localGrant=await enterprise.Send(new{action="section_open",section=section.id});
+                if(!current())throw new OperationCanceledException();
+                if(!SameLocalManagementGrant(section,localGrant))throw new UnauthorizedAccessException();
+            }else if(room!=null||project!=null){
                 var list=await enterprise.Send(new{action="chat_list"});
                 if(!current())throw new OperationCanceledException();
                 if(management){
@@ -386,15 +441,20 @@ partial class Workspace {
                 }else if(!OptimizationAllowed(thread,list,room,project,revision))throw new UnauthorizedAccessException();
             }
             stop.Token.ThrowIfCancellationRequested();
-            var latest=ReadCustomerModel(owner.Id);
+            var latest=selected!=null?ReadSelectedProfile(owner.Id,selected):
+                ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);
             if(latest==null||latest.Endpoint!=settings.Endpoint||latest.Model!=settings.Model||
-               latest.Protocol!=settings.Protocol||CustomerCredential(latest.Key)!=credential)
+               latest.Protocol!=settings.Protocol||CustomerChatProfileKey(latest)!=credential)
                 throw new OperationCanceledException();
         };
         byte[] data=null;
         bool sent=false;
         try{
-            data=await Task.Run(()=>CustomerModelPayload(settings.Model,input,false,prior,settings.Protocol,files),stop.Token);
+            bool native=CustomerRawOnly(settings.Protocol);
+            bool streaming=settings.Protocol==CustomerGenerateContent?ValidateCustomerDestination(settings):
+                selected!=null&&selected.UseStream;
+            data=await Task.Run(()=>native?CustomerNativeTextPayload(settings,input,prior,streaming,files):
+                CustomerModelPayload(settings.Model,input,false,prior,settings.Protocol,files,null,streaming),stop.Token);
             await verify();
             if(entry.Text!=original||!view.DirectFiles.SequenceEqual(files))throw new OperationCanceledException();
             status.Text="正在直接请求 "+settings.Model+"…";
@@ -402,11 +462,13 @@ partial class Workspace {
             var response=await SendCustomerModel(settings,data,stop.Token);
             await verify();
             string message;
-            var answer=CustomerTextAnswer(response,settings.Model,settings.Protocol,out message);
+            var answer=native?CustomerNativeTextAnswer(response,settings,out message):
+                response.IsEventStream?CustomerStreamText(response,settings.Model,settings.Protocol,out message):
+                CustomerTextAnswer(response,settings.Model,settings.Protocol,out message);
             status.Text=message;
             if(answer==null)return;
             prior.Add(input);prior.Add(answer);
-            status.Text=area+" · "+settings.Model+" · 仅本人可见";
+            status.Text=area+" · "+settings.Model+" · 仅本人可见\n"+message;
             transcript.Children.Add(EnterpriseLabel(original,BodySize));
             var text=EnterpriseLabel(answer,BodySize);
             text.TextWrapping=TextWrapping.Wrap;

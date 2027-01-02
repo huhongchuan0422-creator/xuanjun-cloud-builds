@@ -397,14 +397,18 @@ partial class Workspace {
         int fetch=0;
         var rooms=new Room[0];
         var notice=Text("");
+        bool readingMessages=true;
         Func<bool> current=()=>unifiedMessages==viewer&&session==owner&&panel.Children.Contains(viewer);
         Action refresh=async()=>{
             int request=++fetch;
+            readingMessages=true;
             notice.Text="";
+            if(updateUnifiedMessages!=null)updateUnifiedMessages();
             try{
                 var response=await Task.Run(()=>owner.PublicMarket<MarketResponse>(new{op="self"}));
                 if(!current()||request!=fetch)return;
-                rooms=(response.rooms??new Room[0]).Where(r=>r!=null&&r.canChat&&
+                if(response==null||response.rooms==null)throw new InvalidDataException();
+                rooms=response.rooms.Where(r=>r!=null&&r.canChat&&
                     !String.IsNullOrWhiteSpace(r.title)&&ValidWalletKey(r.source)&&r.source.Length>=6&&
                     (r.unread>0||r.posted.HasValue||!String.IsNullOrWhiteSpace(r.preview)||roomDrafts.ContainsKey(r.source))).ToArray();
             }catch(CenterSession.Expired){if(current())ForgetAccount();return;}
@@ -412,6 +416,7 @@ partial class Workspace {
                 if(!current()||request!=fetch)return;
                 rooms=new Room[0];notice.Text="暂未取得协作消息，请刷新。";
             }
+            readingMessages=false;
             updateUnifiedMessages();
         };
         Action<string> enter=async source=>{
@@ -504,9 +509,13 @@ partial class Workspace {
                 records.Add(Tuple.Create(room.posted??0,(FrameworkElement)open));
             }
             foreach(var record in records.OrderByDescending(record=>record.Item1))rows.Children.Add(record.Item2);
-            if(rows.Children.Count==0)rows.Children.Add(Text("没有匹配的记录"));
             if(notice.Text!="")rows.Children.Add(notice);
-            foreach(string org in unifiedRoomErrors)rows.Children.Add(Text(UnifiedOwner(org)+" · 消息读取失败，请刷新。"));
+            foreach(string org in unifiedRoomErrors.Union(unifiedProjectDenied).Where(unifiedChatVersions.ContainsKey))
+                rows.Children.Add(Text(UnifiedOwner(org)+" · 消息读取失败，请刷新。"));
+            if(rows.Children.Count==0){
+                bool loading=readingMessages||unifiedChatVersions.Keys.Any(org=>!unifiedProjects.ContainsKey(org));
+                rows.Children.Add(Text(loading?"正在读取消息…":"没有匹配的记录"));
+            }
             viewer.ScrollToVerticalOffset(unifiedMessageTop);
         };
         viewer.ScrollChanged+=(s,e)=>{if(unifiedMessages==viewer)unifiedMessageTop=viewer.VerticalOffset;};
@@ -542,9 +551,11 @@ partial class Workspace {
         panel.Children.Add(unifiedProjectsPage=new StackPanel());
         DrawUnifiedProjectPage();
         DrawUnifiedProjects();
-        if(org!=""&&!unifiedProjects.ContainsKey(org)&&!unifiedRoomErrors.Contains(org))RefreshUnifiedCompanyRooms(org);
+        if(org!=""&&(!unifiedProjects.ContainsKey(org)||unifiedRoomErrors.Contains(org)||unifiedProjectDenied.Contains(org)))
+            RefreshUnifiedCompanyRooms(org);
     }
     void DrawUnifiedProjectPage(string changedOrg=null){
+        if(changedOrg!=null&&refreshEnterpriseProjectSettings!=null)refreshEnterpriseProjectSettings(changedOrg);
         var page=unifiedProjectsPage;
         if(page==null||currentView!="项目"||!panel.Children.Contains(page))return;
         var org=unifiedProjectOrg;
@@ -553,16 +564,18 @@ partial class Workspace {
         var projectId=unifiedProjectId;
         page.Children.Clear();
         page.Children.Add(Text(WalletCopy("项目"),27,true));
-        if(unifiedProjectOwner!=session||
-           (org!=""&&(!UnifiedGrant(org,revision)||unifiedProjectDenied.Contains(org)))){
-            page.Children.Add(Text(EnterpriseAccountText("当前没有已授权项目")));
+        if(unifiedProjectOwner!=session||(org!=""&&!UnifiedGrant(org,revision))){
+            page.Children.Add(Text(EnterpriseAccountText("当前企业或项目授权已变更。")));
             return;
         }
         if(org==""){ProjectOverview(page);return;}
         EnterpriseClient.Item[] projects;
-        if(unifiedRoomErrors.Contains(org)){
+        if(unifiedRoomErrors.Contains(org)||unifiedProjectDenied.Contains(org)){
             page.Children.Add(Text(EnterpriseAccountText("项目读取失败，请重试")));
-            page.Children.Add(Btn(EnterpriseAccountText("刷新项目"),()=>RefreshUnifiedCompanyRooms(org)));
+            page.Children.Add(Btn(EnterpriseAccountText("刷新项目"),()=>{
+                if(unifiedProjectsPage==page&&panel.Children.Contains(page)&&
+                   unifiedProjectOwner==session&&UnifiedGrant(org,revision))RefreshUnifiedCompanyRooms(org);
+            }));
             return;
         }
         if(!unifiedProjects.TryGetValue(org,out projects)){
@@ -739,7 +752,12 @@ partial class Workspace {
         }
         if(denied&&source==session&&!checkingUnifiedDenial){
             checkingUnifiedDenial=true;
-            try{await UnifiedAccessDenied();}
+            try{
+                // A background chat_list denial belongs to that company's inbox, not the active page.
+                await RefreshUnifiedIdentities(source);
+                if(source!=session)return;
+                if(updateUnifiedMessages!=null)updateUnifiedMessages();
+            }
             finally{checkingUnifiedDenial=false;}
         }
     }

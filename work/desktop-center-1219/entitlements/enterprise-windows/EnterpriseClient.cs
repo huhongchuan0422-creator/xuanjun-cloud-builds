@@ -61,6 +61,7 @@ sealed partial class EnterpriseClient {
         public string message, reply, status;
         public long created,lastMessageAt;
         public string id, name, title, content, role, company, token, chat, project;
+        public bool localOnly;
         public string org, projectId, grantRevision;
         public long? paid_at;
         public string logo,background,slogan;
@@ -1553,7 +1554,8 @@ partial class Workspace {
         else view.Loaded+=(s,e)=>{if(active())relay.Start();};
     }
 
-    async Task RenderEnterpriseConversation(string target,EnterpriseClient.Item unifiedDirectory,int optimizationTab=-1){
+    async Task RenderEnterpriseConversation(string target,EnterpriseClient.Item unifiedDirectory,int optimizationTab=-1,
+                                            EnterpriseClient.Item localSection=null){
         var routeCurrent=BeginEnterpriseNavigation();
         loginFooter(false);
         enterpriseLayout.Height=Double.NaN;
@@ -1564,15 +1566,22 @@ partial class Workspace {
         StopEnterpriseScreen();
         var rooms=unifiedDirectory??await enterprise.Send(new{action="chat_list"});
         if(!routeCurrent())return;
-        var section=Array.Find(rooms.sections??new EnterpriseClient.Item[0],x=>target!=null&&x.chat==target);
+        var section=Array.Find(rooms.sections??new EnterpriseClient.Item[0],x=>target!=null&&!x.localOnly&&x.chat==target);
 #if UNIFIED
+        if(localSection!=null){
+            if(unifiedDirectory==null||target!=null||optimizationTab>=0||!LocalManagementGrant(localSection)||
+               rooms.sections==null||!rooms.sections.Contains(localSection))throw new UnauthorizedAccessException();
+            section=localSection;
+        }
         var optimizationThread=optimizationTab>=0?chatThread:null;
         bool directOptimization=optimizationThread!=null;
         var managementDirect=section==null?null:new OptimizationState{Tab=-1};
+#else
+        if(localSection!=null)throw new UnauthorizedAccessException();
 #endif
         if(optimizationTab>=0){
-            if(unifiedDirectory==null||optimizationTab>2||section!=null||rooms.chats==null||
-               (target!=null&&!rooms.chats.Any(room=>room.id==target&&!room.external)))throw new UnauthorizedAccessException();
+            if(unifiedDirectory==null||optimizationTab>2||section!=null||
+               (target!=null&&(rooms.chats==null||!rooms.chats.Any(room=>room.id==target&&!room.external))))throw new UnauthorizedAccessException();
 #if UNIFIED
             if(!directOptimization||!UnifiedChatAllowed(optimizationThread)||account.role=="guest"||
                !OptimizationAllowed(optimizationThread,rooms,target,optimizationThread.Unified.Project,
@@ -1582,7 +1591,7 @@ partial class Workspace {
         int slot=section==null?-1:Array.IndexOf(rooms.sections,section);
         bool standardSection=slot>=0&&slot<defaultManagementSections.Length&&section.title==defaultManagementSections[slot];
         var messages=new List<EnterpriseClient.Item>();
-        string title="新聊天";
+        string title=localSection==null?"新聊天":localSection.title;
         bool groupChat=false,external=false,guest=account.role=="guest";
         string nickname=null;
         long cursor=0;
@@ -1625,7 +1634,7 @@ partial class Workspace {
         else if(target!=null && groupChat)ShowLocalizedNotice(()=>String.Format(
             MeetingText("多人讨论 · 输入或点击 {0} 请助手回复"),mentionName));
         activeChat=target;
-        WatchCalls();
+        if(localSection==null)WatchCalls();
         DockPanel content;
         if(unifiedDirectory!=null){
             // The U1 rail, projects, messages and account controls stay in place.
@@ -1633,14 +1642,15 @@ partial class Workspace {
             content=new DockPanel{Margin=new Thickness(28,20,28,20)};
             enterprisePageSurface=content;
             enterpriseLayout.Children.Add(content);
-            SelectNavigation("conversation:"+target);
+            SelectNavigation(localSection==null?"conversation:"+target:"local-section:"+localSection.id);
         }else{
             content=await EnterpriseConversationFrame(rooms,target,guest,messages.Count==0,routeCurrent);
             if(content==null||!routeCurrent())return;
         }
-        if(!guest&&(target==null||section==null&&messages.Count==0))HighlightNavigation("新建聊天");
+        if(localSection==null&&!guest&&(target==null||section==null&&messages.Count==0))HighlightNavigation("新建聊天");
 #if UNIFIED
         // A local draft key only. This is never a chat id or an enterprise API argument.
+        if(localSection!=null)target=LocalManagementKey(localSection);
         if(directOptimization&&target==null)target="optimization-local-"+optimizationThread.Id.ToString("N");
 #endif
         if(target==null){
@@ -1658,7 +1668,7 @@ partial class Workspace {
         var headingGroup=new DockPanel();
         Add(headingGroup,heading,Dock.Top);
         bar.Children.Add(headingGroup);
-        var selected=Array.Find(rooms.chats,x=>x.id==target);
+        var selected=localSection==null?Array.Find(rooms.chats??new EnterpriseClient.Item[0],x=>x.id==target):null;
         bool defaultChatHeading=selected!=null&&selected.own&&section==null&&messages.Count==0&&
             !groupChat&&!external&&String.IsNullOrWhiteSpace(selected.project)&&
             (title=="新聊天"||title=="新建聊天");
@@ -1900,7 +1910,7 @@ partial class Workspace {
         Add(icons,attach,Dock.Left);
         var screen=Btn(MeetingText("看屏协助"),()=>{});
         ComposerTooltip(screen,MeetingText("看屏协助"));screen.Content="▣ "+MeetingText("看屏协助");
-        screen.Click+=(s,e)=>ShowEnterpriseScreen(target);
+        if(localSection==null)screen.Click+=(s,e)=>ShowEnterpriseScreen(target);
         Add(icons,screen,Dock.Left);
         Button mention=null;
         if(!external){
@@ -1946,6 +1956,7 @@ partial class Workspace {
         bool dictating=false;
         var stopDictation=BindDictation(entry,mic,send,()=>dictating=false,null,()=>dictating=true);
         phone.Click+=async(s,e)=>{
+            if(localSection!=null)return;
             try{
                 stopDictation();
                 if(groupChat)await StartMeeting(target,entry);

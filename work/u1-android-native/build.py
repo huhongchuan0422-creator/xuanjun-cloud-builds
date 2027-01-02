@@ -144,7 +144,12 @@ def activity():
                     .replace("+","%20").replace("*","%2A").replace("%7E","~"):account;
                 c.setRequestProperty("X-Desktop-Account",owner);''')
     s=replace(s,'            if(status!=200)throw new IOException("Unexpected account response");',
-              '''            if(status!=200&&action.equals("enterprise_identity"))throw new EnterpriseIdentityResponse(status);
+              '''            if(status!=200&&action.equals("enterprise_identity")){
+                boolean duplicate=false;
+                if(status==409&&input!=null&&"enterprise_create_self".equals(input.opt("action")))
+                    duplicate=UnifiedMembership.duplicateName(input,c.getErrorStream());
+                throw new EnterpriseIdentityResponse(status,duplicate);
+            }
             if(status!=200)throw new IOException("Unexpected account response");''')
     s=replace(s,'        AccessDenied(String action){this.action=action;}',
               '''        final int status;
@@ -154,7 +159,8 @@ def activity():
     s=replace(s,'    private JSONObject http(RequestScope scope,String action,JSONObject input)throws Exception{',
               '''    private static final class EnterpriseIdentityResponse extends IOException {
         final int status;
-        EnterpriseIdentityResponse(int status){this.status=status;}
+        final boolean duplicate;
+        EnterpriseIdentityResponse(int status,boolean duplicate){this.status=status;this.duplicate=duplicate;}
     }
     private JSONObject http(RequestScope scope,String action,JSONObject input)throws Exception{''')
     return s
@@ -196,7 +202,7 @@ def pages():
         void companyInvitations(String action,String id,String org,
             java.util.function.Consumer<org.json.JSONObject> result,Runnable unavailable);
         void createEnterprise(String company,String request,
-            java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> submitted,Runnable unavailable);
+            java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> submitted,Runnable duplicate,Runnable unavailable);
         void enterprise(String action,UnifiedMembership selected,
             java.util.function.Consumer<List<UnifiedMembership>> list,
             java.util.function.Consumer<org.json.JSONObject> rows,Runnable unavailable);
@@ -226,7 +232,7 @@ def pages():
         void sharePersonalDiscussion(String room,String text,String requestId,java.util.function.BooleanSupplier visible,
                                      Runnable acknowledged,Runnable unavailable);
         java.util.function.BooleanSupplier currentChat();
-        java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee);
+        java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee,CompanyThread topic);
 ''')
     s=section(s,'    private void dock(){','    // Keep the approved',
               (ROOT/'WorkspacePages.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceMeeting.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceDictation.java.inc').read_text('utf8')+'\n')
@@ -261,14 +267,16 @@ def pages():
               'head.addView(close,lp(dp(44),dp(44),0));v.addView(head);addWorkspaceNavigationSwitch(v);')
     s=replace(s,'        for(int i=0;i<route.length;i++){\n            String key=route[i],label=copy[i];','''        boolean enterprise=enterpriseDrawer();
         if(enterprise){
-            route=new String[]{"projects","company-chat-entry","company","my_applications","chat_list","employee_directory","company-select"};
-            copy=new String[]{"项目","玄钧AI新","企业服务","全部应用","聊天历史","数字员工","选择企业"};
-            glyph=new int[]{0xf3d9,0xf252,0xf3fc,0xf3fc,0xf292,0xf3fb,0xf1dd};
+            java.util.LinkedHashMap<String,String> menu=companyNavigation();
+            route=menu.keySet().toArray(new String[0]);
+            copy=menu.values().toArray(new String[0]);
+            glyph=new int[route.length];
+            for(int n=0;n<route.length;n++)glyph[n]=companyGlyph(route[n],copy[n]);
         }
         for(int i=0;i<route.length;i++){
             String key=route[i],label=copy[i];''')
-    s=replace(s,'            if(i==3||i==4||i==5||i==9)list.addView','''            if(enterprise&&(i==3||i==4||i==5)){
-                String group=i==3?"我的应用":i==4?"聊天":"企业管理";
+    s=replace(s,'            if(i==3||i==4||i==5||i==9)list.addView','''            String group=enterprise?companyGroup(key,i==0?"":route[i-1]):null;
+            if(group!=null){
                 TextView heading=text(group,14,0xff597291,true);
                 host.uiLanguage().text(heading,group);
                 list.addView(heading,lp(-1,dp(36),8));

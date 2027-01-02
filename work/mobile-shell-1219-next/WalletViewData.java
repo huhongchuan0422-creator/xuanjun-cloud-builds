@@ -103,8 +103,12 @@ final class WalletViewData {
     int availablePacks;
     String packIssue;
     String packCount="1";
+    boolean canReviewPack(int count){
+        return packIssue==null&&packUnitFen>0&&count>0&&count<=availablePacks;
+    }
     void clearPackQuote(){
         packIssue=null;
+        pack[0]="—";
         unitPrice=unitCredit=limit="—";
         packUnitFen=0;
         availablePacks=0;

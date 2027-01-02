@@ -219,7 +219,7 @@ partial class Workspace {
 #if UNIFIED
  Border visibleAccessCard;
 #endif
- void Access(bool reset,string address,Action<string,string,string> done,Panel target=null,bool requested=false){
+ void Access(bool reset,string address,Action<string,string,string> done,Panel target=null,bool requested=false,Action<string> resetCompleted=null){
   var host=target??panel;
   var title=reset?"找回密码":"注册玄钧账号";
   var hint=reset?"重置后，旧登录会话将失效。":"一个账号通用官网和桌面版。";
@@ -320,6 +320,7 @@ partial class Workspace {
      await Task.Run(()=>api.Complete(reset,mail,token,secret,name));
      if(!card.IsLoaded)return;
      clear();host.Children.Remove(card);
+     if(reset&&resetCompleted!=null)resetCompleted(mail);
      done(mail,reset?null:secret,reset?"密码已重置，请用新密码登录。":"");
     }
    }catch(CenterSession.Throttled){status.Text=accessCopy("操作频繁，请稍后再试。");}

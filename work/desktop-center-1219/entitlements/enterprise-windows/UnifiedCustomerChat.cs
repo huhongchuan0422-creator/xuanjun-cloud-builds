@@ -845,6 +845,9 @@ partial class Workspace {
     async Task OpenCustomerGuidedConversation(string action,string caption){
         var item=chatThread;
         if(item==null||thinking||openingUnifiedThread!=null||!UnifiedChatAllowed(item))return;
+        // Enterprise shortcuts open the editable optimization workspace. Only its
+        // explicit send action may submit a request, never the navigation click.
+        if(TryOpenUnifiedOptimization(action))return;
         string opening;
         switch(action){
             case "改功能":
@@ -859,11 +862,6 @@ partial class Workspace {
         }
         string prompt="用户在当前对话选了「"+action+"」。"+opening+
             "首轮只发自然、具体的提问，不执行操作、不创建任务、不声称已经修改。请用当前界面的语言（"+words[0]+"）提问。";
-        if(IsUnifiedEnterprise(item)){
-            if(item.Unified.CustomerModel!=null)await SendCustomerEnterprise(item,prompt,caption);
-            else chatHint.Text="当前企业对话暂无可用的 AI 连接。草稿已保留。";
-            return;
-        }
         if(item.Unified.CustomerModel!=null){await SendCustomerChat(prompt,null,null,caption);return;}
         if(item.Unified.Pro!=null){
             chatHint.Text=ProDraftHint(item);

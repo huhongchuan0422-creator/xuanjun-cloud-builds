@@ -316,6 +316,16 @@ partial class Workspace {
    if(String.IsNullOrWhiteSpace(workspace))throw new InvalidDataException();
    return Call<T>("wallet_order",new{op="saas",workspace,operation,@params=parameters});
   }
+#if UNIFIED
+  internal sealed class CreateCompanyRequest {
+   public string action { get { return "enterprise_create_self"; } }
+   public string company,request_id;
+  }
+  internal sealed class CompanyNameUnavailable : Exception {
+   internal readonly string RequestId;
+   internal CompanyNameUnavailable(string request){RequestId=request;}
+  }
+#endif
   T Call<T>(string op,object body=null,int maxJsonLength=262144,
             System.Threading.CancellationToken stopWaiting=default(System.Threading.CancellationToken),bool nativeSession=false){
    bool workRoute=op=="collaboration"||op=="share-file";
@@ -403,7 +413,24 @@ partial class Workspace {
       if(op=="change_password")throw new CredentialsRejected();
       throw new UnauthorizedAccessException();
      }
-     if(resp!=null&&op=="enterprise_identity"&&(int)resp.StatusCode==409)throw new UnauthorizedAccessException();
+     if(resp!=null&&op=="enterprise_identity"&&(int)resp.StatusCode==409){
+      var creation=body as CreateCompanyRequest;
+      if(creation!=null&&!String.IsNullOrEmpty(creation.request_id)){
+       using(var reader=new StreamReader(resp.GetResponseStream(),Encoding.UTF8)){
+        var buffer=new char[maxJsonLength+1];
+        int n=reader.ReadBlock(buffer,0,buffer.Length);
+        if(n<=maxJsonLength){
+         var reply=json.DeserializeObject(new string(buffer,0,n)) as System.Collections.Generic.IDictionary<string,object>;
+         object code,state,id;
+         if(reply!=null&&reply.TryGetValue("code",out code)&&Equals(code,"COMPANY_EXISTS")&&
+            reply.TryGetValue("state",out state)&&Equals(state,"not_created")&&
+            reply.TryGetValue("request_id",out id)&&Equals(id,creation.request_id))
+          throw new CompanyNameUnavailable(creation.request_id);
+        }
+       }
+      }
+      throw new UnauthorizedAccessException();
+     }
      if(resp!=null&&op=="nickname"){
       if((int)resp.StatusCode==409)throw new NicknameChanged();
       if((int)resp.StatusCode==400)throw new ArgumentException();
@@ -742,7 +769,24 @@ partial class Workspace {
     DockPanel.SetDock(badge,Dock.Left);walletHeading.Children.Insert(1,badge);
    }
    else{
-    if(benefitPage){BenefitCardStyle(box);BenefitRefreshStyle(refresh);}
+    if(benefitPage){
+     BenefitCardStyle(box);BenefitRefreshStyle(refresh);
+     var owner=session;
+     var totals=new StackPanel();
+     var tickets=new WrapPanel();
+     var body=(StackPanel)box.Child;
+     body.Children.Add(totals);body.Children.Add(tickets);
+     clearWalletRecords=()=>{
+      if(dismissCouponSource!=null)dismissCouponSource();
+      totals.Children.Clear();tickets.Children.Clear();
+     };
+     refreshStatement=()=>{
+      clearWalletRecords();
+      if(session==owner&&currentView==labels["benefits"]&&balance!=null&&balance.verifiedOwner)
+       RenderWalletVouchers(balance,totals,tickets);
+     };
+     refreshStatement();
+    }
     ((StackPanel)box.Child).Children.Add(refresh);
    }
   }
@@ -1086,15 +1130,26 @@ partial class Workspace {
 #if UNIFIED
    if(standalone){
     mask.Visibility=Visibility.Collapsed;
-    if(reset&&savedAddress!=null)savePassword.IsChecked=false;
    }
 #endif
    password.Clear();login.IsDefault=false;card.Visibility=Visibility.Collapsed;
    Access(reset,email.Text.Trim(),(address,secret,message)=>{
     card.Visibility=Visibility.Visible;login.IsDefault=true;email.Text=address;note.Text=message;
     if(secret!=null){justRegistered=true;password.Password=secret;login.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
-    else password.Focus();
-   },target);
+    else{
+#if UNIFIED
+     if(standalone&&savedAddress!=null&&savePassword.IsChecked==true&&
+        String.Equals(savedAddress,address,StringComparison.OrdinalIgnoreCase))
+      mask.Visibility=Visibility.Visible;
+#endif
+     password.Focus();
+    }
+   },target,false,resetAddress=>{
+#if UNIFIED
+    if(standalone&&savedAddress!=null&&String.Equals(savedAddress,resetAddress,StringComparison.OrdinalIgnoreCase))
+     savePassword.IsChecked=false;
+#endif
+   });
   };
   var join=Btn("注册账号",()=>open(false));join.Name="Join";
   var forgot=Btn("忘记密码",()=>open(true));forgot.Name="Forgot";

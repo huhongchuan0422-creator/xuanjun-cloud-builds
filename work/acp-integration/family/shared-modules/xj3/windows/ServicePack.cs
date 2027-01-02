@@ -200,22 +200,30 @@ partial class Workspace {
    AutomationProperties.SetItemStatus(usdt,foreign?WalletCopy("已选择"):"");
    quantity=units.Text;
    int n;
-   var terms=OfferTerms();
-   refresh.Content=WalletCopy(foreign||terms==null?"核对报价":"刷新额度");
-   refresh.ToolTip=WalletCopy(foreign?"未取得 USDT 报价，暂不能购买。":
-    terms==null?"暂未取得有效报价，请重新核对。":"刷新额度");
-   bool priced=terms!=null&&owner!=null&&session==owner;
+   bool signedIn=owner!=null&&session==owner;
+   bool verified=signedIn&&balance!=null&&balance.verifiedOwner;
+   var terms=verified&&!refreshing?OfferTerms():null;
+   bool priced=terms!=null;
+   refresh.Content=WalletCopy(refreshing?"正在刷新":verified&&(foreign||!priced)?"核对报价":"刷新额度");
    headline.Text=priced?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
    if(foreign&&priced){
     var unit=terms.unitFen.Value/100m;
-    headline.Text+="\n¥"+unit.ToString("0.##")+" ≈ "+ReferenceUsdt(unit)+" USDT / "+suffix.Text;
+    headline.Text+="\n"+SettingsCopy("参考价")+" "+ReferenceUsdt(unit)+" USDT / "+suffix.Text;
    }
    headline.Visibility=headline.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
    int? left=terms==null?null:terms.availablePacks;
-   reward.Text=WalletCopy(left==0?"当前暂无可购份额":"每份合格实付赠 1 点生态权益值（ECV）");
-   packText.Text=PackText()+(left.HasValue?WalletCopy(" · 还可购买 {0} 份",left):"");
-   packText.Visibility=left>0?Visibility.Collapsed:Visibility.Visible;
-   units.ToolTip=packText.Text;
+   reward.Visibility=left>0?Visibility.Visible:Visibility.Collapsed;
+   reward.Text=left>0?WalletCopy("每份合格实付赠 1 点生态权益值（ECV）"):"";
+   var description=verified&&!refreshing?PackText():"";
+   if(description==WalletCopy("暂未取得本人服务包账本"))description="";
+   int separator=description.IndexOf(" · ",StringComparison.Ordinal);
+   if(separator>0&&description.StartsWith(WalletCopy("通用服务余额")+" ",StringComparison.Ordinal)){
+    int expiry=description.IndexOf(Environment.NewLine,StringComparison.Ordinal);
+    description=description.Substring(0,separator)+(expiry<0?"":description.Substring(expiry));
+   }
+   packText.Text=description;
+   packText.Visibility=description.Length==0?Visibility.Collapsed:Visibility.Visible;
+   units.ToolTip=left.HasValue?WalletCopy(" · 还可购买 {0} 份",left).TrimStart(' ','·'):null;
    foreach(var child in choices.Children){
     var button=child as Button;
     if(button!=null)button.IsEnabled=!left.HasValue||int.Parse((string)button.Tag)<=left;
@@ -226,21 +234,24 @@ partial class Workspace {
     }
    }
    bool ok=int.TryParse(quantity,out n)&&n>0&&n<=100&&quantity==n.ToString()&&(!left.HasValue||n<=left);
-   purchase.IsEnabled=ok&&terms!=null&&!foreign&&!refreshing&&session==owner;
-   purchase.ToolTip=WalletCopy(foreign?"未取得 USDT 报价，暂不能购买。":
-    owner==null?"请登录并刷新额度，取得本人份额后再核价":
-    terms==null?"暂未取得有效报价，请重新核对。":"前往钱包核对报价");
+   purchase.IsEnabled=ok&&priced&&!foreign;
    var summary=refreshing?WalletCopy("正在刷新"):
+    !signedIn?WalletCopy("请登录并刷新额度，取得本人份额后再核价"):
+    !verified?WalletCopy("未取得本人权益，请刷新重试。"):
+    !priced?WalletCopy("暂未取得有效报价，请重新核对。"):
     left==0?WalletCopy(balance.servicePacks.remainingPacks==0?"已达累计购买上限":"活动可购份额暂时不足"):
     !ok?WalletCopy("请输入 1 至 {0} 之间的整数",left??100):
     foreign?WalletCopy("未取得 USDT 报价，暂不能购买。"):
-    terms==null?WalletCopy(session==null?"请登录并刷新额度，取得本人份额后再核价":"暂未取得有效报价，请重新核对。"):
     WalletCopy("实付 ¥{0} · 到账 ¥{1} 服务余额",(terms.unitFen.GetValueOrDefault()*n/100m).ToString("0.##"),(terms.faceFen.GetValueOrDefault()*n/100m).ToString("0.##"));
    if(foreign&&!refreshing&&ok&&priced){
     // Convert the entire order once. A display equivalent never becomes a settlement quote.
     var total=terms.unitFen.Value*n/100m;
-    summary="¥"+total.ToString("0.##")+" ≈ "+ReferenceUsdt(total)+" USDT · "+summary;
+    summary=SettingsCopy("参考价")+" ¥"+total.ToString("0.##")+" ≈ "+ReferenceUsdt(total)+" USDT · "+summary;
    }
+   var hint=purchase.IsEnabled?WalletCopy("前往钱包核对报价"):summary;
+   purchase.ToolTip=hint;
+   ToolTipService.SetShowOnDisabled(purchase,true);
+   AutomationProperties.SetHelpText(purchase,hint);
    if(due.Text!=summary){
     due.Text=summary;
     if(AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)){

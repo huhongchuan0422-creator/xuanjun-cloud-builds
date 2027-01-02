@@ -1667,7 +1667,11 @@ final class WorkspacePages {
     }
     private void packForm(WalletViewData data){
         LinearLayout info=card("服务包");
-        ledger(info,"每份实付",data.unitPrice,"每份到账",data.unitCredit,"累计限购",data.limit);
+        if(state.examples==null&&!"—".equals(data.pack[0]))ledger(info,"服务包余额",data.pack[0]);
+        if(state.examples!=null||data.packUnitFen>0){
+            String price=state.examples==null?data.unitPrice.replace(" ≈ "," · 参考价 ≈ "):data.unitPrice;
+            ledger(info,"每份实付",price,"每份到账",data.unitCredit,"累计限购",data.limit);
+        }
         LinearLayout form=card(null);
         EditText amount=input("",false);amount.setInputType(InputType.TYPE_CLASS_NUMBER);amount.setText(state.examples==null?data.packCount:"1");
         fieldView(form,"购买份数",amount);
@@ -1677,16 +1681,16 @@ final class WorkspacePages {
             int count=WalletPresentation.quantity(amount.getText().toString());
             if(sample!=null)total.setText(count==0?"":packageTotal(sample,count,"USDT".equals(v)));
         });
-        fieldView(form,"币种",currency);form.addView(total,lp(-1,dp(24),12));
+        total.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        fieldView(form,"币种",currency);form.addView(total,lp(-1,-2,12));
         if(sample==null){
-            if(data.packIssue!=null)paragraph(info,data.packIssue,14,8);
             info.addView(button("重新读取报价",false,()->host.form("refresh-pack-offer")),lp(-2,dp(43),8));
         }
         TextView submit=button("核对订单",true,()->{
             int count=WalletPresentation.quantity(amount.getText().toString());
             if(count==0){amount.requestFocus();return;}
             if(sample==null){
-                if(data.packUnitFen>0&&count<=data.availablePacks)host.form("service-pack:"+count);
+                if(data.canReviewPack(count))host.form("service-pack:"+count);
                 return;
             }
             WalletPresentation.Sheet dialog=new WalletPresentation.Sheet("购买服务包 · "+count+" 份",sample.price(count,"USDT".contentEquals(currency.getText())),"暂未取得钱包核价及可用余额。");
@@ -1699,12 +1703,14 @@ final class WorkspacePages {
             int count=WalletPresentation.quantity(amount.getText().toString());
             if(sample==null)data.packCount=amount.getText().toString();
             if(sample!=null)total.setText(count==0?"":packageTotal(sample,count,"USDT".contentEquals(currency.getText())));
-            else if(count==0)total.setText("请输入 1 至 100 份");
-            else if(data.packUnitFen==0)total.setText("应付 —");
+            else if(data.packIssue!=null)total.setText(data.packIssue);
+            else if(data.packUnitFen<=0)total.setText("报价待核，暂不能核对订单。");
             else if(data.availablePacks==0)total.setText("当前暂无可购份数");
+            else if(count==0)total.setText("请输入 1 至 100 份");
             else if(count>data.availablePacks)total.setText("最多可购 "+data.availablePacks+" 份");
             else total.setText("应付 ¥"+java.math.BigDecimal.valueOf(data.packUnitFen*count,2).toPlainString());
-            boolean enabled=count>0&&(sample!=null||data.packUnitFen>0&&count<=data.availablePacks);
+            boolean enabled=sample!=null?count>0:data.canReviewPack(count);
+            submit.setContentDescription(enabled?submit.getText():submit.getText()+"，"+total.getText());
             submit.setEnabled(enabled);
             submit.setClickable(enabled);
             submit.setBackground(bg(enabled?0xff175bbf:0xffe7edf5,10,0));

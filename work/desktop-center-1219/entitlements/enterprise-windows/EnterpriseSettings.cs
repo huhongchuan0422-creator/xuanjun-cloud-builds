@@ -2273,7 +2273,7 @@ partial class Workspace {
 
         if(directory==null||directory.Employees==null){
             string name=manage?"管理名单":"企业数字员工名单";
-            DigitalEmployeeUnavailable(body,name,refresh);
+            DigitalEmployeeUnavailable(body,name,refresh,directory);
             return;
         }
 
@@ -2353,7 +2353,7 @@ partial class Workspace {
     void RenderDigitalEmployeeRooms(StackPanel body,DigitalEmployeeDirectory directory,DigitalEmployeeActions actions,
         Func<Task> refresh,Action<DigitalEmployeeDirectory,DigitalEmployeeTab,bool> render,Func<bool> isCurrent,Func<bool> sameSession){
         body.Children.Add(DigitalEmployeeTitle("我的对话"));
-        if(directory==null||directory.Rooms==null)DigitalEmployeeUnavailable(body,"数字员工对话",refresh);
+        if(directory==null||directory.Rooms==null)DigitalEmployeeUnavailable(body,"数字员工对话",refresh,directory);
         else {
             var visible=directory.Rooms.Where(room=>room.Allowed).ToList();
             if(visible.Count==0)body.Children.Add(DigitalEmployeeNote("暂无可访问的对话。"));
@@ -2390,7 +2390,7 @@ partial class Workspace {
     void RenderDigitalEmployeeLimits(StackPanel body,DigitalEmployeeDirectory directory,Func<Task> refresh){
         body.Children.Add(DigitalEmployeeTitle("用量与权限"));
         if(directory==null||directory.Limits==null||directory.Limits.Count==0){
-            DigitalEmployeeUnavailable(body,"授权范围和用量",refresh);
+            DigitalEmployeeUnavailable(body,"授权范围和用量",refresh,directory);
             return;
         }
         foreach(var limit in directory.Limits){
@@ -2404,11 +2404,19 @@ partial class Workspace {
             ?(count.Value/1000000m).ToString("0.######",CultureInfo.InvariantCulture):"未取得";
     }
 
-    void DigitalEmployeeUnavailable(StackPanel body,string name,Func<Task> refresh){
+    void DigitalEmployeeUnavailable(StackPanel body,string name,Func<Task> refresh,DigitalEmployeeDirectory directory){
+#if UNIFIED
+        var reason=directory==deniedWorkforceRead?"当前账号无权查看此页。":
+            directory==throttledWorkforceRead?"操作频繁，请稍后再试。":
+            name=="授权范围和用量"&&directory!=null&&directory.Limits!=null&&directory.Limits.Count==0?
+                "暂无用量与权限记录。":"暂时无法读取此页数据，请重试。";
+        var note=DigitalEmployeeNote(EnterpriseAccountText(reason));
+#else
         var note=DigitalEmployeeNote("尚未取得"+name+"。请在已登录的客户端中查看。");
+#endif
         note.MinHeight=47;
         body.Children.Add(note);
-        if(refresh!=null)body.Children.Add(DigitalEmployeeButton("重新读取",refresh));
+        if(refresh!=null)body.Children.Add(DigitalEmployeeButton(EnterpriseAccountText("重新读取"),refresh));
     }
 
     Button DigitalEmployeeButton(string title,Func<Task> run,bool primary=false){
@@ -2971,10 +2979,17 @@ partial class Workspace {
             var section=item;
             var line=new Grid();
             var open=Quiet(CommandButton(section.title,async()=>{
+                if(section.localOnly){
+#if UNIFIED
+                    await OpenLocalManagement(section);
+#endif
+                    return;
+                }
                 var room=await enterprise.Send(new{action="section_open",section=section.id});
+                if(room.localOnly||String.IsNullOrEmpty(room.chat))throw new UnauthorizedAccessException();
                 await Conversations(room.chat);
             }),selected==section);
-            open.Tag="conversation:"+section.chat;
+            open.Tag=section.localOnly?"local-section:"+section.id:"conversation:"+section.chat;
             navigationItems.Add(open);
             open.Padding=new Thickness(selected==section?22:24,5,32,5);
             var label=BindDesktopCopy(new TextBlock{TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=145},
@@ -2984,7 +2999,7 @@ partial class Workspace {
             BindDesktopCopy(open,System.Windows.Automation.AutomationProperties.NameProperty,()=>ManagementSectionTitle(sections,section));
             line.Children.Add(open);
             list.Children.Add(line);
-            if(account.role!="admin")continue;
+            if(account.role!="admin"||section.localOnly)continue;
             var more=ComposerIcon("\uE712","");
             TrackManagementLocale(more,"板块操作");
             more.Width=30;more.Height=28;
@@ -3004,7 +3019,7 @@ partial class Workspace {
             open.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.F2)EditSection(line,section);};
             line.Children.Add(more);
         }
-        if(account.role=="admin"){
+        if(account.role=="admin"&&!sections.Any(x=>x.localOnly)){
             var line=new Grid();
             var add=ComposerIcon("\uE710","");
             TrackManagementLocale(add,"添加板块");
@@ -3026,6 +3041,7 @@ partial class Workspace {
         return selected;
     }
     void EditSection(Grid line,EnterpriseClient.Item section){
+        if(section!=null&&section.localOnly)return;
         if(line.Children.Count>0&&line.Children[line.Children.Count-1] is TextBox)return;
         var input=new TextBox{Text=section==null?"":section.title,MaxLength=24,Margin=new Thickness(6,1,6,1),
             Padding=new Thickness(8,5,8,5),MaxWidth=210,Background=System.Windows.Media.Brushes.White};
@@ -3897,7 +3913,15 @@ partial class Workspace {
         else if(currentSettingsSection=="company")CompanyProfileSettings(body,translate);
         else if(currentSettingsSection=="brand")await BrandSettings(body,translate);
         else if(currentSettingsSection=="nickname")await NicknameSettings(body,translate);
-        else if(currentSettingsSection=="staff")await EnterpriseStaff(body,translate);
+        else if(currentSettingsSection=="staff"){
+            string org=settingsAccount.org;
+            Func<bool> current=()=>enterprisePageSurface==body&&enterprise.SessionRevision==settingsRevision&&
+                enterprisePageLocaleRefresh==refreshLabels&&
+                currentSettingsSection=="staff"&&account!=null&&account.role=="admin"&&
+                account.id==owner&&account.org==org;
+            await EnterpriseStaff(body,translate,current);
+            if(!current())return;
+        }
         else if(currentSettingsSection=="security")SettingsSecurity(body,translate);
         else SettingsProfile(body,translate);
         var notices=EnterpriseLegalLinks();
@@ -3998,8 +4022,63 @@ partial class Workspace {
             help.Content=enterpriseLanguageIndex==0?"需要帮助":EnterpriseAccountText("紧急求助");
         });
     }
-    async Task EnterpriseStaff(StackPanel body,Action<Action> translate){
-        var staff=await enterprise.Send(new{action="staff"});
+#if UNIFIED
+    sealed class StaffDirectory {
+        public int? seats { get; set; }
+        public bool? staffBills { get; set; }
+        public EnterpriseClient.Item[] members { get; set; }
+    }
+#endif
+    async Task EnterpriseStaff(StackPanel body,Action<Action> translate,Func<bool> current){
+        var page=new StackPanel();
+        body.Children.Add(page);
+        var status=EnterpriseLabel("",BodySize);
+        status.Name="StaffLoadStatus";
+        bool failed=false;
+        Func<Task> load=null;
+        var retry=CommandButton("",()=>load(),false,current);
+        retry.Name="RetryStaffDirectory";
+        Action show=()=>{
+#if UNIFIED
+            status.Text=WalletCopy(failed?"暂时无法刷新，请重试。":"正在刷新");
+#else
+            status.Text=failed?EnterpriseAccountText("请求未确认，请检查连接后刷新核对。"):SettingText("员工权限")+"…";
+#endif
+            retry.Content=EnterpriseAccountText("重新读取");
+            retry.Visibility=failed?Visibility.Visible:Visibility.Collapsed;
+        };
+        translate(show);
+        page.Children.Add(status);
+        page.Children.Add(retry);
+        load=async()=>{
+            if(!current())return;
+            failed=false;show();
+            EnterpriseClient.Item staff;
+            try{
+#if UNIFIED
+                var result=await enterprise.SendWorkforce<StaffDirectory>(new{action="staff"});
+                if(!current())return;
+                if(result==null||!result.seats.HasValue||!result.staffBills.HasValue)
+                    throw new InvalidDataException();
+                staff=new EnterpriseClient.Item{members=result.members,seats=result.seats.Value,
+                    staffBills=result.staffBills.Value};
+#else
+                staff=await enterprise.Send(new{action="staff"});
+                if(!current())return;
+#endif
+                if(staff==null||staff.members==null||staff.seats<0||staff.members.Any(person=>person==null))
+                    throw new InvalidDataException();
+            }catch(UnauthorizedAccessException){if(current())throw;return;}
+            catch(Exception){
+                if(current()){failed=true;show();}
+                return;
+            }
+            page.Children.Clear();
+            DrawStaffDirectory(page,translate,staff);
+        };
+        await load();
+    }
+    void DrawStaffDirectory(StackPanel body,Action<Action> translate,EnterpriseClient.Item staff){
         var controls=new WrapPanel{Margin=new Thickness(0,0,0,8)};
         var seatsLabel=EnterpriseLabel("",BodySize,true);controls.Children.Add(seatsLabel);
         var count=new TextBox{Text=staff.seats.ToString(),Width=64,Padding=new Thickness(8),Margin=new Thickness(4)};

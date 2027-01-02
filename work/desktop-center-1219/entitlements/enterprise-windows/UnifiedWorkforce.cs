@@ -14,6 +14,9 @@ partial class Workspace {
     DigitalEmployeeTab workforceTab;
     bool workforceManagement;
     readonly double[] workforceOffsets=new double[4];
+    // No employee data or management actions are attached to a rejected read.
+    static readonly DigitalEmployeeDirectory deniedWorkforceRead=new DigitalEmployeeDirectory();
+    static readonly DigitalEmployeeDirectory throttledWorkforceRead=new DigitalEmployeeDirectory();
 
     sealed class WorkforceMember {
         public string id { get; set; }
@@ -67,11 +70,24 @@ partial class Workspace {
         WorkforceReply data=null;
         Func<Task<DigitalEmployeeDirectory>> load=async()=>{
             data=null;
-            try{data=await request(new{action="employee_directory"});}
-            catch(WebException){if(!current())throw new OperationCanceledException();return null;}
-            if(data.employees==null||data.employees.Any(x=>x==null||String.IsNullOrEmpty(x.id))||
-               data.employees.Select(x=>x.id).Distinct().Count()!=data.employees.Length)
-                throw new InvalidDataException();
+            long readGeneration=enterpriseNavigationGeneration;
+            WorkforceReply reply=null;
+            DigitalEmployeeDirectory failure=null;
+            try{reply=await request(new{action="employee_directory"});}
+            catch(UnauthorizedAccessException){failure=deniedWorkforceRead;}
+            catch(EnterpriseClient.RateLimitedException){failure=throttledWorkforceRead;}
+            catch(WebException){}
+            catch(InvalidDataException){}
+            if(!current()||readGeneration!=enterpriseNavigationGeneration)throw new OperationCanceledException();
+            if(failure==deniedWorkforceRead){
+                await RefreshUnifiedIdentities(this.session);
+                if(!current()||readGeneration!=enterpriseNavigationGeneration)throw new OperationCanceledException();
+            }
+            if(reply==null)return failure;
+            if(reply.employees==null||reply.employees.Any(x=>x==null||String.IsNullOrEmpty(x.id))||
+               reply.employees.Select(x=>x.id).Distinct().Count()!=reply.employees.Length)
+                return null;
+            data=reply;
             return new DigitalEmployeeDirectory{
                 CanManageEmployees=owner.role=="admin"&&data.canManageEmployees&&data.revision.HasValue,
                 Employees=data.employees.Select(x=>new DigitalEmployeeSummary{

@@ -169,7 +169,7 @@ partial class Workspace {
             try{
                 if(submit){
                     var request=draft.RequestId;
-                    var result=await Task.Run(()=>owner.MembershipRequest(new{action="enterprise_create_self",
+                    var result=await Task.Run(()=>owner.MembershipRequest(new CenterSession.CreateCompanyRequest{
                         company=name,request_id=request}));
                     if(result==null||String.IsNullOrWhiteSpace(result.org))throw new InvalidDataException();
                     draft.Organization=result.org;
@@ -203,6 +203,15 @@ partial class Workspace {
                     if(dialog.IsVisible)dialog.Close();
                 }else if(current()){
                     status.Text=draft.Status=CreationStatus(draft);
+                }
+            }catch(CenterSession.CompanyNameUnavailable conflict){
+                if(session!=owner||owner.Id!=ownerId||draft.RequestId!=conflict.RequestId)return;
+                try{
+                    ClearEnterpriseCreation(ownerId,conflict.RequestId);
+                    draft.RequestId=null;
+                    draft.Status=WalletCopy("该企业名称不可用。请修改名称后重新提交。");
+                }catch(Exception){
+                    draft.Status=WalletCopy("该企业名称不可用。本机申请记录未清除，请重新核对。");
                 }
             }catch(CenterSession.Expired){
                 if(current()){dialog.Close();ForgetAccount();}

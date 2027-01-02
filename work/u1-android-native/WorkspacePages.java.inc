@@ -520,8 +520,9 @@
         TextView title=uiLabel(label,16,INK,false);
         item.addView(title,weight(-2));item.addView(text("›",16,INK,false));
         tap(item,host.uiLanguage().copy(label),()->showEnterpriseCreation(()->{
-            host.uiLanguage().text(title,"核对创建结果");
-            host.uiLanguage().description(item,"核对创建结果");
+            String currentLabel=enterpriseCreationRequest==null?"新建企业":"核对创建结果";
+            host.uiLanguage().text(title,currentLabel);
+            host.uiLanguage().description(item,currentLabel);
         }));
         main.addView(item);main.addView(divider(),lp(-1,dp(1),0));
     }
@@ -606,7 +607,8 @@
                 submit.setAlpha(1f);
                 submit.setEnabled(true);
             };
-            host.createEnterprise(submitting?enterpriseCreationName:null,enterpriseCreationRequest,visible,org->{
+            String submittedRequest=enterpriseCreationRequest;
+            host.createEnterprise(submitting?enterpriseCreationName:null,submittedRequest,visible,org->{
                 if(org==null){
                     pending.run();
                     if(!submitting){
@@ -619,6 +621,22 @@
                 createdEnterpriseOrg=org;
                 window.dismiss();
                 if(active("company"))companyChooser();else show("company");
+            },()->{
+                if(!submittedRequest.equals(enterpriseCreationRequest))return;
+                try{NativeSessionStore.clearEnterpriseCreation(a,owner,submittedRequest);}
+                catch(Exception error){
+                    pending.run();
+                    notice.setText("该企业名称已存在，本次未创建。暂时无法清除本机申请记录，请稍后核对。");
+                    return;
+                }
+                enterpriseCreationRequest=enterpriseCreationName=null;
+                pendingEntry.run();
+                details.setEnabled(true);
+                details.requestFocus();
+                notice.setText("该企业名称已存在，本次未创建。请修改名称后重新提交。");
+                submit.setText("创建并进入企业");
+                submit.setAlpha(1f);
+                submit.setEnabled(true);
             },pending);
         });
     }
@@ -794,6 +812,57 @@
             items.removeAllViews();notice.setText(message);setBusy(false);
         }
     }
+    private UnifiedMembership sectionOwner;
+    private final java.util.LinkedHashMap<String,String> companySections=new java.util.LinkedHashMap<>();
+    private java.util.LinkedHashMap<String,String> companyNavigation(){
+        java.util.LinkedHashMap<String,String> menu=new java.util.LinkedHashMap<>();
+        menu.put("projects","项目");menu.put("company-chat-entry","玄钧AI新");menu.put("company","企业服务");
+        UnifiedMembership member=host.selectedCompany();
+        if(member!=null){
+            menu.put("my_applications","全部应用");menu.put("chat_list","聊天历史");
+            if(member.localContent)menu.put("optimization","智能优化");
+            if(member==sectionOwner)menu.putAll(companySections);
+            menu.put("employee_directory","数字员工");
+            if("admin".equals(member.role))menu.put("enterprise_plan","企业版维护");
+            if(member.canReadBills)menu.put("bills","钱包与账单");
+        }
+        menu.put("company-select","选择企业");
+        return menu;
+    }
+    private int companyGlyph(String route,String title){
+        switch(route){
+            case "projects":return 0xf3d9;
+            case "company-chat-entry":return 0xf252;
+            case "company":case "my_applications":return 0xf3fc;
+            case "chat_list":return 0xf292;
+            case "employee_directory":return 0xf3fb;
+            case "company-select":return 0xf1dd;
+            case "optimization":return 0xf56b;
+            case "enterprise_plan":return 0xf5db;
+            case "bills":return 0xf615;
+            default:return "财务管理".equals(title)?0xf50f:"采购管理".equals(title)?0xf242:"销售管理".equals(title)?0xf3f2:0xf1cc;
+        }
+    }
+    private String companyGroup(String route,String previous){
+        if("my_applications".equals(route))return "我的应用";
+        if("chat_list".equals(route))return "聊天";
+        if((route.startsWith("section:")||"employee_directory".equals(route))&&!previous.startsWith("section:"))return "企业管理";
+        if("enterprise_plan".equals(route)||"bills".equals(route)&&!"enterprise_plan".equals(previous))return "服务";
+        return null;
+    }
+    private void loadSections(UnifiedMembership member,org.json.JSONObject result){
+        sectionOwner=member;companySections.clear();
+        org.json.JSONArray sections=result.optJSONArray("sections");
+        if(sections==null||!member.localContent)return;
+        for(int i=0;i<sections.length();i++){
+            org.json.JSONObject item=sections.optJSONObject(i);
+            if(item==null)continue;
+            String key=item.optString("id",""),title=item.optString("title","");
+            if(UnifiedMembership.localSection(item,key)||
+                    key.matches("[a-f0-9]{32}")&&!Boolean.TRUE.equals(item.opt("localOnly"))&&!title.trim().isEmpty())
+                companySections.put("section:"+key,title);
+        }
+    }
     void companyHome(){
         UnifiedMembership current=host.selectedCompany();
         if(createdEnterpriseOrg!=null){
@@ -819,11 +888,122 @@
         row("数字员工","›",()->companyRows("数字员工","employee_directory"));
         row("聊天记录","›",()->companyRows("聊天记录","chat_list"));
         row("我的应用","›",()->companyRows("我的应用","my_applications"));
+        if(current.localContent)row("智能优化","›",this::companyOptimization);
+        if("admin".equals(current.role))row("企业版维护","›",()->companyService("enterprise_plan","企业版维护"));
+        if(current.canReadBills)row("钱包与账单","›",()->companyService("bills","钱包与账单"));
         int number=0;
-        for(CompanyThread thread:companyThreads)if(thread.employee==null&&thread.belongs(host.personalAccount(),current)){
-            number++;
-            row("企业私聊 "+number,"继续",()->choosePrivate(thread));
+        for(CompanyThread thread:companyThreads)if(thread.employee==null&&thread.belongs(host.personalAccount(),current)&&thread.businessKey==null){
+            row("企业私聊 "+(++number),"继续",()->choosePrivate(thread));
         }
+        int ticket=++privateChoice;
+        if(!current.localContent){sectionOwner=null;companySections.clear();return;}
+        host.enterprise("company_sections",null,null,result->{
+            if(ticket!=privateChoice||current!=host.selectedCompany()||!"company".equals(companyDrawerRoute))return;
+            loadSections(current,result);
+            companySections.forEach((key,title)->row(title,"›",()->companyService(key,title)));
+        },()->{
+            if(ticket!=privateChoice)return;
+            sectionOwner=null;companySections.clear();
+            if(host.selectedCompany()!=current)companyUnavailable();
+            else row("暂未取得企业管理栏目","重新读取",this::companyHome);
+        });
+    }
+    private void companyOptimization(){
+        UnifiedMembership member=host.selectedCompany();
+        if(member==null||!member.localContent)return;
+        int ticket=++privateChoice;
+        companyDrawerRoute="optimization";
+        main.removeAllViews();heading.setText("智能优化");
+        row("返回企业主页",member.company,this::companyHome);
+        String[] titles={"智能优化","新增系统","新增工具","系统报价"};
+        String[] prompts={"描述你现在用的功能、遇到的问题和期望的效果。","新系统要解决什么问题？谁来使用？",
+            "你想添加什么工具？需要接入哪个业务环节？","你希望报价包含哪些功能和服务？"};
+        for(int i=0;i<titles.length;i++){
+            String title=titles[i],key="optimization:"+i;
+            LinearLayout panel=card(title);
+            panel.addView(text(prompts[i],14,INK,false));
+            panel.addView(button("进入对话",false,()->{
+                if(ticket==privateChoice)businessTopic(member,key,title);
+            }));
+        }
+    }
+    private void businessTopic(UnifiedMembership member,String key,String label){
+        if(member!=host.selectedCompany()||!member.localContent||!active("company"))return;
+        String account=host.personalAccount();
+        CompanyThread topic=null;
+        for(CompanyThread existing:companyThreads)
+            if(existing.belongs(account,member)&&key.equals(existing.businessKey)){topic=existing;break;}
+        if(topic==null){
+            topic=new CompanyThread(account,member,"awaiting-service",null,key,label);
+            companyThreads.add(0,topic);
+        }
+        if(!topic.localSection()){choosePrivate(topic);return;}
+        // This route is entered from the just-verified section_open response.
+        if(!label.equals(topic.businessTitle)||host.frozen())return;
+        privateChoice++;
+        companyThread=topic;
+        show("company-chat");
+    }
+    private String companyAmount(org.json.JSONObject data,String key)throws org.json.JSONException{
+        Object amount=data.get(key);
+        if(!(amount instanceof Integer||amount instanceof Long))throw new org.json.JSONException("Invalid amount");
+        return "¥"+java.math.BigDecimal.valueOf(((Number)amount).longValue(),2).toPlainString();
+    }
+    private void companyService(String key,String title){
+        UnifiedMembership member=host.selectedCompany();
+        if(member==null||!title.equals(companyNavigation().get(key)))return;
+        int ticket=++privateChoice;
+        companyDrawerRoute=key;
+        main.removeAllViews();heading.setText(title);
+        row("返回企业主页",member.company,this::companyHome);
+        TextView status=text("正在读取…",14,INK,false);main.addView(status);
+        host.enterprise(key,null,null,result->{
+            if(ticket!=privateChoice||member!=host.selectedCompany()||!key.equals(companyDrawerRoute))return;
+            try{
+                if(key.startsWith("section:")){
+                    if(key.startsWith("section:local-default-v1-")){
+                        if(!UnifiedMembership.localSection(result,key.substring(8))||!title.equals(result.opt("title")))
+                            throw new org.json.JSONException("Section changed");
+                        businessTopic(member,key,title);
+                    }else businessTopic(member,"room:"+result.getString("chat"),result.getString("title"));
+                    return;
+                }
+                if("enterprise_plan".equals(key)){
+                    String summary="席位 "+result.getInt("seats")+" · 在用 "+result.getInt("employees")+
+                        "\n基础维护费 "+companyAmount(result,"baseFee")+"\n席位费 "+companyAmount(result,"seatFee")+
+                        "\n每月合计 "+companyAmount(result,"monthly")+"\n抵扣 "+companyAmount(result,"deduction")+
+                        "\n应付 "+companyAmount(result,"due");
+                    status.setText(summary);
+                }else{
+                    org.json.JSONArray items=result.getJSONArray("items"),pending=result.optJSONArray("meetingPending");
+                    String summary=result.getString("period")+"\n本月合计 "+companyAmount(result,"total")+
+                        "\n全部未结 "+companyAmount(result,"outstanding");
+                    if(pending!=null)for(int i=0;i<pending.length();i++){
+                        org.json.JSONObject item=pending.getJSONObject(i);
+                        card("会议 AI · 用量待核").addView(text(item.getString("reference"),14,INK,false));
+                    }
+                    for(int i=0;i<items.length();i++){
+                        org.json.JSONObject item=items.getJSONObject(i);
+                        String reference=item.getString("reference");
+                        String detail=reference+"\n应收 "+companyAmount(item,"billed")+" · 已付 "+
+                            companyAmount(item,"paid")+"\n退款 "+companyAmount(item,"refunded");
+                        card(item.optString("displayNo",reference)+" · "+item.getString("service")).addView(text(detail,14,INK,false));
+                    }
+                    status.setText(summary);
+                    if(items.length()==0&&(pending==null||pending.length()==0))empty("本月暂无账单");
+                }
+                row("刷新",title,()->companyService(key,title));
+            }catch(org.json.JSONException error){
+                main.removeAllViews();row("返回企业主页",member.company,this::companyHome);
+                empty("未能读取完整的"+title+"，请重新读取。");
+                row("重新读取",title,()->companyService(key,title));
+            }
+        },()->{
+            if(ticket!=privateChoice)return;
+            if(member!=host.selectedCompany()){companyUnavailable();return;}
+            status.setText("未能读取"+title+"，请重新核对企业授权。");
+            row("重新读取企业授权",member.company,this::refreshCompanyAuthorization);
+        });
     }
     private final List<CompanyThread> companyThreads=new ArrayList<>();
     private CompanyThread companyThread;
@@ -847,7 +1027,7 @@
         final int attempt=++privateChoice;
         final String account=host.personalAccount();
         final java.util.function.BooleanSupplier current=host.currentChat();
-        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=host.privateAuthority(member,employee);
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=host.privateAuthority(member,employee,previous);
         new Thread(()->{
             UnifiedMembership.PrivateAccess access=authority.get();
             a.runOnUiThread(()->{
@@ -925,6 +1105,7 @@
         host.enterprise(action,null,null,result->{
             if(attempt!=privateChoice||member!=host.selectedCompany())return;
             boolean employeeDirectory="employee_directory".equals(action);
+            if("chat_list".equals(action))loadSections(member,result);
             org.json.JSONArray items=result.optJSONArray(employeeDirectory?"employees":
                 "chat_list".equals(action)?"chats":"applications");
             if(items==null||items.length()==0){empty("暂无"+caption);return;}
@@ -1013,6 +1194,10 @@
         if("company-select".equals(route)){companyChooser();return;}
         if(host.selectedCompany()==null)return;
         if("company-chat-entry".equals(route)){resumeCompanyChat();return;}
+        if("optimization".equals(route)){companyOptimization();return;}
+        if(route.startsWith("section:")||"enterprise_plan".equals(route)||"bills".equals(route)){
+            companyService(route,label);return;
+        }
         companyRows("my_applications".equals(route)?"我的应用":label,route);
     }
     private void newDrawerConversation(boolean enterprise){
@@ -1716,7 +1901,7 @@
         }
         if(thread!=null&&!thread.belongs(picker.account,host.selectedCompany())){open("company");return;}
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=
-            thread==null?null:host.privateAuthority(thread.member,thread.employee);
+            thread==null?null:host.privateAuthority(thread.member,thread.employee,thread);
         new Thread(()->{
             UnifiedMembership.PrivateAccess before=authority==null?UnifiedMembership.PrivateAccess.ALLOWED:authority.get();
             if(before!=UnifiedMembership.PrivateAccess.ALLOWED){
@@ -1770,7 +1955,7 @@
         if(thread!=null){
             final int watch=++privateWatch;
             watchPrivate(thread,()->privateWatch==watch&&root==frame&&current.getAsBoolean(),
-                          host.privateAuthority(thread.member,thread.employee));
+                          host.privateAuthority(thread.member,thread.employee,null));
         }
         TextView loading=text("正在读取草稿…",13,INK,false);compose.addView(loading,lp(-1,dp(44),0));
         new Thread(()->{
@@ -1935,7 +2120,7 @@
         final CompanyThread origin=companyThread;
         final ConversationList records=origin==null?conversations:origin.records;
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=origin==null?null:
-            host.privateAuthority(origin.member,origin.employee);
+            host.privateAuthority(origin.member,origin.employee,origin);
         TextView note=text(free?"正在读取 Claw 免费专区…":"正在读取本人可用的模型…",14,INK,false);
         body.addView(note);
         dialog(free?"选模型 · 免费算力":"选模型",body);
@@ -2005,7 +2190,8 @@
                                             note.setText("模型连接已变化，请关闭后重新选择。");return;
                                         }
                                         if(origin!=null){
-                                            CompanyThread fresh=new CompanyThread(account,origin.member,checked.revision,origin.employee);
+                                            CompanyThread fresh=new CompanyThread(account,origin.member,checked.revision,origin.employee,
+                                                origin.businessKey,origin.businessTitle);
                                             topicModels.put(fresh.records.active,choice);
                                             companyThreads.add(0,fresh);
                                             window.dismiss();companyThread=fresh;open("company-chat");return;
@@ -2235,7 +2421,7 @@
         final ConversationList records=thread==null?conversations:thread.records;
         final ConversationList.Drafts store=records.local;
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> verify=thread==null?null:
-            host.privateAuthority(thread.member,thread.employee);
+            host.privateAuthority(thread.member,thread.employee,thread);
         final java.util.function.BooleanSupplier samePage=()->accountCurrent.getAsBoolean()&&root==frame&&
             active(thread==null?"chat":"company-chat")&&companyThread==thread&&entry==records.active&&
             (thread==null?records.ordinary(entry)&&store!=null&&store==records.local:
@@ -2789,7 +2975,7 @@
             proLayout.setMarginStart(dp(10));
             actions.addView(button("超能力 Pro",false,this::showPersonalProState),proLayout);
         }else{
-            actions.addView(text(thread.employee==null?"私聊":thread.employee.name,
+            actions.addView(text(thread.businessTitle!=null?thread.businessTitle:thread.employee==null?"私聊":thread.employee.name,
                 17,INK,true),weight(dp(44)));
             actions.addView(button("企业主页",false,()->show("company")));
         }
