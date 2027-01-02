@@ -1,0 +1,91 @@
+"""Run the existing Holdem Android build and regression on a hosted Windows runner."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from zipfile import ZipFile
+
+
+def verify_archive():
+    apk = Path(os.environ["COACH_APK"]).resolve(strict=True)
+    with apk.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if (apk.stat().st_size != 173542881
+            or digest != "59c9078a372d8e413a8a0548ed18345e48cf5b5e565747cb6451bd28be820995"):
+        raise RuntimeError("Archived build 68 differs from the original signed APK")
+    signing = subprocess.check_output(
+        [os.environ["COACH_APKSIGNER"], "verify", "--print-certs", str(apk)], text=True
+    )
+    if ("Signer #1 certificate SHA-256 digest: "
+            "84a2534f31a7e43258823d79254ba8e7cf1cc78dfa70c8d7c5b9c3e72f541e94") not in signing:
+        raise RuntimeError("Original review signer does not match")
+    identity = subprocess.check_output(
+        [os.environ["COACH_AAPT"], "dump", "badging", str(apk)], text=True
+    )
+    if "package: name='com.xuanjun.holdem.review' versionCode='68' versionName='0.1.67'" not in identity:
+        raise RuntimeError("Unexpected review package identity")
+    with ZipFile(apk) as archive:
+        if archive.testzip() is not None:
+            raise RuntimeError("Archived installation package is corrupt")
+        dex = b"".join(archive.read(name) for name in archive.namelist()
+                       if name.startswith("classes") and name.endswith(".dex"))
+        if b"x.message==='project'?'unavailable'" not in dex:
+            raise RuntimeError("Original assistant project handling not found")
+    print(json.dumps({"versionCode": 68, "version": "0.1.67",
+                      "bytes": apk.stat().st_size, "sha256": digest, "archiveVerified": True}))
+
+
+def main():
+    if (os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
+        raise SystemExit("Requires a GitHub-hosted runner")
+    stage, = sys.argv[1:]
+    if stage == "verify-archive":
+        verify_archive()
+        return
+    if os.environ.get("RUNNER_OS") != "Windows":
+        raise SystemExit("The original Android build requires a Windows runner")
+
+    root = Path(__file__).resolve().parents[2]
+    project = root / "holdem-coach"
+    output = Path(os.environ["XJ_OUT"]).resolve()
+    apk = output / "HoldemCoach-review.apk"
+    env = dict(os.environ, COACH_APK=str(apk), PYTHON=sys.executable)
+    tools = Path(env["COACH_ANDROID_TOOLS"]).resolve(strict=True)
+    env["COACH_AAPT"] = str(tools / "build-tools_r35_windows/android-15/aapt.exe")
+
+    def run(*args):
+        subprocess.run(args, env=env, cwd=project, check=True)
+
+    if stage == "build":
+        output.mkdir(parents=True, exist_ok=True)
+        run("node", "android/build.cjs")
+        with apk.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        receipt = {
+            "repository": env["GITHUB_REPOSITORY"],
+            "commit": env["GITHUB_SHA"],
+            "run": f'https://github.com/{env["GITHUB_REPOSITORY"]}/actions/runs/{env["GITHUB_RUN_ID"]}',
+            "version": "0.1.67",
+            "versionCode": 68,
+            "file": apk.name,
+            "bytes": apk.stat().st_size,
+            "sha256": digest,
+        }
+        (output / "holdem-android.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+    elif stage == "unpack":
+        with ZipFile(apk) as archive:
+            if archive.testzip() is not None or "AndroidManifest.xml" not in archive.namelist():
+                raise RuntimeError("Invalid Android package")
+    elif stage == "test":
+        run("node", "test/apk.cjs")
+        run("node", "test/flows.cjs")
+    else:
+        raise ValueError("Unknown workflow stage")
+
+
+if __name__ == "__main__":
+    main()
