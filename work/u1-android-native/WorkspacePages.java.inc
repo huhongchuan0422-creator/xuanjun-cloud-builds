@@ -1626,7 +1626,7 @@
         host.uiLanguage().description(dictate,"语音转文字");
         controls.addView(dictate,mobileToolSlot());
         if(thread==null){
-            TextView screen=button("看屏协助",false,this::showPersonalScreenAssist);
+            TextView screen=button("看屏协助",false,()->showPersonalScreenAssist(field,attach,invite,entry));
             screen.setTextSize(13*scale());screen.setMinHeight(dp(44));screen.setPadding(dp(6),dp(4),dp(6),dp(4));
             controls.addView(screen,mobileToolSlot());
         }
@@ -1931,12 +1931,156 @@
             });
         });
     }
-    private void showPersonalScreenAssist(){
-        if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen())return;
-        if(!host.currentChat().getAsBoolean())return;
+    private void showPersonalScreenAssist(EditText field,View attach,View invite,ConversationList.Entry entry){
+        if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen()||
+           entry!=conversations.active||!field.isAttachedToWindow()||pendingPicker!=null)return;
+        java.util.function.BooleanSupplier account=host.currentChat();
+        if(!account.getAsBoolean())return;
         LinearLayout body=col();
-        body.addView(text("Skydive 看屏协助请在支持的 ChatGPT 桌面端打开。当前安卓端不可用。",14,INK,false));
+        body.addView(text("内置协助仅操作当前对话的控件。画面和指令留在本机。",14,INK,false));
+        body.addView(text("可用指令：向上翻页、向下翻页、回到顶部、回到底部、定位输入框、选择附件、邀请成员、停止协助。",13,INK,false),lp(-1,-2,6));
+        TextView status=text("输入指令，或开启本机语音。打开附件与邀请后由你选择和确认。",13,INK,false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        EditText command=input("本页操作指令",false);
+        command.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        body.addView(command,lp(-1,dp(48),8));
+        body.addView(status,lp(-1,-2,6));
+        TextView run=button("执行指令",true,()->{});
+        TextView voice=button("开启语音",false,()->{});
+        TextView stop=button("停止协助",false,()->{});
+        LinearLayout actions=line();
+        actions.addView(run,weight(-2));actions.addView(voice,mobileToolSlot());
+        body.addView(actions,lp(-1,-2,8));body.addView(stop,lp(-1,-2,8));
+        body.addView(text("Skydive 可在支持的 ChatGPT 桌面端打开。",13,INK,false),lp(-1,-2,8));
         dialog("看屏协助",body);
+        final Dialog window=overlay;
+        final ScrollView chat=scroll;
+        window.getWindow().setGravity(Gravity.BOTTOM);
+        window.getWindow().setDimAmount(.12f);
+        class Session {
+            android.speech.SpeechRecognizer listener;
+            Runnable request;
+            boolean ended;
+            boolean current(){
+                return !ended&&account.getAsBoolean()&&!host.frozen()&&active("chat")&&companyThread==null&&
+                    conversations.active==entry&&chat==scroll&&field.isAttachedToWindow()&&pendingPicker==null;
+            }
+            boolean visible(){return current()&&overlay==window&&window.isShowing()&&body.hasWindowFocus();}
+            void stopVoice(){
+                if(request!=null&&pendingDictation==request)pendingDictation=null;
+                request=null;
+                android.speech.SpeechRecognizer old=listener;listener=null;
+                if(old!=null){
+                    try{old.cancel();}catch(RuntimeException ignored){}
+                    try{old.destroy();}catch(RuntimeException ignored){}
+                }
+                host.uiLanguage().text(voice,"开启语音");
+                host.uiLanguage().description(voice,"开启语音");
+            }
+            void end(){
+                if(ended)return;
+                ended=true;stopVoice();
+                if(window.isShowing())window.dismiss();
+            }
+            String normalize(String phrase){
+                return phrase.trim().replaceFirst("[。！？.!?]+$","").trim();
+            }
+            boolean stopping(String value){
+                return "停止".equals(value)||"停止协助".equals(value)||"立即停止".equals(value)||"取消".equals(value);
+            }
+            void execute(String phrase){
+                String value=normalize(phrase);
+                if(stopping(value)||!visible()){end();return;}
+                if("暂停".equals(value)||"暂停协助".equals(value)){
+                    stopVoice();status.setText("语音已暂停。");return;
+                }
+                int y=chat.getScrollY();
+                int step=Math.max(1,chat.getHeight()-chat.getPaddingTop()-chat.getPaddingBottom());
+                switch(value){
+                    case "向上翻页":case "上一页":chat.scrollBy(0,-step);break;
+                    case "向下翻页":case "下一页":chat.scrollBy(0,step);break;
+                    case "回到顶部":chat.scrollTo(0,0);break;
+                    case "回到底部":chat.scrollTo(0,chat.getChildAt(0).getHeight());break;
+                    case "定位输入框":case "选择附件":case "邀请成员":
+                        View target="定位输入框".equals(value)?field:"选择附件".equals(value)?attach:invite;
+                        if(entry.sending||!target.isShown()||!target.isEnabled()){
+                            status.setText("当前操作暂不可用。");return;
+                        }
+                        stopVoice();window.dismiss();
+                        if(current()&&target.isAttachedToWindow()){
+                            if(target==field)field.requestFocus();else target.performClick();
+                        }
+                        ended=true;return;
+                    default:status.setText("未匹配本页指令，未执行。");return;
+                }
+                status.setText(chat.getScrollY()==y?"已到页面边界。":"已执行："+value);
+            }
+            void microphone(){
+                if(!visible())return;
+                if(listener!=null){stopVoice();status.setText("语音已暂停。");return;}
+                if(!localDictationAvailable()){
+                    status.setText("本机语音识别不可用，可输入指令。");return;
+                }
+                if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                    if(pendingDictation!=null)return;
+                    request=()->{
+                        if(visible())microphone();
+                        else if(current())status.setText("麦克风已授权，可开启语音。");
+                    };
+                    pendingDictation=request;
+                    try{a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},DICTATION_PERMISSION);}
+                    catch(RuntimeException unavailable){stopVoice();status.setText("未取得麦克风权限。");}
+                    return;
+                }
+                try{
+                    listener=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
+                    listener.setRecognitionListener(new VoiceEvents(listener));
+                    host.uiLanguage().text(voice,"暂停语音");
+                    host.uiLanguage().description(voice,"暂停语音");
+                    listen();
+                }catch(RuntimeException unavailable){stopVoice();status.setText("无法启动本机语音识别。");}
+            }
+            void listen(){
+                if(listener==null||!visible()){stopVoice();return;}
+                android.content.Intent intent=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                try{listener.startListening(intent);}catch(RuntimeException unavailable){voiceFailed();}
+            }
+            void voiceFailed(){
+                stopVoice();if(visible())status.setText("语音已暂停，可重新开启或输入指令。");
+            }
+            final class VoiceEvents implements android.speech.RecognitionListener {
+                final android.speech.SpeechRecognizer owner;
+                VoiceEvents(android.speech.SpeechRecognizer owner){this.owner=owner;}
+                String recognized(Bundle result){
+                    List<String> lines=result==null?null:result.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                    return lines==null||lines.isEmpty()||lines.get(0)==null?"":normalize(lines.get(0));
+                }
+                public void onPartialResults(Bundle result){if(listener==owner&&stopping(recognized(result)))end();}
+                public void onResults(Bundle result){
+                    if(listener!=owner)return;
+                    execute(recognized(result));
+                    if(listener==owner&&visible())body.post(()->{if(listener==owner)listen();});
+                }
+                public void onError(int error){if(listener==owner)voiceFailed();}
+                public void onReadyForSpeech(Bundle params){if(listener==owner&&visible())status.setText("正在听取本页指令…");}
+                public void onBeginningOfSpeech(){}
+                public void onRmsChanged(float rms){}
+                public void onBufferReceived(byte[] buffer){}
+                public void onEndOfSpeech(){}
+                public void onEvent(int type,Bundle params){}
+            }
+        }
+        Session session=new Session();
+        run.setOnClickListener(v->session.execute(command.getText().toString()));
+        voice.setOnClickListener(v->session.microphone());
+        stop.setOnClickListener(v->session.end());
+        window.setOnDismissListener(ignored->session.end());
+        body.getViewTreeObserver().addOnWindowFocusChangeListener(focused->{
+            if(!focused&&session.listener!=null){session.stopVoice();status.setText("语音已暂停。");}
+        });
     }
     private void unifiedChat(){
         final CompanyThread thread=companyThread;
