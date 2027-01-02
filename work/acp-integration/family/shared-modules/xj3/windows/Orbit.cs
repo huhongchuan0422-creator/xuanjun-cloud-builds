@@ -896,7 +896,8 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
    if(landing)dashboard.Height=Math.Max(600,Math.Min(875,fitView.Height*1144/fitView.Width-18));
   };
   fit();
-  var timer=new DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};
+  // Refresh before the 60-second issuer snapshot expires, allowing for both HTTP reads.
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(40)};
   bool active=false,busy=false;
   int orbitGeneration=0;
   DateTime orbitExpires=DateTime.MinValue;
@@ -909,7 +910,6 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
   };
   Action clearMetrics=()=>{
    showingFullOverview=false;
-   applySeries(null);
    ApplyOrbitRunning(tag,pending,runningText,null,copy[2],words[0]);
    ApplyOrbitSummary(label,null,copy[1],copy[3],words[0]);
    for(int i=0;i<10;i++)numbers[i].Text=copy[2];
@@ -943,12 +943,15 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
    }
    if(!active||request!=orbitGeneration||currentView!=(landing?"工作台":"任务调度中心"))return;
    var now=DateTime.UtcNow;
+   // Issuer charts and full-center totals have independent freshness windows.
+   if(series!=null&&series.GeneratedAtUtc.AddSeconds(60)>now&&series.GeneratedAtUtc.AddSeconds(60)>seriesExpires)
+    applySeries(series);
+   else if(seriesExpires!=DateTime.MinValue&&seriesExpires<=now)applySeries(null);
    if(orbitExpires>now&&
       (value==null||expires<=now||showingFullOverview&&issuerOverview!=null))return;
    if(value==null||expires<=now){orbitExpires=DateTime.MinValue;clearMetrics();return;}
    orbitExpires=expires;
    showingFullOverview=issuerOverview==null;
-   applySeries(series);
    ApplyOrbitRunning(tag,pending,runningText,issuerOverview,copy[2],locale);
    ApplyOrbitSummary(label,value[0],copy[1],copy[3],locale);
    for(int i=0;i<10;i++)numbers[i].Text=value[i+1];
@@ -964,7 +967,7 @@ THIS SOFTWARE.",MaxWidth=600,TextWrapping=TextWrapping.Wrap};
   };
   timer.Tick+=resume;
   orbitHost.Loaded+=async(o,e)=>{active=true;fit();scroll.SizeChanged+=resize;panel.SizeChanged+=resize;scroll.PreviewKeyDown+=scrollBounds;Activated+=resume;timer.Start();expiryTimer.Start();clock.IsEnabled=rotating;await refresh();};
-  orbitHost.Unloaded+=(o,e)=>{active=false;orbitGeneration++;busy=false;orbitExpires=DateTime.MinValue;clearMetrics();timer.Stop();expiryTimer.Stop();clock.Stop();scroll.SizeChanged-=resize;panel.SizeChanged-=resize;scroll.PreviewKeyDown-=scrollBounds;Activated-=resume;};
+  orbitHost.Unloaded+=(o,e)=>{active=false;orbitGeneration++;busy=false;orbitExpires=DateTime.MinValue;clearMetrics();applySeries(null);timer.Stop();expiryTimer.Stop();clock.Stop();scroll.SizeChanged-=resize;panel.SizeChanged-=resize;scroll.PreviewKeyDown-=scrollBounds;Activated-=resume;};
  }
  static ControlTemplate OrbitDetailButtonTemplate(){
   var content=new FrameworkElementFactory(typeof(ContentPresenter));
