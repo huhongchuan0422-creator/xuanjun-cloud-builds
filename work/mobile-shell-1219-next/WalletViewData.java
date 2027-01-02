@@ -13,19 +13,26 @@ final class WalletViewData {
         return String.format(java.util.Locale.US,"¥%,.2f",java.math.BigDecimal.valueOf(fen,2));
     }
     private void availableAmount(long fen){
-        available=cny(fen);
-        rate="≈ "+java.math.BigDecimal.valueOf(fen).divide(java.math.BigDecimal.valueOf(675),2,java.math.RoundingMode.HALF_UP).toPlainString()+" USDT";
+        availableAmount(fen,false);
+    }
+    private void availableAmount(long fen,boolean partial){
+        available=(partial?"≥ ":"")+cny(fen);
+        java.math.RoundingMode rounding=partial?java.math.RoundingMode.DOWN:java.math.RoundingMode.HALF_UP;
+        rate=(partial?"≥ ":"≈ ")+java.math.BigDecimal.valueOf(fen).divide(java.math.BigDecimal.valueOf(675),2,rounding).toPlainString()+" USDT";
     }
     void readVouchers(org.json.JSONObject data){
         voucherCards.clear();
         available=granted=used=expired="—";rate="";
         org.json.JSONArray rows=data.optJSONArray("walletVouchers");
         long now=System.currentTimeMillis()/1000;
-        long left=-1;
+        long left=-1,knownAvailable=-1;
         if(rows==null){
             org.json.JSONObject first=data.optJSONObject("coupon"),invite=data.optJSONObject("invitationCoupons");
-            boolean firstKnown=data.has("coupon")&&data.isNull("coupon");
-            boolean inviteKnown=invite!=null&&Integer.valueOf(0).equals(invite.opt("count"));
+            boolean firstKnown=data.has("coupon")&&data.isNull("coupon")
+                ||first!=null&&"CNY".equals(first.optString("currency"))&&Boolean.FALSE.equals(first.opt("usable"));
+            Object inviteCount=invite==null?null:invite.opt("count");
+            boolean inviteKnown=(inviteCount instanceof Integer||inviteCount instanceof Long)
+                &&((Number)inviteCount).longValue()==0;
             if(first!=null&&"CNY".equals(first.optString("currency"))&&Boolean.TRUE.equals(first.opt("usable"))
                 &&first.optLong("expires")>now&&first.optInt("remainingUses")>0&&first.optInt("remainingUses")<=5){
                 long value=first.optLong("remainingFen",-1);
@@ -41,8 +48,14 @@ final class WalletViewData {
                     voucherCards.add(new String[]{cny(10000).replace(".00",""),"—",String.valueOf(count),"—","—"});
                 }
             }
-            if(left>=0&&firstKnown&&inviteKnown)availableAmount(left);
-            else left=-1;
+            // Older summaries can omit either source. A confirmed balance is
+            // still usable, but it is only a lower bound until both are known.
+            if(left>0){
+                knownAvailable=left;
+                boolean partial=!firstKnown||!inviteKnown;
+                availableAmount(left,partial);
+                if(partial)left=-1;
+            }
         }
         if(rows!=null)try{
             java.util.Map<Long,int[]> groups=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
@@ -81,15 +94,17 @@ final class WalletViewData {
             long total=WalletOrder.amount(report.opt("couponReceivedFen"));
             long debit=WalletOrder.amount(report.opt("couponSpentFen"));
             long lost=WalletOrder.amount(report.opt("couponExpiredFen"));
-            if(debit>total||lost>total-debit||(left>=0&&left!=total-debit-lost))return;
+            if(debit>total||lost>total-debit||(left>=0&&left!=total-debit-lost)||knownAvailable>total-debit-lost)return;
             availableAmount(total-debit-lost);granted=cny(total);used=cny(debit);expired=cny(lost);
         }catch(IllegalArgumentException unavailable){/* Retain verified rows. */}
     }
     String unitPrice="—",unitCredit="—",limit="—",selection="—";
     long packUnitFen;
     int availablePacks;
+    String packIssue;
     String packCount="1";
     void clearPackQuote(){
+        packIssue=null;
         unitPrice=unitCredit=limit="—";
         packUnitFen=0;
         availablePacks=0;

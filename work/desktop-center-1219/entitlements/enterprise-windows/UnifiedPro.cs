@@ -140,6 +140,7 @@ partial class Workspace {
         return true;
     }
     void ShowPro(){ShowProModelPicker(null,null);}
+    void ShowDirectModels(){ShowProModelPicker(null,null,true);}
 
     sealed class ClawDirectory {
         public ClawEntry[] data;
@@ -180,7 +181,7 @@ partial class Workspace {
         }
     }
 
-    void ShowProModelPicker(string openingPrompt,string openingCaption){
+    void ShowProModelPicker(string openingPrompt,string openingCaption,bool directOnly=false){
         if(thinking||closeAccountDialog!=null||!PersonalComputeAvailable())return;
         if(chatThread.GroupChat||chatThread.SharedRoom!=null||!chatThread.Scope.Equals(generalChat)){
             chatHint.Text="请在通用版个人对话中选择 Pro。当前会话保留原权限和草稿。";
@@ -199,7 +200,8 @@ partial class Workspace {
         shade.Child=frame;
         var header=new DockPanel();
         var close=Btn("×",DismissAccountDialog);close.Name="ProClose";close.ToolTip="关闭";
-        Add(header,close,Dock.Right);header.Children.Add(Text(tr("超能力 Pro"),22,true));
+        bool choosingDirect=directOnly||openingPrompt!=null;
+        Add(header,close,Dock.Right);header.Children.Add(Text(tr(choosingDirect?"选模型":"超能力 Pro"),22,true));
         Add(box,header,Dock.Top);
         var actions=new WrapPanel{Margin=new Thickness(0,9,0,0),HorizontalAlignment=HorizontalAlignment.Right};
         Add(box,actions,Dock.Bottom);
@@ -471,10 +473,21 @@ partial class Workspace {
             catch(UnauthorizedAccessException){if(current())failure("平台未开放本次 Pro 权益查询，无法核实额度与平台模型。");}
             catch{if(current())failure(tr("暂未取得本人 Pro 权益和模型清单。当前算力与草稿保持不变。"));}
         };
-        if(openingPrompt!=null){
-            savedConnections();
-            action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
-            action(tr("重新读取"),"ProRefresh",load,true);
+        if(choosingDirect){
+            Action refreshDirect=null;
+            refreshDirect=()=>{
+                if(!current())return;
+                reset();personal=null;
+                savedConnections();
+                action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+                if(!String.IsNullOrEmpty(openingPrompt)){
+                    action(tr("重新读取"),"ProRefresh",refreshDirect,true);
+                    return;
+                }
+                action(tr("超能力 Pro"),"ProOpen",()=>{DismissAccountDialog();ShowPro();},false);
+                action(tr("重新读取"),"ProRefresh",refreshDirect,true);
+            };
+            refreshDirect();
             return;
         }
         load();

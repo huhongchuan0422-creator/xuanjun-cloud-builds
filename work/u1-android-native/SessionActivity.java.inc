@@ -93,13 +93,14 @@
         catch(RuntimeException error){workspacePermissionPending=false;throw error;}
     }
 
-    private static NativeSessionStore.State nativeSessionFrom(JSONObject data,CookieManager jar,String member)
+    private static NativeSessionStore.State nativeSessionFrom(JSONObject data,CookieManager jar,String member,boolean login)
             throws Exception{
         if(!member.equals(WalletOrder.id(data.opt("user_id"))))throw new SecurityException("Session account changed");
         Object expiry=data.opt("expire");
-        if(!(expiry instanceof Integer)&&!(expiry instanceof Long))
+        boolean legacy=login&&!data.has("expire");
+        if(!legacy&&!(expiry instanceof Integer)&&!(expiry instanceof Long))
             throw new IOException("Invalid session expiration");
-        long now=sessionNow(),expires=Math.min(((Number)expiry).longValue(),now+NativeSessionStore.MAX_SESSION_SECONDS);
+        long now=sessionNow(),lifetime=0;
         String cookie=null;
         for(java.net.HttpCookie candidate:jar.getCookieStore().get(URI.create(ORIGIN))){
             if(!NATIVE_COOKIE.equals(candidate.getName()))continue;
@@ -107,8 +108,13 @@
                !"/".equals(candidate.getPath())||candidate.hasExpired())
                 throw new SecurityException("Invalid session cookie");
             cookie=candidate.getValue();
+            lifetime=candidate.getMaxAge();
         }
-        return new NativeSessionStore.State(member,cookie,data.getString("csrf"),now,expires);
+        // Legacy logins have only the server cookie lifetime. Never extend a session cookie.
+        if(legacy&&lifetime<=0)return null;
+        long expires=legacy?now+Math.min(lifetime,NativeSessionStore.MAX_SESSION_SECONDS):
+            Math.min(((Number)expiry).longValue(),now+NativeSessionStore.MAX_SESSION_SECONDS);
+        return new NativeSessionStore.State(member,cookie,data.getString("csrf"),now,expires,legacy);
     }
 
     private void saveNativeSession(NativeSessionStore.State verified){
@@ -141,8 +147,14 @@
     private NativeSessionStore.State verifyStoredSession(RequestScope scope,NativeSessionStore.State saved)
             throws Exception{
         scope.resumeJar=resumeCookie(saved);
+        if(saved.cookieOnly){
+            JSONObject identity=http(scope,"me",null);
+            if(!saved.account.equals(WalletOrder.id(identity.opt("user_id")))||!saved.usableAt(sessionNow()))
+                throw new SecurityException("Session no longer valid");
+            return saved;
+        }
         scope.resumeProof=saved.csrf;
-        return nativeSessionFrom(http(scope,"session_resume",new JSONObject()),scope.resumeJar,saved.account);
+        return nativeSessionFrom(http(scope,"session_resume",new JSONObject()),scope.resumeJar,saved.account,false);
     }
 
     @Override public void onUserInteraction(){
@@ -151,6 +163,7 @@
         if(active==null||account==null||!started||!hasWindowFocus()||signingOut||resumingNativeSession||
            renewingInteraction||workspacePermissionPending||(pages!=null&&pages.pickerOpen()))return;
         if(!active.usableAt(sessionNow())){sessionInteractionRejected();return;}
+        if(active.cookieOnly)return;
         long now=android.os.SystemClock.elapsedRealtime();
         // Merge bursts of user actions without scheduling any future renewal.
         if(now-lastInteractionRenewal<60000)return;
@@ -213,6 +226,10 @@
                 runOnUiThread(()->{
                     if(!scope.live()||!started)return;
                     resumingNativeSession=false;busy=false;
+                    if(!fromWorkspace&&!automaticSignIn()){
+                        if(feedback!=null)feedback.setText("");
+                        return;
+                    }
                     cookies=scope.resumeJar;proof=verified.csrf;account=verified.account;
                     saveNativeSession(verified);
                     if(feedback!=null)feedback.setText("");

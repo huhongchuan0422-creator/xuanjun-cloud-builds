@@ -41,6 +41,8 @@ public final class UiLanguage {
     }
     private final WeakHashMap<AlertDialog, DialogCopy> dialogs = new WeakHashMap<>();
     private String language;
+    private final android.content.SharedPreferences preferences;
+    private final java.util.LinkedHashMap<String,String> choices=new java.util.LinkedHashMap<>();
 
     public UiLanguage(Context context) {
         try (InputStream input = context.getAssets().open("ui-language.json")) {
@@ -51,10 +53,30 @@ public final class UiLanguage {
         } catch (Exception invalid) {
             throw new IllegalStateException("Missing packaged Android UI catalog", invalid);
         }
+        preferences=context.getSharedPreferences("xj-interface",Context.MODE_PRIVATE);
+        java.util.Iterator<String> codes=catalogs.keys();
+        while(codes.hasNext()){
+            String code=codes.next();
+            String name=catalogs.optJSONObject(code).optString("__xj_language_name__",code);
+            choices.put(name,code);
+        }
         language = resolve(context.getResources().getConfiguration());
     }
 
+    public String[] languageNames(){return choices.keySet().toArray(new String[0]);}
+    public String languageName(){return catalogs.optJSONObject(language).optString("__xj_language_name__",language);}
+    public int direction(){return "ar".equals(language)?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR;}
+    public void selectLanguage(android.app.Activity activity,String name){
+        String code=choices.get(name);
+        if(code==null)return;
+        preferences.edit().putString("language",code).apply();
+        update(activity.getResources().getConfiguration());
+        activity.getWindow().getDecorView().setLayoutDirection(direction());
+    }
+
     private String resolve(Configuration configuration) {
+        String selected=preferences.getString("language","");
+        if(catalogs.has(selected))return selected;
         for (int i = 0; i < configuration.getLocales().size(); i++) {
             Locale locale = configuration.getLocales().get(i);
             String key = locale.getLanguage();

@@ -1,5 +1,5 @@
 """Offline U1 native QA derivative. Reuse the original SDK build and resources without editing either host."""
-import hashlib, json, os, shutil, struct, subprocess, sys, tempfile
+import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -35,6 +35,8 @@ def pack_art_xml():
 
 def activity():
     s=(BASE/NATIVE).read_text('utf8')
+    s=replace(s,'ui=new UiLanguage(this);','ui=new UiLanguage(this);getWindow().getDecorView().setLayoutDirection(ui.direction());')
+    s=replace(s,'ui.update(config);','ui.update(config);getWindow().getDecorView().setLayoutDirection(ui.direction());')
     s=replace(s,'import com.xuanjun.assist.FreefallCapture;\n','')
     s=replace(s,'    private ScreenDialog screenDialog;\n','')
     s=section(s,'    private void closeScreen(){','    private int dp(int value)')
@@ -84,13 +86,13 @@ def activity():
             return ticket==generation&&java.util.Objects.equals(member,account)&&java.util.Objects.equals(csrf,proof);''')
     s=replace(s,'        scope.nextProof=data.getString("csrf");scope.nextMember=uid;',
               '''        scope.nextProof=data.getString("csrf");scope.nextMember=uid;
-        if(data.has("expire"))scope.verifiedSession=nativeSessionFrom(data,scope.loginJar,uid);''')
+        scope.verifiedSession=nativeSessionFrom(data,scope.loginJar,uid,true);''')
     s=replace(s,'                        cookies=scope.loginJar;proof=scope.nextProof;account=scope.nextMember;',
               '''                        cookies=scope.loginJar;proof=scope.nextProof;account=scope.nextMember;
                         saveNativeSession(scope.verifiedSession);''')
     s=replace(s,'        CookieManager cookies=scope.loginJar!=null?scope.loginJar:scope.jar;\n        String proof=scope.loginJar!=null?null:scope.csrf,account=scope.member;',
               '''        boolean resuming="session_resume".equals(action);
-        CookieManager cookies=resuming?scope.resumeJar:scope.loginJar!=null?scope.loginJar:scope.jar;
+        CookieManager cookies=scope.resumeJar!=null?scope.resumeJar:scope.loginJar!=null?scope.loginJar:scope.jar;
         String proof=resuming?scope.resumeProof:scope.loginJar!=null?null:scope.csrf,account=scope.member;''')
     s=replace(s,'            c.setUseCaches(false);','''            if("login".equals(action)||resuming)c.setRequestProperty("X-XJ-Client-Session","native-v1");
             c.setUseCaches(false);''')
@@ -159,6 +161,9 @@ def activity():
 
 def pages():
     s=(BASE/PAGES).read_text('utf8')
+    s=replace(s,'drafts.getOrDefault("language","简体中文")','host.uiLanguage().languageName()')
+    s=replace(s,'case "language":settingsForm(id,"界面语言",new String[]{"简体中文","繁體中文","English"},"保存语言");break;',
+              'case "language":interfaceLanguage();break;')
     s=replace(s,'        main.addView(footer);','''        main.addView(footer);
         LinearLayout version=line();
         version.setGravity(Gravity.CENTER);
@@ -230,7 +235,7 @@ def pages():
               '        case "meeting":meetingRoomPage();break;\n')
     s=replace(s,'        case "meeting-invite":case "chat-invite":',
               '        case "meeting-invite":meetingInvitePage();break;\n        case "chat-invite":')
-    s=section(s,'    private void personalComposer(','    private void settingsForm(')
+    s=section(s,'    private void personalComposer(','    private void home(){')
     s=replace(s,'''        int pad=dp(parent==null?15:9);top.setPadding(pad,0,parent==null?dp(17):pad,0);
         top.addView(circle(0xf479,"打开导航",this::drawer),lp(dp(46),dp(46),0));''','''        int pad=dp(parent==null?15:9);top.setPadding(pad,0,parent==null?dp(17):pad,0);
         if(sharedHeaderWithoutDrawer())top.addView(new View(a),lp(dp(46),dp(46),0));
@@ -329,6 +334,35 @@ def pages():
     s=replace(s,'    private void group(String name){','    private TextView group(String name){')
     s=replace(s,'        main.addView(title,lp(-1,recordHeight(title,30),20));',
               '        main.addView(title,lp(-1,recordHeight(title,30),20));\n        return title;')
+    # Translate UI keys at presentation only. Never translate user messages, names,
+    # editable values, protocol identifiers or the backing values of selectors.
+    s=replace(s,'heading=text(title,17,INK,true);heading.setGravity',
+              'heading=uiLabel(title,17,INK,true);heading.setGravity')
+    s=replace(s,'TextView v=text(label,16,primary?WHITE:SECONDARY_INK,primary);',
+              'TextView v=uiLabel(label,16,primary?WHITE:SECONDARY_INK,primary);')
+    s=replace(s,'tap(v,label,click);','tap(v,label,click);host.uiLanguage().description(v,label);')
+    s=replace(s,'e.setHint(hint);','host.uiLanguage().hint(e,hint);')
+    s=replace(s,'TextView title=text(name,17,INK,true);','TextView title=uiLabel(name,17,INK,true);')
+    s=replace(s,'private void link(String label,String next){row(label,',
+              'private void link(String label,String next){row(host.uiLanguage().copy(label),')
+    s=replace(s,'TextView title=text(label,16,color,false);','TextView title=uiLabel(label,16,color,false);')
+    s=replace(s,'tap(r,label,()->{d.dismiss();if(enterprise)',
+              'tap(r,host.uiLanguage().copy(label),()->{d.dismiss();if(enterprise)')
+    s=replace(s,'tile.addView(text(title,small?16:17,INK,true),lp(-1,dp(26),0));',
+              'tile.addView(uiLabel(title,small?16:17,INK,true),lp(-1,-2,0));')
+    s=replace(s,'tap(tile,title,','tap(tile,host.uiLanguage().copy(title),')
+    s=replace(s,'target.addView(text(title,16,INK,false),lp(-1,dp(25),gap));',
+              'target.addView(uiLabel(title,16,INK,false),lp(-1,-2,gap));')
+    s=replace(s,'TextView b=text(name,13,0xff1452a5,false);','TextView b=uiLabel(name,13,0xff1452a5,false);')
+    s=replace(s,'tap(b,name,()->host.legal(key));','tap(b,host.uiLanguage().copy(name),()->host.legal(key));')
+    s=replace(s,'top.addView(text(title,compact?16:17,INK,true)','top.addView(uiLabel(title,compact?16:17,INK,true)')
+    s=replace(s,'tap(value,title,()->new android.app.AlertDialog.Builder(a)',
+              'tap(value,host.uiLanguage().copy(title),()->new android.app.AlertDialog.Builder(a)')
+    s=re.sub(r'(?<![\w.])text\(("([^"\\\n]*[\u3400-\u9fff][^"\\\n]*)"),',r'uiLabel(\1,',s)
+    s=re.sub(r'(?<![\w.])(row|card|empty)\(("[^"\\\n]*[\u3400-\u9fff][^"\\\n]*")(?=,|\))',
+             r'\1(host.uiLanguage().copy(\2)',s)
+    s=re.sub(r'(?<![\w.])(heading|notice|status|submit|feedback)\.setText\(("[^"\\\n]*[\u3400-\u9fff][^"\\\n]*")\);',
+             r'host.uiLanguage().text(\1,\2);',s)
     return s
 
 def conversations():
@@ -548,6 +582,7 @@ final class MeetingMediaBinding {
                     {attribute+'name':'android.hardware.'+name,attribute+'required':'false'}))
         position += 1
     root.find('application').set(attribute+'extractNativeLibs','false')
+    root.find('application').set(attribute+'supportsRtl','true')
     document.write(manifest,encoding='utf-8')
     return True
 

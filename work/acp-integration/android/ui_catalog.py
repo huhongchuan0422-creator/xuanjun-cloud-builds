@@ -52,6 +52,7 @@ def package_catalog(res):
                     raise ValueError(f"Invalid Android copy: {resource.name}/{row[0]}/{key}")
                 catalogs[row[0]].setdefault(key, value)
     for row in nav:
+        catalogs[row[0]]["__xj_language_name__"] = row[1]
         for key, value in zip(nav[0][2:], row[2:]):
             catalogs[row[0]].setdefault(key, value)
     for locale, catalog in catalogs.items():

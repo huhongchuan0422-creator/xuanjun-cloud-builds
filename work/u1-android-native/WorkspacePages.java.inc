@@ -212,6 +212,27 @@
         });
         parent.addView(verify,lp(-1,-2,8));
     }
+    private void interfaceLanguage(){
+        com.xuanjun.mobile.UiLanguage language=host.uiLanguage();
+        LinearLayout settings=card(null);
+        TextView choice=selector("界面语言",false,language.languageNames(),name->{});
+        language.rawText(choice,language.languageName());
+        choice.setPaddingRelative(dp(15),0,dp(2),dp(2));
+        fieldView(settings,"界面语言",choice);
+        TextView apply=button("保存语言",true,()->{
+            if(host.frozen())return;
+            language.selectLanguage(a,choice.getText().toString());
+            back();
+        });
+        apply.setBackground(bg(0xff175bbf,10,0));
+        apply.setPadding(dp(14),0,dp(14),dp(2));
+        settings.addView(apply,lp(-2,dp(45),12));
+    }
+    private TextView uiLabel(String key,int size,int color,boolean bold){
+        TextView view=text(key,size,color,bold);
+        host.uiLanguage().text(view,key);
+        return view;
+    }
     private void personalAppearance(){
         link("App 配色","theme");
         link("首页入口","nav-settings");
@@ -496,9 +517,9 @@
         String label=pending?"核对创建结果":"新建企业";
         LinearLayout item=line();
         item.setPadding(dp(2),0,dp(2),0);item.setMinimumHeight(dp(51));
-        TextView title=text(label,16,INK,false);
+        TextView title=uiLabel(label,16,INK,false);
         item.addView(title,weight(-2));item.addView(text("›",16,INK,false));
-        tap(item,label,()->showEnterpriseCreation(()->{
+        tap(item,host.uiLanguage().copy(label),()->showEnterpriseCreation(()->{
             host.uiLanguage().text(title,"核对创建结果");
             host.uiLanguage().description(item,"核对创建结果");
         }));

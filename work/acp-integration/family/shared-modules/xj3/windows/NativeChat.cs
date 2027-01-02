@@ -881,7 +881,7 @@ partial class Workspace {
   if(chatThread.Unified.Pro!=null){await SendPro(original);return;}
   if(!chatThread.Unified.LocalComputeExplicit){
    chatHint.Text=EnterpriseAccountText("请先选择模型。草稿和附件已保留。");
-   if(CustomerChatActive(session,chatThread))ShowPro();
+   if(CustomerChatActive(session,chatThread))ShowDirectModels();
    return;
   }
 #endif
@@ -1851,7 +1851,7 @@ partial class Workspace {
    var direct=chatThread.Unified.CustomerModel;
    var selected=direct!=null?direct.Model:platformSelected?chatThread.Unified.Pro.Model.title:null;
    var caption=traditional?"選模型":"选模型";
-   var chooseModel=ChatPill(caption,ShowPro);
+   var chooseModel=ChatPill(caption,ShowDirectModels);
    chooseModel.Name="ChatSelectCloudModel";
    if(!String.IsNullOrEmpty(selected)){
     chooseModel.Content=new TextBlock{Text=selected,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=100};

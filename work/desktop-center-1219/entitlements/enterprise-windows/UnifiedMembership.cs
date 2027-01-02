@@ -82,6 +82,7 @@ partial class Workspace {
     void ShowEnterpriseApplication(){
         var owner=session;
         if(owner==null||membershipDialog!=null)return;
+        var ownerId=owner.Id;
         var origin=account;
         identityPopup.IsOpen=false;
         var draft=enterpriseApplicationDrafts.GetOrCreateValue(owner);
@@ -97,7 +98,7 @@ partial class Workspace {
             FontFamily=NativeTypeface,FontSize=BodySize,Language=Language,FlowDirection=FlowDirection,
             Background=Brushes.White,Width=Math.Min(500,SystemParameters.WorkArea.Width),
             SizeToContent=SizeToContent.Height,Content=form};
-        Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==owner&&account==origin;
+        Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==owner&&owner.Id==ownerId&&account==origin;
         var label=Text(WalletCopy("企业名称"),BodySize,true);
         form.Children.Add(label);
         var input=new TextBox{Text=draft.Text,MaxLength=80,Template=RoundedInput,MinHeight=34,
@@ -106,32 +107,53 @@ partial class Workspace {
         form.Children.Add(input);
         var actions=new WrapPanel();
         var create=Btn(WalletCopy("创建并进入企业版"),()=>{});
+        var retry=Btn(WalletCopy("按原申请重试创建"),()=>{});
+        string retryRequest=null,retryName=null;
         actions.Children.Add(create);
+        actions.Children.Add(retry);
         actions.Children.Add(Btn(WalletCopy("关闭"),()=>dialog.Close()));
         form.Children.Add(actions);
         if(draft.RequestId!=null&&String.IsNullOrEmpty(draft.Status))draft.Status=CreationStatus(draft);
         var status=Text(draft.Status??"");status.TextWrapping=TextWrapping.Wrap;
         form.Children.Add(status);
+        Func<bool> canRetry=()=>retryRequest!=null&&retryRequest==draft.RequestId&&
+            draft.Organization==null&&retryName==input.Text.Trim()&&retryName==draft.Text.Trim();
         Action refresh=()=>{
             create.Content=WalletCopy(draft.RequestId==null?"创建并进入企业版":
                 draft.Organization==null?"核对创建结果":"核对企业列表");
             create.IsEnabled=!draft.Sending&&!String.IsNullOrWhiteSpace(input.Text);
+            retry.Visibility=!draft.Sending&&canRetry()?Visibility.Visible:Visibility.Collapsed;
             input.IsReadOnly=draft.Sending||draft.RequestId!=null;
             status.Visibility=String.IsNullOrEmpty(status.Text)?Visibility.Collapsed:Visibility.Visible;
         };
         // A reopened form shares this request, but has different controls.
         draft.RefreshOpenForm=()=>{
             if(!current())return;
-            status.Text=draft.Status??"";
+            status.Text=canRetry()?WalletCopy("尚未查到创建记录。请核对企业名称，重试将沿用原申请号。"):draft.Status??"";
             refresh();
         };
         dialog.Closed+=(s,e)=>draft.RefreshOpenForm=null;
         input.TextChanged+=(s,e)=>{draft.Text=input.Text;refresh();};
-        create.Click+=async(s,e)=>{
+        RoutedEventHandler run=async(s,e)=>{
             var name=input.Text.Trim();
             if(!current()||draft.Sending||name.Length==0)return;
-            bool submit=draft.RequestId==null;
-            if(submit){
+            bool retrying=s==retry;
+            if(retrying&&!canRetry())return;
+            retryRequest=retryName=null;
+            bool submit=draft.RequestId==null||retrying;
+            if(retrying){
+                // Another open client may have resolved or replaced the local request.
+                var saved=new EnterpriseCreationDraft();
+                try{RestoreEnterpriseCreation(ownerId,saved);}
+                catch(Exception){
+                    status.Text=draft.Status=WalletCopy("暂时无法读取本机企业创建记录。");
+                    refresh();return;
+                }
+                if(saved.RequestId!=draft.RequestId||saved.Text!=name){
+                    status.Text=draft.Status=WalletCopy("原申请已变化，未重试。请重新核对。");
+                    refresh();return;
+                }
+            }else if(submit){
                 var request=Guid.NewGuid().ToString("N");
                 try{SaveEnterpriseCreation(owner.Id,request,name);}
                 catch(Exception){
@@ -157,8 +179,11 @@ partial class Workspace {
                         action="enterprise_create_self_status",request_id=request}));
                     if(result!=null&&result.state=="created"&&!String.IsNullOrWhiteSpace(result.org))
                         draft.Organization=result.org;
-                    else if(result!=null&&result.state=="not_confirmed"){
-                        draft.Status=WalletCopy("尚未查到创建记录。请稍后核对原申请。");
+                    else if(result!=null&&result.state=="not_confirmed"&&String.IsNullOrEmpty(result.org)){
+                        draft.Status=WalletCopy("尚未查到创建记录。");
+                        if(current()&&draft.RequestId==request&&draft.Text.Trim()==name&&input.Text.Trim()==name){
+                            retryRequest=request;retryName=name;
+                        }
                         return;
                     }else throw new InvalidDataException();
                 }
@@ -193,6 +218,8 @@ partial class Workspace {
                 if(draft.RefreshOpenForm!=null)draft.RefreshOpenForm();
             }
         };
+        create.Click+=run;
+        retry.Click+=run;
         refresh();
         dialog.Loaded+=(s,e)=>input.Focus();
         ShowMembershipWindow(dialog);

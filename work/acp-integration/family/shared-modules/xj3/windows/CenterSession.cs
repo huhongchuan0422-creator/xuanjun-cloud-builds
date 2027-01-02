@@ -99,7 +99,7 @@ partial class Workspace {
   public sealed class PackLot {public long? expires{get;set;}public long availableFen{get;set;}public string scope{get;set;}}
   public sealed class PackOfferTerms {public int? faceFen{get;set;}public string scope{get;set;}public int? availablePacks{get;set;}public int? unitFen{get;set;}public int? ecvPerPack{get;set;}public int? maxPacks{get;set;}}
   public sealed class Packs {public PackOfferTerms offer{get;set;}public int? remainingPacks{get;set;}public string currency{get;set;}public long? availableFen{get;set;}public PackLot[] lots{get;set;}}
-  public sealed class InviteTickets {public int count{get;set;}public int faceFen{get;set;}public long? nextExpiry{get;set;}}
+  public sealed class InviteTickets {public InviteTickets(){count=-1;}public int count{get;set;}public int faceFen{get;set;}public long? nextExpiry{get;set;}}
   public sealed class StoredFunds {public string currency{get;set;}public long? availableBalance{get;set;}}
   public sealed class WalletVoucher {
    public string kind{get;set;}public long faceFen{get;set;}public long issuedAt{get;set;}

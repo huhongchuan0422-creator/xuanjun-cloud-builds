@@ -858,8 +858,11 @@ public final class NativeWorkspaceActivity extends Activity {
             JSONObject benefits=result.optJSONObject("benefits");
             if(benefits!=null)presentBenefits(benefits,owner);
             if(wallet.packUnitFen==0){
-                ui.text(feedback,"未取得有效服务包报价和可购份数，请重新读取。");
-                return;
+                JSONObject packs=benefits==null?null:benefits.optJSONObject("servicePacks");
+                wallet.packIssue=benefits==null?"未取得本人权益，请重新读取。":
+                    packs==null?"本人权益未返回服务包信息，请重新读取。":
+                    packs.optJSONObject("offer")==null?"未取得服务包报价，请重新读取。":
+                    "服务包价格或可购份数未能核实，请重新读取。";
             }
             renderingPackQuote=true;
             try{pages.open("packages");}finally{renderingPackQuote=false;}

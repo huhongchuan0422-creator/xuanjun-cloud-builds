@@ -35,8 +35,13 @@ final class NativeSessionStore {
     static final class State {
         final String account, cookie, csrf;
         final long verifiedAt, expiresAt;
+        final boolean cookieOnly;
 
         State(String account, String cookie, String csrf, long verifiedAt, long expiresAt) throws IOException {
+            this(account,cookie,csrf,verifiedAt,expiresAt,false);
+        }
+
+        State(String account, String cookie, String csrf, long verifiedAt, long expiresAt, boolean cookieOnly) throws IOException {
             if (account == null || account.isEmpty() || account.length() > 128 ||
                     account.chars().anyMatch(Character::isISOControl) ||
                     !token(cookie) || !token(csrf) || verifiedAt <= 0 || expiresAt <= verifiedAt ||
@@ -48,6 +53,7 @@ final class NativeSessionStore {
             this.csrf = csrf;
             this.verifiedAt = verifiedAt;
             this.expiresAt = expiresAt;
+            this.cookieOnly = cookieOnly;
         }
 
         boolean usableAt(long now) {
@@ -255,6 +261,7 @@ final class NativeSessionStore {
         fields.writeUTF(state.csrf);
         fields.writeLong(state.verifiedAt);
         fields.writeLong(state.expiresAt);
+        if(state.cookieOnly)fields.writeBoolean(true);
         return encrypt(key,encoded.toByteArray(),PURPOSE);
     }
 
@@ -277,7 +284,10 @@ final class NativeSessionStore {
     static State open(SecretKey key, byte[] encoded) throws GeneralSecurityException, IOException {
         byte[] plain=decrypt(key,encoded,PURPOSE);
         try (DataInputStream fields = new DataInputStream(new ByteArrayInputStream(plain))) {
-            State state = new State(fields.readUTF(), fields.readUTF(), fields.readUTF(), fields.readLong(), fields.readLong());
+            String account=fields.readUTF(),cookie=fields.readUTF(),csrf=fields.readUTF();
+            long verified=fields.readLong(),expires=fields.readLong();
+            boolean cookieOnly=fields.available()==1&&fields.readBoolean();
+            State state = new State(account,cookie,csrf,verified,expires,cookieOnly);
             if (fields.available() != 0) throw new IOException("Unexpected session fields");
             return state;
         } finally {

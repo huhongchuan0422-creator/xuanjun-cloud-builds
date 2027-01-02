@@ -1679,7 +1679,7 @@ final class WorkspacePages {
         });
         fieldView(form,"币种",currency);form.addView(total,lp(-1,dp(24),12));
         if(sample==null){
-            if(data.packUnitFen==0)paragraph(info,"尚未取得有效报价，暂不能付款。",14,8);
+            if(data.packIssue!=null)paragraph(info,data.packIssue,14,8);
             info.addView(button("重新读取报价",false,()->host.form("refresh-pack-offer")),lp(-2,dp(43),8));
         }
         TextView submit=button("核对订单",true,()->{
@@ -1700,11 +1700,16 @@ final class WorkspacePages {
             if(sample==null)data.packCount=amount.getText().toString();
             if(sample!=null)total.setText(count==0?"":packageTotal(sample,count,"USDT".contentEquals(currency.getText())));
             else if(count==0)total.setText("请输入 1 至 100 份");
-            else if(data.packUnitFen==0)total.setText("应付金额待核");
+            else if(data.packUnitFen==0)total.setText("应付 —");
             else if(data.availablePacks==0)total.setText("当前暂无可购份数");
             else if(count>data.availablePacks)total.setText("最多可购 "+data.availablePacks+" 份");
             else total.setText("应付 ¥"+java.math.BigDecimal.valueOf(data.packUnitFen*count,2).toPlainString());
-            submit.setEnabled(count>0&&(sample!=null||data.packUnitFen>0&&count<=data.availablePacks));
+            boolean enabled=count>0&&(sample!=null||data.packUnitFen>0&&count<=data.availablePacks);
+            submit.setEnabled(enabled);
+            submit.setClickable(enabled);
+            submit.setBackground(bg(enabled?0xff175bbf:0xffe7edf5,10,0));
+            submit.setTextColor(enabled?WHITE:0xff596d86);
+            submit.setPadding(dp(14),0,dp(14),0);
         };
         amount.addTextChangedListener(watch(v->update.run()));update.run();
     }
