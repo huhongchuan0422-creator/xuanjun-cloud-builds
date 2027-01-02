@@ -447,6 +447,7 @@ partial class Workspace {
         async Task Dispatch(Pick pick,CancellationToken cancel){
             var item=pick.Item;
             byte[] data=null;
+            string providerRequest=null;
             try{
                 var selected=pick.Settings;
                 var settings=ReadCustomerProfile(user,selected.Protocol);
@@ -463,7 +464,8 @@ partial class Workspace {
                 item.DispatchStartedUtc=DateTime.UtcNow;
                 item.Status="发送结果待核，未重派。";
                 if(!Save())return;
-                var response=await SendCustomerModel(settings,data,cancel,connectionGroup:item.Request);
+                var response=await SendCustomerModel(settings,data,cancel,connectionGroup:item.Request,
+                    receiveRequestId:id=>providerRequest=id);
                 if(!Current())return;
                 item.ProviderRequest=response.ProviderRequestId;
                 if(cancel.IsCancellationRequested){Save();return;}
@@ -478,7 +480,10 @@ partial class Workspace {
             }finally{
                 if(data!=null)Array.Clear(data,0,data.Length);
             }
-            if(Current()&&item.Request!=null)Save();
+            if(Current()&&item.Request!=null){
+                if(item.ProviderRequest==null)item.ProviderRequest=providerRequest;
+                Save();
+            }
         }
 
         void Decode(GoalChild item,CustomerModelResponse response,CustomerModelSettings settings){
