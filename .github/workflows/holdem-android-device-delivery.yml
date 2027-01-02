@@ -1,0 +1,55 @@
+name: Holdem review device delivery
+on:
+  push:
+    tags: [holdem-review-69-device]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  device-delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SIGN_RUN: '53306548562'
+      DRAFT_TAG: holdem-review-69-device
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: holdem-review-69
+          path: ${{ runner.temp }}/signed-review
+          github-token: ${{ github.token }}
+          run-id: '53306548562'
+      - name: Recheck signed artifact before staging
+        shell: bash
+        working-directory: ${{ runner.temp }}/signed-review
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          files = {p.name for p in Path('.').iterdir() if p.is_file()}
+          assert files == {'HoldemCoach-review.apk', 'holdem-android.json'}
+          receipt = json.loads(Path('holdem-android.json').read_text())
+          apk = Path(receipt['file'])
+          assert apk.name == 'HoldemCoach-review.apk' and apk == Path(apk.name)
+          assert receipt['versionCode'] == 69 and receipt['version'] == '0.1.68'
+          assert receipt['repository'] == os.environ['GH_REPO']
+          assert receipt['run'].endswith('/' + os.environ['SIGN_RUN'])
+          assert apk.stat().st_size == receipt['bytes']
+          with apk.open('rb') as data:
+              assert hashlib.file_digest(data, 'sha256').hexdigest() == receipt['sha256']
+          print(json.dumps(receipt))
+          PY
+      - name: Stage raw APK in an unpublished release draft
+        shell: bash
+        working-directory: ${{ runner.temp }}/signed-review
+        run: |
+          set -euo pipefail
+          gh release create "$DRAFT_TAG" --verify-tag --draft \
+            --title 'Holdem Coach build 69 device QA' \
+            --notes "Device QA only. Source signature and receipt from Actions run $SIGN_RUN." \
+            HoldemCoach-review.apk holdem-android.json
