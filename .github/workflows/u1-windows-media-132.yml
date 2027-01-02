@@ -4,6 +4,7 @@ on:
     branches: [qa/u1-windows-media-132]
     paths:
       - '.github/workflows/u1-windows-media-132.yml'
+      - '.gitattributes'
 permissions:
   contents: read
 jobs:
