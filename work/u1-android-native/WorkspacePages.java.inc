@@ -2064,7 +2064,16 @@
                     execute(recognized(result));
                     if(listener==owner&&visible())body.post(()->{if(listener==owner)listen();});
                 }
-                public void onError(int error){if(listener==owner)voiceFailed();}
+                public void onError(int error){
+                    if(listener!=owner)return;
+                    if(visible()&&(error==android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT||
+                       error==android.speech.SpeechRecognizer.ERROR_NO_MATCH)){
+                        status.setText("正在等待下一条语音指令…");
+                        body.postDelayed(()->{if(listener==owner)listen();},500);
+                        return;
+                    }
+                    voiceFailed();
+                }
                 public void onReadyForSpeech(Bundle params){if(listener==owner&&visible())status.setText("正在听取本页指令…");}
                 public void onBeginningOfSpeech(){}
                 public void onRmsChanged(float rms){}
