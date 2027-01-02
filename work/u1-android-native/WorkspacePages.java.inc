@@ -1948,8 +1948,16 @@
         TextView run=button("执行指令",true,()->{});
         TextView voice=button("开启语音",false,()->{});
         TextView stop=button("停止协助",false,()->{});
+        for(TextView action:new TextView[]{run,voice,stop}){
+            action.setMinHeight(dp(48));
+            action.setPadding(dp(6),dp(8),dp(6),dp(8));
+            action.setSingleLine(false);
+            action.setGravity(Gravity.CENTER);
+        }
         LinearLayout actions=line();
-        actions.addView(run,weight(-2));actions.addView(voice,mobileToolSlot());
+        LinearLayout.LayoutParams voiceSlot=weight(-2);
+        voiceSlot.setMarginStart(dp(10));
+        actions.addView(run,weight(-2));actions.addView(voice,voiceSlot);
         body.addView(actions,lp(-1,-2,8));body.addView(stop,lp(-1,-2,8));
         body.addView(text("Skydive 可在支持的 ChatGPT 桌面端打开。",13,INK,false),lp(-1,-2,8));
         dialog("看屏协助",body);
