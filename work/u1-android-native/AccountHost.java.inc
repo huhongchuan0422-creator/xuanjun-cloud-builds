@@ -142,15 +142,17 @@
         }
         public void companyInvitations(String action,String id,String org,
                                        java.util.function.Consumer<JSONObject> result,Runnable unavailable){
-            if(frozen()||!started||proof==null||!pages.active("company"))return;
+            WorkspacePages view=pages;
+            if(frozen()||!started||view==null||!view.active("company")){unavailable.run();return;}
             boolean listing="invitations".equals(action);
             if(listing?(id!=null||org!=null):
                 !(("accept_invitation".equals(action)||"decline_invitation".equals(action))&&
                   id!=null&&!id.isEmpty()&&org!=null&&!org.isEmpty()))throw new IllegalArgumentException();
             RequestScope scope=new RequestScope();
+            if(scope.member==null||scope.csrf==null){unavailable.run();return;}
             int requestChoice=choice;
             java.util.function.BooleanSupplier live=()->scope.live()&&started&&requestChoice==choice&&
-                pages!=null&&pages.active("company");
+                pages==view&&view.active("company");
             network.submit(()->{
                 try{
                     if(!scope.current()||!started||requestChoice!=choice)return;
