@@ -3,6 +3,7 @@
     private MessageInbox.Link meetingOrigin,meetingReturn;
     private String meetingReturnAccount;
     private int meetingPermissionCode;
+    private String meetingPermissionCall;
     private boolean meetingExperts;
     private int meetingInvitationRevision;
     private final Set<String> meetingSelected=new LinkedHashSet<>();
@@ -136,7 +137,9 @@
                 if(result.usage!=null)known+=result.usage.total;else unknown++;
                 String receipt="语音转文字 · "+DirectReceipt.describe(result,selected.profile.model);
                 record(receipt);
-                if(!DirectReceipt.complete(result,selected.profile.model)){pause(receipt);return;}
+                if(!DirectReceipt.complete(result,selected.profile.model)){
+                    pausePartial(result,receipt);return;
+                }
                 String phrase=result.text;
                 if(phrase.trim().isEmpty()){pause("未识别到语音，已暂停。");return;}
                 String command=phrase.trim().replaceFirst("[。！？.!?]+$","");
@@ -170,7 +173,8 @@
             running=turn;
             boolean stream=selected.profile.protocol!=CustomerTransport.Protocol.GEMINI||selected.profile.geminiStream();
             turn.start(new ArrayList<>(entry.messages),phrase,stream,delta->{
-                if(ready()&&running==turn)words.append(delta);
+                // Enterprise replies are displayed only after the post-response authority check.
+                if(thread==null&&ready()&&running==turn)words.append(delta);
             },result->{
                 if(!ready()||running!=turn)return;
                 running=null;
@@ -178,7 +182,9 @@
                 else unknown++;
                 String receipt=DirectReceipt.describe(result,selected.profile.model);
                 record(receipt);
-                if(!DirectReceipt.complete(result,selected.profile.model)){pause(receipt);return;}
+                if(!DirectReceipt.complete(result,selected.profile.model)){
+                    pausePartial(result,receipt);return;
+                }
                 entry.messages.add(phrase);entry.messages.add(result.text);entry.latestMessageMillis=System.currentTimeMillis();
                 words.setText(phrase+"\n"+result.text);
                 speak(result.text);
@@ -188,6 +194,11 @@
                 if(turn.dispatched()){unknown++;record(error);}else entry.asked.remove(key);
                 pause(error);
             });
+        }
+        void pausePartial(CustomerTransport.Result result,String receipt){
+            if(!ready()){hangup();return;}
+            words.setText(DirectReceipt.partial(result,selected.profile.model));
+            pause(receipt);
         }
         void record(String line){
             changed=true;
@@ -228,7 +239,7 @@
         void hangup(){
             if(closed)return;
             boolean repaint=(changed||running!=null)&&current()&&overlay==window;
-            closed=true;pause("已挂断");
+            closed=true;words.setText("");pause("已挂断");
             if(assistantCall==this)assistantCall=null;
             if(window!=null&&window.isShowing())window.dismiss();
             if(repaint)WorkspacePages.this.open(thread==null?"chat":"company-chat");
@@ -319,20 +330,36 @@
         });
         end.setEnabled(current.available()&&(current.room!=null||current.preparing()));
         card.addView(end,lp(-1,dp(44),10));
-        if(!current.joined)return;
+        if(!current.joined||snapshot==null)return;
         LinearLayout controls=line();
         controls.addView(button(current.microphone?"关闭麦克风":"开启麦克风",false,()->{
+            if(!sameMeetingCall(current,snapshot.call))return;
             if(current.microphone)current.microphone(false);else meetingCapture(current,MEETING_MIC);
         }),weight(dp(44)));
         controls.addView(button(current.camera?"关闭摄像头":"开启摄像头",false,()->{
+            if(!sameMeetingCall(current,snapshot.call))return;
             if(current.camera)current.camera(false,null);else meetingCapture(current,MEETING_CAMERA);
         }),weight(dp(44)));
         card.addView(controls,lp(-1,dp(44),10));
-        if(snapshot==null)return;
+        NativeMeetingSignaling.Participant self=snapshot.self();
+        TextView transcription=button(self.consent?"撤回转写同意":"同意会议转写",false,()->{
+            if(sameMeetingCall(current,snapshot.call))current.consent(snapshot,!self.consent,false);
+        });
+        transcription.setEnabled(!current.busy);
+        card.addView(transcription,lp(-1,-2,8));
+        if(snapshot.aiConsentAvailable||self.aiConsent){
+            TextView ai=button(self.aiConsent?"撤回会议 AI 同意":"同意会议 AI 使用确认的选文",false,()->{
+                if(sameMeetingCall(current,snapshot.call))current.consent(snapshot,true,!self.aiConsent);
+            });
+            ai.setEnabled(!current.busy&&self.consent);
+            card.addView(ai,lp(-1,-2,8));
+        }
         for(NativeMeetingSignaling.Participant peer:snapshot.participants.values()){
             if(snapshot.selfId.equals(peer.id))continue;
             String media=current.peers.get(peer.id);
-            card.addView(text(peer.name+" · "+meetingPeerState(peer.state,media),14,INK,false),lp(-1,-2,10));
+            String consentState=!peer.joined()?"":!peer.consent?" · 未同意转写":
+                peer.aiConsent?" · 已同意转写和会议 AI":" · 仅同意转写";
+            card.addView(text(peer.name+" · "+meetingPeerState(peer.state,media)+consentState,14,INK,false),lp(-1,-2,10));
             if(!peer.joined())continue;
             View remote=current.renderer(peer.id);
             if(remote==null)continue;
@@ -402,13 +429,18 @@
         }
         if(count==0)main.addView(text("暂无邀请记录",14,INK,false),lp(-1,-2,3));
     }
+    private boolean sameMeetingCall(NativeMeetingController current,String call){
+        if(current==null||meeting!=current||!active("meeting")||!current.available()||!current.joined)return false;
+        NativeMeetingSignaling.Snapshot room=current.room;
+        return room!=null&&room.call.equals(call)&&room.self().joined();
+    }
     private void meetingCapture(NativeMeetingController current,int request){
         if(meeting!=current||!active("meeting")||!current.available()||!current.joined||meetingPermissionCode!=0)return;
         String permission=request==MEETING_MIC?android.Manifest.permission.RECORD_AUDIO:android.Manifest.permission.CAMERA;
         if(a.checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED){
             enableMeetingCapture(current,request);return;
         }
-        meetingPermissionOwner=current;meetingPermissionCode=request;
+        meetingPermissionOwner=current;meetingPermissionCode=request;meetingPermissionCall=current.room.call;
         try{a.requestPermissions(new String[]{permission},request);}
         catch(RuntimeException unavailable){
             meetingPermissionOwner=null;meetingPermissionCode=0;
@@ -429,7 +461,7 @@
         NativeMeetingController owner=meetingPermissionOwner;
         if(request!=meetingPermissionCode)return true;
         meetingPermissionOwner=null;meetingPermissionCode=0;
-        if(owner==null||owner!=meeting||!active("meeting")||!owner.available()||!owner.joined)return true;
+        if(!sameMeetingCall(owner,meetingPermissionCall))return true;
         if(result.length==1&&result[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
             enableMeetingCapture(owner,request);
         else android.widget.Toast.makeText(a,"未授权，本次未开启采集。",android.widget.Toast.LENGTH_SHORT).show();
@@ -438,13 +470,14 @@
     private void enableMeetingCapture(NativeMeetingController current,int request){
         if(meeting!=current||!active("meeting")||!current.available()||!current.joined)return;
         if(request==MEETING_MIC){current.microphone(true);return;}
+        String call=current.room.call;
         List<String> devices=current.cameras();
         if(devices.isEmpty()){
             android.widget.Toast.makeText(a,"未找到可用的摄像头。",android.widget.Toast.LENGTH_SHORT).show();return;
         }
         LinearLayout options=col();
         for(String device:devices)options.addView(button("摄像头 "+device,false,()->{
-            overlay.dismiss();if(meeting==current&&active("meeting"))current.camera(true,device);
+            overlay.dismiss();if(sameMeetingCall(current,call))current.camera(true,device);
         }),lp(-1,dp(44),8));
         dialog("选择摄像头",options);
     }

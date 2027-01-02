@@ -52,6 +52,7 @@ def activity():
     s=replace(s,'super.onStart();started=true;}','''super.onStart();started=true;
         boolean fromWorkspacePermission=returningFromWorkspacePermission;
         returningFromWorkspacePermission=false;
+        if(pages!=null&&pages.ipPicking())return;
         if(pages!=null&&pages.pickerOpen()){pages.finishPicker();return;}
         if(fromWorkspacePermission)return;
         if(account!=null&&nativeSession==null){restoreNativePage();return;}
@@ -66,7 +67,7 @@ def activity():
     }''')
     s=replace(s,'        started=false;','        started=false;\n        returningFromWorkspacePermission=workspacePermissionPending;\n        resumingNativeSession=false;\n        if(pages!=null)pages.hideCompany();')
     s=replace(s,'        leaveView();\n        if(signingOut)login();',
-              '        if(signingOut||pages==null||!pages.toolPicker.open())leaveView();\n        if(signingOut)login();')
+              '        if(signingOut||pages==null||(!pages.toolPicker.open()&&!pages.ipPicking()))leaveView();\n        if(signingOut)login();')
     s=replace(s,'    @Override protected void onDestroy(){leaveView();',
               '    @Override protected void onDestroy(){if(pages!=null)pages.toolPicker.clear();leaveView();')
     s=replace(s,'        generation++;','        if(pages!=null)pages.closeMeeting();\n        generation++;')
@@ -150,6 +151,8 @@ def activity():
             return;
         }
         if(request==2461){''')
+    s=replace(s,'        super.onActivityResult(request,result,data);',
+              '        super.onActivityResult(request,result,data);\n        if(pages!=null&&pages.ipFileResult(request,result,data))return;')
     s=replace(s,'    @Override protected void onActivityResult(','''    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
         if(request==workspacePermissionRequest)workspacePermissionPending=false;
@@ -225,6 +228,13 @@ def pages():
             java.util.function.Consumer<org.json.JSONObject> result,Runnable unavailable);
         void createEnterprise(String company,String request,
             java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> submitted,Runnable duplicate,Runnable unavailable);
+        void registerIp(UnifiedMembership member,com.xuanjun.enterprise.IpOrderBridge.Registration application,java.util.function.Consumer<String> done);
+        void transferIpFile(UnifiedMembership member,org.json.JSONObject order,org.json.JSONObject entry,org.json.JSONObject original,
+                       String kind,android.net.Uri uri,String digest,java.util.function.Consumer<String> done);
+        void saveIpDelivery(UnifiedMembership member,org.json.JSONObject order,org.json.JSONObject entry,String receipt,android.net.Uri uri,java.util.function.Consumer<Boolean> done);
+        void readIpCase(UnifiedMembership member,String service,String ref,String id,java.util.function.Consumer<org.json.JSONObject> done);
+        void lookupIp(UnifiedMembership member,String ref,String query,java.util.function.Consumer<String> done);
+        java.util.List<String> readIpImage(android.graphics.Bitmap image);
         void enterprise(String action,UnifiedMembership selected,
             java.util.function.Consumer<List<UnifiedMembership>> list,
             java.util.function.Consumer<org.json.JSONObject> rows,Runnable unavailable);
@@ -408,7 +418,7 @@ def pages():
         if("home".equals(id)||"chat".equals(id)){host.rememberCompany(null);host.releaseCompany();}
         if("company".equals(id)&&!restoreCompany())host.rememberCompany("");
         if(!"completed-order".equals(id)''')
-    s=replace(s,'    void clear(){','    void clear(){\n        toolPicker.clear();textToolGrants.clear();clearEnterpriseCreation();clearIconPicker();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
+    s=replace(s,'    void clear(){','    void clear(){\n        clearIpOrder();toolPicker.clear();textToolGrants.clear();clearEnterpriseCreation();clearIconPicker();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
     s=replace(s,'    private void newChat(){','    private void newChat(){\n        conversations.rememberDraft();')
     s=replace(s,'        String target=visits.previous(parent);','''        if(active("meeting"))meetingBackToRoom();
         String target=visits.previous(parent);''')
@@ -722,10 +732,17 @@ def build():
         b=replace(b,"    call('aapt2','compile','--dir',res.parent,'-o',resources)",
                   "    shutil.copyfile('unified_pack_art.xml',res/'unified_pack_art.xml')\n"
                   "    call('aapt2','compile','--dir',res.parent,'-o',resources)")
-        extra=local[1:]+sum(COMPONENTS.values(),[])+['MeetingMediaBinding.java']
+        ip_sources=['BusinessLink.java', 'BusinessOrder.java', 'IpOrderBridge.java', 'copyright/CopyrightFlow.java', 'trademark/TrademarkFlow.java']
+        for ip in ip_sources:
+            shutil.copyfile(ROOT.parent/'acp-integration/android/business-flows'/ip,tmp/Path(ip).name)
+        extra=local[1:]+sum(COMPONENTS.values(),[])+['MeetingMediaBinding.java']+[Path(ip).name for ip in ip_sources]
         if meeting_media:
             extra.append('AndroidNativeMeetingMedia.java')
             b=meeting_build_source(b)
+            import ip_ocr
+            ip_ocr.stage(tmp)
+            extra.append("DeviceOcr.java")
+            b=ip_ocr.integrate(b,replace)
         b=replace(b,"'NativeWorkspaceActivity.java','WalletOrder.java'","'NativeWorkspaceActivity.java',*"+repr(extra)+",android_shared/'CenterApi.java','WalletOrder.java'")
         b=replace(b,"'FreefallFrames.java','FreefallCapture.java',",'')
         b=replace(b,"        z.write(android_shared/'Freefall-LICENSE.txt','assets/licenses/Freefall.txt')\n",'')
@@ -744,6 +761,10 @@ def build():
         with zipfile.ZipFile(tmp/(name+'-native-source.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
             for f in ['build.py','AccountHost.java.inc','WorkspacePages.java.inc','WorkspaceGoals.java.inc','WorkspaceMeeting.java.inc','WorkspaceDictation.java.inc','SessionActivity.java.inc','DeliveryBackupPages.java.inc',*local]:
                 z.write(ROOT/f,f)
+            for ip in ip_sources:
+                z.write(tmp/Path(ip).name,'business-flows/'+ip)
+            z.write(ROOT/'ip_ocr.py','ip_ocr.py')
+            if meeting_media:z.write(tmp/'DeviceOcr.java','generated/DeviceOcr.java')
             for f in ('MeetingMediaBinding.java','AndroidManifest.xml'):
                 z.write(tmp/f,'generated/'+f)
             if meeting_media:

@@ -117,7 +117,12 @@ final class CustomerFrames {
             parse(data.toString(),true);
         }catch(JSONException|CharacterCodingException bad){invalid=true;}
     }
-    void interrupt(){invalid=true;measured=false;}
+    void interrupt(){invalid=true;}
+    String replyText(){
+        if(wrongModel||answer.length()==0)return null;
+        if(model==null&&(profile.protocol==Protocol.CHAT||profile.protocol==Protocol.RESPONSES))return null;
+        return answer.toString();
+    }
     void end(boolean stream,byte[] bytes)throws IOException{
         if(stream){
             if(cr){cr=false;line();}
@@ -154,7 +159,11 @@ final class CustomerFrames {
         Object value=tokener.nextValue();
         require(value instanceof JSONObject&&tokener.nextClean()==0);
         JSONObject doc=(JSONObject)value;
-        require(doc.isNull("error")&&!"error".equals(doc.optString("type")));
+        if(!doc.isNull("error")||"error".equals(doc.optString("type"))){
+            measure(doc,true);
+            invalid=true;
+            if(profile.protocol!=Protocol.RESPONSES||stream)return;
+        }
         switch(profile.protocol){
             case CHAT:chat(doc,stream);break;
             case RESPONSES:responses(doc,stream);break;
@@ -195,8 +204,11 @@ final class CustomerFrames {
         if(stream&&!type.equals("response.completed")&&!type.equals("response.failed")&&!type.equals("response.incomplete"))return;
         require(doc!=null);
         finish=doc.optString("status","");ended=true;measure(doc,true);
-        require(!stream||type.equals("response.completed"));
-        require(doc.isNull("error")&&doc.isNull("incomplete_details"));
+        if(stream&&!type.equals("response.completed")||!doc.isNull("error")||!doc.isNull("incomplete_details")){
+            invalid=true;
+            JSONObject details=doc.optJSONObject("incomplete_details");
+            if(details!=null)finish=details.optString("reason",finish);
+        }
         StringBuilder finalText=new StringBuilder();
         JSONArray items=doc.getJSONArray("output");
         for(int i=0;i<items.length();i++){
@@ -204,7 +216,8 @@ final class CustomerFrames {
             String kind=item.optString("type");
             if("reasoning".equals(kind))continue;
             if(!"message".equals(kind)){tools=true;continue;}
-            require("assistant".equals(item.opt("role"))&&"completed".equals(item.opt("status")));
+            require("assistant".equals(item.opt("role")));
+            if(!"completed".equals(item.opt("status")))invalid=true;
             JSONArray content=item.getJSONArray("content");
             for(int j=0;j<content.length();j++){
                 JSONObject part=content.getJSONObject(j);
@@ -295,7 +308,8 @@ final class CustomerFrames {
     }
     private long optional(String key)throws JSONException{return counts.has(key)?count(counts.opt(key)):0;}
     CustomerTransport.Usage usage(){
-        if(!ended||!measured)return null;
+        // A final usage receipt can precede the stream terminator (e.g. Claude message_delta).
+        if(!measured)return null;
         try{
             boolean gemini=profile.protocol==Protocol.GEMINI,chat=profile.protocol==Protocol.CHAT;
             String inputKey=gemini?"promptTokenCount":chat?"prompt_tokens":"input_tokens";

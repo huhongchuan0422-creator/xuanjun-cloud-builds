@@ -966,6 +966,7 @@ partial class Workspace {
                     var check=hasMaterials?CaptureMaterialCheck(title):null;
                     if(!ConfirmEnterpriseAction(CashierText("确认提交"),
                         String.Format(CashierText("确认向平台提交「{0}」？本次扣除 1 次申请额度。"),name)+
+                            (hasMaterials?String.Format("\n本单剩余 {0} 次，登记成功后剩余 {1} 次。平台登记不代表官方受理。",item.remaining,item.remaining-1):"")+
                             (offerFields?(item.service=="copyright"?
                                 "\n登记后将向本企业办理方发送申请人、企业代码（如适用）、软件信息、权属和功能说明。":
                                 "\nAI 辅助申请人办理。请本人核对并向官方提交。\n平台登记后将向本企业配置的资料接收服务发送申请人、联系方式、地址、商标名称、类别和商品项目。"):""),
@@ -2989,7 +2990,7 @@ partial class Workspace {
             // Recheck membership just like the general enterprise denial handler.
             await RefreshUnifiedIdentities(owner);
             if(owner!=null&&owner==session&&historyCurrent()&&HasUnifiedMember(member)){
-                Func<string> reason=()=>SettingText("已购样式")+" · "+EnterpriseAccountText("未授权");
+                Func<string> reason=()=>SettingText("已购样式")+" · "+EnterpriseAccountText("暂时无法读取此页数据，请重试。");
                 var denied=EnterpriseLabel("");
                 translate(()=>denied.Text=reason());
                 historyBody.Children.Add(denied);
@@ -3021,9 +3022,13 @@ partial class Workspace {
         addStyleRow(true,new FrameworkElement[]{EnterpriseLabel("样式",BodySize,true),EnterpriseLabel("状态",BodySize,true),EnterpriseLabel("操作",BodySize,true)});
         foreach(var item in history.items){
             var restore=CommandButton("",async()=>{
-                var result=await enterprise.Send(new{action="brand_restore",reference=item.reference,kind=item.kind});
+                if(!historyCurrent())return;
+                var result=await enterprise.Send(new{action="brand_restore",reference=item.reference});
+                if(!historyCurrent())return;
                 if(!result.saved||result.reference!=item.reference)throw new InvalidDataException();
-                account=await enterprise.Send(new{action="me"});
+                var updated=await enterprise.Send(new{action="me"});
+                if(!historyCurrent())return;
+                account=updated;
                 RememberBrand(brandAccount);
                 await Conversations(activeChat);
                 await EnterpriseSettings();

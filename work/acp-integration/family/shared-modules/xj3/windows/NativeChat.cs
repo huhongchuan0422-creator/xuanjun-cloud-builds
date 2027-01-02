@@ -696,6 +696,8 @@ partial class Workspace {
   StopChatDictation();
   chatEpoch++;conversation.Clear();displayed.Clear();attached.Clear();draft.Clear();thinking=false;draft.IsReadOnly=false;
   if(history!=null)history.Children.Clear();
+  var panel=history as MessageHistoryPanel;
+  if(panel!=null)panel.Owner=null;
  }
  static string ModelPath(){return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"local-ai");}
 #if !UNIFIED
@@ -782,6 +784,11 @@ partial class Workspace {
   text.LineHeight=21;
   return text;
  }
+ sealed class MessageHistoryPanel : StackPanel {
+  internal ChatThread Owner;
+  internal string Language;
+ }
+ sealed class CommittedChatBubble : Border {}
  void AppendChatMessages(int start){
   for(int i=start;i<conversation.Count;i++){
    if(String.IsNullOrEmpty(displayed[i]))continue;
@@ -790,7 +797,7 @@ partial class Workspace {
    if(IsUnifiedEnterprise(chatThread))mine=chatThread.Unified.Own[i];
 #endif
    if(!mine)history.Children.Add(ChatMark(32));
-   var bubble=new Border{CornerRadius=new CornerRadius(14),Background=mine?Ink("#e9f1ff"):Brushes.White,
+   var bubble=new CommittedChatBubble{CornerRadius=new CornerRadius(14),Background=mine?Ink("#e9f1ff"):Brushes.White,
     Padding=new Thickness(10,3,10,3),Margin=new Thickness(0,4,0,8),MaxWidth=530,
     HorizontalAlignment=mine?HorizontalAlignment.Right:HorizontalAlignment.Left,Child=ChatMessageText(displayed[i])};
 #if UNIFIED
@@ -803,9 +810,42 @@ partial class Workspace {
    history.Children.Add(bubble);
   }
  }
- void DrawMessages(){
-  history.Children.Clear();
-  AppendChatMessages(0);
+ void DrawMessages(){RefreshMessageRows(history as MessageHistoryPanel);}
+ void RefreshMessageRows(MessageHistoryPanel previous){
+  var panel=history as MessageHistoryPanel;
+  int keep=0,children=0;
+  if(panel!=null&&previous!=null&&previous.Owner==chatThread&&previous.Language==words[0]){
+   // A stream preview is not a committed row. Reuse only the unchanged prefix.
+   if(previous.Children.Count>0&&previous.Children[0] is DockPanel)previous.Children.RemoveAt(0);
+   for(;keep<conversation.Count;keep++){
+    if(String.IsNullOrEmpty(displayed[keep]))continue;
+    bool mine=keep%2==0;
+#if UNIFIED
+    if(IsUnifiedEnterprise(chatThread))mine=chatThread.Unified.Own[keep];
+#endif
+    int at=children+(mine?0:1);
+    if(at>=previous.Children.Count||(!mine&&!(previous.Children[children] is Image)))break;
+    var row=previous.Children[at] as CommittedChatBubble;
+    if(row==null||(row.HorizontalAlignment==HorizontalAlignment.Right)!=mine||
+       ((TextBlock)row.Child).Text!=displayed[keep])break;
+#if UNIFIED
+    string usage=null;
+    if(!mine&&chatThread!=null&&chatThread.Unified.TurnUsage!=null)chatThread.Unified.TurnUsage.TryGetValue(keep,out usage);
+    if(!Object.Equals(row.ToolTip,usage))break;
+#endif
+    children=at+1;
+   }
+  }
+  if(panel!=null){
+   panel.Owner=chatThread;panel.Language=words[0];
+   if(previous!=panel&&children>0){
+    var prefix=previous.Children.Cast<UIElement>().Take(children).ToArray();
+    previous.Children.RemoveRange(0,children);
+    foreach(var child in prefix)panel.Children.Add(child);
+   }
+  }
+  if(history.Children.Count>children)history.Children.RemoveRange(children,history.Children.Count-children);
+  AppendChatMessages(keep);
   var details=chatThread==null?null:chatThread.MemberLabels;
   if(conversation.Count==0||(details!=null&&details.Length>0)){
    var header=new DockPanel{LastChildFill=conversation.Count==0};
@@ -2066,11 +2106,19 @@ partial class Workspace {
   bottom.Children.Add(compose);
 #endif
   Add(body,bottom,Dock.Bottom);
-  history=new StackPanel{Margin=new Thickness(8,14,1,0)};
+  var previousHistory=history as MessageHistoryPanel;
+  history=new MessageHistoryPanel{Margin=new Thickness(8,14,1,0)};
   var messages=new ScrollViewer{Content=history,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-  body.Children.Add(messages);DrawMessages();
+  body.Children.Add(messages);RefreshMessageRows(previousHistory);
 #if UNIFIED
   RestoreUnifiedPosition(messages);
+  messages.ScrollChanged+=(sender,args)=>{
+   if(args.OriginalSource!=messages||messages!=unifiedHistory||!messages.IsLoaded||
+      chatThread==null||chatThread.Unified.Top.HasValue)return;
+   if((args.ViewportHeightChange!=0||args.ExtentHeightChange!=0)&&
+      args.VerticalChange>=0&&messages.ScrollableHeight-messages.VerticalOffset>=16)
+    messages.ScrollToEnd();
+  };
   BindUnifiedMedia(chatThread,draft);
 #else
   messages.Loaded+=(s,e)=>messages.ScrollToEnd();

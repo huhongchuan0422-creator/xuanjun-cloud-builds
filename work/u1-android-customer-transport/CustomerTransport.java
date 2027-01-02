@@ -133,7 +133,8 @@ public final class CustomerTransport {
             actualModel=frames.model;finishReason=frames.finish;hasToolCalls=frames.tools;
             complete=status>=200&&status<300&&frames.complete();
             toolComplete=status>=200&&status<300&&frames.toolComplete();
-            text=complete?frames.answer.toString():null;
+            // Partial text is display-only. Only complete replies may enter history.
+            text=status>=200&&status<300?frames.replyText():null;
             usage=frames.usage();
         }
     }

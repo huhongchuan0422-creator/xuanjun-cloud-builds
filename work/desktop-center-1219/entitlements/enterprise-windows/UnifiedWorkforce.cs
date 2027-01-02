@@ -202,8 +202,11 @@ partial class Workspace {
             await change(new{action="employee_transfer_delete",id,transferTo=recipient,data.revision});
         };
         bool resume=workforceSession==session&&!manage;
+        var initialTab=resume?workforceTab:DigitalEmployeeTab.Directory;
+        bool emptyRoster=initialTab==DigitalEmployeeTab.Directory&&directory!=null&&
+            directory.CanManageEmployees&&data!=null&&data.employees.Length==0;
         RenderDigitalEmployees(directory,load,chat,()=>edit(null),actions,
-            resume?workforceTab:DigitalEmployeeTab.Directory,manage||(resume&&workforceManagement));
+            initialTab,manage||emptyRoster||(resume&&workforceManagement));
     }
 
     const string EmployeeDirectoryChanged="岗位目录版本已变化，请重新核对本机引用。";
@@ -287,7 +290,7 @@ partial class Workspace {
             busy=true;choose.IsEnabled=false;
             try{
                 var verified=await FreshEmployeeSourceDirectory(owner,member,live,true);
-                if(verified.revision!=directory.revision){visible=null;draw();tip.Text=EmployeeDirectoryChanged;return;}
+                if(verified.revision!=directory.revision){visible=null;experience.Clear();experience.IsEnabled=false;draw();tip.Text=EmployeeDirectoryChanged;return;}
                 EmployeeSourceScope(owner,member,verified,people[choose.SelectedIndex].id);
                 if(!live()||store!=source||visible!=snapshot)return;
                 visible=source.Save(snapshot,picked,removed,null);
@@ -305,7 +308,7 @@ partial class Workspace {
             busy=true;choose.IsEnabled=false;experience.IsEnabled=false;
             try{
                 var verified=await FreshEmployeeSourceDirectory(owner,member,live,true);
-                if(verified.revision!=directory.revision){visible=null;draw();tip.Text=EmployeeDirectoryChanged;return;}
+                if(verified.revision!=directory.revision){visible=null;experience.Clear();draw();tip.Text=EmployeeDirectoryChanged;return;}
                 EmployeeSourceScope(owner,member,verified,people[choose.SelectedIndex].id);
                 if(!live()||store!=source||visible!=snapshot)return;
                 visible=source.Save(snapshot,new string[0],new string[0],text);
@@ -315,12 +318,12 @@ partial class Workspace {
         }));
         if(subject==null)commands.Children.Add(Btn("查看原企业共享资料",async ()=>{
             if(busy||!live())return;
-            busy=true;
+            busy=true;choose.IsEnabled=false;
             try{
                 await FreshEmployeeSourceDirectory(owner,member,live,true);
                 if(live())await OpenSharedKnowledgePreview(dialog,live);
             }catch(Exception){if(live())tip.Text="暂时无法读取原企业共享资料，请核对权限。";}
-            finally{busy=false;}
+            finally{busy=false;choose.IsEnabled=true;}
         }));
         commands.Children.Add(Btn("关闭",()=>dialog.Close()));
         choose.SelectionChanged+=async(s,e)=>{

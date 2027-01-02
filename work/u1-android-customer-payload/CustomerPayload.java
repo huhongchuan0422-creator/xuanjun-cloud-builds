@@ -109,14 +109,25 @@ public final class CustomerPayload {
         String mime = file.mime;
         boolean gemini = protocol == Protocol.GEMINI;
         boolean responses = protocol == Protocol.RESPONSES;
-        boolean utf8 = mime.matches("text/[a-z0-9.+_-]+|application/(json|xml|yaml|javascript|x-yaml|x-ndjson)");
+        // Android document providers can report aliases for the same encoded data.
+        if ("image/jpg".equals(mime)) mime = "image/jpeg";
+        if ("image/x-png".equals(mime)) mime = "image/png";
+        if ("audio/x-wav".equals(mime) || "audio/wave".equals(mime)) mime = "audio/wav";
+        if (gemini) {
+            if ("audio/x-flac".equals(mime)) mime = "audio/flac";
+            if ("audio/x-aiff".equals(mime)) mime = "audio/aiff";
+            if ("audio/x-m4a".equals(mime)) mime = "audio/m4a";
+            if ("video/quicktime".equals(mime)) mime = "video/mov";
+            if ("video/x-msvideo".equals(mime)) mime = "video/avi";
+            if ("video/x-ms-wmv".equals(mime)) mime = "video/wmv";
+        }
+        boolean utf8 = mime.matches("text/[a-z0-9.+_-]+|application/(json|xml|yaml|javascript|x-yaml|x-ndjson|[a-z0-9._+-]+[+](json|xml))");
         boolean image = mime.matches("image/(jpeg|png|webp)") ||
                 (gemini ? mime.matches("image/(heic|heif)") : mime.equals("image/gif"));
         boolean document = mime.equals("application/pdf") || (responses && mime.matches(
                 "application/(msword|rtf|vnd\\.ms-(excel|powerpoint)|vnd\\.oasis\\.opendocument\\.text|" +
                 "vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|presentationml\\.presentation|spreadsheetml\\.sheet))"));
         if (responses) {
-            if ("audio/x-wav".equals(mime)) mime = "audio/wav";
             if ("audio/mp3".equals(mime)) mime = "audio/mpeg";
             if ("audio/m4a".equals(mime) || "audio/x-m4a".equals(mime)) mime = "audio/mp4";
         }

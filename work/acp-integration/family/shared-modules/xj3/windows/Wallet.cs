@@ -112,8 +112,11 @@ partial class Workspace {
   var start=new DatePicker{Name="WalletStatementFrom",FontSize=14};
   var end=new DatePicker{Name="WalletStatementTo",FontSize=14};
   var results=new StackPanel();var owner=session;
-  Func<bool> isCurrent=()=>owner!=null&&session==owner&&currentView==labels["wallet"]&&results.IsLoaded&&panel.Children.Contains(recordCard);
-  bool readingStatement=false;
+  var ownerId=owner==null?null:owner.Id;
+  Button query=null;
+  Func<bool> isCurrent=()=>owner!=null&&session==owner&&owner.Id==ownerId&&currentView==labels["wallet"]&&results.IsLoaded&&panel.Children.Contains(recordCard);
+  bool readingStatement=false,resumeStatement=false;
+  Action<bool> readStatement=null;
   string statementNotice=null;
   CenterSession.StatementPage firstStatementPage=null;
   // Preserve only date filters on a page switch, never the account's statement rows.
@@ -148,10 +151,15 @@ partial class Workspace {
    if(income!=null)income.Text="";
    if(withdrawable!=null)withdrawable.Text=WithdrawableText(null);
   };
-  clearWalletRecords=()=>{firstStatementPage=null;statementNotice=null;clear();};
+  clearWalletRecords=()=>{
+   resumeStatement=true;
+   readingStatement=false;
+   query.IsEnabled=true;
+   firstStatementPage=null;statementNotice=null;clear();
+  };
   refreshStatement=()=>{
    clear();
-   if(owner==null||session!=owner||currentView!=labels["wallet"])return;
+   if(owner==null||session!=owner||owner.Id!=ownerId||currentView!=labels["wallet"])return;
    var verified=balance!=null&&balance.verifiedOwner?balance:null;
    var report=verified==null?null:verified.statement;
    if(withdrawable!=null)withdrawable.Text=WithdrawableText(report);
@@ -167,6 +175,12 @@ partial class Workspace {
     }
    }
    if(start.SelectedDate>end.SelectedDate){results.Children.Add(Text(WalletCopy("结束日期早于开始日期")));return;}
+   // Activated already reads the account. Resume the separate first page only
+   // when that verified foreground snapshot did not include statement rows.
+   if(resumeStatement&&IsActive&&isCurrent()&&verified!=null){
+    resumeStatement=false;
+    if(report==null||report.entries==null){readStatement(true);return;}
+   }
    if(statementNotice!=null){results.Children.Add(Text(WalletCopy(statementNotice)));return;}
    var firstEntries=firstStatementPage!=null?firstStatementPage.entries:report!=null?report.entries:null;
    if(firstEntries==null){results.Children.Add(Text(WalletCopy("暂未取得本人流水")));return;}
@@ -328,10 +342,10 @@ partial class Workspace {
    field.Children.Add(region);
    filters.Children.Add(field);
   }
-  Button query=null;
-  Action readStatement=async()=>{
+  readStatement=async reuseSnapshot=>{
    if(!isCurrent()||readingStatement)return;
    if(start.SelectedDate>end.SelectedDate){refreshStatement();return;}
+   resumeStatement=false;
    readingStatement=true;
    query.IsEnabled=false;
    // Deactivation invalidates in-flight reads, not future clicks on the same page.
@@ -343,7 +357,7 @@ partial class Workspace {
    try{
     // Some deployments expose the first page only in the authenticated
     // benefits snapshot and require a cursor on every statement_page request.
-    var latest=await Task.Run(()=>owner.Read());
+    var latest=reuseSnapshot?balance:await Task.Run(()=>owner.Read());
     if(!currentRead())return;
     if(latest==null||!latest.verifiedOwner){
      statementNotice="暂未取得本人流水，请重新查询。";
@@ -375,15 +389,15 @@ partial class Workspace {
    }catch{
     if(currentRead())statementNotice="暂时无法读取流水，请重新查询。";
    }finally{
-    readingStatement=false;
-    query.IsEnabled=true;
     if(isCurrent()&&readEpoch==walletViewEpoch){
+     readingStatement=false;
+     query.IsEnabled=true;
      if(readGeneration!=accountGeneration)statementNotice=null;
      RefreshWalletText();
     }
    }
   };
-  query=Btn(WalletCopy("查询"),readStatement);query.Name="WalletStatementQuery";
+  query=Btn(WalletCopy("查询"),()=>readStatement(false));query.Name="WalletStatementQuery";
   var reset=Btn(WalletCopy("清除"),()=>{start.IsDropDownOpen=end.IsDropDownOpen=false;start.SelectedDate=null;end.SelectedDate=null;if(refreshStatement!=null)refreshStatement();});
   reset.Name="WalletStatementClear";
   query.MinWidth=42;reset.MinWidth=41;query.Margin=new Thickness(8,4,4,4);
@@ -396,9 +410,9 @@ partial class Workspace {
   }
   results.Margin=new Thickness(0,6,0,0);records.Children.Add(filters);records.Children.Add(results);
   if(gift!=null){refreshStatement();return;}
-  if(results.IsLoaded){readStatement();return;}
+  if(results.IsLoaded){readStatement(false);return;}
   RoutedEventHandler onReady=null;
-  onReady=(s,e)=>{results.Loaded-=onReady;readStatement();};
+  onReady=(s,e)=>{results.Loaded-=onReady;readStatement(false);};
   results.Loaded+=onReady;
  }
  void RenderWalletVouchers(CenterSession.Benefits verified,StackPanel totals,WrapPanel tickets){
@@ -514,9 +528,8 @@ partial class Workspace {
      value.VerticalAlignment=VerticalAlignment.Center;
      row.Children.Add(value);
      if(fen.HasValue){
-      // Never round a lower bound up. Convert total fen to USDT hundredths.
-      var conversion=minimum?"≥ "+(Decimal.Floor(fen.Value/6.75m)/100m).ToString("0.00",CultureInfo.InvariantCulture):
-       "≈ "+ReferenceUsdt(fen.Value/100m);
+      // The CNY label carries the lower bound. Use the same approximate conversion as the voucher.
+      var conversion="≈ "+ReferenceUsdt(fen.Value/100m);
       var equivalent=Text(conversion+" USDT",12);
       equivalent.Margin=new Thickness(0);equivalent.VerticalAlignment=VerticalAlignment.Center;
       equivalent.Foreground=Ink("#536c89");

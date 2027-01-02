@@ -59,7 +59,9 @@ partial class Workspace {
         try{
             string path=EditionPath(user);
             if(!File.Exists(path))return null;
-            return new FileInfo(path).Length==64?File.ReadAllText(path):"-";
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete))
+            using(var reader=new StreamReader(file))
+                return file.Length==64?reader.ReadToEnd():"-";
         }catch(IOException){return "-";}
         catch(UnauthorizedAccessException){return "-";}
     }
@@ -67,7 +69,16 @@ partial class Workspace {
         try{
             string path=EditionPath(user);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path,member==null?"-":EditionKey(user,member));
+            // Multiple windows share the last explicit choice, never the active navigation.
+            string pending=path+"."+Guid.NewGuid().ToString("N");
+            try{
+                File.WriteAllText(pending,member==null?"-":EditionKey(user,member));
+                if(File.Exists(path))File.Replace(pending,path,null);
+                else{
+                    try{File.Move(pending,path);}
+                    catch(IOException){if(!File.Exists(path))throw;File.Replace(pending,path,null);}
+                }
+            }finally{if(File.Exists(pending))File.Delete(pending);}
         }catch(IOException){}
         catch(UnauthorizedAccessException){}
     }
@@ -447,8 +458,13 @@ partial class Workspace {
         var selected=account==null?null:account.org;
         foreach(var prior in memberships.Values){
             EnterpriseClient.Item current;
-            if(result.TryGetValue(prior.org,out current)&&SameMember(prior,current))continue;
             Task<EnterpriseClient> client;
+            if(result.TryGetValue(prior.org,out current)&&SameMember(prior,current)){
+                if(SameMember(account,current))account.company=current.company;
+                if(memberClients.TryGetValue(prior.org,out client)&&client.Status==TaskStatus.RanToCompletion&&
+                   SameMember(client.Result.UnifiedMember,current))client.Result.UnifiedMember.company=current.company;
+                continue;
+            }
             if(memberClients.TryGetValue(prior.org,out client)&&client.Status==TaskStatus.RanToCompletion)client.Result.Forget();
             memberClients.Remove(prior.org);lastCompanies.Remove(prior.org);pinnedCompanies.Remove(prior.org);
         }
@@ -542,6 +558,7 @@ partial class Workspace {
         var client=new EnterpriseClient();
         await client.BindMember(selected);
         if(source!=session||!HasUnifiedMember(member)){client.Forget();throw new OperationCanceledException();}
+        client.UnifiedMember.company=memberships[member.org].company;
         return client;
     }
     async Task<EnterpriseClient> UnifiedChatClient(string org,string grantRevision){

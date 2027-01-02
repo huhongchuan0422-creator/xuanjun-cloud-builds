@@ -467,7 +467,7 @@ public static class CopyrightFlow {
         }
         void Prepare(){
             if(!Precheck()||prepared)return;
-            if(paired&&!VerifyFiles())return;
+            if(!paired||!VerifyFiles())return;
             if(requestId=="")requestId=Guid.NewGuid().ToString("N");
             var r=Call("prepare");
             if(closed)return;
@@ -696,7 +696,7 @@ public static class CopyrightFlow {
         }
         internal bool CheckPreparedFiles(string id){
             if(closed||!prepared||requestId!=id)return false;
-            if(!paired||VerifyFiles())return true;
+            if(paired&&VerifyFiles())return true;
             if(!closed)Show(3);
             return false;
         }

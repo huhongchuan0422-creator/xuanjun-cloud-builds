@@ -37,7 +37,12 @@ final class UnifiedMembership {
     static List<UnifiedMembership> list(Identity center) throws Exception {
         JSONArray entries=center.post(new JSONObject().put("action","memberships")).getJSONArray("members");
         ArrayList<UnifiedMembership> result=new ArrayList<>();
-        for(int i=0;i<entries.length();i++)result.add(new UnifiedMembership(entries.getJSONObject(i)));
+        java.util.HashSet<String> identities=new java.util.HashSet<>();
+        for(int i=0;i<entries.length();i++){
+            UnifiedMembership entry=new UnifiedMembership(entries.getJSONObject(i));
+            if(!identities.add(entry.id))throw new org.json.JSONException("Ambiguous enterprise membership");
+            result.add(entry);
+        }
         return Collections.unmodifiableList(result);
     }
     static boolean duplicateName(JSONObject input,java.io.InputStream error){
@@ -54,23 +59,26 @@ final class UnifiedMembership {
                 &&"COMPANY_EXISTS".equals(reply.opt("code"))&&"not_created".equals(reply.opt("state"));
         }catch(Exception unreadable){return false;}
     }
+    private static String creationResult(JSONObject reply,String request,boolean lookup) throws org.json.JSONException {
+        if(reply==null||reply.has("request_id")&&!request.equals(reply.opt("request_id")))
+            throw new org.json.JSONException("Unmatched creation response");
+        Object state=reply.opt("state");
+        if(lookup&&"not_confirmed".equals(state)&&!reply.has("org"))return null;
+        Object org=reply.opt("org");
+        if((lookup||reply.has("state"))&&!"created".equals(state)||
+            !(org instanceof String)||!((String)org).matches("[0-9a-f]{32}"))
+            throw new org.json.JSONException("Invalid creation response");
+        return (String)org;
+    }
     static String create(Identity center,String company,String request) throws Exception {
         JSONObject reply=center.post(new JSONObject().put("action","enterprise_create_self")
             .put("company",company).put("request_id",request));
-        if(reply==null)throw new IOException("Missing creation response");
-        String org=value(reply,"org");
-        if(!org.matches("[0-9a-f]{32}"))throw new IOException("Invalid created organization");
-        return org;
+        return creationResult(reply,request,false);
     }
     static String creationStatus(Identity center,String request) throws Exception {
         JSONObject reply=center.post(new JSONObject().put("action","enterprise_create_self_status")
             .put("request_id",request));
-        if(reply==null)throw new IOException("Missing creation status");
-        if("not_confirmed".equals(value(reply,"state")))return null;
-        String org=value(reply,"org");
-        if(!"created".equals(value(reply,"state"))||!org.matches("[0-9a-f]{32}"))
-            throw new IOException("Invalid creation status");
-        return org;
+        return creationResult(reply,request,true);
     }
     static UnifiedMembership createdAdmin(List<UnifiedMembership> members,String org){
         UnifiedMembership match=null;
@@ -82,7 +90,7 @@ final class UnifiedMembership {
         return match;
     }
     private void verify(JSONObject result) throws IOException {
-        if(!id.equals(result.opt("id"))||!org.equals(result.opt("org"))
+        if(result==null||!id.equals(result.opt("id"))||!org.equals(result.opt("org"))
             ||!revision.equals(result.opt("grantRevision"))||!role.equals(result.opt("role")))
             throw new IOException("Membership changed");
     }
@@ -122,12 +130,74 @@ final class UnifiedMembership {
                 &&current.getAsBoolean();
         }
         Session resume(List<UnifiedMembership> available,Enterprise api) throws Exception {
-            for(UnifiedMembership fresh:available)if(member.sameGrant(fresh)){
-                JSONObject me=api.read(bearer,"me");
-                fresh.verify(me);
-                return new Session(new UnifiedMembership(me),bearer);
+            UnifiedMembership match=null;
+            for(UnifiedMembership fresh:available)if(member.id.equals(fresh.id)){
+                if(match!=null||!member.sameGrant(fresh))return null;
+                match=fresh;
             }
-            return null;
+            if(match==null)return null;
+            JSONObject me=api.read(bearer,"me");
+            match.verify(me);
+            return new Session(new UnifiedMembership(me),bearer);
+        }
+        String registerIp(com.xuanjun.enterprise.IpOrderBridge.Registration application,
+                          java.util.function.BooleanSupplier current)throws Exception{
+            if(!"admin".equals(member.role)||!current.getAsBoolean())throw new IOException();
+            JSONObject fresh=openService("services",CENTER,current);
+            if(!current.getAsBoolean())throw new IOException();
+            String[] args=application.begin(fresh);
+            if(!current.getAsBoolean()||!application.current())throw new IOException();
+            try{CenterApi.post(false,bearer,"submit_case",args);}
+            catch(Exception unknown){/* Only read the original order after an uncertain response. */}
+            if(!current.getAsBoolean()||!application.current())throw new IOException();
+            JSONObject cases=CenterApi.post(false,bearer,"ip_cases",
+                new String[]{"service",application.service(),"reference",application.reference()});
+            JSONObject latest=openService("services",CENTER,current);
+            return application.reconcile(latest,cases,current,body->CenterApi.ipMaterial(bearer,body));
+        }
+        String transferIpFile(JSONObject order,JSONObject entry,JSONObject original,String kind,android.net.Uri uri,
+                         String digest,android.content.ContentResolver resolver,java.util.function.BooleanSupplier current)throws Exception{
+            String service=order.getString("service"),ref=order.getString("reference"),id=entry.getString("caseId");
+            JSONObject latest=readIpCase(service,ref,id,CENTER,current);
+            String notice=com.xuanjun.enterprise.IpOrderBridge.materialReceipt(order,entry,latest);
+            String state=latest.getJSONObject("reply").getString("state");
+            if(!state.equals(original.getJSONObject("reply").getString("state"))||
+               notice==null||!notice.equals(com.xuanjun.enterprise.IpOrderBridge.materialReceipt(order,entry,original))||
+                latest.getJSONObject("reply").getLong("updated")!=original.getJSONObject("reply").getLong("updated"))
+                throw new IOException();
+            return com.xuanjun.enterprise.IpOrderBridge.materialFile(resolver,uri,kind,digest,order,entry,notice,current,
+                body->CenterApi.ipMaterial(bearer,body));
+        }
+        void saveIpDelivery(JSONObject order,JSONObject entry,String receipt,android.net.Uri uri,
+                            android.content.ContentResolver resolver,java.util.function.BooleanSupplier current)throws Exception{
+            String service=order.getString("service"),ref=order.getString("reference"),id=entry.getString("caseId");
+            JSONObject latest=readIpCase(service,ref,id,CENTER,current);
+            if(receipt==null||!receipt.equals(com.xuanjun.enterprise.IpOrderBridge.deliveryReceipt(order,entry,latest)))
+                throw new IOException();
+            com.xuanjun.enterprise.IpOrderBridge.saveDelivery(service,ref,id,receipt,resolver,uri,current,
+                body->CenterApi.ipMaterial(bearer,body));
+        }
+        JSONObject readIpCase(String service,String ref,String id,Enterprise api,java.util.function.BooleanSupplier current)throws Exception{
+            if(!"admin".equals(member.role)||!("copyright".equals(service)||"trademark".equals(service))
+                ||ref==null||ref.trim().isEmpty()||!current.getAsBoolean())throw new IOException();
+            member.verify(api.read(bearer,"me"));
+            if(!current.getAsBoolean())throw new IOException();
+            JSONObject reply=id==null
+                ?CenterApi.post(false,bearer,"ip_cases",new String[]{"service",service,"reference",ref})
+                :CenterApi.post(false,bearer,"ip_case_status",new String[]{"service",service,"reference",ref,"caseId",id});
+            if(!current.getAsBoolean())throw new IOException();
+            JSONObject latest=openService("services",api,current);
+            if(!current.getAsBoolean()||Boolean.FALSE.equals(latest.opt("rightsAvailable")))throw new IOException();
+            return new JSONObject().put("reply",reply).put("catalog",latest);
+        }
+        String lookupIp(String ref,String query,Enterprise api,java.util.function.BooleanSupplier current)throws Exception{
+            if(!"admin".equals(member.role)||!current.getAsBoolean())throw new IOException();
+            member.verify(api.read(bearer,"me"));
+            if(!current.getAsBoolean())throw new IOException();
+            JSONObject response=CenterApi.post(false,bearer,"ip_trademark_lookup",new String[]{"reference",ref,"query",query});
+            if(!current.getAsBoolean())throw new IOException();
+            member.verify(api.read(bearer,"me"));
+            return current.getAsBoolean()?response.getString("lookup"):null;
         }
         JSONObject openService(String action,Enterprise api,java.util.function.BooleanSupplier current)throws Exception{
             if("enterprise_plan".equals(action)||"services".equals(action)||"bills".equals(action)||action.startsWith("section:")){

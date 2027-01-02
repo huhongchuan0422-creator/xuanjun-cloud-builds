@@ -166,6 +166,24 @@ final class NativeMeetingController implements AutoCloseable {
         }));
     }
 
+    void consent(NativeMeetingSignaling.Snapshot expected, boolean transcription, boolean ai) {
+        run(() -> {
+            NativeMeetingSignaling.Snapshot now = room;
+            if (!joined || now == null || !expected.call.equals(now.call) ||
+                !sameParticipants(expected, now)) {
+                display("参会人或同意状态已变化，请重新核对。");
+                return;
+            }
+            NativeMeetingSignaling.Snapshot reply = signaling.consent(transcription, ai);
+            if (closed.get()) return;
+            room = reply;
+            display(reply.self().aiConsent != ai ? "会议 AI 同意状态未确认，请核对。" :
+                !transcription ? "已撤回转写和会议 AI 同意。" :
+                ai ? "已同意会议 AI 使用确认的选文。" :
+                expected.self().aiConsent ? "已撤回会议 AI 同意，保留转写同意。" : "已同意会议转写。");
+        }, "同意状态变更未确认，请核对后重试。");
+    }
+
     List<String> cameras() {
         if (!available() || !joined) return Collections.emptyList();
         try { return new ArrayList<>(media.cameras()); }
@@ -220,6 +238,7 @@ final class NativeMeetingController implements AutoCloseable {
                 }
                 return;
             }
+            NativeMeetingSignaling.Snapshot polledRoom = room;
             NativeMeetingSignaling.Poll batch = signaling.poll();
             reading = true;
             media.accept(batch).whenComplete((ignored, failure) -> enqueue(() -> {
@@ -230,6 +249,8 @@ final class NativeMeetingController implements AutoCloseable {
                 }
                 try {
                     signaling.acknowledge(batch);
+                    // A consent or invite receipt may be newer than the media batch.
+                    if (room != polledRoom) return;
                     NativeMeetingSignaling.Snapshot before = room;
                     room = batch.snapshot;
                     if (!sameParticipants(before, room)) ui(() -> {});
@@ -246,10 +267,12 @@ final class NativeMeetingController implements AutoCloseable {
     }
 
     private static boolean sameParticipants(NativeMeetingSignaling.Snapshot first, NativeMeetingSignaling.Snapshot next) {
-        if (first == null || !first.participants.keySet().equals(next.participants.keySet())) return false;
+        if (first == null || first.aiConsentAvailable != next.aiConsentAvailable ||
+            !first.participants.keySet().equals(next.participants.keySet())) return false;
         for (NativeMeetingSignaling.Participant value : next.participants.values()) {
             NativeMeetingSignaling.Participant previous = first.participants.get(value.id);
-            if (!previous.name.equals(value.name) || !previous.state.equals(value.state)) return false;
+            if (!previous.name.equals(value.name) || !previous.state.equals(value.state) ||
+                previous.consent != value.consent || previous.aiConsent != value.aiConsent) return false;
         }
         return true;
     }

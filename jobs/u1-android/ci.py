@@ -47,7 +47,7 @@ def prepare_sdk():
     env = dict(os.environ, JAVA_HOME=str(java), PATH=str(java / "bin") + os.pathsep + os.environ["PATH"])
     env.pop("GH_TOKEN", None)
     if not (sdk / "platforms" / f"android-{SDK_LEVEL}" / "android.jar").is_file() or not all(
-        (tools_dir() / path).is_file() for path in ("aapt", "aapt2", "zipalign", "lib/d8.jar")
+        (tools_dir() / path).is_file() for path in ("aapt", "aapt2", "dexdump", "zipalign", "lib/d8.jar")
     ):
         subprocess.run(
             [str(sdk / "cmdline-tools/latest/bin/sdkmanager"), f"platforms;android-{SDK_LEVEL}",
@@ -176,6 +176,47 @@ def unpack(out, extract):
                 shutil.copyfileobj(source, stream)
 
 
+def verify_ip_calls(dex):
+    """Inspect compiled call sites on the hosted runner, not just DEX string constants."""
+    enterprise = "Lcom/xuanjun/enterprise/"
+    workspace = "Lcom/xuanjun/customer/review/"
+    bridge = enterprise + "IpOrderBridge"
+    pages = workspace + "WorkspacePages"
+    required = {
+        (workspace + "NativeWorkspaceActivity", pages, "ipFileResult"),
+        (pages, bridge, "open"),
+        (pages, bridge, "preview"),
+        (pages, bridge, "resume"),
+        (pages, bridge, "result"),
+        (pages, bridge, "cases"),
+        (pages, bridge, "materialReceipt"),
+        (pages, bridge, "deliveryReceipt"),
+        (workspace + "UnifiedMembership", bridge, "materialFile"),
+        (workspace + "UnifiedMembership", bridge, "saveDelivery"),
+        (bridge, enterprise + "BusinessLink", "transferMaterial"),
+        (bridge, enterprise + "BusinessLink", "verifySavedDelivery"),
+        (bridge, enterprise + "BusinessLink", "canOpenOrder"),
+        (bridge, enterprise + "TrademarkFlow", "connectText"),
+    }
+    for flow in ("CopyrightFlow", "TrademarkFlow"):
+        for method in ("createWithDraft", "onActivityResult", "preparedFields", "connectReader"):
+            required.add((bridge, enterprise + flow, method))
+    owner = ""
+    with subprocess.Popen([str(tools_dir() / "dexdump"), "-d", str(dex)],
+                          stdout=subprocess.PIPE, text=True, errors="replace") as process:
+        for line in process.stdout:
+            if "Class descriptor" in line:
+                owner = line.split("'")[1].rstrip(";").split("$")[0]
+            elif "invoke-" in line and owner in (bridge, pages, workspace + "NativeWorkspaceActivity", workspace + "UnifiedMembership"):
+                hit = re.search(r"(Lcom/xuanjun/[\w/$]+);\.([\w$]+):", line)
+                if hit:
+                    required.discard((owner, *hit.groups()))
+        if process.wait():
+            raise RuntimeError("Android SDK dexdump failed")
+    if required:
+        raise ValueError("Missing enterprise IP calls: " + repr(sorted(required)))
+
+
 def test(out, extract):
     receipt, apk = read_output(out)
     if not all((extract / name).is_file() for name in ("AndroidManifest.xml", "resources.arsc", "classes.dex")):
@@ -183,6 +224,11 @@ def test(out, extract):
     if ((extract / "assets/licenses/Freefall.txt").exists()
             or b"com/xuanjun/assist/FreefallCapture" in (extract / "classes.dex").read_bytes()):
         raise ValueError("U1 Android APK contains the removed screen capture implementation")
+    spec = importlib.util.spec_from_file_location("ip_ocr",ROOT / APP / "ip_ocr.py")
+    ocr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ocr)
+    ocr.verify(extract)
+    verify_ip_calls(extract / "classes.dex")
     has_media = (extract / MEDIA).is_file()
     if has_media != receipt["meetingMediaIncluded"]:
         raise ValueError("U1 Android APK media payload differs from the archived receipt")

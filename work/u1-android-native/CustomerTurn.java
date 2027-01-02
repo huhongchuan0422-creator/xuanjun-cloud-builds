@@ -76,6 +76,7 @@ final class CustomerTurn {
         if(toolReceipts.isEmpty())return "";
         StringBuilder text=new StringBuilder();
         for(String one:toolReceipts)text.append('\n').append(one);
+        if(incompleteUsage&&known.signum()==0)return text.append("\n本问总量待核").toString();
         return text.append(incompleteUsage?"\n本问已知 ":"\n本问合计 ").append(known).append(" Token")
             .append(incompleteUsage?"，总量待核":"").toString();
     }
@@ -124,7 +125,7 @@ final class CustomerTurn {
                 });
                 CustomerTransport.Result reply=invoke(transport,body,append,usageKind,usageRequest);
                 java.util.HashSet<String> seen=new java.util.HashSet<>();
-                while(tools&&reply.toolComplete){
+                while(tools&&reply.toolComplete&&(reply.actualModel==null||profile.model.equals(reply.actualModel))){
                     reviewing=true;
                     noteToolReceipt(reply);
                     if(!active())throw new IOException("Selection changed");
@@ -152,7 +153,13 @@ final class CustomerTurn {
                         toolTransport=new CustomerTransport(profile,this::active);
                     }
                     reviewing=false;
-                    reply=invoke(toolTransport,body,append,"工具续发",null);
+                    try{
+                        reply=invoke(toolTransport,body,append,"工具续发",null);
+                    }catch(IOException|RuntimeException missing){
+                        incompleteUsage=true;
+                        toolReceipts.add("第 "+(toolReceipts.size()+1)+" 笔 · 工具续发未取得完整回执，用量待核");
+                        throw missing;
+                    }
                 }
                 final CustomerTransport.Result result=reply;
                 if(!toolReceipts.isEmpty())noteToolReceipt(result);
@@ -186,7 +193,8 @@ final class CustomerTurn {
         if(used.input==null||used.output==null)
             return actual+" · 合计 "+used.total+" Token（未分输入和输出）";
         return actual+" · 输入 "+used.input+"，输出 "+used.output+
-            (used.thinking>0?"，思考 "+used.thinking:"")+(used.tool>0?"，工具 "+used.tool:"")+"，合计 "+used.total+" Token";
+            (used.thinking!=null&&used.thinking>0?"，思考 "+used.thinking:"")+
+            (used.tool!=null&&used.tool>0?"，工具 "+used.tool:"")+"，合计 "+used.total+" Token";
     }
 
     /** Local per-topic receipts. No prompts, responses, endpoint addresses, files or credentials. */
@@ -232,7 +240,8 @@ final class CustomerTurn {
                     if(!record.isNull("total"))return;
                     if(ref!=null&&!ref.isEmpty())record.put("reference",ref);
                     if(result!=null){
-                        record.put("status",result.status).put("actual",result.actualModel);
+                        record.put("status",result.status).put("actual",result.actualModel)
+                            .put("complete",result.complete).put("toolComplete",result.toolComplete);
                         if(result.usage!=null)record.put("total",result.usage.total).put("input",result.usage.input)
                             .put("output",result.usage.output).put("thinking",result.usage.thinking).put("tool",result.usage.tool);
                     }
@@ -253,8 +262,14 @@ final class CustomerTurn {
                     row.put("id",id);
                     org.json.JSONObject previous=rows.get(key);
                     if(previous==null||previous.isNull("total")&&!previous.optBoolean("conflict"))rows.put(key,row);
-                    else if(!row.isNull("total")&&previous.optLong("total",-1)!=row.getLong("total")){
-                        previous.remove("total");previous.put("conflict",true);
+                    else if(!row.isNull("total")&&!previous.optBoolean("conflict")){
+                        for(String field:new String[]{"total","input","output","thinking","tool","actual"}){
+                            if(previous.isNull(field)||row.isNull(field)||previous.optString(field).equals(row.optString(field)))continue;
+                            previous.remove("total");
+                            previous.put("conflict",true);
+                            break;
+                        }
+                        if(!previous.optBoolean("conflict")&&previous.isNull("input")&&!row.isNull("input"))rows.put(key,row);
                     }
                 }catch(Exception error){storageFailed=true;}
             }
@@ -277,13 +292,16 @@ final class CustomerTurn {
                 body.append("\n\n").append(date.format(new java.util.Date(row.optLong("time"))))
                     .append(" · ").append(row.optString("kind","语音转文字")).append("\n")
                     .append(total<0?"用量待核":total+" Token");
-                if(!row.isNull("input")&&!row.isNull("output"))
+                if(row.optBoolean("conflict"))body.append(" · 同一回执数据不一致");
+                if(total>=0&&!row.isNull("input")&&!row.isNull("output"))
                     body.append(" · 输入 ").append(row.optLong("input")).append(" · 输出 ").append(row.optLong("output"));
-                if(row.optLong("thinking")>0)body.append(" · 思考 ").append(row.optLong("thinking"));
-                if(row.optLong("tool")>0)body.append(" · 工具 ").append(row.optLong("tool"));
+                if(total>=0&&row.optLong("thinking")>0)body.append(" · 思考 ").append(row.optLong("thinking"));
+                if(total>=0&&row.optLong("tool")>0)body.append(" · 工具 ").append(row.optLong("tool"));
                 if(!row.isNull("actual")&&!model.equals(row.optString("actual")))
                     body.append("\n实际返回 ").append(row.optString("actual"));
                 if(row.has("status"))body.append("\nHTTP ").append(row.optInt("status"));
+                if(row.has("complete"))body.append(row.optBoolean("toolComplete")?" · 工具请求":
+                    row.optBoolean("complete")?" · 回复完整":" · 回复未完成");
                 body.append("\n请求号 ").append(row.optString("id"));
                 if(row.has("reference"))body.append("\n回执号 ").append(row.optString("reference"));
             }

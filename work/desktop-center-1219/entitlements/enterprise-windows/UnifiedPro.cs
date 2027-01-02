@@ -63,7 +63,7 @@ partial class Workspace {
         if(choice.ModelWithdrawn)
             return String.Format(EnterpriseAccountText("所选模型 {0} 已不在当前授权目录中。请选择可用模型，草稿已保留。"),choice.Model.title);
         return EnterpriseAccountText("超能力 Pro")+" · "+choice.Model.provider+" · "+choice.Model.title+" · "+
-            EnterpriseAccountText(choice.Grant.Label)+" · "+EnterpriseAccountText("平台直连暂不可用。草稿已保留。");
+            EnterpriseAccountText(choice.Grant.Label)+" · "+EnterpriseAccountText("平台额度缺少直连授权，本次未发送、未扣款。草稿已保留。");
     }
     sealed class ProRequestSnapshot {
         public readonly string Id=Guid.NewGuid().ToString("N");
@@ -440,7 +440,7 @@ partial class Workspace {
                     Content=Text(line),VerticalContentAlignment=VerticalAlignment.Center};
                 option.Checked+=(s,e)=>{grant=g;use.IsEnabled=model!=null;};
                 content.Children.Add(option);
-                if(grants.Length==1||preference!=null&&preference.Grant.id==g.id)option.IsChecked=true;
+                if(preference==null?grants.Length==1:preference.Grant.id==g.id)option.IsChecked=true;
             }
             if(state.models.Length==0)content.Children.Add(Text(tr("暂未取得可用的 Pro 模型。")));
             foreach(var m in state.models){
@@ -539,10 +539,8 @@ partial class Workspace {
     // No provider-authorized direct settlement exists for platform grants.
     // Preserve the draft and selection. Never relay text or silently switch payers.
     Task SendPro(string input){
-        if(!thinking&&CustomerChatActive(session,chatThread)&&chatThread.Unified.Pro!=null){
+        if(!thinking&&CustomerChatActive(session,chatThread)&&chatThread.Unified.Pro!=null)
             chatHint.Text=ProDraftHint(chatThread);
-            ShowPro();
-        }
         return Task.FromResult(0);
     }
 }

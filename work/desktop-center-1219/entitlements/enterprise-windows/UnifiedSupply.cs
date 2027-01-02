@@ -24,7 +24,7 @@ partial class Workspace {
     }
     sealed class SupplyReply {
         public string user_id,source,request_id,model,order,orderVersion,revision,answer;
-        public long? inputTokens,outputTokens;
+        public long? inputTokens,outputTokens,cacheTokens;
         public bool Matches(SupplyState state){
             return user_id==state.user_id&&source==state.source&&order==state.order&&
                 orderVersion==state.orderVersion&&revision==state.revision&&state.models.Any(m=>m.id==model);
@@ -57,6 +57,7 @@ partial class Workspace {
             if(Id!=state.user_id||reply==null||!reply.Matches(state)||reply.model!=model.id||
                reply.request_id!=key||String.IsNullOrWhiteSpace(reply.answer)||!reply.inputTokens.HasValue||
                !reply.outputTokens.HasValue||reply.inputTokens<0||reply.outputTokens<0||
+               reply.cacheTokens<0||reply.inputTokens>long.MaxValue-reply.outputTokens||
                reply.inputTokens+reply.outputTokens<=0||reply.inputTokens+reply.outputTokens>model.available)
                 throw new InvalidDataException();
             return reply;
@@ -78,7 +79,10 @@ partial class Workspace {
         panel.Children.Add(result);
         Func<bool> current=()=>session==owner&&marketGeneration==seq&&input.IsLoaded;
         Action<SupplyReply> show=reply=>{
-            result.Text=reply.answer+Environment.NewLine+"本次用量 · "+(reply.inputTokens+reply.outputTokens)+" Token";
+            result.Text=reply.answer+Environment.NewLine+"本次用量 · "+
+                TurnTokenDetail(reply.inputTokens.Value,reply.outputTokens.Value)+
+                (reply.cacheTokens.HasValue?" · 缓存 "+reply.cacheTokens.Value+" Token（不另加）":"")+
+                Environment.NewLine+"订单型号 "+reply.model+" · 请求号 "+reply.request_id;
             result.Visibility=Visibility.Visible;
         };
         bool loadingOrder=false;
@@ -128,7 +132,8 @@ partial class Workspace {
             }else if(otherRequest||!state.latestReleased&&!metered&&cached&&last.answer==null)status.Text+="\n"+SupplyUnconfirmed;
             if(latest||(cached&&last.answer!=null&&state.pendingRequests==0&&state.latestRequest==null))show(last);
             else if(metered&&!otherRequest)
-                terms.Children.Add(Text("最近一笔用量已核对，未取回回复正文。"+TurnTokenDetail(state.latestInput.Value,state.latestOutput.Value),13));
+                terms.Children.Add(Text("最近一笔用量已核对，未取回回复正文。"+TurnTokenDetail(state.latestInput.Value,state.latestOutput.Value)+
+                    Environment.NewLine+"请求号 "+state.latestRequest,13));
             SupplyModel selected=null;
             var run=Btn("使用供应方 AI",()=>{});run.Name="SupplySend";run.IsEnabled=false;
             actions.Children.Add(run);
@@ -140,7 +145,7 @@ partial class Workspace {
                 terms.Children.Add(row);
                 if(state.models.Length==1&&row.IsEnabled)row.IsChecked=true;
             }
-            const string scopeLabel="发送仅用于沟通。供应方 AI 仅接收本次文字。所列为订单型号，上游实际型号未核。";
+            const string scopeLabel="发送仅用于沟通。供应方 AI 仅接收本次文字，不附带历史或附件。所列为订单型号，上游实际型号未核。";
             var scopeNote=Text(scopeLabel,13);
             scopeNote.Name="SupplyScopeNote";
             scopeNote.ToolTip="当前不传聊天历史或附件，未接入工具调用、推理设置和流式回复。";
@@ -192,8 +197,9 @@ partial class Workspace {
                 }catch(CenterSession.Expired){if(current()&&!token.IsCancellationRequested)ForgetAccount();}
                 catch{
                     if(current()){
-                        status.Text=token.IsCancellationRequested?
-                            "已停止等待，执行状态待核。请更新协作记录，草稿已保留。":SupplyUnconfirmed+"草稿已保留。";
+                        status.Text=(token.IsCancellationRequested?
+                            "已停止等待，执行状态待核。供应方可能仍在执行，请更新协作记录，草稿已保留。":SupplyUnconfirmed+"草稿已保留。")+
+                            Environment.NewLine+"订单型号 "+model.id+" · 请求号 "+request;
                         scopeNote.Text=status.Text;
                         run.IsEnabled=false;result.Visibility=Visibility.Collapsed;
                         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>{

@@ -350,6 +350,8 @@ partial class Workspace {
         readonly string path;
         readonly byte[] entropy;
         byte[] suspended;
+        internal int Selected;
+        internal Action Capture;
         internal ApplicationDraft(string owner,EnterpriseClient.Item member,string subject,ApplicationWorkspace grant){
             Scope=grant;
             var slot=Guid.NewGuid().ToString("N");
@@ -375,7 +377,10 @@ partial class Workspace {
         }
         internal string[] Read(){return File.Exists(path)?Unseal(File.ReadAllBytes(path)):new string[3];}
         internal string[] Resume(){return Unseal(suspended);}
-        internal void Suspend(string[] drafts){suspended=Seal(drafts);}
+        internal void Suspend(string[] drafts,int selected){
+            suspended=Seal(drafts);
+            Selected=selected;
+        }
         internal void Save(string[] saved){
             var bytes=Seal(saved);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -435,6 +440,8 @@ partial class Workspace {
             local[subject]=draft=new ApplicationDraft(owner.Id,identity,subject,grant);
         string[] saved,drafts;
         try{
+            // WPF can defer Unloaded until after the replacement page has been built.
+            if(draft.Capture!=null)draft.Capture();
             saved=draft.Read();
             drafts=draft.Resume();
         }catch(Exception error){
@@ -446,10 +453,19 @@ partial class Workspace {
         var page=AccountPage("我的应用");
         var title=(DockPanel)page.Children[0];
         title.Children.Clear();
-        Add(title,CommandButton(EnterpriseAccountText("返回我的应用"),EnterpriseMyApplications),Dock.Right);
+        Action capture=null;
+        Add(title,CommandButton(EnterpriseAccountText("返回我的应用"),async()=>{
+            if(draft.Capture!=capture||!bound())return;
+            try{capture();}
+            catch(System.Security.Cryptography.CryptographicException){
+                ShowAccountNotice("暂时无法保留本机草稿，请保留原稿后重试。");
+                return;
+            }
+            await EnterpriseMyApplications();
+        }),Dock.Right);
         var heading=EnterpriseLabel(name,PageSize,true);
         heading.TextWrapping=TextWrapping.Wrap;title.Children.Add(heading);
-        Func<bool> visible=()=>ReferenceEquals(page,enterprisePageSurface)&&ReferenceEquals(account,member)&&
+        Func<bool> visible=()=>draft.Capture==capture&&ReferenceEquals(page,enterprisePageSurface)&&ReferenceEquals(account,member)&&
             bound()&&page.IsLoaded;
         var project=EnterpriseLabel(member.company+" · 项目 "+grant.project,SectionSize,true);
         project.TextWrapping=TextWrapping.Wrap;
@@ -482,14 +498,18 @@ partial class Workspace {
             showState();
         };
         editor.TextChanged+=remember;
+        capture=()=>draft.Suspend(drafts,selected);
+        draft.Capture=capture;
         Action clear=()=>{
+            if(draft.Capture==capture)draft.Capture=null;
             closed=true;editor.TextChanged-=remember;
             editor.Clear();
             Array.Clear(drafts,0,drafts.Length);Array.Clear(saved,0,saved.Length);
         };
         Action<bool> closeScope=retainDraft=>{
+            if(draft.Capture!=capture)return;
             if(retainDraft){
-                try{draft.Suspend(drafts);}
+                try{capture();}
                 catch(System.Security.Cryptography.CryptographicException){retainDraft=false;}
             }
             ApplicationDraft cached;
@@ -552,7 +572,7 @@ partial class Workspace {
             tab.Template=EnterpriseButtonFace;tab.Margin=new Thickness(0,0,8,0);
             tabs.Children.Add(tab);
         }
-        select(0);
+        select(draft.Selected);
         EventHandler recheck=async(s,e)=>{
             if(DateTime.UtcNow>=nextCheck)await request(false,true);
         };
@@ -561,7 +581,7 @@ partial class Workspace {
         page.Unloaded+=(s,e)=>{
             expireBenefit.Tick-=recheck;Activated-=recheck;
             if(closed)return;
-            try{draft.Suspend(drafts);}
+            try{if(draft.Capture==capture)capture();}
             catch(System.Security.Cryptography.CryptographicException){local.Remove(subject);}
             finally{clear();}
         };

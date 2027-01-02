@@ -1,3 +1,4 @@
+    private GoalSheet currentGoalSheet;
     // The command itself never becomes chat history. Keep each task with its original topic.
     private boolean openGoalCommand(EditText field,ConversationList.Entry entry,CustomerSettings.Selection selection,
             java.util.function.BooleanSupplier visible,TextView notice){
@@ -22,6 +23,7 @@
         if(!reference.isEmpty()&&!args.trim().isEmpty()){
             notice.setText("查看原任务请只填命令和任务号。未追加内容，草稿已保留。");return true;
         }
+        if(currentGoalSheet!=null)currentGoalSheet.abandon();
         new GoalSheet(field,entry,selection,visible,notice).openPlan(swarm,args,reference);
         return true;
     }
@@ -196,13 +198,14 @@
                         false,()->{if(live())showTask(task);}),lp(-1,-2,5));
                 }
             }
-            dialog("本话题任务",body);window=overlay;
+            dialog("本话题任务",body);window=overlay;currentGoalSheet=this;
             window.setOnDismissListener(d->abandon());
             monitor.postDelayed(watchScope,450);
         }
         void abandon(){
             if(closed)return;
             closed=true;monitor.removeCallbacks(watchScope);cancelRunning();
+            if(currentGoalSheet==this)currentGoalSheet=null;
             if(window!=null&&window.isShowing())window.dismiss();
         }
         boolean takeResult(int index,CustomerTurn turn){
@@ -256,23 +259,27 @@
         void render(){
             if(closed||broken)return;
             rows.removeAllViews();
-            int completed=0,unresolved=0,unstarted=0;
+            int completed=0,unresolved=0,unstarted=0,usagePending=0;
             for(int i=0;i<parts.length();i++){
                 org.json.JSONObject job=parts.optJSONObject(i);
                 boolean active=inflight.containsKey(i);
                 if(job.has("answer"))completed++;
                 else if(!job.has("request"))unstarted++;
                 else if(!active)unresolved++;
+                if(!active&&job.has("request")&&!job.optBoolean("usageKnown"))usagePending++;
                 String state=active?"执行中":job.optString("receipt",job.has("request")?"上次请求待核，未自动重发。":stopped?"已停止":"未发送");
                 TextView row=text((i+1)+" · "+job.optString("question")+"\n"+state+
                     (job.has("request")?"\n请求号 "+job.optString("request"):"")+
-                    (job.has("answer")?"\n"+job.optString("answer"):active?"\n"+partials.get(i):""),14,INK,false);
+                    (job.has("answer")?"\n"+job.optString("answer"):active?"\n"+partials.get(i):
+                        job.has("partial")?"\n未完成的回复（不计入后续步骤）\n"+job.optString("partial"):""),14,INK,false);
                 row.setTextIsSelectable(true);rows.addView(row,lp(-1,-2,10));
             }
             boolean blocked=!plan.optBoolean("swarm")&&unresolved>0;
-            progress.setText((stopped?"已停止":paused?"已暂停后续派发，在途请求继续":inflight.isEmpty()?
-                unstarted==0?"已结束":"待确认":"执行中")+" · 完成 "+completed+"/"+parts.length()+
+            progress.setText((stopped?"已停止":paused&&unstarted>0?
+                (inflight.isEmpty()?"已暂停":"已暂停后续派发，在途请求继续"):inflight.isEmpty()?
+                unresolved>0?"有未完成请求，未重发":unstarted==0?"已完成":"待确认":"执行中")+" · 完成 "+completed+"/"+parts.length()+
                 " · 在途 "+inflight.size()+" · 未完成需核对 "+unresolved+
+                (usagePending>0?" · 用量待核 "+usagePending+" 项":"")+
                 (blocked?"\n前一步未完成，不会跳过继续。":""));
             run.setVisibility(!stopped&&!paused&&inflight.isEmpty()&&unstarted>0&&!blocked?View.VISIBLE:View.GONE);
             tools.setVisibility(run.getVisibility());
@@ -287,7 +294,7 @@
         }
         void dispatch(){
             if(closed||broken||stopped)return;
-            if(toolPicker.open()){waitingForPicker=!paused;return;}
+            if(toolPicker.open()){waitingForPicker=!paused;render();return;}
             if(!bound()){paused=true;render();return;}
             if(!sameInputs()){
                 paused=true;render();
@@ -316,6 +323,7 @@
                 context.add(prior.optString("question"));context.add(prior.optString("answer"));
             }
             String request=UUID.randomUUID().toString();
+            job.remove("receipt");job.remove("partial");job.remove("usageKnown");
             put(job,"request",request);
             if(!save())return;
             final java.util.function.Supplier<UnifiedMembership.PrivateAccess> check=thread==null?null:
@@ -340,13 +348,18 @@
                 partials.get(index).append(delta);((TextView)rows.getChildAt(index)).append(delta);
             },result->{
                 if(!takeResult(index,turn))return;
-                put(job,"receipt",DirectReceipt.describe(result,selection.profile.model));
+                put(job,"receipt",DirectReceipt.describe(result,selection.profile.model)+turn.toolSummary());
+                put(job,"usageKnown",turn.allUsageKnown(result));
                 if(DirectReceipt.complete(result,selection.profile.model))put(job,"answer",result.text);
+                else if(!DirectReceipt.partial(result,selection.profile.model).isEmpty())
+                    put(job,"partial",result.text);
                 if(save())dispatch();
             },error->{
+                StringBuilder partial=partials.get(index);
                 if(!takeResult(index,turn))return;
                 put(job,"receipt",error);
                 if(!turn.dispatched()){job.remove("request");paused=true;}
+                else if(partial!=null&&partial.length()>0)put(job,"partial",partial.toString());
                 if(save())dispatch();
             });
         }
@@ -356,7 +369,10 @@
                 CustomerTurn turn=row.getValue();turn.cancel();
                 org.json.JSONObject job=parts.optJSONObject(row.getKey());
                 if(!turn.dispatched())job.remove("request");
-                put(job,"receipt",turn.dispatched()?"已停止等待，不再重发。请按原请求号核对本话题用量。":"已停止，未发送。");
+                else if(stopped&&partials.get(row.getKey()).length()>0)
+                    put(job,"partial",partials.get(row.getKey()).toString());
+                put(job,"receipt",turn.dispatched()?"已停止等待，不再重发。请按原请求号核对本话题用量。":
+                    stopped?"已停止，未发送。":"已中断，未发送，可重新确认执行。");
             }
             inflight.clear();partials.clear();save();
         }

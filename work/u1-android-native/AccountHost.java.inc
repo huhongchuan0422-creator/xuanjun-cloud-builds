@@ -503,6 +503,87 @@
                 }
             });
         }
+        public java.util.List<String> readIpImage(android.graphics.Bitmap image){
+            try{
+                Class<?> type=Class.forName("com.xuanjun.mobile.DeviceOcr");
+                Object reader=type.getConstructor(android.content.res.AssetManager.class).newInstance(getAssets());
+                try{
+                    Object lines=type.getMethod("read",android.graphics.Bitmap.class).invoke(reader,image);
+                    java.util.List<String> result=new java.util.ArrayList<>();
+                    if(lines instanceof Iterable<?>)for(Object line:(Iterable<?>)lines)if(line instanceof String)result.add((String)line);
+                    return result;
+                }finally{((AutoCloseable)reader).close();}
+            }catch(Exception|LinkageError unavailable){return null;}
+        }
+        public void registerIp(UnifiedMembership member,com.xuanjun.enterprise.IpOrderBridge.Registration application,
+                               java.util.function.Consumer<String> done){
+            UnifiedMembership.Session selected=companySession;
+            if(selected==null||member!=selectedCompany()||frozen()){done.accept(null);return;}
+            RequestScope scope=new RequestScope();int attempt=choice;
+            java.util.function.BooleanSupplier current=()->scope.current()&&started&&choice==attempt
+                &&companySession==selected&&!Thread.currentThread().isInterrupted();
+            network.submit(()->{
+                String outcome=null;
+                try{outcome=selected.registerIp(application,current);}
+                catch(Exception unknown){/* Never retry registration from this callback. */}
+                String result=outcome;
+                runOnUiThread(()->{if(current.getAsBoolean()&&member==selectedCompany())done.accept(result);});
+            });
+        }
+        public void transferIpFile(UnifiedMembership member,JSONObject order,JSONObject entry,JSONObject original,
+                              String kind,android.net.Uri uri,String digest,java.util.function.Consumer<String> done){
+            UnifiedMembership.Session selected=companySession;
+            if(selected==null||member!=selectedCompany()||frozen()){done.accept(null);return;}
+            RequestScope scope=new RequestScope();int attempt=choice;
+            java.util.function.BooleanSupplier current=()->scope.current()&&started&&choice==attempt
+                &&companySession==selected&&!Thread.currentThread().isInterrupted();
+            network.submit(()->{
+                String value=null;
+                try{value=selected.transferIpFile(order,entry,original,kind,uri,digest,getContentResolver(),current);}
+                catch(Exception failure){/* Unknown outcome must not trigger automatic resubmission. */}
+                String result=value;
+                runOnUiThread(()->done.accept(current.getAsBoolean()&&member==selectedCompany()?result:null));
+            });
+        }
+        public void saveIpDelivery(UnifiedMembership member,JSONObject order,JSONObject entry,String receipt,
+                                   android.net.Uri uri,java.util.function.Consumer<Boolean> done){
+            UnifiedMembership.Session selected=companySession;
+            if(selected==null||member!=selectedCompany()||frozen()){done.accept(false);return;}
+            RequestScope scope=new RequestScope();int attempt=choice;
+            java.util.function.BooleanSupplier current=()->scope.current()&&started&&choice==attempt
+                &&companySession==selected&&!Thread.currentThread().isInterrupted();
+            network.submit(()->{
+                try{
+                    selected.saveIpDelivery(order,entry,receipt,uri,getContentResolver(),current);
+                    runOnUiThread(()->done.accept(current.getAsBoolean()&&member==selectedCompany()));
+                }catch(Exception unavailable){runOnUiThread(()->done.accept(false));}
+            });
+        }
+        public void readIpCase(UnifiedMembership member,String service,String ref,String id,java.util.function.Consumer<JSONObject> done){
+            UnifiedMembership.Session selected=companySession;
+            if(selected==null||member!=selectedCompany()||frozen()){done.accept(null);return;}
+            RequestScope scope=new RequestScope();int attempt=choice;
+            java.util.function.BooleanSupplier current=()->scope.current()&&started&&choice==attempt&&companySession==selected;
+            network.submit(()->{
+                JSONObject result=null;
+                try{result=selected.readIpCase(service,ref,id,UnifiedMembership.CENTER,current);}
+                catch(Exception unavailable){/* Existing order remains unchanged. */}
+                JSONObject reply=result;
+                runOnUiThread(()->done.accept(current.getAsBoolean()&&member==selectedCompany()&&pages!=null&&pages.active("company")?reply:null));
+            });
+        }
+        public void lookupIp(UnifiedMembership member,String ref,String query,java.util.function.Consumer<String> done){
+            UnifiedMembership.Session selected=companySession;
+            if(selected==null||member!=selectedCompany()||frozen()){done.accept(null);return;}
+            RequestScope scope=new RequestScope();int attempt=choice;
+            java.util.function.BooleanSupplier current=()->scope.current()&&started&&choice==attempt&&companySession==selected;
+            network.submit(()->{
+                String value=null;
+                try{value=selected.lookupIp(ref,query,UnifiedMembership.CENTER,current);}catch(Exception unavailable){}
+                String reply=value;
+                runOnUiThread(()->done.accept(current.getAsBoolean()&&member==selectedCompany()&&pages!=null&&pages.active("company")?reply:null));
+            });
+        }
         public void enterprise(final String action,UnifiedMembership picked,
                                java.util.function.Consumer<List<UnifiedMembership>> list,
                                java.util.function.Consumer<JSONObject> rows,Runnable unavailable){

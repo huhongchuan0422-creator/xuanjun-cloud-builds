@@ -452,9 +452,10 @@ partial class Workspace {
         };
         if(!current()){ShowAccountNotice("企业或项目已变化，未发送。");return;}
         CustomerModelSettings settings;
+        EnterpriseModelChoice operationChoice=null;
         try{
             settings=selected!=null?ReadSelectedProfile(owner.Id,selected):
-                management?ReadCustomerModel(owner.Id):ChooseCustomerEnterpriseProfile(owner.Id);
+                ChooseCustomerEnterpriseProfile(owner.Id,out operationChoice);
         }catch(Exception){settings=null;}
         if(!current())return;
         if(settings==null){ShowAccountNotice("未选择可用模型，未发送。草稿已保留。");return;}
@@ -479,7 +480,7 @@ partial class Workspace {
         };
         var destination=CustomerModelEndpoint(settings.Endpoint).Authority;
         if(!ConfirmEnterpriseAction("确认直连客户模型",UnifiedOwner(member.org)+" · "+area+"\n"+settings.Model+
-            " · "+destination+"\n将本次输入和本栏目同一连接的 "+prior.Count/2+" 轮直连记录发往该接口，由客户接口计费。不会发送到企业群聊。"+
+            " · "+destination+"\n将本次输入和本栏目同一连接的 "+prior.Count/2+" 轮直连记录发往该接口。"+EnterpriseModelPayer(settings)+"不会发送到企业群聊。"+
             (files.Length==0?"":"\n本次附件："+String.Join("、",files.Select(file=>labelsByPath[file]))),"确认发送")||
             !current()||entry.Text!=original||!view.DirectFiles.SequenceEqual(files))return;
 
@@ -517,8 +518,7 @@ partial class Workspace {
                 }else if(!OptimizationAllowed(thread,list,room,project,revision))throw new UnauthorizedAccessException();
             }
             stop.Token.ThrowIfCancellationRequested();
-            var latest=selected!=null?ReadSelectedProfile(owner.Id,selected):
-                ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);
+            var latest=selected!=null?ReadSelectedProfile(owner.Id,selected):operationChoice.Read(owner.Id);
             if(latest==null||latest.Endpoint!=settings.Endpoint||latest.Model!=settings.Model||
                latest.Protocol!=settings.Protocol||CustomerChatProfileKey(latest)!=credential)
                 throw new OperationCanceledException();

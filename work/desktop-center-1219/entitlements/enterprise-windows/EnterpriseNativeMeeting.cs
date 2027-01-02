@@ -875,6 +875,12 @@ partial class Workspace {
     }
     EnterpriseClient.Item audioSnapshot;
     string approvedAudioScope,audioNotice;
+    EnterpriseClient.Item approvedAudioGrant;
+    static bool SameAudioProposal(EnterpriseClient.Item approved,EnterpriseClient.Item current){
+        return approved!=null&&current!=null&&approved.audioConsentScope==current.audioConsentScope&&
+            approved.audioOwner==current.audioOwner&&approved.audioModel==current.audioModel&&
+            approved.audioDestination==current.audioDestination&&SameJoinedMembers(approved,current);
+    }
     static bool SameAudioCall(EnterpriseClient.Item room,EnterpriseClient.Item state){
         return room!=null&&state!=null&&state.call==room.call&&state.chat==room.chat&&state.selfId==room.selfId;
     }
@@ -941,6 +947,7 @@ partial class Workspace {
                 MeetingText("同意 AI 选文协助"),meetingWindow);
             if(meeting!=room||consentRequestPending||!SameAudioCall(room,audioSnapshot)||
                (audioSnapshot.audioConsentScope??"")!=scope||!audioSnapshot.audioConsentAvailable||
+               (scope.Length!=0&&!SameAudioProposal(prior,audioSnapshot))||
                !SameJoinedMembers(prior,audioSnapshot)){
                 if(meeting==room){meetingConsentError="参会人或转写提议已变化，请重新核对。";RenderMeetingAiStatus();}
                 return;
@@ -953,7 +960,7 @@ partial class Workspace {
         }
         consentRequestPending=true;nativeConsent.IsEnabled=false;consentRevision++;
         localTranscriptionAllowed=localMeetingAiAllowed=false;
-        approvedAudioScope=null;meetingConsentError=null;audioNotice=null;
+        approvedAudioGrant=null;approvedAudioScope=null;meetingConsentError=null;audioNotice=null;
         StopNativeListening();
 #if UNIFIED
         audioThread=null;audioSelection=null;
@@ -968,7 +975,7 @@ partial class Workspace {
                 if(!AudioSigned(response,room.selfId)||response.audioModel!=model||response.audioDestination!=destination||
                    response.audioOwner!=(scope.Length==0?room.selfId:prior.audioOwner)||
                    (scope.Length!=0&&response.audioConsentScope!=scope)||!SameJoinedMembers(prior,response))throw new IOException();
-                approvedAudioScope=response.audioConsentScope;
+                approvedAudioGrant=response;approvedAudioScope=response.audioConsentScope;
 #if UNIFIED
                 audioThread=thread;audioSelection=chosen;
 #endif
@@ -991,18 +998,18 @@ partial class Workspace {
         audioSnapshot=state;
         bool verified=SameAudioCall(room,state)&&AudioSigned(state,room.selfId);
         consented=verified;
-        if(!verified||approvedAudioScope!=state.audioConsentScope){
+        if(!verified||!SameAudioProposal(approvedAudioGrant,state)){
             localTranscriptionAllowed=localMeetingAiAllowed=false;
-            approvedAudioScope=null;
+            approvedAudioGrant=null;approvedAudioScope=null;
 #if UNIFIED
             audioThread=null;audioSelection=null;
 #endif
         }
         if(!state.audioConsentAvailable)audioNotice="当前会议未提供音频外发授权，未发送音频。";
         else if(!verified)audioNotice=String.IsNullOrEmpty(state.audioConsentScope)?"未授权音频外发。":"有新的语音转写提议，请核对模型和地址。";
+        else if(!localTranscriptionAllowed)audioNotice="请撤回后重新发起音频授权。";
         else if(!state.audioConsentReady)audioNotice="等待全体成员同意音频外发。";
         else if(state.audioOwner!=room.selfId)audioNotice="全员已同意，由发起端负责转写。";
-        else if(!localTranscriptionAllowed)audioNotice="请撤回后重新发起音频授权。";
         else audioNotice="已授权 "+state.audioModel+" 转写。";
         return verified&&localTranscriptionAllowed&&state.audioOwner==room.selfId&&state.audioConsentReady&&
             joined.Length>1&&joined.All(p=>AudioSigned(state,p.id))&&!MeetingPeerInterrupted();
@@ -1200,7 +1207,7 @@ partial class Workspace {
     }
 
     void ResetMeetingAudio(){
-        audioSnapshot=null;approvedAudioScope=null;audioNotice=null;
+        audioSnapshot=null;approvedAudioGrant=null;approvedAudioScope=null;audioNotice=null;
 #if UNIFIED
         audioThread=null;audioSelection=null;
 #endif

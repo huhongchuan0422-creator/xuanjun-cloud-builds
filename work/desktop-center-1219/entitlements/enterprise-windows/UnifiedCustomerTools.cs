@@ -113,6 +113,9 @@ partial class Workspace {
                 packet[Sequence]=sequence;
             }
             Require(TextOf(packet,"model")==model&&sequence!=null&&declared!=null);
+            var choice=Field(packet,"tool_choice");
+            Require(!String.Equals(choice as string,"none",StringComparison.Ordinal));
+            var chosen=TextOf(Responses?choice:Field(choice,"function"),"name");
             var ids=new HashSet<string>(StringComparer.Ordinal);
             foreach(var entry in sequence){
                 string id=TextOf(entry,Responses?"call_id":"tool_call_id");
@@ -121,6 +124,7 @@ partial class Workspace {
                 if(previous!=null)foreach(var call in previous)ids.Add(TextOf(call,"id"));
             }
             foreach(var part in parts.Values){
+                Require(chosen==null||chosen==part.Name);
                 Require(part.Final&&!String.IsNullOrWhiteSpace(part.Id)&&ids.Add(part.Id)&&
                     !String.IsNullOrWhiteSpace(part.Name)&&json.DeserializeObject(part.Arguments.ToString()) is ToolObject);
                 Require(declared.Cast<object>().Count(tool=>TextOf(tool,"type")=="function"&&
@@ -179,6 +183,7 @@ partial class Workspace {
             bool ended=false,done=false,matched=false;
             var message=new ToolObject();
             var content=new StringBuilder();
+            StringBuilder reasoning=null;
             foreach(var data in CustomerEventData(Raw)){
                 Require(!done);
                 if(data=="[DONE]"){done=true;continue;}
@@ -218,6 +223,11 @@ partial class Workspace {
                 if(Field(delta,"content")!=null){
                     Require(TextOf(delta,"content")!=null);content.Append(TextOf(delta,"content"));
                 }
+                if(Field(delta,"reasoning_content")!=null){
+                    Require(TextOf(delta,"reasoning_content")!=null);
+                    if(reasoning==null)reasoning=new StringBuilder();
+                    reasoning.Append(TextOf(delta,"reasoning_content"));
+                }
                 var calls=Field(delta,"tool_calls") as IList;
                 if(calls!=null)foreach(var call in calls){
                     var part=Part(IndexOf(call,"index"));
@@ -235,6 +245,7 @@ partial class Workspace {
             if(Responses)return;
             Require(done&&message.ContainsKey("role")&&parts.Keys.SequenceEqual(Enumerable.Range(0,parts.Count)));
             message["content"]=content.Length==0?null:content.ToString();
+            if(reasoning!=null)message["reasoning_content"]=reasoning.ToString();
             message["tool_calls"]=parts.Values.Select(p=>new{id=p.Id,type="function",
                 function=new{name=p.Name,arguments=p.Arguments.ToString()}}).ToArray();
             foreach(var part in parts.Values)part.Final=true;
@@ -266,11 +277,16 @@ partial class Workspace {
             }
             packet[Sequence]=entries;
             byte[] data=Encoding.UTF8.GetBytes(json.Serialize(packet));
-            if(token.IsCancellationRequested||!current()||!Matches(settings)||Interlocked.Exchange(ref consumed,1)!=0){
+            try{
+                token.ThrowIfCancellationRequested();
+                if(!current()||!Matches(settings)||token.IsCancellationRequested||
+                   Interlocked.Exchange(ref consumed,1)!=0)
+                    throw new OperationCanceledException();
+                return data;
+            }catch{
                 Array.Clear(data,0,data.Length);
-                throw new OperationCanceledException();
+                throw;
             }
-            return data;
         }
     }
 }

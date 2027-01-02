@@ -13,15 +13,21 @@
         pauseChatDictation();
     }
     void pauseChatDictation(){
-        if(dictation!=null)dictation.window.dismiss();
+        if(dictation!=null)dictation.close();
     }
     void chatDictationPermission(int request,int[] results){
         if(request!=DICTATION_PERMISSION)return;
         Runnable start=pendingDictation;
+        if(start==null)return;
+        if(results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
+            if(a.getWindow().getDecorView().post(()->{
+                if(pendingDictation!=start)return;
+                pendingDictation=null;
+                start.run();
+            }))return;
+        }
         pendingDictation=null;
-        if(start!=null&&results.length==1&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
-            a.getWindow().getDecorView().post(start);
-        else if(start!=null)Toast.makeText(a,host.uiLanguage().copy("未获麦克风权限，仍可手动输入。"),Toast.LENGTH_SHORT).show();
+        Toast.makeText(a,host.uiLanguage().copy("未获麦克风权限，仍可手动输入。"),Toast.LENGTH_SHORT).show();
     }
     private String voiceUnavailable(CustomerSettings.Selection selected){
         if(selected==null||!CustomerSettings.isCurrent(a,host.personalAccount(),selected)||
@@ -79,11 +85,13 @@
         boolean authorized(){
             return active()&&(authority==null||authority.get()==UnifiedMembership.PrivateAccess.ALLOWED)&&active();
         }
-        void cancel(){
+        synchronized void cancel(){
+            if(cancelled)return;
             cancelled=true;
             new Thread(transport::cancel,"U1-close-voice").start();
         }
 
+        java.util.function.Consumer<String> preview;
         void start(boolean automatic,java.util.function.Consumer<String> status,
                    java.util.function.Consumer<CustomerTransport.Result> received,
                    java.util.function.Consumer<String> failed){
@@ -101,7 +109,8 @@
                     if(!active())return;
                     a.runOnUiThread(()->{if(active())status.accept("正在转写…");});
                     issued=true;
-                    CustomerTransport.Result result=usage.invoke(transport,requestBody,null,usageKind,request);
+                    CustomerTransport.Result result=usage.invoke(transport,requestBody,preview==null?null:part->
+                        a.runOnUiThread(()->{if(active())preview.accept(part);}),usageKind,request);
                     if(!authorized())throw new java.io.IOException();
                     a.runOnUiThread(()->{
                         if(cancelled)return;
@@ -189,24 +198,46 @@
             body.addView(review,lp(-1,-2,8));body.addView(insert,lp(-1,dp(44),8));
             body.addView(dictationButton("取消",false,()->close()),lp(-1,dp(44),8));
             window=host.uiLanguage().dialog(a).titleKey("语音转文字").setView(body).create();
+            window.setOnCancelListener(ignored->turn.cancel());
             window.setOnDismissListener(ignored->{if(dictation==this)dictation=null;turn.cancel();});
         }
         void close(){turn.cancel();window.dismiss();}
         boolean live(){return dictation==this&&window.isShowing()&&current.getAsBoolean();}
         void toggle(){
-            if(!live()||voiceUnavailable(turn.selected)!=null){close();return;}
+            if(!live()||voiceUnavailable(turn.selected)!=null||
+                a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){close();return;}
             if(started){turn.finish=true;stop.setEnabled(false);return;}
             started=true;
             host.uiLanguage().text(stop,"停止听写");host.uiLanguage().description(stop,"停止听写");
+            turn.preview=part->{
+                if(!live())return;
+                review.setEnabled(false);
+                review.setVisibility(View.VISIBLE);
+                review.append(part);
+            };
             turn.start(false,message->{if(live())status.setText(message);},result->{
                 if(!live())return;
                 stop.setVisibility(View.GONE);
                 String receipt="语音转文字 · "+DirectReceipt.describe(result,turn.selected.profile.model);
                 turn.entry.receipt=receipt;turn.entry.latestReceipt=receipt;
                 status.setText(receipt+(turn.usage.storageFailed?"\n本机用量记录未保存。":""));
-                if(!DirectReceipt.complete(result,turn.selected.profile.model))return;
+                if(!DirectReceipt.complete(result,turn.selected.profile.model)){
+                    String fragment=DirectReceipt.partial(result,turn.selected.profile.model);
+                    review.setEnabled(false);review.setText(fragment);
+                    review.setVisibility(fragment.isEmpty()?View.GONE:View.VISIBLE);
+                    insert.setVisibility(View.GONE);return;
+                }
+                review.setEnabled(true);
                 review.setText(result.text);review.setVisibility(View.VISIBLE);insert.setVisibility(View.VISIBLE);
-            },error->{if(live()){status.setText(error);stop.setVisibility(View.GONE);}});
+            },error->{if(live()){
+                review.setVisibility(View.GONE);
+                if(turn.issued){
+                    String receipt=turn.usageKind+" · "+error;
+                    turn.entry.receipt=receipt;turn.entry.latestReceipt=receipt;
+                }
+                status.setText(error+(turn.usage.storageFailed?"\n本机用量记录未保存。":""));
+                stop.setVisibility(View.GONE);
+            }});
         }
         void insertReview(){
             if(!live()||!turn.active()){close();return;}

@@ -54,8 +54,24 @@ public final class CustomerSettings {
     private static final String[] HEADERS={"Authorization","x-api-key","x-goog-api-key","api-key",""};
     private static final String[] AUTH={"Authorization · Bearer","x-api-key","x-goog-api-key","api-key","无需密钥"};
     private static final ExecutorService IO=Executors.newSingleThreadExecutor();
-    // Streaming calls check only a revision here. Never retain a credential in the process cache.
-    private static final Map<String,String> live=new ConcurrentHashMap<>();
+    // Removing an inactive slot leaves the default revision unchanged. A picker may
+    // still be using that slot, so record the remaining protocols too, never secrets.
+    private static final class LiveSlots {
+        final String revision;
+        final java.util.EnumSet<Protocol> available=java.util.EnumSet.noneOf(Protocol.class);
+        LiveSlots(Slots slots){
+            revision=slots.version();
+            available.addAll(slots.sealed.keySet());
+        }
+        boolean matches(Slots slots){
+            return revision.equals(slots.version())&&available.equals(slots.sealed.keySet());
+        }
+    }
+    private static final Map<String,LiveSlots> live=new ConcurrentHashMap<>();
+    private static boolean available(String owner,Protocol protocol,String revision){
+        LiveSlots state=live.get(owner);
+        return state!=null&&state.revision.equals(revision)&&state.available.contains(protocol);
+    }
     private static final byte[] bindingKey=new byte[32];
     static {new java.security.SecureRandom().nextBytes(bindingKey);}
 
@@ -146,7 +162,7 @@ public final class CustomerSettings {
             Slots slots;
             synchronized(CustomerSettings.class){
                 slots=store.read();
-                live.put(owner,slots.version());
+                live.put(owner,new LiveSlots(slots));
             }
             java.util.List<ModelChoice> result=new java.util.ArrayList<>();
             for(Protocol protocol:slots.sealed.keySet()){
@@ -160,7 +176,7 @@ public final class CustomerSettings {
                     }
                     // No network I/O under the profile lock. Revocation can interrupt discovery.
                     CustomerTransport call=new CustomerTransport(source.profile,
-                        ()->!closed&&current.getAsBoolean()&&slots.version().equals(live.get(owner)));
+                        ()->!closed&&current.getAsBoolean()&&available(owner,protocol,slots.version()));
                     reading=call;
                     java.util.Set<String> ids;
                     try{ids=call.clawModels();}finally{reading=null;}
@@ -200,7 +216,7 @@ public final class CustomerSettings {
         }
         Selection selection=new Selection(owner,slot,slots.version());
         if(!choice.matches(selection))throw new IOException();
-        live.put(owner,selection.revision);
+        live.put(owner,new LiveSlots(slots));
         return selection;
     }
 
@@ -215,11 +231,11 @@ public final class CustomerSettings {
                 Slot chosen=slots.open(owner,slots.active,file.keys);
                 Selection selection=new Selection(owner,chosen,slots.version());
                 if(selection.profile.freeZone())throw new IOException();
-                live.put(owner,selection.revision);
+                live.put(owner,new LiveSlots(slots));
                 return selection;
             }
             // Only a successful read with no active profile authorizes the separate unbound slot.
-            live.put(owner,"");
+            live.put(owner,new LiveSlots(slots));
             return null;
         }catch(IOException|GeneralSecurityException|RuntimeException unavailable){
             // Local keys are never replaced on read failures.
@@ -229,13 +245,15 @@ public final class CustomerSettings {
     }
 
     static boolean isUnbound(String accountId){
-        return accountId!=null&&!accountId.trim().isEmpty()&&"".equals(live.get(owner(accountId)));
+        if(accountId==null||accountId.trim().isEmpty())return false;
+        LiveSlots state=live.get(owner(accountId));
+        return state!=null&&state.revision.isEmpty();
     }
 
     public static boolean isCurrent(Context context,String accountId,Selection selection){
         if(context==null||selection==null||accountId==null||accountId.trim().isEmpty())return false;
         return selection.owner.equals(selection.profile.freeZone()?freeOwner(accountId):owner(accountId))&&
-            selection.revision.equals(live.get(selection.owner));
+            available(selection.owner,selection.profile.protocol,selection.revision);
     }
 
     static String owner(String accountId){
@@ -392,18 +410,27 @@ public final class CustomerSettings {
             file=new AtomicFile(new File(context.getNoBackupFilesDir(),"customer-model-v1-"+owner));
         }
         Slots read()throws IOException {
-            try{return Slots.decode(file.readFully());}catch(FileNotFoundException missing){
-                if(file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists())throw missing;
-                return new Slots();
-            }
+            try{
+                Slots slots;
+                try{slots=Slots.decode(file.readFully());}
+                catch(FileNotFoundException missing){
+                    if(file.getBaseFile().exists()||new File(file.getBaseFile().getPath()+".bak").exists())throw missing;
+                    slots=new Slots();
+                }
+                LiveSlots previous=live.get(owner);
+                if(previous!=null&&!previous.matches(slots))live.remove(owner);
+                return slots;
+            }catch(IOException|RuntimeException error){live.remove(owner);throw error;}
         }
         void write(Slots slots)throws IOException {
             byte[] data=slots.encode();
             FileOutputStream stream=file.startWrite();
             try{stream.write(data);file.finishWrite(stream);}
-            catch(IOException|RuntimeException error){file.failWrite(stream);throw error;}
-            if(!Arrays.equals(data,file.readFully()))throw new IOException();
-            live.put(owner,slots.revision);
+            catch(IOException|RuntimeException error){live.remove(owner);file.failWrite(stream);throw error;}
+            try{
+                if(!Arrays.equals(data,file.readFully()))throw new IOException();
+            }catch(IOException|RuntimeException error){live.remove(owner);throw error;}
+            live.put(owner,new LiveSlots(slots));
         }
     }
 
@@ -416,7 +443,7 @@ public final class CustomerSettings {
         final LinearLayout claude;
         final Button save,remove;
         Protocol protocol;
-        String boundVersion="";
+        LiveSlots bound;
         boolean restoring;
         volatile int generation;
 
@@ -532,7 +559,7 @@ public final class CustomerSettings {
                         if(choice==null)protocols.clearCheck();
                         else protocols.check(protocols.getChildAt(choice.ordinal()).getId());
                         restoring=false;
-                        protocol=choice;boundVersion=slots.version();
+                        protocol=choice;bound=new LiveSlots(slots);
                         claude.setVisibility(protocol==Protocol.CLAUDE?VISIBLE:GONE);
                         if(data!=null){
                             endpoint.setText(data.address);model.setText(data.model);
@@ -562,7 +589,7 @@ public final class CustomerSettings {
             Slot input=delete?null:new Slot(choice,endpoint.getText().toString(),model.getText().toString(),
                 HEADERS[mode],key.getText().toString(),version.getText().toString(),
                 workspace.getText().toString(),limit.getText().toString());
-            String expected=boundVersion;
+            LiveSlots expected=bound;
             int ticket=++generation;
             key.setText("");ready(false);
             IO.execute(()->{
@@ -570,7 +597,7 @@ public final class CustomerSettings {
                     synchronized(CustomerSettings.class){
                         if(generation!=ticket)return;
                         Slots slots=store.read();
-                        if(!slots.version().equals(expected)){failure(ticket,"连接已变化，请重新选择协议。");return;}
+                        if(expected==null||!expected.matches(slots)){failure(ticket,"连接已变化，请重新选择协议。");return;}
                         if(delete)slots.remove(choice);
                         else{
                             Slot next=input;

@@ -957,25 +957,36 @@ partial class Workspace {
     }
     Grid unifiedChatHost;
     async void InviteUnifiedMember(ChatThread item){
+        if(item!=chatThread||!UnifiedChatAllowed(item)||openingUnifiedThread!=null)return;
         if(item.Unified.CustomerModel!=null){chatHint.Text="客户直连仅限本人。请点新建企业对话后邀请成员。";return;}
         var host=unifiedChatHost;
         var origin=account;
         var org=item.Unified.Org;
         var revision=item.Unified.Revision;
-        Func<bool> current=()=>host!=null&&host.IsLoaded&&item==chatThread&&UnifiedChatAllowed(item)&&unifiedChatHost==host&&
+        var target=item.Unified.Room;
+        var roomRevision=item.Unified.RoomRevision;
+        int visit=unifiedOpen;
+        Func<bool> current=()=>visit==unifiedOpen&&openingUnifiedThread==null&&item.Unified.Owner&&
+            item.Unified.Room==target&&item.Unified.RoomRevision==roomRevision&&
+            host!=null&&host.IsLoaded&&item==chatThread&&UnifiedChatAllowed(item)&&unifiedChatHost==host&&
             account==origin&&item.Unified.Org==org&&item.Unified.Revision==revision&&item.Unified.CustomerModel==null;
-        if(!current())return;
         if(!item.Unified.Owner){chatHint.Text="仅对话发起人可邀请成员。";return;}
+        if(!current())return;
         try{
             var client=await UnifiedChannel(item);
             if(!current())return;
             var project=item.Unified.Project;
-            await InviteInConversation(item.Unified.Room,client,client.UnifiedMember,host,current,
-                ()=>LoadUnifiedThread(item),notice=>{if(item==chatThread&&UnifiedChatAllowed(item))chatHint.Text=notice();},
-                ()=>{
+            await InviteInConversation(target,client,client.UnifiedMember,host,current,
+                ()=>LoadUnifiedThread(item),notice=>{
+                    if(item==chatThread&&account==origin&&UnifiedChatAllowed(item)&&item.Unified.Room==target&&
+                       openingUnifiedThread==null)chatHint.Text=notice();
+                },
+                async ()=>{
                     if(!current()||!item.Unified.Owner||item.Unified.Busy||item.Unified.Room!=null||item.Unified.Project!=project)
                         throw new OperationCanceledException();
-                    return EnsureUnifiedEnterpriseRoom(item,client);
+                    target=await EnsureUnifiedEnterpriseRoom(item,client);
+                    if(!current())throw new OperationCanceledException();
+                    return target;
                 });
         }catch(Exception){if(current())chatHint.Text="成员名单或邀请结果未确认，请重试。";}
     }
@@ -1044,7 +1055,7 @@ partial class Workspace {
             return;
         }
         // Preserve explicit AI questions in the composer, away from the shared discussion.
-        if(System.Text.RegularExpressions.Regex.IsMatch(input,@"(?<![\w@])[@＠]\s*[aａ][iｉ](?![A-Za-z0-9_Ａ-Ｚａ-ｚ０-９＿])",
+        if(System.Text.RegularExpressions.Regex.IsMatch(input,@"(?<![A-Za-z0-9_Ａ-Ｚａ-ｚ０-９＿])[@＠][\s\p{Cf}]*[aａ][\p{Cf}]*[iｉ](?![A-Za-z0-9_Ａ-Ｚａ-ｚ０-９＿])",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant)){
             chatHint.Text="群共享 AI 待授权快照。未发送，草稿已保留。个人提问请用本人问答。";
             return;
@@ -1054,7 +1065,13 @@ partial class Workspace {
         }
         int epoch=chatEpoch;
         var transcript=history;
-        Func<bool> current=()=>UnifiedChatAllowed(item)&&chatThread==item&&epoch==chatEpoch&&
+        var room=state.Room;
+        var roomRevision=state.RoomRevision;
+        string original=draft.Text;
+        int visit=unifiedOpen;
+        Func<bool> current=()=>visit==unifiedOpen&&openingUnifiedThread==null&&
+            state.Room==room&&state.RoomRevision==roomRevision&&
+            UnifiedChatAllowed(item)&&chatThread==item&&epoch==chatEpoch&&
             transcript==history&&transcript.IsLoaded&&currentView==labels["assistant"];
         Action<string> notice=text=>{if(current())chatHint.Text=state.ReplyHint=text;};
         if(System.Text.Encoding.UTF8.GetByteCount(input)>7000){chatHint.Text="企业消息太长，请分开发送。";return;}
@@ -1063,15 +1080,13 @@ partial class Workspace {
         bool shared=false;
         try{
             var client=await UnifiedChannel(item);
-            if(!current()||!item.GroupChat)return;
+            if(!current()||!item.GroupChat||draft.Text!=original)return;
             if(!client.UnifiedMember.localContent){chatHint.Text="当前服务尚未支持本地保存，草稿已保留。";return;}
-            var room=state.Room;
-            string original=draft.Text;
             if(state.PendingText!=input){state.PendingText=input;state.Request=Guid.NewGuid().ToString("N");}
             EnterpriseClient.Item result;
             try{
                 result=await client.Send(new{action="chat_share",chat=room,request_id=state.Request,
-                    content=input,roomRevision=state.RoomRevision});
+                    content=input,roomRevision});
             }catch(UnauthorizedAccessException){
                 if(state.RoomRevision==null||!current())throw;
                 result=null;
@@ -1081,11 +1096,11 @@ partial class Workspace {
                 await LoadUnifiedThread(item);
                 return;
             }
-            if(!UnifiedChatAllowed(item))return;
+            if(!UnifiedChatAllowed(item)||state.Room!=room||state.RoomRevision!=roomRevision)return;
             if(result.seq<=0)throw new InvalidDataException();
             shared=true;result.content=input;
             await StoreMemberMessage(client,client.UnifiedMember,room,result);
-            if(!UnifiedChatAllowed(item))return;
+            if(!UnifiedChatAllowed(item)||state.Room!=room||state.RoomRevision!=roomRevision)return;
             if(item==chatThread){if(chatEpoch==epoch&&draft.Text==original)draft.Clear();}
             else if(item.Draft!=null&&item.Draft.text==original)item.Draft.text="";
             state.Request=state.PendingText=null;

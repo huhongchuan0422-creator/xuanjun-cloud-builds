@@ -96,22 +96,23 @@ partial class Workspace {
             return;
         }
         CustomerModelSettings settings;
-        try{settings=ChooseCustomerEnterpriseProfile(owner.Id);}
+        EnterpriseModelChoice voiceChoice;
+        try{settings=ChooseCustomerEnterpriseProfile(owner.Id,out voiceChoice);}
         catch(Exception){MessageBox.Show(this,"暂时无法读取通话模型，未启用麦克风。","与 AI 通话");return;}
         if(settings==null||!current())return;
         string role=employee==null?"":"将随发言发送岗位名称、职责和部门。";
         if(!ConfirmEnterpriseAction("与 AI 通话",UnifiedOwner(member.org)+" · "+settings.Model+
-            "\n使用本人连接计费，不扣企业余额。新建独立私聊，不带入原记录、草稿或附件。"+role+
+            "\n"+EnterpriseModelPayer(settings)+"新建独立私聊，不带入原记录、草稿或附件。"+role+
             "打开后点击开始通话才会启用麦克风。","新建私聊")||!current())return;
         CustomerModelSettings latest;
-        try{latest=ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);}
+        try{latest=voiceChoice.Read(owner.Id);}
         catch(Exception){latest=null;}
         if(latest==null||CustomerDraftBinding(latest)!=CustomerDraftBinding(settings)){
             MessageBox.Show(this,"所选模型连接已变化，请重新选择。","与 AI 通话");return;
         }
         if(!current())return;
         var thread=CreateChat(generalChat,"");
-        SelectCustomerConnection(owner,thread,latest);
+        SelectCustomerConnection(owner,thread,latest,voiceChoice.Source);
         if(employee!=null)thread.Unified.Employee=employee.Bind(source.Unified.RoomRevision);
         thread.Title=employee==null?"与 AI 通话":employee.Name+" · 与 AI 通话";
         OpenChat(thread);

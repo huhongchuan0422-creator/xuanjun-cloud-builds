@@ -252,52 +252,94 @@ partial class Workspace {
     }
 
     static bool HasCustomerEnterpriseProfile(string owner,string protocol){
-        return File.Exists(CustomerModelPath(CustomerProtocolScope(owner,protocol)));
+        return File.Exists(CustomerModelPath(CustomerProtocolScope(owner,protocol)))||
+            (protocol==null&&File.Exists(CustomerModelPath(FreeScope(owner))));
     }
 
-    CustomerModelSettings ChooseCustomerEnterpriseProfile(string owner){
-        var protocols=new[]{(string)null,CustomerMessages,CustomerGenerateContent};
-        var labels=new Dictionary<int,string>();
-        var bindings=new Dictionary<int,string>();
-        for(int slot=0;slot<protocols.Length;slot++){
-            CustomerModelSettings profile;
-            try{profile=ReadCustomerProfile(owner,protocols[slot]);}
-            catch(Exception){continue;}
-            if(profile==null)continue;
-            labels.Add(slot,profile.Model+" · "+CustomerModelEndpoint(profile.Endpoint).Authority);
-            bindings.Add(slot,CustomerDraftBinding(profile));
+    // Store the source binding separately from the selected catalog model. No credentials in the UI.
+    sealed class EnterpriseModelChoice {
+        public string Protocol,Model,Source,Binding;
+        public CustomerModelSettings Read(string owner){
+            var value=ReadSelectedProfile(owner,Protocol,Source,Model);
+            return value!=null&&value.Model==Model&&CustomerDraftBinding(value)==Binding?value:null;
         }
-        if(labels.Count==0){
-            MessageBox.Show(this,EnterpriseAccountText("当前没有可用的授权模型。消息未发送，草稿和附件已保留。"),
-                EnterpriseAccountText("选模型"),MessageBoxButton.OK,MessageBoxImage.Information);
-            return null;
-        }
-        var slots=labels.Keys.OrderBy(i=>i).ToArray();
+    }
+
+    static string EnterpriseModelPayer(CustomerModelSettings profile){
+        return IsFreeEndpoint(profile.Endpoint)?"免费专区，不使用 Pro 额度，不扣企业余额。":"由本人连接的服务计费，不扣企业余额。";
+    }
+
+    CustomerModelSettings ChooseCustomerEnterpriseProfile(string owner,out EnterpriseModelChoice choice){
+        choice=null;
+        var original=session;
+        var member=account;
+        Func<bool> current=()=>original!=null&&session==original&&original.Id==owner&&
+            SameMember(member,account)&&UnifiedBusinessActive()&&HasUnifiedMember(account)&&account.localContent;
+        if(!current())return null;
+        var choices=new List<EnterpriseModelChoice>();
         var body=new StackPanel{Margin=new Thickness(16)};
-        var dialog=new Window{Title=EnterpriseAccountText("选模型"),Owner=this,Content=body,Width=420,
+        var dialog=new Window{Title=EnterpriseAccountText("选模型"),Owner=this,Content=body,Width=440,
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         var options=new ComboBox{Name="EnterpriseCustomerProtocol",MinHeight=32};
         System.Windows.Automation.AutomationProperties.SetName(options,EnterpriseAccountText("已保存的本人直连模型"));
-        foreach(int slot in slots){
-            var label=labels[slot];
-            if(labels.Values.Count(s=>String.Equals(s,label,StringComparison.OrdinalIgnoreCase))>1)
-                label=String.Format(EnterpriseAccountText("连接 {0}"),slot+1)+" · "+label;
-            options.Items.Add(label);
-        }
         body.Children.Add(options);
-        body.Children.Add(Text(EnterpriseAccountText("使用本人已保存的模型，由本人连接的服务计费，不扣企业余额。"),13));
+        var status=Text("",13);
+        status.TextWrapping=TextWrapping.Wrap;
+        body.Children.Add(status);
         var controls=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=Btn(EnterpriseAccountText("取消"),()=>dialog.DialogResult=false);cancel.IsCancel=true;
         var next=Primary(EnterpriseAccountText("继续"),()=>dialog.DialogResult=options.SelectedIndex>=0);
         next.Name="EnterpriseCustomerProtocolContinue";next.IsEnabled=false;
         options.SelectionChanged+=(s,e)=>next.IsEnabled=options.SelectedIndex>=0;
         controls.Children.Add(cancel);controls.Children.Add(next);body.Children.Add(controls);
-        if(dialog.ShowDialog()!=true)return null;
-        int selected=slots[options.SelectedIndex];
-        var latest=ReadCustomerProfile(owner,protocols[selected]);
-        if(latest==null||CustomerDraftBinding(latest)!=bindings[selected])throw new InvalidDataException();
-        return latest;
+        using(var stop=new CancellationTokenSource()){
+            var token=stop.Token;
+            int outstanding=0,failed=0;
+            Action refresh=()=>{
+                if(token.IsCancellationRequested)return;
+                status.Text=EnterpriseAccountText(outstanding>0?"正在读取本人授权模型…":failed>0?
+                    "部分直连模型授权未能读取，请核对当前账号后重试。草稿和附件已保留。":choices.Count==0?
+                    "当前没有可用的授权模型。消息未发送，草稿和附件已保留。":"不扣企业余额。");
+            };
+            Func<bool,string,Task> load=async(free,protocol)=>{
+                try{
+                    if(!current())return;
+                    var profile=ReadCustomerProfile(owner,protocol,free);
+                    if(profile==null||free!=IsFreeEndpoint(profile.Endpoint))return;
+                    string binding=CustomerDraftBinding(profile);
+                    bool catalog=ClawCatalogAvailable(profile);
+                    var models=catalog?await ClawAccountModels(profile,token):new[]{profile.Model};
+                    if(token.IsCancellationRequested||!current())return;
+                    var latest=ReadCustomerProfile(owner,protocol,free);
+                    if(latest==null||binding!=CustomerDraftBinding(latest))throw new InvalidDataException();
+                    var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
+                    foreach(string model in models){
+                        latest.Model=model;
+                        choices.Add(new EnterpriseModelChoice{Protocol=profile.Protocol,Model=model,
+                            Source=free?FreeBinding+binding:catalog?binding:null,Binding=CustomerDraftBinding(latest)});
+                        var label=EnterpriseAccountText(free?"免费算力":"本人付费连接")+" · "+model+" · "+destination;
+                        if(options.Items.Contains(label))label+=" · "+String.Format(EnterpriseAccountText("连接 {0}"),choices.Count);
+                        options.Items.Add(label);
+                    }
+                }catch(Exception error){
+                    var web=error as System.Net.WebException;
+                    if(web!=null&&web.Response!=null)web.Response.Close();
+                    if(!token.IsCancellationRequested)failed++;
+                }finally{outstanding--;refresh();}
+            };
+            dialog.Loaded+=async(s,e)=>{
+                var protocols=new[]{(string)null,CustomerMessages,CustomerGenerateContent};
+                outstanding=protocols.Length+1;refresh();
+                await Task.WhenAll(protocols.Select(protocol=>load(false,protocol)).Concat(new[]{load(true,null)}));
+            };
+            dialog.Closed+=(s,e)=>stop.Cancel();
+            if(dialog.ShowDialog()!=true||!current()||options.SelectedIndex<0)return null;
+            choice=choices[options.SelectedIndex];
+            var confirmed=choice.Read(owner);
+            if(confirmed==null)throw new InvalidDataException();
+            return confirmed;
+        }
     }
 
     static CustomerModelSettings ReadBoundEnterpriseProfile(string owner,CustomerChatSelection selection){
@@ -332,7 +374,8 @@ partial class Workspace {
                 employee==item.Unified.Employee&&revision==item.Unified.RoomRevision&&item.Unified.CustomerModel==null&&
                 !item.Unified.Busy&&PendingEnterpriseFiles(item)==pending;
             CustomerModelSettings settings;
-            try{settings=ChooseCustomerEnterpriseProfile(owner.Id);}
+            EnterpriseModelChoice chosen;
+            try{settings=ChooseCustomerEnterpriseProfile(owner.Id,out chosen);}
             catch(Exception){chatHint.Text=EnterpriseAccountText("当前 AI 服务暂不可用。草稿已保留。");return;}
             if(settings==null||!current())return;
             var org=UnifiedOwner(item.Unified.Org);
@@ -342,16 +385,16 @@ partial class Workspace {
             var attachments=pending==null?EnterpriseAccountText("不带入原会话、草稿或本机附件。"):
                 String.Format(EnterpriseAccountText("仅将本轮已选的 {0} 份本机附件加入新私聊草稿，不带入原对话文字。发送前须再次核对。"),pending.Files.Count);
             if(!ConfirmEnterpriseAction(EnterpriseAccountText("新建私聊"),org+" · "+settings.Model+"\n"+destination+
-                "\n"+EnterpriseAccountText("由本人连接的服务计费，不扣企业余额。")+"\n"+description+"\n"+attachments,EnterpriseAccountText("新建私聊"))||!current())return;
+                "\n"+EnterpriseAccountText(EnterpriseModelPayer(settings))+"\n"+description+"\n"+attachments,EnterpriseAccountText("新建私聊"))||!current())return;
             CustomerModelSettings latest;
-            try{latest=ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);}
+            try{latest=chosen.Read(owner.Id);}
             catch(Exception){latest=null;}
             if(latest==null||CustomerDraftBinding(latest)!=CustomerDraftBinding(settings)){
                 chatHint.Text=EnterpriseAccountText("模型连接已变化，请重新选择。原对话已保留。");return;
             }
             var thread=CreateChat(generalChat,"");
             BindUnifiedChat(thread,item.Unified.Org);
-            SelectCustomerConnection(owner,thread,settings);
+            SelectCustomerConnection(owner,thread,latest,chosen.Source);
             if(employee!=null)thread.Unified.Employee=employee.Bind(item.Unified.RoomRevision);
             if(pending!=null){
                 var target=thread.Unified.CustomerModel;
@@ -409,7 +452,7 @@ partial class Workspace {
         var heading=new StackPanel();
         heading.Children.Add(Text(EnterpriseAccountText("本人问答")+" · "+UnifiedOwner(member.org),18,true));
         heading.Children.Add(Text(saved.Model+" · "+CustomerModelEndpoint(saved.Endpoint).Authority,13));
-        heading.Children.Add(Text("客户接口按本面板内的成功问答和本次问题计费。不带群消息，不发到群里。关闭后清空。",13));
+        heading.Children.Add(Text(EnterpriseModelPayer(saved)+"仅使用本面板内的成功问答和本次问题。不带群消息，不发到群里。关闭后清空。",13));
         Add(box,heading,Dock.Top);
         var input=new TextBox{Name="CustomerGroupInput",AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,
             VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Height=68,Padding=new Thickness(8),Margin=new Thickness(4)};

@@ -187,6 +187,9 @@ partial class Workspace{
   bool firstCenterProjects=centerOwner&&identity==null;
   bool keepView=active==null&&centerOwner&&(sameOwner||firstCenterProjects)&&
    (currentView=="项目"||currentView=="我的应用"||currentView=="经营助手"||currentView=="玄钧AI新服务包"||currentView==labels["wallet"]||
+#if UNIFIED
+    currentView=="工作台"||currentView==labels["settings"]||currentView==GeoTrialView||
+#endif
     currentView==labels["assistant"]&&chatScope.Equals(generalChat));
   var expandedProject=keepView&&sameOwner?sections.FirstOrDefault(x=>x.Value.IsExpanded).Key:null;
   if(!sameOwner&&!firstCenterProjects)ClearAccount();else LeaveFeature();
@@ -280,6 +283,10 @@ partial class Workspace{
    }
    var target=previous==null?null:rows.FirstOrDefault(f=>f.Key.Equals(previous.Key));
    if(target!=null)OpenFeature(target);
+#if UNIFIED
+   // A lost grant must not open a different project or change the signed-in landing page.
+   else if(centerOwner)ShowView(labels["assistant"]);
+#endif
    else if(sections.Count==1&&!HasOperations())OpenFeature(rows[0]);
    else ShowView("工作台");
   }catch{ClearAccount();throw;}

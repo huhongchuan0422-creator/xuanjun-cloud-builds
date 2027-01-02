@@ -21,6 +21,12 @@ final class DirectReceipt {
         return result.complete&&!result.hasToolCalls&&result.text!=null&&!result.text.isEmpty()
             &&(result.actualModel==null||result.actualModel.isEmpty()||selected.equals(result.actualModel));
     }
+    // Display only. Do not put partial model output in receipts, history or command input.
+    static String partial(CustomerTransport.Result result,String selected){
+        if(result.complete||result.status<200||result.status>=300||result.text==null||result.text.isEmpty()
+            ||result.actualModel!=null&&!result.actualModel.isEmpty()&&!selected.equals(result.actualModel))return "";
+        return "以下为部分回复，未加入对话历史。\n"+result.text;
+    }
     static String describe(CustomerTransport.Result result,String selected){
         boolean reported=result.actualModel!=null&&!result.actualModel.isEmpty();
         String state=reported&&!selected.equals(result.actualModel)?"型号不符，未采用回复。":

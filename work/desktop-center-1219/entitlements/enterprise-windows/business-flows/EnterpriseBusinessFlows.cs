@@ -157,11 +157,17 @@ partial class Workspace {
         if(service=="trademark"){
             var rows=form["categories"] as object[];
             if(rows==null||rows.Length==0)throw new ArgumentException();
+            var classes=new HashSet<int>();
             foreach(var row in rows){
                 var entry=row as Dictionary<string,object>;
                 if(entry==null||entry.Count!=2||!entry.ContainsKey("category")||!entry.ContainsKey("items")||
                    !(entry["category"] is int)||!(entry["items"] is object[])||
                    !((object[])entry["items"]).All(x=>ValidApplicationText(x as string)))throw new ArgumentException();
+                int category=(int)entry["category"];
+                var selected=(object[])entry["items"];
+                if(category<1||category>45||!classes.Add(category)||selected.Length==0||
+                   selected.Cast<string>().Distinct(StringComparer.Ordinal).Count()!=selected.Length)
+                    throw new ArgumentException();
             }
             if(!Equals(form["agent"],false))throw new ArgumentException();
         }
@@ -532,12 +538,13 @@ partial class Workspace {
         bool sent=false;
         try{
             if(!current()){advice.Text="请核对企业身份和授权，未发送。";return;}
-            var settings=ChooseCustomerEnterpriseProfile(owner.Id);
+            EnterpriseModelChoice caseChoice;
+            var settings=ChooseCustomerEnterpriseProfile(owner.Id,out caseChoice);
             if(!current())return;
             if(settings==null){advice.Text="当前 AI 服务暂不可用。内容未发送。";return;}
             var target=settings.Model+" · "+CustomerModelEndpoint(settings.Endpoint).Authority;
             if(!ConfirmEnterpriseAction("确认核对本案准备进度",UnifiedOwner(member.org)+"\n"+target+
-                "\n仅向所选模型发送下列状态和核对问题，由本人连接的服务计费。不扣企业余额，不提交申请，不扣办理次数。\n"+facts,"发送核对")){
+                "\n仅向所选模型发送下列状态和核对问题。"+EnterpriseModelPayer(settings)+"不提交申请，不扣办理次数。\n"+facts,"发送核对")){
                 if(current())advice.Text="已取消，未发送。";
                 return;
             }
@@ -549,7 +556,7 @@ partial class Workspace {
                 if(!current())return false;
                 var grant=SingleMaterialOrder(services,reference);
                 if(grant==null||grant.service!=service||!order.Matches(grant))return false;
-                var saved=ReadCustomerProfile(owner.Id,settings.Protocol);
+                var saved=caseChoice.Read(owner.Id);
                 return saved!=null&&saved.Endpoint==settings.Endpoint&&saved.Protocol==settings.Protocol&&
                     saved.Model==settings.Model&&CustomerChatProfileKey(saved)==CustomerChatProfileKey(settings);
             };

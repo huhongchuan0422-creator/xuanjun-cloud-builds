@@ -474,7 +474,9 @@ partial class Workspace {
       if(String.IsNullOrEmpty(uid))throw new Expired();
       resp.Close();
       var me=Call<Person>("me");
-      if(me==null||me.user_id!=uid||Id!=uid)throw new Expired();if(op=="received_discussions")throw new InvalidOperationException("DISCUSSION_ACCESS");
+ if(me==null||String.IsNullOrWhiteSpace(me.user_id))throw new InvalidDataException();
+ if(me.user_id!=uid||Id!=uid)throw new Expired();
+ if(op=="received_discussions")throw new InvalidOperationException("DISCUSSION_ACCESS");
       throw new WalletRejected();
      }
      if(resp!=null&&((int)resp.StatusCode==401||(int)resp.StatusCode==403)){
@@ -484,6 +486,7 @@ partial class Workspace {
       if(!String.IsNullOrEmpty(Id)&&op!="me"&&op!="session_resume"&&op!="login"&&op!="logout"){
        resp.Close();
        Check();
+ if(op=="personalization_quote")throw new InvalidOperationException("QUOTE_UNAVAILABLE");
        throw new UnauthorizedAccessException();
       }
 #endif
@@ -544,7 +547,8 @@ partial class Workspace {
 #endif
   void Check(){
    var p=Call<Person>("me");
-   if(p==null||String.IsNullOrWhiteSpace(p.user_id)||(Id!=null&&Id!=p.user_id))throw new Expired();
+ if(p==null||String.IsNullOrWhiteSpace(p.user_id))throw new InvalidDataException();
+ if(Id!=null&&Id!=p.user_id)throw new Expired();
 
    Id=p.user_id;Label=String.IsNullOrWhiteSpace(p.account_masked)?"我的账号":p.account_masked;
    TrialEnd=p.collab_registered_at.HasValue&&p.collab_registered_at>0&&p.collab_registered_at<253401000000L?p.collab_registered_at.Value+604800:0;
@@ -589,7 +593,8 @@ partial class Workspace {
   public Benefits Read(){
    if(String.IsNullOrEmpty(Id))throw new Expired();
    Check();var r=Call<Reply>("benefits");Check();
-   if(r==null||r.user_id!=null&&r.user_id!=Id)throw new Expired();
+ if(r==null)throw new InvalidDataException();
+ if(r.user_id!=null&&r.user_id!=Id)throw new Expired();
    var v=r.user_id==null?new Benefits{rule=r.rule,empty=r.empty,coupon=r.coupon,registrationECV=r.registrationECV,referralECV=r.referralECV}:r.benefits;
    if(v==null)throw new InvalidDataException();
    // FULL reads stored funds, statement entries and service gifts independently of WEB-23.
@@ -902,8 +907,12 @@ partial class Workspace {
   };
   Deactivated+=(s,e)=>{
    DismissWelcome();SaveNote();accountGeneration++;balance=null;RefreshPromotion();
-   // Keep a public project-loading card on the workbench, never the previous account-backed cards.
+  // Keep layout on focus changes, but do not allow actions until the same session refreshes.
    if(workHome!=null&&!(currentView=="工作台"&&landingOrbit!=null&&workHome.Children.Count==1&&workHome.Children[0]==landingOrbit)){
+#if UNIFIED
+   if(session!=null&&currentView=="工作台"&&session.Applications!=null)workHome.IsEnabled=false;
+   else
+#endif
     if(session!=null&&currentView=="工作台")DrawWorkPending("切回此窗口后刷新项目。",false);
     else workHome.Children.Clear();
    }
@@ -932,7 +941,7 @@ partial class Workspace {
 #endif
     return;
    }
-   if(currentView=="工作台"&&workHome!=null&&
+  if(currentView=="工作台"&&workHome!=null&&workHome.IsEnabled&&
       !(landingOrbit!=null&&workHome.Children.Count==1&&workHome.Children[0]==landingOrbit))
     DrawWorkPending("正在读取项目…");
 #if UNIFIED
@@ -987,6 +996,7 @@ partial class Workspace {
   if(seq!=accountGeneration||session!=source)return;
   var changed=projectHint!=hint;projectHint=hint;
   source.ApplyProjectSnapshot(snapshot);
+ if(workHome!=null)workHome.IsEnabled=true;
   var grants=snapshot.Grants;
   ApplyProjects(source,grants);
 #if UNIFIED
@@ -1026,6 +1036,7 @@ partial class Workspace {
   }
 #endif
   CloseLanguages();DismissAccountDialog();
+ if(workHome!=null)workHome.IsEnabled=true;
   ClearWalletRecords();ordersByCart.Clear();picked.Clear();
   ClearPersonalNavigation();
   DismissWelcome();

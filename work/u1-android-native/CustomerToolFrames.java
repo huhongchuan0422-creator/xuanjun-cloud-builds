@@ -90,19 +90,29 @@ final class CustomerToolFrames {
         else{
             JSONObject doc=new JSONObject(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(result.raw)).toString());
             switch(profile.protocol){
-                case CHAT:turn.chat(doc.getJSONArray("choices").getJSONObject(0).getJSONObject("message"));break;
+                case CHAT:
+                    JSONArray choices=doc.getJSONArray("choices");
+                    require(choices.length()==1);
+                    JSONObject choice=choices.getJSONObject(0);
+                    require("tool_calls".equals(choice.opt("finish_reason")));
+                    turn.chat(choice.getJSONObject("message"));break;
                 case RESPONSES:turn.responses(doc);break;
                 case CLAUDE:
+                    require("tool_use".equals(doc.opt("stop_reason")));
                     JSONArray blocks=doc.getJSONArray("content");
                     for(int i=0;i<blocks.length();i++)turn.claude(blocks.getJSONObject(i));
                     break;
-                case GEMINI:turn.gemini(doc);break;
+                case GEMINI:
+                    require("STOP".equals(doc.getJSONArray("candidates").getJSONObject(0).opt("finishReason")));
+                    turn.gemini(doc);break;
             }
         }
         require(!turn.ids.isEmpty());
         Set<String> batch=new HashSet<>();
-        for(String id:turn.ids)if(id!=null)require(batch.add(id)&&!seen.contains(id));
-        seen.addAll(batch);
+        synchronized(seen){
+            for(String id:turn.ids)if(id!=null)require(batch.add(id)&&!seen.contains(id));
+            seen.addAll(batch);
+        }
         return turn;
     }
     private void call(JSONObject fn,Object id)throws JSONException{
@@ -129,11 +139,13 @@ final class CustomerToolFrames {
     private void responses(JSONObject doc)throws JSONException{
         require("completed".equals(doc.opt("status"))&&doc.isNull("incomplete_details")&&doc.isNull("error"));
         JSONArray items=doc.getJSONArray("output");
+        Set<String> itemIds=new HashSet<>();
         for(int i=0;i<items.length();i++){
             JSONObject item=items.getJSONObject(i);
+            if(!item.isNull("id"))require(itemIds.add(string(item.opt("id"))));
+            require(item.isNull("status")||"completed".equals(item.opt("status")));
             String type=string(item.opt("type"));
             if("function_call".equals(type)){
-                require(item.isNull("status")||"completed".equals(item.opt("status")));
                 emptyArgs(item.opt("arguments"));
                 call(item,item.opt("call_id"));
             }else require("reasoning".equals(type)||"message".equals(type));
@@ -151,6 +163,7 @@ final class CustomerToolFrames {
     private void gemini(JSONObject doc)throws JSONException{
         JSONArray candidates=doc.optJSONArray("candidates");
         if(candidates==null||candidates.length()==0)return;
+        require(candidates.length()==1);
         JSONObject content=candidates.getJSONObject(0).optJSONObject("content");
         if(content==null)return;
         require(content.isNull("role")||"model".equals(content.opt("role")));
@@ -258,6 +271,7 @@ final class CustomerToolFrames {
     private void stream(byte[] raw)throws Exception{
         Map<Integer,JSONObject> calls=new TreeMap<>();
         JSONObject message=new JSONObject(),open=null;
+        boolean terminal=false,finished=false,done=false;
         StringBuilder data=new StringBuilder(),args=new StringBuilder();
         try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                 new ByteArrayInputStream(raw),StandardCharsets.UTF_8.newDecoder()))){
@@ -269,31 +283,76 @@ final class CustomerToolFrames {
                 }
                 if(!line.isEmpty()||data.length()==0)continue;
                 String event=data.toString();data.setLength(0);
-                if("[DONE]".equals(event))continue;
+                if("[DONE]".equals(event)){
+                    require(!done&&(profile.protocol==Protocol.CHAT||profile.protocol==Protocol.GEMINI?finished:terminal));
+                    done=true;
+                    terminal=true;continue;
+                }
+                require(!terminal);
                 JSONObject doc=new JSONObject(event);
                 String type=doc.optString("type","");
+                require(doc.isNull("error")&&!"error".equals(type));
                 switch(profile.protocol){
-                    case CHAT:chatDelta(doc,message,calls);break;
+                    case CHAT:
+                        JSONArray choices=doc.getJSONArray("choices");
+                        if(choices.length()==0)break; // Usage-only trailer.
+                        require(!finished&&choices.length()==1);
+                        JSONObject choice=choices.getJSONObject(0);
+                        if(choice.has("index"))require(index(choice,"index")==0);
+                        chatDelta(doc,message,calls);
+                        if(!choice.isNull("finish_reason")){
+                            require("tool_calls".equals(choice.opt("finish_reason")));
+                            finished=true;
+                        }
+                        break;
                     case RESPONSES:
                         // The complete output holds every item, including encrypted reasoning.
-                        if("response.completed".equals(type))finishResponses(doc.getJSONObject("response"),calls);
+                        require(!"response.incomplete".equals(type)&&!"response.failed".equals(type)
+                            &&!"response.cancelled".equals(type));
+                        if("response.completed".equals(type)){
+                            finishResponses(doc.getJSONObject("response"),calls);
+                            terminal=true;
+                        }
                         else responseFragment(doc,type,calls);
                         break;
                     case CLAUDE:
                         if("content_block_start".equals(type)){
+                            require(!finished&&open==null&&index(doc,"index")==output.length());
                             open=doc.getJSONObject("content_block");args.setLength(0);
                         }else if("content_block_delta".equals(type)){
-                            require(open!=null);claudeDelta(open,doc.getJSONObject("delta"),args);
+                            require(open!=null&&index(doc,"index")==output.length());
+                            claudeDelta(open,doc.getJSONObject("delta"),args);
                         }else if("content_block_stop".equals(type)){
-                            require(open!=null);
+                            require(open!=null&&index(doc,"index")==output.length());
                             if(args.length()!=0)emptyArgs(args.toString());
                             claude(open);open=null;
+                        }else if("message_delta".equals(type)){
+                            JSONObject delta=doc.getJSONObject("delta");
+                            if(!delta.isNull("stop_reason")){
+                                require(open==null&&!finished&&"tool_use".equals(delta.opt("stop_reason")));
+                                finished=true;
+                            }
+                        }else if("message_stop".equals(type)){
+                            require(finished&&open==null);
+                            terminal=true;
                         }
                         break;
-                    case GEMINI:gemini(doc);break;
+                    case GEMINI:
+                        JSONArray candidates=doc.optJSONArray("candidates");
+                        if(candidates!=null&&candidates.length()!=0){
+                            require(!finished);
+                            JSONObject candidate=candidates.getJSONObject(0);
+                            if(candidate.has("index"))require(index(candidate,"index")==0);
+                            if(!candidate.isNull("finishReason")){
+                                require("STOP".equals(candidate.opt("finishReason")));
+                                finished=true;
+                            }
+                        }
+                        gemini(doc);break;
                 }
             }
         }
+        require(data.length()==0&&(profile.protocol==Protocol.GEMINI?finished:terminal));
         if(profile.protocol==Protocol.CHAT){
             JSONArray list=new JSONArray();
             for(Map.Entry<Integer,JSONObject> call:calls.entrySet()){
@@ -304,6 +363,37 @@ final class CustomerToolFrames {
         }
     }
 
+    // A resumed history may predate the in-memory seen set. Only inspect protocol
+    // fields, never IDs quoted inside user text or a tool's returned document.
+    private void checkHistory(JSONArray history)throws JSONException{
+        Set<String> current=new HashSet<>(ids);
+        current.remove(null); // Gemini can correlate unnamed calls by position.
+        if(current.isEmpty())return;
+        for(int i=0;i<history.length();i++){
+            JSONObject row=history.optJSONObject(i);
+            if(row==null)continue;
+            if(profile.protocol==Protocol.RESPONSES){
+                require(!current.contains(row.opt("call_id")));
+                continue;
+            }
+            if(profile.protocol==Protocol.CHAT)require(!current.contains(row.opt("tool_call_id")));
+            JSONArray parts=row.optJSONArray(profile.protocol==Protocol.CHAT?"tool_calls":
+                profile.protocol==Protocol.GEMINI?"parts":"content");
+            if(parts==null)continue;
+            for(int j=0;j<parts.length();j++){
+                JSONObject part=parts.optJSONObject(j);
+                if(part==null)continue;
+                if(profile.protocol==Protocol.GEMINI){
+                    JSONObject fn=part.optJSONObject("functionCall");
+                    if(fn==null)fn=part.optJSONObject("functionResponse");
+                    if(fn!=null)require(!current.contains(fn.opt("id")));
+                }else if(profile.protocol==Protocol.CHAT||"tool_use".equals(part.opt("type")))
+                    require(!current.contains(part.opt("id")));
+                else if("tool_result".equals(part.opt("type")))
+                    require(!current.contains(part.opt("tool_use_id")));
+            }
+        }
+    }
     synchronized byte[] continueWith(byte[] original,List<String> results)throws Exception{
         require(!consumed&&results!=null&&results.size()==count());
         JSONObject body=packet(profile,original);
@@ -315,6 +405,7 @@ final class CustomerToolFrames {
         }
         JSONArray history=body.getJSONArray(key),replies=new JSONArray();
         require(history.length()!=0);
+        checkHistory(history);
         if(claude||gemini)history.put(new JSONObject().put("role",gemini?"model":"assistant")
             .put(gemini?"parts":"content",output));
         else for(int i=0;i<output.length();i++)history.put(output.get(i));
