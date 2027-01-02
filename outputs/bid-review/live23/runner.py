@@ -43,6 +43,10 @@ def run(out):
     info['issues']=issues
     info['scores']=[[s['title'],s['points'],s['page']] for s in sections]
     info['pack']=req['pack']
+    if info['pack']=='整份文件' and not info.get('packCode') and norm(info.get('name','')):
+        header=re.search(r'包号标的名称.{0,80}?(?<![0-9])([0-9]{1,3})'+re.escape(norm(info['name'])),text)
+        if header:
+            info['pack']=info['packCode']='包'+header[1]
     if info['pack']=='整份文件' and re.fullmatch(r'[0-9A-Z一二三四五六七八九十]+',info.get('packCode') or '') and re.search(r'(?:包号|标包|采购包|合同包|包)[:(]?' + re.escape(info['packCode'])+r'(?![0-9])',text):
         info['pack']='包'+info['packCode']
     if info['pack']=='整份文件' and re.fullmatch(r'(?:包|标包|标段)[0-9A-Z一二三四五六七八九十]+|第?[0-9A-Z一二三四五六七八九十]+(?:包|标包|标段)',info.get('packCode') or ''):

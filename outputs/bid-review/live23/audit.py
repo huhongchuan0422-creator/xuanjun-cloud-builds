@@ -35,7 +35,7 @@ def _grams(s):
 
 
 def _lots(text):
-    return set(re.findall(r'(?<!门前)(?<!责任)(?<!售后)(?<![A-Z0-9每同任唯统逐])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干|区|责任|服务期|政策)', _text(text).upper()))
+    return set(re.findall(r'(?<!国家)(?<!全国)(?<!门前)(?<!责任)(?<!售后)(?<![A-Z0-9每同任唯统逐])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干|区|责任|服务期|政策)', _text(text).upper()))
 
 
 def _amounts(text):
@@ -191,7 +191,7 @@ def review(info, company, answers, doc, chapters):
         if _EVIDENCE.search(key+req) or _MISSING.search(ans):
             mark('待企业补件','资料记录或文字承诺不能证明得分','按本条核实证件、数量、适用时间及证明附件')
             continue
-        if len(ans)<36 or re.search(r'我方业务[:：]|工作主题[:：]|原文要点[:：]|谁来|(.{10,}).*?\1|[，、；：,:]$|(?:进行|根据|以及|如下|针对)[。.]?$',ans):
+        if len(ans)<36 or re.search(r'我方业务[:：]|工作主题[:：]|原文要点[:：]|谁来|([^。；！？\n]{30,}[。；！？]).*?\1|[，、；：,:]$|(?:进行|根据|以及|如下|针对)[。.]?$',ans):
             mark('不通过','响应过短、含提示残句或重复片段','补具体措施、责任人及验收记录')
             continue
         grams = _grams(ans.replace(key,''))

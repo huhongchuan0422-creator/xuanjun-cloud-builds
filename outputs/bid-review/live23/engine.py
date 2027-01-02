@@ -272,9 +272,14 @@ def structure(pages, pack, public, progress):
         result['issues'] = _structure_issues(result, len(pages))
         original = re.sub(r'\s+', '', ''.join(pages))
         basis = re.sub(r'\s+', '', result.pop('budgetBasis'))
+        # Where the compliance table states the ceiling directly, retain the exact source.
+        compliance = re.search(r'投标报价(?:不得超过|未超过|不高于|不得高于)[^。；]{0,30}预算金额',original)
+        if result['budget'] and compliance and not result.get('limit'):
+            basis = compliance[0]
+            result['budgetBinding'] = True
         if result['budgetBinding'] and not (
                 result['budget'] is not None and basis in original and '预算' in basis
-                and re.search(r'不得超|不能超|不可超|不得高|不能高|不高于|不超过|无效|否决|拒绝|废标|不予接受|不予通过', basis)):
+                and re.search(r'未超过|不得超|不能超|不可超|不得高|不能高|不高于|不超过|无效|否决|拒绝|废标|不予接受|不予通过', basis)):
             result['budgetBinding'] = False
             result['issues'].append('超预算约束缺少直接原文依据')
         pack_code = re.sub(r'\s+', '', result['packCode'])
