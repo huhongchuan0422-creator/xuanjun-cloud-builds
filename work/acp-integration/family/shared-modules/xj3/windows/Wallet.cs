@@ -1264,6 +1264,13 @@ partial class Workspace {
    if(!current())return;
    view.Children.Clear();view.Children.Add(Text(WalletCopy("暂未取得有效的本人订单，请重新核对。未发起付款。")));
    view.Children.Add(refresh);
+   if(draft.items.All(item=>item.key!="service-pack")&&picked.SetEquals(draft.items.Select(item=>item.key))){
+    var cart=Btn(words[16],()=>{
+     if(current())RenderViewCore("功能超市",()=>Task.Run(()=>ReadCatalog()),null,false,true);
+    });
+    cart.Name="ReturnToSaasCart";
+    view.Children.Add(cart);
+   }
   }
  }
 }

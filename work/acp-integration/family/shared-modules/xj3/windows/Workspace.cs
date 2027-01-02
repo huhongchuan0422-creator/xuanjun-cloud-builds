@@ -1433,6 +1433,12 @@ partial class Workspace:Window{
   var targets=NavigationKeys;
   var previewLabels=new Dictionary<string,TextBlock>();
   Action refreshNavigationCount=()=>{
+   // Move hidden rows below visible ones so the preview keeps its full height and fixed footer.
+   foreach(var target in targets.OrderBy(key=>previewLabels[key].Visibility==Visibility.Hidden)){
+    var label=previewLabels[target];
+    previewMenu.Children.Remove(label);
+    previewMenu.Children.Add(label);
+   }
    navigationCount=options.Children.OfType<CheckBox>().Count(item=>item.IsChecked==true);
    quote.Text="已选 "+navigationCount+" 项";
    updateNavigation();refreshUsdt();
@@ -1445,7 +1451,7 @@ partial class Workspace:Window{
     if(applyingNavigationBaseline)return;
     if(option.IsChecked==true)previewState.Selected.Add((string)option.Tag);
     else previewState.Selected.Remove((string)option.Tag);
-    previewLabel.Visibility=option.IsChecked==true?Visibility.Collapsed:Visibility.Visible;
+    previewLabel.Visibility=option.IsChecked==true?Visibility.Hidden:Visibility.Visible;
     refreshNavigationCount();
    };
    option.Checked+=total;option.Unchecked+=total;
@@ -1454,7 +1460,7 @@ partial class Workspace:Window{
   options.Margin=new Thickness(-1,1,1,-1);
   hide.Children.Add(options);hide.Children.Add(quote);methods(hide,true);
   syncNavigationPreview=()=>{
-   if(!panel.Children.Contains(navigation))return;
+   if(!panel.Children.Contains(choices))return;
    applyingNavigationBaseline=true;
    try{
     foreach(var option in options.Children.OfType<CheckBox>()){
@@ -1463,7 +1469,7 @@ partial class Workspace:Window{
      option.IsChecked=!hidden&&previewState.Selected.Contains(key);
      option.IsEnabled=!hidden&&!confirmingNavigation;
      option.ToolTip=hidden?"已隐藏":null;
-     previewLabels[key].Visibility=hidden||option.IsChecked==true?Visibility.Collapsed:Visibility.Visible;
+     previewLabels[key].Visibility=hidden||option.IsChecked==true?Visibility.Hidden:Visibility.Visible;
     }
    }finally{applyingNavigationBaseline=false;}
    refreshNavigationCount();
@@ -1681,7 +1687,7 @@ partial class Workspace:Window{
  void RenderView(string n,Func<Task<Catalog>> readCatalog,Func<Task<MarketResponse>> browse){
   RenderViewCore(n,readCatalog,browse,false);
  }
- void RenderViewCore(string n,Func<Task<Catalog>> readCatalog,Func<Task<MarketResponse>> browse,bool showMyTasks){
+ void RenderViewCore(string n,Func<Task<Catalog>> readCatalog,Func<Task<MarketResponse>> browse,bool showMyTasks,bool showCart=false){
   if(!SaveNote())return;
 #if UNIFIED
   if(session!=null&&UnifiedViewRequest!=null&&UnifiedViewRequest(n))return;
@@ -1785,7 +1791,7 @@ partial class Workspace:Window{
  legal.SetResourceReference(RenderTransformProperty,"SettingsLegalTransform");
  panel.Children.Add(legal);
 #endif
- }else if(n=="功能超市"){Shop(readCatalog);}
+ }else if(n=="功能超市"){Shop(readCatalog,showCart);}
  else if(n=="任务协作"){Collaboration(browse);}
  else if(n=="我的应用"){
  if(session!=null&&HasOperations()){
@@ -1999,14 +2005,14 @@ partial class Workspace:Window{
   };
   previous.IsEnabled=false;layers.Children.Add(shade);cross.Focus();
  }
- void Shop(Func<Task<Catalog>> readCatalog){
+ void Shop(Func<Task<Catalog>> readCatalog,bool showCart){
  var offers=new Dictionary<string,string>();var productRows=products;
  var quoteable=new Dictionary<string,decimal>(StringComparer.Ordinal);
  var checkoutOffers=new HashSet<string>(StringComparer.Ordinal);
  var state=Text(SaasCopy("正在核对官网目录…"));
  panel.Children.Add(state);
  var tools=new WrapPanel{Margin=new Thickness(0,-2,0,3)};panel.Children.Add(tools);
- var contents=new StackPanel{Visibility=Visibility.Collapsed};panel.Children.Add(contents);
+ var contents=new StackPanel{Visibility=showCart?Visibility.Visible:Visibility.Collapsed};panel.Children.Add(contents);
  contents.Name="SaasCartContents";
  var selectors=new Dictionary<string,Action>(StringComparer.Ordinal);
  var cart=Btn("",()=>{contents.Visibility=contents.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;});
