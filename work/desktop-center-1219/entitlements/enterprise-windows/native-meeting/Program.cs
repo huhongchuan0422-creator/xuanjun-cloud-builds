@@ -26,6 +26,7 @@ var cameraRequestSync=new object();
 var iceServers = new List<RTCIceServer>();
 var muted = true;
 var listen = false;
+long audioGeneration = 0;
 var aiPermitted = false;
 long aiAudioEpoch = 0;
 var aiSpeaking = false;
@@ -50,6 +51,7 @@ void Write(object value)
 
 void Frame(string source, byte[] encoded)
 {
+    var generation = Volatile.Read(ref audioGeneration);
     var epoch = Volatile.Read(ref aiAudioEpoch);
     if (!Volatile.Read(ref listen) || Volatile.Read(ref aiSpeaking) || peers.Values.Any(peer=>peer.IsAiAudio)) return;
     try
@@ -57,7 +59,7 @@ void Frame(string source, byte[] encoded)
         var samples = encoder.DecodeAudio(encoded, format);
         var bytes = new byte[samples.Length * sizeof(short)];
         Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
-        Write(new { kind = "pcm", source, pcm = Convert.ToBase64String(bytes), epoch });
+        Write(new { kind = "pcm", source, pcm = Convert.ToBase64String(bytes), epoch, generation });
     }
     catch (Exception)
     {
@@ -431,6 +433,8 @@ try
                 if (Volatile.Read(ref muted)) await StopAiAudio();
                 break;
             case "listen":
+                Volatile.Write(ref audioGeneration,command.TryGetProperty("generation",out var captureGeneration)?
+                    captureGeneration.GetInt64():0);
                 Volatile.Write(ref listen, command.GetProperty("enabled").GetBoolean());
                 if (!Volatile.Read(ref listen))
                 {
