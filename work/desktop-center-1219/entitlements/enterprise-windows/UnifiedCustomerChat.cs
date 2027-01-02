@@ -725,6 +725,8 @@ partial class Workspace {
             return;
         }
         chatHint.Text="当前对话暂无可用的直连模型。请先选择模型。草稿和附件已保留。";
+        if(CustomerChatActive(session,item)&&!item.Unified.Busy)
+            ShowProModelPicker(prompt,caption);
     }
 
     async Task SendCustomerChat(string input,string confirmedIntent,string[] contextPreview=null,string openingCaption=null){

@@ -136,7 +136,9 @@ partial class Workspace {
         }
         return true;
     }
-    void ShowPro(){
+    void ShowPro(){ShowProModelPicker(null,null);}
+
+    void ShowProModelPicker(string openingPrompt,string openingCaption){
         if(thinking||closeAccountDialog!=null||!PersonalComputeAvailable())return;
         if(chatThread.GroupChat||chatThread.SharedRoom!=null||!chatThread.Scope.Equals(generalChat)){
             chatHint.Text="请在通用版个人对话中选择 Pro。当前会话保留原权限和草稿。";
@@ -198,10 +200,14 @@ partial class Workspace {
                     content.Children.Add(Text("已保存的本人直连模型",16,true));
                     listed=true;
                 }
-                var option=Btn(modelName,()=>{
+                var option=Btn(modelName,async()=>{
                     if(!current()||thread.Unified.Busy)return;
+                    var startQuestion=openingPrompt!=null;
+                    string explanation=startQuestion?
+                        "\n确认后由该模型发起「"+openingCaption+"」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。":
+                        "\n新消息由本人已保存的接口计费，不使用平台 Pro 额度。原草稿保留。";
                     if(!ConfirmEnterpriseAction("使用本人直连模型",modelName+" · "+destination+
-                        "\n新消息由本人已保存的接口计费，不使用平台 Pro 额度。原草稿保留。","选择模型")||
+                        explanation,startQuestion?"选择并开始提问":"选择模型")||
                         !current()||thread.Unified.Busy)return;
                     CustomerModelSettings latest;
                     try{latest=ReadCustomerProfile(ownerId,protocol);}
@@ -214,6 +220,10 @@ partial class Workspace {
                     SelectCustomerConnection(owner,thread,latest);
                     DismissAccountDialog();
                     ChatView();
+                    if(startQuestion&&thread==chatThread&&CustomerChatActive(owner,thread)&&
+                       currentView==labels["assistant"]&&thread.Unified.CustomerModel!=null&&
+                       thread.Unified.CustomerModel.DraftBinding==binding)
+                        await SendCustomerChat(openingPrompt,null,null,openingCaption);
                 });
                 option.ToolTip=destination;
                 content.Children.Add(option);
@@ -361,6 +371,12 @@ partial class Workspace {
             catch(CenterSession.AccountServiceUnavailable){if(current())failure(tr("平台 Pro 服务暂不可用，请稍后重试。"));}
             catch{if(current())failure(tr("暂未取得本人 Pro 权益和模型清单。当前算力与草稿保持不变。"));}
         };
+        if(openingPrompt!=null){
+            savedConnections();
+            if(content.Children.Count==0)DismissAccountDialog();
+            else action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+            return;
+        }
         load();
     }
 
