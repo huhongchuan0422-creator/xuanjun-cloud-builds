@@ -39,14 +39,14 @@ def _num(s):
 def _lines(pages):
     """Strip repeating page furniture, preserving sign-off lines and original page numbers."""
     blocks = [[x.strip() for x in _s(p).splitlines() if x.strip()] for p in pages]
-    headings = Counter(_flat(b[0]) for b in blocks if b)
+    headings = Counter(_flat(x) for b in blocks for x in b[:2])
     result = []
     for page, lines in enumerate(blocks, 1):
         for pos, line in enumerate(lines):
             compact = _flat(line)
-            if re.fullmatch(r'[-—]*第?\d{1,4}页?[/／]?共?\d*页?[-—]*', compact):
+            if pos in (0,len(lines)-1) and re.fullmatch(r'[-—]*第?\d{1,4}页?[/／]?共?\d*页?[-—]*', compact):
                 continue
-            if not pos and headings[compact] >= 3 and re.search('采购文件|招标文件|磋商文件|采购项目|竞争性谈判文件', compact):
+            if pos<2 and headings[compact] >= 3 and re.search('采购文件|招标文件|磋商文件|采购项目|竞争性谈判文件', compact):
                 continue
             line = re.sub(r'^[-—]\s*\d+\s*[-—]\s*', '', line)
             if line:
@@ -71,19 +71,158 @@ def _heading(line):
     return kind, _num(m['num']), title
 
 
+_MARKER = re.compile(r'^(?P<tag>(?:附件|附表|附录|格式|表格|样表|表))[\s：:（(]*'
+                     r'(?P<no>[一二三四五六七八九十百\dA-Z]+(?:[-—－.]\d+)*)[、.．:：)）\s]*(?P<label>.*)$')
+_DIVISION = re.compile(r'^第'+_DIGIT+r'(?:章|篇|部分)(?=合同|项目|需求|资格|符合性|评审|评标|评分|采购|招标|政府采购|技术|用户|图纸|工程量|拟签)')
+_ORDER = re.compile(r'^(?:第'+_DIGIT+r'(?:章|节|部分)|[（(]?[一二三四五六七八九十百\dA-Z]+(?:[-－—.]\d+)*[、.．:：)）])\s*')
+_FORM = re.compile(r'^(?:第'+_DIGIT+r'(?:章|篇|部分|节))?(?:商务|技术)?'
+                   r'(?:投标|响应|报价|应答|磋商|谈判|采购响应)(?:文件|书)(?:组成及|编制|的|有关|相关|参考|及|主要)?格式(?:及附件)?[：:]?$')
+
+
+def _key(label):
+    label = _flat(label)
+    label = _MARKER.sub(r'\g<label>', label)
+    label = _ORDER.sub('',label)
+    label = re.sub(r'[（(](?:格式|按|仅|如有|见|内容|每人|服务|自拟|需|适用|详见|供)[^）)]*[）)]$','',label)
+    return re.sub(r'[^\w\u4e00-\u9fff]','',re.sub(r'的?格式$','',label)).replace('査','查')
+
+
+def _bounds(lines):
+    marks = [i for i,(_,s) in enumerate(lines) if _FORM.fullmatch(_flat(s))]
+    if not marks:
+        return 0,len(lines)
+    chapter = [i for i in marks if _flat(lines[i][1]).startswith('第')]
+    start = (chapter or marks)[-1]+1
+    stop = next((i for i in range(start,len(lines)) if _DIVISION.match(_flat(lines[i][1]))),len(lines))
+    return start, stop
+
+
+def _attachments(lines, start, stop):
+    # A form number can be a line on its own. Repeated numbering does not imply
+    # that the same form recurs; use the physical order, including subforms.
+    entries=[]
+    for i in range(start,stop):
+        page, line = lines[i]
+        marker=_MARKER.fullmatch(_flat(line))
+        if not marker or marker['tag'] not in ('格式','附件','附表','附录','表格','样表'):
+            continue
+        title=marker['label']
+        if not title and i+1<stop:
+            title=_ORDER.sub('',_flat(lines[i+1][1]))
+            if i+2<stop and not _BODY.search(title) and re.fullmatch(r'.{1,12}(?:声明函|情况表|承诺书|明细表|汇总表)',_flat(lines[i+2][1])):
+                title+=_flat(lines[i+2][1])
+        if not 1<len(title)<=64 or re.search(r'[。；;]|^(?:要求|应|需|提供|为|见|详见|中|和|及|的|所示|本公司)',title):
+            continue
+        entries.append({'title':title,'page':page})
+    if len(entries)>=2:
+        first=entries[0]['page']
+        for page,s in lines[start:stop]:
+            if page>=first:
+                break
+            if _flat(s).endswith(('索引表','检索表')):
+                entries.insert(0,dict(title=_flat(s),page=page))
+                break
+    return entries
+
+
+def _clean_page_text(lines):
+    result=[]
+    for line in lines:
+        s=line.strip()
+        if not s:continue
+        if len(s)==1 and '\u4e00'<=s<='\u9fff' and result:
+            # Fix a repeated glyph at a PDF line seam. Do not collapse ordinary
+            # duplicate Chinese characters or monetary figures inside sentences.
+            if result[-1].endswith(s):
+                continue
+            result[-1]+=s
+        elif result and _flat(s)==_flat(result[-1]) and 2<=len(s)<=45 and _BODY.search(s):
+            continue
+        else:
+            result.append(s)
+    return '\n'.join(result)
+
+
+def hydrate(pages, outline):
+    """Ground each supplied title in the original page stream, in reading order.
+
+    Both endpoints are one-based, inclusive PDF pages. Matching uses a monotone
+    cursor so several forms on one page never receive one another's declarations.
+    """
+    lines=_lines(pages)
+    start,stop=_bounds(lines)
+    if not lines or start>=stop:return []
+    positions={}
+    for i in range(start,stop):
+        positions.setdefault(lines[i][0],[]).append(i)
+    def integer(x,default):
+        m=re.search(r'\d+',str(x))
+        return int(m[0]) if m else default
+    anchors=[]
+    cursor=start
+    for item in outline:
+        if not isinstance(item,dict):continue
+        title=_s(item.get('title'))
+        first=integer(item.get('page'),0)
+        last=integer(item.get('end'),first)
+        target=_key(title)
+        if not target or not (1<=first<=len(pages)):continue
+        matches=[]
+        for page in dict.fromkeys((first,first+1,first-1)):
+            for i in positions.get(page,[]):
+                if i<cursor:continue
+                text=_flat(lines[i][1])
+                if len(text)>96 or '....' in text or '……' in text:continue
+                m=_MARKER.fullmatch(text)
+                pieces=''
+                for j in range(i,min(i+3,stop)):
+                    if lines[j][0]!=page:break
+                    pieces+=_flat(lines[j][1])
+                    key=_key(pieces)
+                    if not key or len(key)>96:continue
+                    score=0
+                    if key==target:score=100
+                    elif min(len(key),len(target))>=4 and (key.startswith(target) or target.startswith(key)):
+                        score=70
+                    elif len(target)>=5 and target in key and len(key)<=len(target)+16:
+                        score=56
+                    if score:
+                        matches.append((score-abs(page-first)*38-(j-i)*2+(5 if m else 0),-i,j+1))
+        if matches:
+            _,neg_i,body=max(matches)
+            i=-neg_i
+        else:
+            possible=[x for x in positions.get(first,[]) if x>=cursor]
+            if not possible:continue
+            i=possible[0]
+            if anchors and lines[anchors[-1][0]][0]==first:
+                # A descriptive label cannot split two forms without a real heading.
+                i=next((x for x in possible if _MARKER.fullmatch(_flat(lines[x][1])) or _heading(lines[x][1])),None)
+                if i is None:continue
+            body=i
+        if anchors and i>cursor and _MARKER.fullmatch(_flat(lines[i-1][1])) and not _key(lines[i-1][1]):
+            i-=1
+        if body<stop and _key(lines[body][1])==target and body>i:
+            body+=1
+        anchors.append((i,body,title,max(first,min(last,len(pages)))))
+        cursor=max(i+1,body)
+    result=[]
+    for n,(i,body,title,last) in enumerate(anchors):
+        end=anchors[n+1][0] if n+1<len(anchors) else stop
+        if n+1==len(anchors) and last>lines[i][0]:
+            end=next((j for j in range(body,end) if lines[j][0]>last),end)
+        values=[s for _,s in lines[body:end] if not _FORM.fullmatch(_flat(s))]
+        result.append(dict(title=title,page=lines[i][0],text=_clean_page_text(values)))
+    return result
+
+
 def outline(pages: list[str]):
     """Return ordered form titles and their source bodies, with one-based PDF pages."""
     lines = _lines(pages)
-    marks = []
-    for i, (_, line) in enumerate(lines):
-        key = _flat(line)
-        if len(key) <= 34 and _FORMAT.fullmatch(key.rstrip('：:')):
-            marks.append(i)
-    if marks:
-        begin = marks[-1] + 1
-    else:
-        begin = 0
-    stop = next((i for i in range(begin, len(lines)) if begin and _NEXT.match(_flat(lines[i][1]))), len(lines))
+    begin, stop = _bounds(lines)
+    entries = _attachments(lines, begin, stop)
+    if begin and len(entries)>=3 and len(entries)>=len({p for p,_ in lines[begin:stop]})/3:
+        return hydrate(pages,entries)
     found = []
     for i in range(begin, stop):
         page, line = lines[i]
@@ -180,10 +319,12 @@ def _table(doc, headers, rows):
 def _kind(title):
     if re.search('投标函|报价函|响应函|投标书|竞标函', title):
         return 'letter'
-    if re.search('身份证明|法定代表人证明|负责人证明', title):
+    if re.search('身份证明|法定代表人(?:资格)?证明|负责人证明', title):
         return 'legal'
     if re.search('委托|授权书', title):
         return 'proxy'
+    if re.search('承诺|声明|告知函|保证函', title):
+        return 'statement'
     if re.search('报价|开标|价格清单|明细表|分项价', title):
         return 'price'
     if re.search('业绩|履约情况', title):
@@ -206,23 +347,103 @@ def _destination(section, chapters):
     if re.search(r'报价|价格分|投标价格|下浮率', key):
         options = ('price','letter')
     elif re.search(r'业绩|类似项目|同类合同', key):
-        options = ('cases','business','qualification')
+        options = ('cases','business')
     elif re.search(r'资质|人员配备|项目经理|服务人员|企业证|供应商实力|获奖|职称|人员配置|综合实力|团队实力|拟投入人员', key):
-        options = ('business','qualification')
+        options = ('business',)
     else:
-        options = ('solution','match','business')
+        options = ('solution',)
     for tag in options:
         indices = [i for i,c in enumerate(chapters) if _kind(c['title']) == tag]
         if indices:
             return max(indices, key=lambda i: len(set(chapters[i]['title']) & set(key)))
-    return next((i for i,c in enumerate(chapters) if _kind(c['title'])=='other'), len(chapters)-1)
+    return None
+
+
+def _chapter_name(c, pages, number):
+    """Use the actual source prefix, including repeated form numbers and subforms."""
+    title=_s(c['title'])
+    if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册'):
+        return title
+    page=c.get('page')
+    if isinstance(page,int) and 1<=page<=len(pages):
+        lines=[_flat(s) for s in pages[page-1].splitlines() if _flat(s)]
+        for k,s in enumerate(lines):
+            if _key(s)!=_key(title):
+                continue
+            if k:
+                prev=_MARKER.fullmatch(lines[k-1])
+                if prev and not prev['label']:
+                    return prev['tag']+prev['no']+'　'+title
+            m=_MARKER.fullmatch(s)
+            if m:return m['tag']+m['no']+'　'+title
+            m=_ORDER.match(s)
+            if m:return m[0]+title
+    return str(number)+'　'+title
 
 
 def _sign(doc, name):
     doc.add_paragraph('投标人（盖单位章）　'+name+'\n法定代表人或其委托代理人（签字或盖章）　【待签】\n日期　【年　月　日】')
 
 
+_COLS = sorted(set('''序号 编号 分项名称 分类名称 项目名称 项目编号 采购编号 服务名称 明细内容 项目概况 项目规模 项目内容 服务内容 工作内容 主要内容 分项报价 报价费用 金额 费用 合同名称 合同金额 合同签订日期 合同签订时间 签订时间 签订日期 服务时间 实施时间 服务期 服务期限 履约期限 服务地点 项目负责人 采购单位 联系人 联系电话 联系方式 服务对象 甲方名称 名称 规格 规格型号 型号 品牌 生产厂家 产地 单位 计量单位 数量 单价 合价 总价 含税单价 含税总价 报价 备注 年份 姓名 性别 年龄 出生年月 文化程度 最高学历 学历 毕业院校 毕业时间 专业 证书名称 证书编号 证书号码 岗位 职务 职称 工龄 工作年限 主要工作经历 拟任职务 拟任岗位 人数 工资 月工资 年工资 采购要求 招标要求 技术要求 响应内容 商务条款 偏离情况 偏离说明 出资方式 出资金额 占全部股份比例 统一社会信用代码'''.split()),key=lambda x:-len(x))
+_COL = re.compile(r'(?:'+ '|'.join(map(re.escape,_COLS))+r')(?:[（(][^()（）]{1,12}[)）])?')
+
+
+def _columns(line):
+    plain = _flat(line).strip('｜|')
+    tokens = [x for x in re.split(r'[ \t|｜]+',line.strip()) if x]
+    if 3<=len(tokens)<=10 and all(len(x)<=20 for x in tokens) and sum(bool(_COL.fullmatch(x)) for x in tokens)>=3:
+        return tokens
+    result=[]
+    while plain:
+        m=_COL.match(plain)
+        if not m:return []
+        result.append(m[0])
+        plain=plain[m.end():].lstrip('|｜')
+    return result if 3<=len(result)<=10 else []
+
+
 def _original(doc, text, vals):
+    """Recover editable columns from source headers instead of an empty run of labels."""
+    lines=_s(text).splitlines()
+    i=0
+    pending=[]
+    while i<len(lines):
+        head=[]
+        for j in range(i,min(i+5,len(lines))):
+            merged=' '.join(lines[i:j+1])
+            candidate=_columns(merged)
+            if candidate:
+                head=candidate
+                break
+            if not _COL.match(_flat(lines[j])) or len(merged)>90:break
+        if not head:
+            pending.append(lines[i])
+            i+=1
+            continue
+        _prose(doc,'\n'.join(pending),vals)
+        pending=[]
+        i=j+1
+        rows=[]
+        while i<len(lines):
+            item=lines[i].strip()
+            if _columns(item)==head:
+                i+=1
+                continue
+            if not re.match(r'^(?:\d{1,3}(?:\s|$)|合计|小计|总计|…+)',item):
+                break
+            cells=re.split(r'\t+|\s{2,}|[｜|]',item)
+            if len(cells)==1:cells=item.split(maxsplit=len(head)-1)
+            if len(cells)>len(head):break
+            rows.append(cells+['']*(len(head)-len(cells)))
+            i+=1
+        if not rows or rows[0][0] in ('合计','总计'):
+            rows.insert(0,['【待核】']*len(head))
+        _table(doc,head,rows)
+    _prose(doc,'\n'.join(pending),vals)
+
+
+def _prose(doc, text, vals):
     """Keep declarations, instructions and subordinate forms from the supplied text."""
     body = re.sub(r'(?<=[\u4e00-\u9fff])\n(?=[\u4e00-\u9fff]{1,4}[)）])', '', _s(text))
     if not body:
@@ -289,6 +510,8 @@ def build(out: Path, pages, info, company, answers):
     out = Path(out)
     out.mkdir(exist_ok=True,parents=True)
     chapters = info.get('outline') or outline(pages)
+    if chapters and any('text' not in c for c in chapters):
+        chapters=hydrate(pages, chapters)
     if not chapters:
         raise ValueError('未能定位独立投标格式章节，请核对原件目录和正文')
     sections = info.get('sections') or []
@@ -310,15 +533,31 @@ def build(out: Path, pages, info, company, answers):
             '投标范围':get('scope','投标范围'),
             '合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
+    chapters=list(chapters)
     mapping = [[] for _ in chapters]
     for i,s in enumerate(sections):
-        mapping[_destination(s,chapters)].append(i)
+        idx=_destination(s,chapters)
+        if idx is None:
+            key=s['title']
+            if re.search('报价|价格分|投标价格|下浮率',key):
+                appendix='附册　报价响应表'
+            elif re.search('业绩|同类合同|资质|人员配备|项目经理|企业证|综合实力|拟投入人员',key):
+                appendix='附册　商务响应'
+            else:
+                appendix='附册　技术方案及服务响应'
+            idx=next((j for j,c in enumerate(chapters) if c['title']==appendix),None)
+            if idx is None:
+                idx=len(chapters)
+                chapters.append(dict(title=appendix,page=None,text=''))
+                mapping.append([])
+        mapping[idx].append(i)
+    headings=[_chapter_name(c,pages,i) for i,c in enumerate(chapters,1)]
     def write(doc,idx):
         c=chapters[idx]
         title=_s(c['title'])
         kind=_kind(title)
         body=_s(c.get('text'))
-        doc.add_heading(str(idx+1)+'　'+title,1)
+        doc.add_heading(headings[idx],1)
         if kind in ('letter','price'):
             _price(doc,name,vals,info)
         if kind=='legal':
@@ -352,8 +591,8 @@ def build(out: Path, pages, info, company, answers):
     full.add_paragraph('项目编号　'+vals['项目编号']+'\n投标人　'+name+'\n【单位盖章】\n法定代表人或委托代理人　【签字或盖章】\n日期　【年　月　日】')
     full.add_page_break()
     full.add_heading('目录',1)
-    for i,c in enumerate(chapters,1):
-        full.add_paragraph(str(i)+'　'+c['title'])
+    for heading in headings:
+        full.add_paragraph(heading)
     titles=[]
     for i,c in enumerate(chapters):
         titles.append(c['title'])

@@ -15,7 +15,7 @@ OUTPUT=Path(os.getenv('BID_OUTPUT',str(ASSETS/'runs')))
 PORT=int(os.getenv('BID_PORT','18768'))
 ADDR=f'127.0.0.1:{PORT}'
 origin='http://'+ADDR
-files={}; tasks={}; pending={}; register=threading.Lock(); serial=threading.Lock()
+files={}; tasks={}; pending={}; register=threading.Lock(); serial=threading.Lock(); public_queue=threading.BoundedSemaphore(2)
 sha=lambda b:hashlib.sha256(b).hexdigest()
 def allowed_source(b):
     # Only public material designated by the operator. Never accept a client flag.
@@ -32,8 +32,7 @@ def select(info,key):
     pack=next(p for p in info['packs'] if p['name']==key)
     parts={**info,**pack,'name':info['name'],'pack':key}
     parts.pop('packs')
-    if not parts['sections'] or not parts['outline']:
-        raise ValueError('未识别到评分或格式')
+
     return parts
 
 def book(out,info,rows):
@@ -68,6 +67,8 @@ def book(out,info,rows):
     wb.save(out/'核算.xlsx')
 
 def make(out,info,co,state):
+    assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
+    info.update({k:assessed[k] for k in ('name','packCode','code','scope','limit','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')
@@ -87,21 +88,25 @@ def make(out,info,co,state):
     with zipfile.ZipFile(out/'package.zip','w',zipfile.ZIP_DEFLATED) as z:
         for p in [*out.glob('*.docx'),out/'核算.xlsx']:z.write(p,p.name)
         z.writestr('source.pdf',files[info['id']][2])
-    state.update(done=True,message='已生成',views=output,names=names,chapters=chapters,review=rows)
+    state.update(done=True,analysis=assessed,message='已生成',views=output,names=names,chapters=chapters,review=rows)
 
 def worker(out,info,co,state):
     try:
-        with serial:
-            request=dict(public=allowed_source(files[info['id']][2]),name=info['name'],pack=info['pack'],scope=info['scope'],sections=info['sections'],outline=[x['title'] for x in info['outline']],terms={k:info.get(k) for k in ['duration','quality','validity','code','limit']})
+        public=allowed_source(files[info['id']][2])
+        with (public_queue if public else serial):
+            request=dict(pages=files[info['id']][1],code=info['code'],deadline=info['deadline'],buyer=info['buyer'],public=public,name=info['name'],pack=info['pack'],scope=info['scope'],sections=info['sections'],outline=[x['title'] for x in info['outline']],terms={k:info.get(k) for k in ['duration','quality','validity','code','limit']})
             (out/'request.json').write_text(json.dumps(request,ensure_ascii=False),encoding='utf8')
             proc=subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(R/'runner.py'),str(out)],stdout=subprocess.PIPE,encoding='utf8',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-            for line in proc.stdout:state['message']=line.strip()
+            for line in proc.stdout:
+                if line.startswith('起草 ') and 'analysis' not in state:
+                    state['analysis']=json.loads((out/'analysis.json').read_text(encoding='utf8'))
+                state['message']=line.strip()
             if proc.wait():raise ValueError('模型未完成，检查授权和可用服务')
             state['message']='正在编排 Word 分册和核算表'
             make(out,info,co,state)
     except Exception as e:
         state.update(error='生成未完成，请核对原文和可用的模型服务')
-        import traceback;traceback.print_exc()
+        print(type(e).__name__,flush=True)
 
 class Web(BaseHTTPRequestHandler):
  def log_message(self,*args):pass

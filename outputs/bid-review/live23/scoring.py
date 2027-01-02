@@ -15,8 +15,8 @@ _GROUP = re.compile(
 _NUM = r'\d+(?:\.\d+)?'
 _PTS = re.compile(rf'\((?:满分|共计|共|最高|计)?(?:{_NUM}(?:分)?[-—–~至])?({_NUM})(分)?\)')
 _LABEL = re.compile(r'[\u4e00-\u9fffA-Za-z、及与和]+$')
-_STOP = re.compile(r'(?:第[一二三四五六七八九十\d]+章(?:采购需求|招标需求|服务内容|合同|投标文件格式|响应文件格式)|'
-                   r'(?:^|[。\n])1[、.]评标方法|附件[:：]?废标条件)')
+_STOP = re.compile(r'(?m)^(?:第[一二三四五六七八九十\d]+(?:章|部分)(?:项目需求|采购需求|招标需求|服务内容|合同|投标文件|响应文件|采购合同)|'
+                   r'1[、.]评标方法|附件[:：]?废标条件|[一二三四五六七八九十]、.{0,10}考核评分表)')
 _AGGREGATE = re.compile(r'^(?:技术|商务|综合|价格|报价|经济|服务)(?:标|部分|评分|分|方案|实力)?$')
 
 
@@ -70,35 +70,55 @@ def _headings(pages):
     return marks
 
 
-def _value(m, unit):
+def _amount(fragment, unit=False, two_columns=False):
+    """Use a separate money view. Keep numeric cell separators and precision."""
+    start = re.match(r'[\s:为()元万人民币￥¥]*', fragment).end()
+    value = fragment[start:]
+    money = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
+    if two_columns:
+        # Only skip a budget column if the two cells are distinguishable.
+        pair = re.match(rf'({money})[ \t]+({money})(?![\d.])', value)
+        if pair:
+            value = value[pair.start(2):]
+        elif re.match(r'\d+\.\d{3,}\.', value):
+            # A flattened two-cell string with two decimal points is ambiguous.
+            return None
+    m = re.match(rf'({money})(万元?|元)?(?![\d.%])', value)
+    if not m or (not m[2] and not unit and '.' not in m[1] and len(m[1]) < 4):
+        return None
     raw = m[1].replace(',', '')
-    amount = Decimal(raw) * (10000 if m[2] == '万' or (not m[2] and unit) else 1)
+    amount = Decimal(raw) * (10000 if (m[2] or '').startswith('万') or (not m[2] and unit) else 1)
+    if len(raw.split('.')[0]) > 13 or amount <= 0 or amount != amount.quantize(Decimal('0.01')):
+        return None
     return _number(amount)
 
 
 def _limits(pages):
     """Prefer explicit ceilings to budgets. Never assign a whole-project sum to a lot."""
-    price = re.compile(r'(?<![\d.])(\d[\d,]*(?:\.\d+)?)\s*(万)?元?')
     name = re.compile(rf'(?<![\dA-Z])第?({_ID}){_LOT}')
     cap = re.compile(r'(?:最高(?:投标)?限价|招标控制价|最高投标报价|最高采购限价|采购限价)')
     lots, total = {}, set()
     for text in pages:
-        flat = text.replace('\n', ' ')
+        # In a price table adjacent columns must not become a single number
+        # when stripping spacing from Chinese labels.
+        flat = unicodedata.normalize('NFKC', text)
+        flat = re.sub(r'(?<=\d)[ \t]+(?=\d)', '\t', flat)
+        flat = re.sub(r'[^\S\t\n]', '', flat)
         for m in cap.finditer(flat):
-            segment = flat[m.end():m.end()+600]
+            segment = flat[m.end():m.end()+1200]
             unit = bool(re.match(r'[\s:(]*万元', segment))
             anchor = re.search(rf'第?({_ID}){_LOT}[:\s]*$', flat[max(0,m.start()-12):m.start()])
-            direct = re.match(r'[\s:为()元万人民币￥]*', segment)
-            val = price.match(segment, direct.end())
-            if val and ('.' in val[1] or '元' in val[0] or len(val[1]) >= 4 or unit):
+            paired = re.search(r'预算(?:金额|价)?(?:\(万元?\)|\(元\))?\s*(?:包)?$',flat[max(0,m.start()-24):m.start()])
+            val = _amount(segment,unit)
+            if val is not None:
                 target = lots.setdefault(anchor[1], set()) if anchor else total
-                target.add(_value(val, unit))
+                target.add(val)
+            segment = re.split(r'第[一二三四五六七八九十]+章|预算金额[:为]|合同履行期限|[。；]',segment,1)[0]
             for lot in name.finditer(segment):
                 rest = segment[lot.end():]
-                start = re.match(r'[\s:为人民币￥]*', rest).end()
-                n = price.match(rest, start)
-                if n and ('.' in n[1] or '元' in n[0] or len(n[1]) >= 4 or unit):
-                    lots.setdefault(lot[1], set()).add(_value(n, unit))
+                n = _amount(rest,unit,bool(paired))
+                if n is not None:
+                    lots.setdefault(lot[1], set()).add(n)
     return lots, total
 
 
@@ -109,6 +129,8 @@ def _title(before):
     for row in reversed(chunks):
         if not row:
             continue
+        if re.search(r'分值区间|(?:因素|项目)分值|评分标准$|评审标准$|评分办法$',row):
+            break
         if len(row) > 24 or not _LABEL.fullmatch(row) or row in ('分', '得分', '不得分', '作为得分依据','为得分依据'):
             if row == '分' and not title:
                 title = row
@@ -129,6 +151,65 @@ def _title(before):
     return title
 
 
+_COL_HEADER = re.compile(r'(?:评审|评标|评分|评议)(?:内容|项目|因素|指标|细项|项|标准)\s*(?:分值|权重|分数)(?:区间)?')
+_COL_RANGE = re.compile(rf'(?m)^([\u4e00-\u9fff]{{0,20}})({_NUM})[-—–~至]({_NUM})分?(?=[^\d.]|$)')
+_GRADE = re.compile(r'(?m)^(?:\(\d+\))?([\u4e00-\u9fff、\n]{2,45})\((\d+(?:[、,]\d+){2,})分?\)')
+
+
+def _score_start(pages):
+    """Crucially, performance deductions are not supplier selection factors."""
+    choices = []
+    for i,page in enumerate(pages,1):
+        flat=page.replace('\n','')
+        if re.search(r'考核评分表|考核细则|考核结果应用|月度考核|考核项目考核得分|考核说明得分',flat) and not _COL_HEADER.search(page):
+            continue
+        if _COL_HEADER.search(page) or re.search(r'分值(?:组成|构成).{0,75}(?:商务|报价|价格|技术).{0,8}\d+分',flat):
+            choices.append((3,i))
+        elif re.search(r'评分细则|评标办法前附表|评审办法前附表|打分细则|分值设置',flat) and len(_PTS.findall(flat))>2:
+            choices.append((2,i))
+        elif re.search(r'(?:评分|评审|投标|评标).{0,12}(?:总分|满分)[:为]?\d+分', flat):
+            choices.append((1,i))
+    return min(choices,key=lambda x:(-x[0],x[1]))[1] if choices else 1
+
+
+def _column_rows(src, start, boundaries, target):
+    """Read numeric ranges as their own column, not scores awarded for individual grades."""
+    header = _COL_HEADER.search(src)
+    if not header:
+        return []
+    cells = [m for m in _COL_RANGE.finditer(src,header.end())
+             if Decimal(m[2]) < Decimal(m[3]) <= target]
+    result = []
+    for j,cell in enumerate(cells):
+        end=cells[j+1].start() if j+1<len(cells) else len(src)
+        body=src[cell.end():end].strip()
+        title=_title(src[max(0,cell.start()-90):cell.start(2)])
+        # Some tables have a merged category on the left and the specific
+        # factor on the right of the weight column.
+        right=re.match(r'\((?:主观|客观)(?:评审|评分)?因素\)([^\n:]{2,40})',body)
+        if right:
+            title=right[1]
+        if not title:
+            continue
+        weight=Decimal(cell[3])
+        grades=[]
+        for g in _GRADE.finditer(body):
+            marks=[Decimal(x) for x in re.split('[、,]',g[2])]
+            if marks==sorted(marks) and marks[-1]>0:
+                grades.append((g,g[1].replace('\n',''),marks[-1]))
+        if grades and sum(g[2] for g in grades)==weight:
+            for i,(m,label,points) in enumerate(grades):
+                where=src.find(body,cell.end())+m.start()
+                finish=grades[i+1][0].start() if i+1<len(grades) else len(body)
+                result.append(dict(title=label,points=_number(points),
+                    page=start+bisect_right(boundaries,where)-1,
+                    requirement=body[m.start():finish].replace('\n','')))
+        else:
+            result.append(dict(title=title,points=_number(weight),
+                page=start+bisect_right(boundaries,cell.start())-1,requirement=body.replace('\n','')))
+    return result
+
+
 def _extract(pages, start, end, first=0, last=None):
     # Compact only for recognition. Keep offsets into original (line-preserving)
     # source so that wraps, page references and clause boundaries stay intact.
@@ -146,7 +227,7 @@ def _extract(pages, start, end, first=0, last=None):
     for page in subset:
         boundaries.append(pos)
         pos += len(page) + 1
-    total = re.search(rf'(?:总分|总计|满分)[:为]?({_NUM})分', compact)
+    total = re.search(rf'(?:总分(?:值)?|(?:综合评分|综合打分|项目评审|评分表)[,:]?(?:的)?满分)[:为]?({_NUM})分', compact[:2400])
     target = Decimal(total[1]) if total else Decimal(100)
     rows = []
     for token in _PTS.finditer(compact):
@@ -204,6 +285,9 @@ def _extract(pages, start, end, first=0, last=None):
             title=full[0]
         leaves.append(dict(title=title, points=_number(weight), page=page,
                            requirement=clause or title))
+    column_rows = _column_rows(src,start,boundaries,target)
+    if column_rows and sum(Decimal(str(r['points'])) for r in leaves)!=target:
+        leaves = column_rows
     actual = sum((Decimal(str(row['points'])) for row in leaves),Decimal())
     if not leaves:
         issues.append('没有识别到独立评分项，请核对评分原表。')
@@ -218,10 +302,9 @@ def analyze(pages: list[str]) -> dict:
         return dict(packs=[], issues=['文件没有可读取的页面。'])
     text = list(_lines(pages))
     marks = _headings(text)
-    limits, total = _limits(text)
+    limits, total = _limits(pages)
     if not marks:
-        start = next((i for i,p in enumerate(text,1)
-                      if re.search(r'分值(?:组成|构成)|总分[:为]?\d+分|评分分值', p.replace('\n',''))),1)
+        start = _score_start(text)
         marks=[(start,0,list(limits) or [''])]
     packs = {}
     for i,(start,offset,ids) in enumerate(marks):
@@ -246,4 +329,9 @@ def analyze(pages: list[str]) -> dict:
                     packs[key]['issues'].append('存在多张不同的评分表，请确认适用版本。')
                 continue
             packs[key]=record
+    for key,amounts in limits.items():
+        if key not in packs:
+            packs[key]=dict(name=key+'包',start=1,end=len(text),sections=[],scores=[],total=100,
+                            limit=next(iter(amounts)) if len(amounts)==1 else None,
+                            issues=['有独立限价，但尚未定位该标包评分表，请按原件复核。'])
     return dict(packs=list(packs.values()))
