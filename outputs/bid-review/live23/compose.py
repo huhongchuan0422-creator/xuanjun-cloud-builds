@@ -926,6 +926,9 @@ def _span(text, needle, start=0):
     return re.compile(r'\s*'.join(map(re.escape,key))).search(text,start)
 
 
+def _starred(clause):
+    return bool(re.match(r'^[（(一二三四五六七八九十0-9.、)）]*★(?!号|标记|的条款)',_flat(clause['requirement'])))
+
 def _mandatory_rows(columns,clauses):
     rows=[]
     for n,clause in enumerate(clauses,1):
@@ -998,7 +1001,8 @@ def _render_forms(doc,c,vals,mandatory):
                 if not row[j] and key in ('投标人名称','投标方名称','供应商名称','项目名称','项目编号','包号','采购编号','招标编号'):
                     row[j]=vals[key]
         if mandatory and re.search('★|实质性(?:要求|条款)|强制性条款',_s(f.get('title'))):
-            rows=_mandatory_rows(columns,mandatory) or rows
+            relevant=[x for x in mandatory if _starred(x)] if '★' in f['title'] else mandatory
+            rows=_mandatory_rows(columns,relevant) or rows
         _table(doc,columns,rows or [['']*len(columns)])
         cursor=end
         if suffix and not after and _flat(suffix) not in _flat(body):
@@ -1069,6 +1073,20 @@ def build(out: Path, pages, info, company, answers):
                 chapters.append(dict(title=appendix,page=None,text=''))
                 mapping.append([])
         mapping[idx].append(i)
+    clauses=info.get('mandatory') or []
+    assigned=set()
+    for chapter in chapters:
+        for form in chapter.get('_forms',[]):
+            label_text=_s(form.get('title'))
+            if not re.search('★|实质性(?:要求|条款)|强制性条款',label_text):continue
+            subset=[x for x in clauses if _starred(x)] if '★' in label_text else clauses
+            filled=_mandatory_rows(form['columns'],subset)
+            for clause,row in zip(subset,filled):
+                if clause['response'] and any(clause['response'] in cell for cell in row):assigned.add(id(clause))
+    remaining=[x for x in clauses if id(x) not in assigned]
+    if remaining:
+        chapters.append(dict(title='附册　逐条响应表',text='',page=None,_responses=remaining))
+        mapping.append([])
     headings=[_chapter_name(c,pages,i) for i,c in enumerate(chapters,1)]
     def write(doc,idx):
         c=chapters[idx]
@@ -1076,6 +1094,9 @@ def build(out: Path, pages, info, company, answers):
         body=_s(c.get('text'))
         kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
+        if c.get('_responses'):
+            _table(doc,['原件页码','招标要求','拟响应','证明材料'],[(str(x['page']),x['requirement'],x['response'],x['proof'] or '待核') for x in c['_responses']])
+            return
         if c.get('_forms'):
             _render_forms(doc,c,vals,info.get('mandatory'))
             return
