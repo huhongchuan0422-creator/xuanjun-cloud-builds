@@ -19,6 +19,7 @@ partial class Workspace {
     sealed class EnterpriseCreationDraft {
         internal string Text="",RequestId,Organization,Status;
         internal bool Sending;
+        internal Action RefreshOpenForm;
     }
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<CenterSession,EnterpriseCreationDraft> enterpriseApplicationDrafts=
         new System.Runtime.CompilerServices.ConditionalWeakTable<CenterSession,EnterpriseCreationDraft>();
@@ -118,6 +119,13 @@ partial class Workspace {
             create.IsEnabled=!draft.Sending&&!String.IsNullOrWhiteSpace(input.Text);
             input.IsReadOnly=draft.Sending||draft.RequestId!=null;
         };
+        // A reopened form shares this request, but has different controls.
+        draft.RefreshOpenForm=()=>{
+            if(!current())return;
+            status.Text=draft.Status??"";
+            refresh();
+        };
+        dialog.Closed+=(s,e)=>draft.RefreshOpenForm=null;
         input.TextChanged+=(s,e)=>{draft.Text=input.Text;refresh();};
         create.Click+=async(s,e)=>{
             var name=input.Text.Trim();
@@ -133,7 +141,7 @@ partial class Workspace {
                 draft.RequestId=request;
             }
             draft.Sending=true;refresh();
-            status.Text=WalletCopy(submit?"正在创建企业…":"正在核对企业列表…");
+            status.Text=draft.Status=WalletCopy(submit?"正在创建企业…":"正在核对企业列表…");
             try{
                 if(submit){
                     var request=draft.RequestId;
@@ -174,7 +182,11 @@ partial class Workspace {
             }catch(Exception){
                 draft.Status=CreationStatus(draft);
                 if(current())status.Text=draft.Status;
-            }finally{draft.Sending=false;if(current())refresh();}
+            }finally{
+                draft.Sending=false;
+                if(!current()&&draft.RequestId!=null)draft.Status=CreationStatus(draft);
+                if(draft.RefreshOpenForm!=null)draft.RefreshOpenForm();
+            }
         };
         refresh();
         dialog.Loaded+=(s,e)=>input.Focus();

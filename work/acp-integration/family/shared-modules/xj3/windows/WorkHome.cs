@@ -21,13 +21,7 @@ partial class Workspace {
  void AddWorkProjectStatus(string status,bool canRefresh){
   var row=Card(Translate("我的项目"),ProjectOverviewText(status),workHome);
   if(!canRefresh)return;
-  Button refresh=null;
-  refresh=Btn(ProjectOverviewText("刷新项目"),async()=>{
-   refresh.IsEnabled=false;
-   try{await RefreshAccount();}
-   finally{refresh.IsEnabled=true;}
-  });
-  ((StackPanel)row.Child).Children.Add(refresh);
+  AddProjectRetry((StackPanel)row.Child);
  }
  void DrawWork(){
   if(workHome==null||session==null||active!=null||(currentView!="工作台"&&currentView!="我的应用"))return;

@@ -116,7 +116,7 @@ partial class Workspace{
   Accent(card,"#0759c7");var container=(StackPanel)card.Child;
   if(session==null)return;
   if(rows.Length==0){
-   if(projectHint!="正在读取项目…")container.Children.Add(Btn(ProjectOverviewText("刷新项目"),async()=>await RefreshAccount()));
+   if(projectHint!="正在读取项目…")AddProjectRetry(container);
    return;
   }
   long epoch=generation;
@@ -130,6 +130,24 @@ partial class Workspace{
    });
    b.MaxWidth=260;b.ToolTip=f.Title;list.Children.Add(b);
   }
+ }
+ void AddProjectRetry(StackPanel card){
+  var owner=session;
+  var status=(TextBlock)card.Children[1];
+  Button refresh=null;
+  refresh=Btn(ProjectOverviewText("刷新项目"),async()=>{
+   if(!refresh.IsEnabled||!refresh.IsLoaded||owner==null||owner!=session)return;
+   refresh.IsEnabled=false;
+   status.Text=ProjectOverviewText("正在读取项目…");
+   try{await RefreshAccount();}
+   finally{
+    if(refresh.IsLoaded&&owner==session){
+     status.Text=ProjectOverviewText(projectHint);
+     refresh.IsEnabled=true;
+    }
+   }
+  });
+  card.Children.Add(refresh);
  }
  string ProjectOverviewText(string key){
 #if UNIFIED
