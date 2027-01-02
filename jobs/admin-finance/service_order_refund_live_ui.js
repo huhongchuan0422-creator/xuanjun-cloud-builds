@@ -33,12 +33,21 @@ function financeRefundAction(financeLink, row, label, page, active) {
    let receipt;
    const outcome = await send(request, data => { receipt = data; });
    if (!active()) return;
-   confirm.disabled = false;
-   cancel.disabled = false;
-   if (outcome === 'cancelled') return;
+   if (outcome === 'cancelled') {
+    confirm.disabled = false;
+    cancel.disabled = false;
+    return;
+   }
    if (receipt?.statementRef !== financeLink.statementRef || receipt.currency !== 'CNY'
        || receipt.amountFen !== quote.amountFen || receipt.state !== 'refunded') {
-    status.textContent = '请刷新原账单核对退款结果。';
+    status.textContent = '退款结果待核对，请刷新原账单查看余额和流水。';
+    const refresh = qButton('刷新原账单', async () => {
+     if (busy || !active()) return;
+     closeFinanceOrder();
+     await fetchTransactions(page);
+    });
+    section.replaceChildren(status,refresh);
+    refresh.focus();
     return;
    }
    closeFinanceOrder();
