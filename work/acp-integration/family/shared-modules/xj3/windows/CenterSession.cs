@@ -126,11 +126,18 @@ partial class Workspace {
    public string user_id{get;set;} public string nextCursor{get;set;}
    public Entry[] entries{get;set;}
   }
+  internal sealed class StatementPageUnsupported:Exception{}
+  public StatementPage StatementFirst(){
+   return ReadStatementPage(new{op="statement_page"});
+  }
   public StatementPage StatementAfter(string cursor){
+   if(String.IsNullOrWhiteSpace(cursor)||cursor.Length>256)throw new InvalidDataException();
+   return ReadStatementPage(new{op="statement_page",cursor});
+  }
+  StatementPage ReadStatementPage(object request){
    var owner=Id;
    if(String.IsNullOrEmpty(owner)||String.IsNullOrEmpty(marketProof))throw new Expired();
-   if(String.IsNullOrWhiteSpace(cursor)||cursor.Length>256)throw new InvalidDataException();
-   var page=Call<StatementPage>("wallet_order",new{op="statement_page",cursor});
+   var page=Call<StatementPage>("wallet_order",request);
    if(Id!=owner||page==null||page.user_id!=owner||page.entries==null||page.entries.Length>100||
       page.nextCursor!=null&&(page.entries.Length==0||page.nextCursor.Length>256||String.IsNullOrWhiteSpace(page.nextCursor)))
     throw new InvalidDataException();
@@ -384,7 +391,10 @@ partial class Workspace {
     }
    }catch(WebException ex){
     using(var resp=ex.Response as HttpWebResponse){
-     if(resp!=null&&resp.StatusCode==HttpStatusCode.ServiceUnavailable&&(op=="personal_pro"||op=="benefits"))
+     bool statementPage=op=="wallet_order"&&typeof(T)==typeof(StatementPage);
+     if(resp!=null&&statementPage&&((int)resp.StatusCode==400||(int)resp.StatusCode==404||(int)resp.StatusCode==409))
+      throw new StatementPageUnsupported();
+     if(resp!=null&&resp.StatusCode==HttpStatusCode.ServiceUnavailable&&(op=="personal_pro"||op=="benefits"||statementPage))
       throw new AccountServiceUnavailable();
 #if UNIFIED
      if(resp!=null&&(op=="enterprise_identity"||op=="change_password"||op=="market"||op=="personal_pro"||op=="market_execution")&&(int)resp.StatusCode==403){

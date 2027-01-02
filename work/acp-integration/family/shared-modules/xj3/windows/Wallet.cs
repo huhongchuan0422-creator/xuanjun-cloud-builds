@@ -99,6 +99,7 @@ partial class Workspace {
   Func<bool> isCurrent=()=>owner!=null&&session==owner&&viewEpoch==walletViewEpoch&&currentView==labels["wallet"]&&results.IsLoaded;
   bool readingStatement=false;
   string statementNotice=null;
+  CenterSession.StatementPage firstStatementPage=null;
   // Preserve only date filters on a page switch, never the account's statement rows.
   var dates=owner==null?new StatementDates():statementDates.GetValue(owner,key=>new StatementDates());
   start.SelectedDate=dates.Start;end.SelectedDate=dates.End;
@@ -119,7 +120,7 @@ partial class Workspace {
    if(income!=null)income.Text="";
    if(withdrawable!=null)withdrawable.Text=WithdrawableText(null);
   };
-  clearWalletRecords=clear;
+  clearWalletRecords=()=>{firstStatementPage=null;statementNotice=null;clear();};
   refreshStatement=()=>{
    clear();
    if(owner==null||session!=owner||currentView!=labels["wallet"])return;
@@ -202,7 +203,8 @@ partial class Workspace {
    }
    if(start.SelectedDate>end.SelectedDate){results.Children.Add(Text(WalletCopy("结束日期早于开始日期")));return;}
    if(statementNotice!=null){results.Children.Add(Text(WalletCopy(statementNotice)));return;}
-   if(report==null||report.entries==null){results.Children.Add(Text(WalletCopy("暂未取得本人流水")));return;}
+   var firstEntries=firstStatementPage==null?report?.entries:firstStatementPage.entries;
+   if(firstEntries==null){results.Children.Add(Text(WalletCopy("暂未取得本人流水")));return;}
    Action<bool,string[]> line=(heading,values)=>{
     var table=new Grid();
     int col=0;
@@ -215,7 +217,7 @@ partial class Workspace {
    };
    line(true,new[]{"发生时间","类型","项目","关联单号","金额","状态"});
    var first=start.SelectedDate;var last=end.SelectedDate;
-   var cursor=report.nextCursor;
+   var cursor=firstStatementPage==null?report?.nextCursor:firstStatementPage.nextCursor;
    var generation=statementVersion;
    bool reading=false;
    var visited=new HashSet<string>();
@@ -227,7 +229,7 @@ partial class Workspace {
     }
     if(cursor==null&&results.Children.Count==1)results.Children.Add(Text(WalletCopy("暂无符合条件的流水。")));
    };
-   append(report.entries);
+   append(firstEntries);
    if(cursor==null)return;
    Func<bool> active=()=>generation==statementVersion&&session==owner&&balance==verified&&
     currentView==labels["wallet"]&&results.IsLoaded;
@@ -355,20 +357,32 @@ partial class Workspace {
    if(start.SelectedDate>end.SelectedDate){refreshStatement();return;}
    readingStatement=true;
    query.IsEnabled=false;
+   int readGeneration=accountGeneration;
+   Func<bool> currentRead=()=>isCurrent()&&readGeneration==accountGeneration;
+   firstStatementPage=null;
    statementNotice="正在读取流水…";
    refreshStatement();
    try{
-    var latest=await Task.Run(()=>owner.Read());
-    if(!isCurrent())return;
-    statementNotice=latest!=null&&latest.verifiedOwner&&latest.statement!=null&&latest.statement.entries!=null
-     ?null:"暂未取得本人流水，请重新查询。";
-    if(latest!=null&&latest.verifiedOwner)balance=latest;
+    try{
+     var page=await Task.Run(()=>owner.StatementFirst());
+     if(!currentRead())return;
+     firstStatementPage=page;
+     statementNotice=null;
+    }catch(CenterSession.StatementPageUnsupported){
+     // An older deployment only supports statement_page with a cursor.
+     if(!currentRead())return;
+     var latest=await Task.Run(()=>owner.Read());
+     if(!currentRead())return;
+     statementNotice=latest?.verifiedOwner==true&&latest.statement?.entries!=null
+      ?null:"暂未取得本人流水，请重新查询。";
+     if(latest?.verifiedOwner==true)balance=latest;
+    }
    }catch(CenterSession.Expired){
-    if(isCurrent())ForgetAccount();
+    if(currentRead())ForgetAccount();
    }catch(CenterSession.AccountServiceUnavailable){
-    if(isCurrent())statementNotice="流水服务暂不可用，请稍后重新查询。";
+    if(currentRead())statementNotice="流水服务暂不可用，请稍后重新查询。";
    }catch{
-    if(isCurrent())statementNotice="暂时无法读取流水，请重新查询。";
+    if(currentRead())statementNotice="暂时无法读取流水，请重新查询。";
    }finally{
     readingStatement=false;
     query.IsEnabled=true;
