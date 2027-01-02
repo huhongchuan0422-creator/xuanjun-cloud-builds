@@ -1206,6 +1206,11 @@ partial class Workspace {
   readonly TextBlock selected=Text("未选择窗口",14,true);
   readonly TextBlock suggestion=Text("");
   readonly TextBlock usage=Text("",13);
+  readonly TextBlock pendingSpeech=Text("",13);
+  readonly StackPanel priorReplies=new StackPanel();
+  string replyToKeep;
+  readonly Queue<string> speechQueue=new Queue<string>();
+  volatile int speechEpoch;
   readonly TextBox input=new TextBox{MinHeight=54,MaxHeight=120,AcceptsReturn=true,
    TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8)};
   readonly Image preview=new Image{MaxHeight=210,Stretch=Stretch.Uniform};
@@ -1219,9 +1224,9 @@ partial class Workspace {
   readonly CheckBox spokenApproval=new CheckBox{Content="允许朗读本次预览口令确认点击或输入",Margin=new Thickness(4,6,4,6)};
   string approvalPhrase;
   System.Threading.CancellationTokenSource request;
-  VisionReply proposal;
+  volatile VisionReply proposal;
   byte[] digest;
-  bool paused,disposed,acting;
+  bool paused,disposed,acting,askingModel;
 
   internal VisionPanel(Workspace owner,Func<bool> authorized,string destination){
    this.owner=owner;this.authorized=authorized;
@@ -1271,21 +1276,25 @@ partial class Workspace {
    if(modelAvailable)body.Children.Add(input);
    ask=owner.Primary("发送画面并提问",()=>Ask(input.Text));
    if(modelAvailable)body.Children.Add(ask);
-   body.Children.Add(status);body.Children.Add(usage);body.Children.Add(preview);
+   body.Children.Add(status);body.Children.Add(usage);body.Children.Add(pendingSpeech);body.Children.Add(preview);
    body.Children.Add(suggestion);
    confirm=owner.Primary("确认执行本次操作",Execute);
    body.Children.Add(confirm);
+   body.Children.Add(priorReplies);
    System.Windows.Automation.AutomationProperties.SetName(input,"本次看屏问题");
    System.Windows.Automation.AutomationProperties.SetName(preview,"所选窗口画面");
    System.Windows.Automation.AutomationProperties.SetLiveSetting(status,System.Windows.Automation.AutomationLiveSetting.Polite);
    Dialog.Content=frame;
    Dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Dialog.Close();}};
    Dialog.Closed+=(s,e)=>Dispose();
-   input.TextChanged+=(s,e)=>{if(proposal!=null)ClearProposal();Paint();};
+   input.TextChanged+=(s,e)=>{
+    if(proposal!=null)Interrupt("问题已编辑，原预览已失效。");
+    else Paint();
+   };
    watch.Tick+=(s,e)=>{
     if(!authorized()){Dialog.Close();return;}
     if(target!=null&&!VisionWindowCapture.IsCurrent(target)){
-     StopVoice();target=null;paused=false;
+     StopVoice();ClearReplies();target=null;paused=false;
      localScroll.IsChecked=false;voiceQuestions.IsChecked=false;
      selected.Text="请重新选择窗口";
      Interrupt("窗口已关闭或身份已变化，协助已中止。");
@@ -1299,10 +1308,14 @@ partial class Workspace {
    bool ready=target!=null&&!paused&&request==null;
    pick.IsEnabled=request==null&&!paused;
    input.IsReadOnly=request!=null;
-   ask.IsEnabled=ready&&!String.IsNullOrWhiteSpace(input.Text);
+   ask.IsEnabled=ready&&speechQueue.Count==0&&!String.IsNullOrWhiteSpace(input.Text);
    confirm.Visibility=proposal==null?Visibility.Collapsed:Visibility.Visible;
    confirm.IsEnabled=ready&&proposal!=null;
-   cancel.IsEnabled=request!=null||proposal!=null;
+   cancel.IsEnabled=request!=null||proposal!=null||speechQueue.Count!=0;
+   cancel.Content=speechQueue.Count==0?"取消本次":"取消全部";
+   pendingSpeech.Visibility=speechQueue.Count==0?Visibility.Collapsed:Visibility.Visible;
+   pendingSpeech.Text=speechQueue.Count==0?"":"还有 "+speechQueue.Count+" 条语音指令，"+
+    (proposal==null?"本次完成后按顺序处理。":"确认当前预览后继续，也可取消全部。");
    pause.IsEnabled=target!=null;
    pause.Content=paused?"继续":"暂停";
    // Existing permissions can always be withdrawn, including during an action.
@@ -1314,7 +1327,7 @@ partial class Workspace {
   }
   void Pick(){
    if(request!=null||!authorized())return;
-   StopVoice();Interrupt("请选择窗口。");
+   StopVoice();ClearReplies();Interrupt("请选择窗口。");
    target=null;localScroll.IsChecked=false;voiceQuestions.IsChecked=false;
    selected.Text="未选择窗口";Paint();
    try{
@@ -1334,7 +1347,14 @@ partial class Workspace {
    if(!Current()||paused||request!=null)return;
    VisionVoice channel=null;
    channel=new VisionVoice(
-    line=>Dialog.Dispatcher.BeginInvoke(new Action(()=>{if(voice==channel&&Current())Hear(line);})),
+    line=>{
+     int epoch=speechEpoch;
+     var heardFor=proposal;
+     Dialog.Dispatcher.BeginInvoke(new Action(()=>{
+      if(voice!=channel||!Current())return;
+      if(epoch==speechEpoch||line=="停止协助"||line=="暂停协助"||line=="取消")Hear(line,heardFor);
+     }));
+    },
     failure=>Dialog.Dispatcher.BeginInvoke(new Action(()=>{
      if(voice==channel){StopVoice();Interrupt(failure);}
     })));
@@ -1343,48 +1363,76 @@ partial class Workspace {
    channel.Start(Dialog.Language.IetfLanguageTag);
    Paint();
   }
-  void Hear(string line){
+  void Hear(string line,VisionReply heardFor){
    if(line=="停止协助"){Dialog.Close();return;}
    if(line=="暂停协助"){Pause(true);return;}
    if(line=="继续协助"){if(paused)Pause(false);return;}
    if(paused)return;
    if(line=="取消"){Interrupt("已取消本次操作。");return;}
-   if(request!=null)return;
+   if(request!=null&&request.IsCancellationRequested){
+    status.Text="上次操作正在停止，本条指令未执行。请稍后重说。";return;
+   }
    string command=line.Trim().TrimEnd('。','！','.','!').Trim().ToLowerInvariant();
    string spoken=command.Replace(" ","");
+   if(spoken=="确认向上滚动"||spoken=="确认向下滚动"){
+    if(heardFor!=null&&heardFor==proposal&&voiceQuestions.IsChecked==true&&
+       ((proposal.Type=="scroll_up"&&spoken=="确认向上滚动")||
+        (proposal.Type=="scroll_down"&&spoken=="确认向下滚动")))Execute();
+    else status.Text="当前没有匹配的滚动预览，未执行。";
+    return;
+   }
    if(spoken.StartsWith("执行点击",StringComparison.Ordinal)||spoken.StartsWith("执行输入",StringComparison.Ordinal)){
     for(int i=0;i<10;i++)spoken=spoken.Replace("零一二三四五六七八九"[i],(char)('0'+i));
-    if(voice!=null&&voiceQuestions.IsChecked==true&&spokenApproval.IsChecked==true&&proposal!=null&&
+    if(voice!=null&&voiceQuestions.IsChecked==true&&spokenApproval.IsChecked==true&&heardFor!=null&&heardFor==proposal&&
        approvalPhrase!=null&&spoken==approvalPhrase)Execute();
     else status.Text="口令与当前预览不符，未执行。";
     return;
    }
-   bool up=command=="向上滚动"||command=="向上滾動"||command=="scroll up";
-   bool down=command=="向下滚动"||command=="向下滾動"||command=="scroll down";
-   if(up||down){
-    if(localScroll.IsChecked==true)RunAction(new VisionReply{Type=up?"scroll_up":"scroll_down"},true);
-    else status.Text="请先勾选允许语音直接滚动。";
-    return;
-   }
-   if(!modelAvailable||voiceQuestions.IsChecked!=true)return;
-   if(proposal!=null){
-    if((proposal.Type=="scroll_up"&&line=="确认向上滚动")||
-       (proposal.Type=="scroll_down"&&line=="确认向下滚动"))Execute();
-    return;
-   }
-   Ask(line);
+   bool scroll=ScrollCommand(command)!=null;
+   if(scroll&&localScroll.IsChecked!=true){status.Text="请先勾选允许语音直接滚动。";return;}
+   if(!scroll&&(!modelAvailable||voiceQuestions.IsChecked!=true))return;
+   speechQueue.Enqueue(line);
+   ContinueSpeech();
+  }
+  static string ScrollCommand(string command){
+   if(command=="向上滚动"||command=="向上滾動"||command=="scroll up")return "scroll_up";
+   if(command=="向下滚动"||command=="向下滾動"||command=="scroll down")return "scroll_down";
+   return null;
+  }
+  void ContinueSpeech(){
+   if(disposed)return;
+   Paint();
+   if(speechQueue.Count==0||request!=null||proposal!=null)return;
+   if(!Current()||paused||voice==null){Interrupt("协助已停止。");return;}
+   string line=speechQueue.Dequeue();
+   string scroll=ScrollCommand(line.Trim().TrimEnd('。','！','.','!').Trim().ToLowerInvariant());
+   if(scroll!=null&&localScroll.IsChecked==true)RunAction(new VisionReply{Type=scroll},true);
+   else if(scroll==null&&modelAvailable&&voiceQuestions.IsChecked==true)Ask(line);
+   else Interrupt("语音授权已变化，本次未执行。");
   }
   void Pause(bool value){
    paused=value;
+   if(value)ClearReplies();
    Interrupt(value?(voice==null?"已暂停。":"已暂停，仅监听继续和停止指令。"):"已继续，请重新提问。");
+  }
+  void ClearReplies(){
+   priorReplies.Children.Clear();replyToKeep=null;usage.Text="";
+  }
+  void KeepReply(){
+   if(String.IsNullOrEmpty(replyToKeep))return;
+   priorReplies.Children.Insert(0,Text(replyToKeep,13));
+   replyToKeep=null;usage.Text="";
   }
   void ClearProposal(){
    approvalPhrase=null;proposal=null;digest=null;suggestion.Text="";preview.Source=null;
   }
-  void Interrupt(string notice){
-   if(request!=null){
+  void Interrupt(string notice,bool cancelActive=true){
+   speechEpoch++;
+   if(speechQueue.Count!=0){speechQueue.Clear();notice+=" 待执行指令已清空。";}
+   if(cancelActive&&request!=null){
     request.Cancel();
-    notice+=acting?" 请核对原窗口是否已执行。":" 已发出的请求可能产生用量。";
+    if(acting)notice+=" 请核对原窗口是否已执行。";
+    else if(askingModel)notice+=" 已发出的请求可能产生用量。";
    }
    ClearProposal();status.Text=notice;Paint();
   }
@@ -1398,7 +1446,7 @@ partial class Workspace {
   static byte[] Hash(byte[] frame){using(var hash=SHA256.Create())return hash.ComputeHash(frame);}
   async void Ask(string question){
    if(!modelAvailable||!Current()||paused||request!=null||String.IsNullOrWhiteSpace(question))return;
-   ClearProposal();usage.Text="";
+   KeepReply();ClearProposal();usage.Text="";
    var subject=target;
    var source=request=new System.Threading.CancellationTokenSource();
    var token=source.Token;
@@ -1410,14 +1458,16 @@ partial class Workspace {
     if(token.IsCancellationRequested||!Current())return;
     Preview(frame);
     status.Text="正在向所选模型提问…";
-    submitted=true;
+    submitted=askingModel=true;
     var result=await owner.AskVisionAsync(frame,question,token);
+    askingModel=false;
     if(token.IsCancellationRequested||!Current())return;
     usage.Text=result.Usage;
     status.Text=result.Text;
+    replyToKeep=result.Text+"\n"+result.Usage;
     if(result.Type=="answer")return;
     if(result.X<0||result.Y<0||result.X>=subject.Width||result.Y>=subject.Height){
-     status.Text="目标位置超出所选窗口，未执行。";return;
+     Interrupt("目标位置超出所选窗口，未执行。",false);return;
     }
     var action=result.Type=="click"?"点击":result.Type=="type"?"输入文字":
      result.Type=="scroll_up"?"向上滚动":"向下滚动";
@@ -1433,11 +1483,11 @@ partial class Workspace {
     }
     digest=Hash(frame);proposal=result;
    }catch(Exception){
-    if(!token.IsCancellationRequested&&Current())status.Text=submitted?
-     "未确认模型回复，请核对用量。":"无法读取所选窗口，请确认窗口可见。";
+    if(!token.IsCancellationRequested&&Current())Interrupt(submitted?
+     "未确认模型回复，请核对用量。":"无法读取所选窗口，请确认窗口可见。",false);
    }finally{
     if(frame!=null)Array.Clear(frame,0,frame.Length);
-    source.Dispose();request=null;if(!disposed)Paint();
+    askingModel=false;source.Dispose();request=null;ContinueSpeech();
    }
   }
   void Execute(){
@@ -1448,7 +1498,7 @@ partial class Workspace {
    if(!Current()||paused||request!=null)return;
    var subject=target;var expected=digest;
    var focus=subject.CapturedFocus;int width=subject.Width,height=subject.Height;
-   ClearProposal();
+   KeepReply();ClearProposal();
    var source=request=new System.Threading.CancellationTokenSource();
    var token=source.Token;
    byte[] before=null,after=null;
@@ -1456,7 +1506,7 @@ partial class Workspace {
    try{
     if(GetForegroundWindow()!=subject.Window){
      if(!Dialog.IsActive||!SetForegroundWindow(subject.Window)){
-      status.Text="请将原窗口切到前台后重新提问。";return;
+      Interrupt("请将原窗口切到前台后重新提问。",false);return;
      }
      await Task.Delay(150,token);
     }
@@ -1469,7 +1519,7 @@ partial class Workspace {
      expected=Hash(before);
     }else if(GetForegroundWindow()!=subject.Window||focus!=subject.CapturedFocus||
        width!=subject.Width||height!=subject.Height||!Hash(before).SequenceEqual(expected)){
-     status.Text="画面或焦点已变化，请重新提问。";return;
+     Interrupt("画面或焦点已变化，请重新提问。",false);return;
     }
     acting=true;
     await Task.Run(()=>VisionWindowActions.Execute(subject,action.Type,action.X,action.Y,action.Value,token),token);
@@ -1481,19 +1531,19 @@ partial class Workspace {
     Preview(after);
     status.Text=Hash(after).SequenceEqual(expected)?"操作后画面未变化，请核对。":"画面已更新，请核对结果。";
    }catch(Exception){
-    if(!token.IsCancellationRequested&&Current())status.Text=acting?
-     "未能核实操作结果，请检查原窗口。":"未能核实目标窗口，未执行。";
+    if(!token.IsCancellationRequested&&Current())Interrupt(acting?
+     "未能核实操作结果，请检查原窗口。":"未能核实目标窗口，未执行。",false);
    }finally{
     if(before!=null)Array.Clear(before,0,before.Length);
     if(after!=null)Array.Clear(after,0,after.Length);
-    acting=false;source.Dispose();request=null;if(!disposed)Paint();
+    acting=false;source.Dispose();request=null;ContinueSpeech();
    }
   }
   public void Dispose(){
    if(disposed)return;
    disposed=true;watch.Stop();
    if(request!=null)request.Cancel();
-   StopVoice();ClearProposal();target=null;
+   StopVoice();speechQueue.Clear();ClearProposal();ClearReplies();target=null;
   }
  }
 
