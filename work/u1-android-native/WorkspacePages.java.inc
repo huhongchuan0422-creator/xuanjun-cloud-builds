@@ -1562,12 +1562,24 @@
                     show("company");return;
                 }
                 compose.removeView(loading);
+                // Only an explicitly selected first model can take an unbound draft.
+                // Never transfer a previous model's conversation or documents.
+                boolean firstChoice=personal&&choice!=null&&choice.matches(result)&&"".equals(entry.customerBinding);
+                String unboundText=firstChoice?entry.draft:"";
+                List<CustomerFiles.Item> unboundFiles=firstChoice?new ArrayList<>(entry.documents):Collections.emptyList();
                 if(personal)entry.selectConnection(result!=null?result.binding:unbound?"":"!unreadable",result==null?null:result.revision);
                 if(thread==null){
                     conversations.useDrafts(local,()->a.runOnUiThread(()->{
                         if(current.getAsBoolean()&&conversations.local==local)
                             Toast.makeText(a,"本机草稿未保存，请检查存储后重试。",Toast.LENGTH_LONG).show();
                     }));
+                    if(firstChoice&&local!=null&&entry.canLoadOriginal()&&entry.messages.isEmpty()&&entry.asked.isEmpty()&&
+                       (!unboundText.isEmpty()||!unboundFiles.isEmpty())){
+                        entry.draft=unboundText;
+                        entry.documents.addAll(unboundFiles);
+                        keepPersonalDraft(entry);
+                        entry.receipt="草稿已载入，未发送。请核对后点发送。";
+                    }
                     if(personal&&local==null)entry.receipt="暂时无法读取本机草稿，文字仅暂存。请重开聊天重试。";
                 }
                 field.setText(entry.draft);
@@ -1587,15 +1599,29 @@
                 }));
                 field.setEnabled(true);
                 directControls(field,compose,entry,result,saved);
+                if(field instanceof ChatDraftInput)((ChatDraftInput)field).finishLoading();
             });
         },"U1-load-draft").start();
     }
     private static final class ChatDraftInput extends EditText {
         private TextView sendAction;
+        private boolean loading=true;
+        private String pendingIdea;
         ChatDraftInput(android.content.Context context){super(context);}
+        void applyIdea(String label){
+            if(loading){pendingIdea=label;return;}
+            if(!isEnabled()||!isAttachedToWindow())return;
+            String prefix=label+"：";
+            if(!getText().toString().startsWith(prefix))getText().insert(0,prefix);
+            setSelection(length());requestFocus();
+        }
+        void finishLoading(){
+            loading=false;
+            if(pendingIdea!=null){applyIdea(pendingIdea);pendingIdea=null;}
+        }
         @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
             android.view.inputmethod.InputConnection connection=super.onCreateInputConnection(info);
-            if(connection!=null&&sendAction!=null&&sendAction.isEnabled()){
+            if(connection!=null&&sendAction!=null&&isEnabled()){
                 info.imeOptions=(info.imeOptions & ~(android.view.inputmethod.EditorInfo.IME_MASK_ACTION |
                     android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION)) |
                     android.view.inputmethod.EditorInfo.IME_ACTION_SEND;
@@ -1608,8 +1634,7 @@
         return android.view.inputmethod.BaseInputConnection.getComposingSpanStart(value)>=0 &&
             android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(value)>=0;
     }
-    private void bindChatDraftKeys(EditText field,TextView send,boolean hasConnection){
-        if(!hasConnection)return;
+    private void bindChatDraftKeys(EditText field,TextView send){
         if(field instanceof ChatDraftInput)((ChatDraftInput)field).sendAction=send;
         Runnable keyboardSend=()->{
             if(!host.frozen()&&field.isAttachedToWindow()&&field.hasFocus()&&
@@ -1659,30 +1684,45 @@
         final ConversationList records=origin==null?conversations:origin.records;
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=origin==null?null:
             host.privateAuthority(origin.member,origin.employee);
-        TextView note=text("正在读取已保存的模型…",14,INK,false);
+        TextView note=text("正在读取本人可用的模型…",14,INK,false);
         body.addView(note);
         dialog("选模型",body);
         Dialog window=overlay;
+        CustomerSettings.Directory directory=new CustomerSettings.Directory();
+        window.setOnDismissListener(ignored->directory.close());
         java.util.function.BooleanSupplier visible=()->overlay==window&&window.isShowing()&&root==frame&&
             signedIn.getAsBoolean()&&active(origin==null?"chat":"company-chat")&&companyThread==origin&&entry==records.active&&
             (origin==null?records.ordinary(entry):origin.belongs(account,host.selectedCompany()))&&
             !entry.sending&&pendingPicker==null&&!host.frozen();
+        Runnable retry=()->{
+            if(!visible.getAsBoolean())return;
+            window.dismiss();
+            showTopicModels(entry,selection);
+        };
         new Thread(()->{
             try{
-                List<CustomerSettings.ModelChoice> choices=CustomerSettings.choices(a,account);
+                List<CustomerSettings.ModelChoice> choices=directory.choices(a,account,signedIn);
                 a.runOnUiThread(()->{
                     if(!visible.getAsBoolean())return;
                     if(choices.isEmpty()){
-                        note.setText("暂未取得当前账号可用的模型连接，请稍后再试。");return;
+                        note.setText((directory.failed?"暂未能读取本人授权的模型目录。":
+                            directory.empty?"当前连接的授权目录没有可用模型。":
+                            "此设备上尚未绑定当前账号的模型连接。")+"未发送，草稿和附件已保留。");
+                        body.addView(button("重新读取",true,retry),lp(-1,-2,8));
+                        return;
                     }
                     note.setText(origin==null?"仅切换本话题。各模型的草稿、附件和历史分别保留。":
                         "尚未接通企业额度。可明确选择本人已授权的模型开新私聊，由本人连接计费，原话题内容不会转交。");
+                    if(directory.failed||directory.empty){
+                        note.append(directory.failed?"\n部分连接的目录暂不可用。":"\n部分连接未返回可用模型。");
+                        body.addView(button("重新读取",false,retry),lp(-1,-2,8));
+                    }
                     for(CustomerSettings.ModelChoice choice:choices){
                         boolean selected=choice.matches(selection)&&CustomerSettings.isCurrent(a,account,selection);
                         String label=choice.model+" · "+choice.destination;
                         if(choices.stream().anyMatch(other->other!=choice&&choice.model.equals(other.model)&&
                                 choice.destination.equals(other.destination)))
-                            label+=" · 连接 "+(choices.indexOf(choice)+1);
+                            label+=" · 连接 "+choice.connection;
                         final String destination=label;
                         TextView option=button((selected?"当前已选 · ":"")+label,selected,()->{
                             if(!visible.getAsBoolean())return;
@@ -1720,7 +1760,17 @@
                                 }
                             },"U1-select-model").start();
                             };
-                            if(origin==null){apply.run();return;}
+                            if(origin==null){
+                                if(!"".equals(entry.customerBinding)||entry.draft.isEmpty()&&entry.documents.isEmpty()){
+                                    apply.run();return;
+                                }
+                                body.removeAllViews();body.addView(note);
+                                note.setText(destination+"\n将未连接时的草稿和 "+entry.documents.size()+
+                                    " 个附件载入该模型的空白对话。不会覆盖已有内容，仍需手动发送。");
+                                body.addView(button("选择并载入草稿",true,apply),lp(-1,-2,8));
+                                body.addView(button("取消",false,window::dismiss),lp(-1,-2,8));
+                                return;
+                            }
                             body.removeAllViews();body.addView(note);
                             note.setText(origin.member.company+" · "+destination+
                                 "\n使用本人的模型连接，由本人连接计费，不扣企业额度。仅发送新私聊中你主动提交的内容"+
@@ -1736,7 +1786,9 @@
                 });
             }catch(Exception unavailable){
                 a.runOnUiThread(()->{
-                    if(visible.getAsBoolean())note.setText("暂时无法读取已保存的模型。请关闭后重试。");
+                    if(!visible.getAsBoolean())return;
+                    note.setText("暂时无法读取当前账号的模型。未发送，草稿和附件已保留。");
+                    body.addView(button("重新读取",true,retry),lp(-1,-2,8));
                 });
             }
         },"U1-model-choices").start();
@@ -1777,7 +1829,7 @@
                 topicModels.get(entry)!=null&&topicModels.get(entry).matches(selection));
         String connectionStatus=modelReady?(thread==null?"当前模型：":"本人连接计费 · ")+selection.profile.model:thread!=null?
             "本机尚未取得企业模型连接。草稿仅在本次登录期间暂存。":
-            "AI 对话暂不可用，仍可编写草稿。";
+            selection!=null?"暂时无法读取本机草稿。请重新读取后发送。":"还未选择模型。点发送可先选模型，确认后再发送。";
         if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
         TextView status=text(connectionStatus,12,0xff536986,false);
         TextView invite=button("邀请成员",false,()->{
@@ -1892,7 +1944,27 @@
         compose.addView(controls,lp(-1,-2,10));
         compose.addView(status,lp(-1,-2,8));
         if(modelReady)bindSavedDirectSend(field,send,status,entry,selection,voiceCurrent);
-        else{send.setEnabled(false);send.setAlpha(.5f);}
+        else{
+            boolean reloadDraft=thread==null&&selection!=null&&conversations.local==null;
+            host.uiLanguage().description(send,reloadDraft?"重新读取草稿":"发送前选择模型");
+            Runnable paint=()->{
+                boolean enabled=!entry.sending&&(!field.getText().toString().trim().isEmpty()||!entry.documents.isEmpty());
+                send.setEnabled(enabled);send.setAlpha(enabled?1f:.5f);
+            };
+            field.addTextChangedListener(watch(value->paint.run()));
+            send.setOnClickListener(v->{
+                if(!send.isEnabled()||!voiceCurrent.getAsBoolean()||host.frozen()||overlayShowing()||
+                   !field.isAttachedToWindow()||!field.isEnabled()||!active(chatPage)||thread!=companyThread||
+                   conversations.active!=entry||entry.sending||pendingPicker!=null)return;
+                if(isLocalTaskCommand(field.getText().toString())){
+                    status.setText("此任务命令暂不可用，原稿已保留。");return;
+                }
+                if(reloadDraft){open(chatPage);return;}
+                models.performClick();
+            });
+            bindChatDraftKeys(field,send);
+            paint.run();
+        }
     }
     private void bindSavedDirectSend(EditText field,TextView send,TextView status,ConversationList.Entry entry,
             CustomerSettings.Selection selection,java.util.function.BooleanSupplier accountCurrent){
@@ -2009,7 +2081,7 @@
                 }
             });
         });
-        bindChatDraftKeys(field,send,true);
+        bindChatDraftKeys(field,send);
         paint.run();
     }
     private LinearLayout.LayoutParams mobileToolSlot(){
@@ -2463,11 +2535,15 @@
         main.addView(prompt,lp(-1,dp(32),0));
         LinearLayout ideas=line();ideas.setGravity(Gravity.CENTER);main.addView(ideas);
         LinearLayout compose=col();compose.setBackground(bg(WHITE,18,0xff7cafff));compose.setPadding(dp(12),dp(6),dp(12),dp(6));
-        EditText field=input(new ChatDraftInput(a),"向玄钧 AI 新发消息",true);
+        ChatDraftInput field=new ChatDraftInput(a);
+        input(field,"向玄钧 AI 新发消息",true);
         field.setBackground(null);field.setEnabled(false);field.setTextSize(16*scale());
         compose.addView(field,lp(-1,dp(51),0));
         for(String label:new String[]{"整理资料","撰写方案","分析数据"}){
-            TextView idea=button(label,false,()->{if(field.isEnabled()){field.setText(label+"："+field.getText());field.setSelection(field.length());field.requestFocus();}});
+            TextView idea=button(label,false,()->{
+                if(!host.frozen()&&!overlayShowing()&&companyThread==thread&&pendingPicker==null)
+                    field.applyIdea(label);
+            });
             idea.setTextSize(13*scale());idea.setMinHeight(dp(36));idea.setPadding(dp(8),0,dp(8),0);
             LinearLayout.LayoutParams space=lp(-2,dp(36),0);space.setMarginStart(dp(5));ideas.addView(idea,space);
         }

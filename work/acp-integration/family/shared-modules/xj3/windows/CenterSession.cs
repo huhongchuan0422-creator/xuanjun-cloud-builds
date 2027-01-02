@@ -558,7 +558,8 @@ partial class Workspace {
    if(v.rule==null&&r.user_id==Id){
     var history=v.statement;
     return new Benefits{verifiedOwner=true,storedWallet=v.storedWallet,serviceGifts=v.serviceGifts,servicePacks=v.servicePacks,
-     statement=history==null?null:new Statement{entries=history.entries,nextCursor=history.nextCursor}};
+     statement=history==null?null:new Statement{entries=history.entries,nextCursor=history.nextCursor,
+      cnyPerUsdt=history.cnyPerUsdt,quoteExpires=history.quoteExpires}};
    }
    if(v.rule!="WEB-23")throw new InvalidDataException();
    v.verifiedOwner=r.user_id==Id;return v;

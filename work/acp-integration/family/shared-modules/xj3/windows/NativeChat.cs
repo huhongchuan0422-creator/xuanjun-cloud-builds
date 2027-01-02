@@ -879,7 +879,8 @@ partial class Workspace {
   if(IsUnifiedEnterprise(chatThread)){await SendUnifiedEnterprise(original);return;}
   if(chatThread.Unified.Pro!=null){await SendPro(original);return;}
   if(!chatThread.Unified.LocalComputeExplicit){
-   chatHint.Text=EnterpriseAccountText("平台直连暂不可用。草稿已保留。");
+   chatHint.Text=EnterpriseAccountText("请先选择模型。草稿和附件已保留。");
+   if(CustomerChatActive(session,chatThread))ShowPro();
    return;
   }
 #endif
@@ -1676,14 +1677,17 @@ partial class Workspace {
 #if UNIFIED
   bottom.Margin=new Thickness(0,8,0,0);
 #endif
-  chatHint=Text(thinking?"正在本机生成回答…":HasLocalModel()?"本机文本模型 · Qwen2.5 · 对话不会上传":"本机未安装离线模型，当前可编辑草稿。",13);
 #if UNIFIED
+  chatHint=Text(freeSelected?(thinking?"正在本机生成回答…":"本机文本模型 · Qwen2.5 · 对话不会上传"):
+   personalSource&&PrivateProChat(chatThread)?"请先选择模型。草稿和附件已保留。":"",13);
   chatHint.Text=EnterpriseAccountText(chatHint.Text);
   if(chatThread!=null&&chatThread.Unified.Pro!=null){
    thinking=draft.IsReadOnly=chatThread.Unified.Busy;
    chatHint.Text=thinking?EnterpriseAccountText("正在等待 Pro 回复…"):ProDraftHint(chatThread);
   }
    if(chatThread!=null&&chatThread.Unified.CustomerModel!=null)RenderCustomerChatHint(chatThread);
+#else
+  chatHint=Text(thinking?"正在本机生成回答…":HasLocalModel()?"本机文本模型 · Qwen2.5 · 对话不会上传":"本机未安装离线模型，当前可编辑草稿。",13);
 #endif
   chatHint.Margin=new Thickness(2,0,2,6);
   bottom.Children.Add(chatHint);

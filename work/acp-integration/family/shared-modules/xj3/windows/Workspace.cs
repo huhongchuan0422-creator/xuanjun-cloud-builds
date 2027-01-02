@@ -1281,7 +1281,7 @@ partial class Workspace:Window{
    iconComparison.Children.Add(previewFigure);
    iconCard.Children.Add(iconComparison);
 
-   var status=Text("尚未选择图标。");
+   var status=Text("请先点击“选择本地图标”。");
    var iconConfirm=Btn("确认图标预览",()=>{
     iconConfirmed=true;
     showRestoredPreview(status,"已确认电脑版图标，可以核价购买。");
@@ -1341,7 +1341,7 @@ partial class Workspace:Window{
      previousIcon=asset.activeReference;
      iconChoices.Remove(iconKind);
      clearIconPreview();
-     image.Source=previousIcon==null?original:ReadStyleImage(asset);status.Text="尚未选择图标。";
+     image.Source=previousIcon==null?original:ReadStyleImage(asset);status.Text="请先点击“选择本地图标”。";
     }
     iconHistory.Children.Clear();
     int entryNumber=0;
@@ -1536,6 +1536,34 @@ partial class Workspace:Window{
   var retryUsdt=Btn("重新核价",()=>refreshUsdt());
   panel.Children.Add(retryUsdt);
   int quoteVersion=0;
+  var priceOwner=session;
+  bool quoted=false;
+  decimal? displayedRate=null;
+  string quoteNotice="";
+  // Wallet rates are expiring display references only. The order still needs its own quote.
+  Action<bool> paintReference=force=>{
+   if(quoted||session!=priceOwner||!panel.Children.Contains(pricing))return;
+   var rate=priceOwner!=null&&balance!=null&&balance.verifiedOwner?WalletReferenceRate(balance.statement):null;
+   if(!force&&displayedRate==rate)return;
+   displayedRate=rate;
+   int activeTab=previewState.Tab;
+   var option=currencyRows[activeTab][1];
+   option.Content=foreign?"USDT · 暂无报价":"USDT";
+   unitPrice.Text="人民币 ¥9.90 / 项";
+   if(foreign)pricing.Text=quoteNotice;
+   if(!rate.HasValue)return;
+   int count=activeTab==2?navigationCount:1;
+   decimal unit=Decimal.Round(9.90m/rate.Value,2,MidpointRounding.AwayFromZero);
+   decimal total=Decimal.Round(9.90m*count/rate.Value,2,MidpointRounding.AwayFromZero);
+   if(unit<=0)return;
+   string per="≈ "+unit.ToString("0.00",CultureInfo.InvariantCulture)+" USDT / "+(activeTab==2?"项":"次");
+   option.Content=activeTab==2&&count>0?"≈ "+total.ToString("0.00",CultureInfo.InvariantCulture)+" USDT":per;
+   if(activeTab==2)unitPrice.Text+="    "+per;
+   if(foreign)pricing.Text="按钱包有效汇率折算，仅供参考。"+quoteNotice;
+  };
+  EventHandler refreshRate=(s,e)=>paintReference(false);
+  pricing.Loaded+=(s,e)=>{expireBenefit.Tick+=refreshRate;paintReference(true);};
+  pricing.Unloaded+=(s,e)=>expireBenefit.Tick-=refreshRate;
   refreshUsdt=async()=>{
    int version=++quoteVersion;
    int tab=previewState.Tab;
@@ -1543,39 +1571,48 @@ partial class Workspace:Window{
    foreach(var pair in currencyRows)pair[1].Content="USDT";
    foreach(var button in buyButtons)button.Content=foreign?"查看报价":"购买";
    retryUsdt.Visibility=foreign?Visibility.Visible:Visibility.Collapsed;
-   unitPrice.Text="人民币 ¥9.90 / 项";
+   quoted=false;
+   quoteNotice="";
    pricing.Text="";
+   paintReference(true);
    if(!foreign)return;
    var source=session;
    if(source==null){pricing.Text="请登录后核对 USDT 报价。";return;}
    var changes=tab==2?options.Children.OfType<CheckBox>().Where(item=>item.IsChecked==true)
     .Select(item=>new Dictionary<string,string>{{"kind","hide-navigation"},{"target",(string)item.Tag}}).ToArray():
     new[]{new Dictionary<string,string>{{"kind",tab==0?"desktop-icon":"desktop-color"}}};
-   if(changes.Length==0){pricing.Text="请选择要隐藏的项目后核价。";return;}
-   pricing.Text="正在核对 USDT 报价…";
+   if(changes.Length==0){quoteNotice="请选择要隐藏的项目后核价。";paintReference(true);return;}
+   quoteNotice="正在核对 USDT 报价…";
+   paintReference(true);
+   if(!displayedRate.HasValue)usdt.Content="USDT · 核价中";
    try{
     var result=await Task.Run(()=>source.QuotePersonalization(changes));
     if(version!=quoteVersion||session!=source||!panel.Children.Contains(pricing))return;
     VerifyPersonalizationQuote(result,changes);
     if(String.IsNullOrEmpty(result.usdtQuote)){
-     pricing.Text="本次只取得人民币报价。USDT 报价暂不可用，请重新核价。";
+     quoteNotice="本次只取得人民币报价。USDT 报价暂不可用，请重新核价。";
+     paintReference(true);
      return;
     }
     if(!ValidPersonalizationUsdt(result.usdtQuote))throw new InvalidDataException();
     var unit=changes.Length==1?result.usdtQuote:result.usdtUnitQuote;
     bool hasUnit=ValidPersonalizationUsdt(unit);
-    usdt.Content=result.usdtQuote+" USDT";
-    if(tab==2&&hasUnit)unitPrice.Text="人民币 ¥9.90 / 项    "+unit+" USDT / 项";
-    pricing.Text=(hasUnit?unit+" USDT / "+(tab==2?"项":"次")+" · ":"单价暂未取得 · ")+
+    quoted=true;
+    usdt.Content="≈ "+result.usdtQuote+" USDT"+(tab==2?"":" / 次");
+    unitPrice.Text="人民币 ¥9.90 / 项"+(tab==2&&hasUnit?"    ≈ "+unit+" USDT / 项":"");
+    pricing.Text="参考价 · "+(hasUnit?unit+" USDT / "+(tab==2?"项":"次")+" · ":"单价暂未取得 · ")+
      (tab==2?"已选 "+changes.Length+" 项 · ":"")+
      "合计 "+result.usdtQuote+" USDT。当前仅可核价，USDT 支付暂不可用。";
    }catch(CenterSession.Expired){
     if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))ForgetAccount();
    }catch(InvalidDataException){
-    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))
-     pricing.Text="报价与当前选择不符或金额无效，请重新核价。";
+    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing)){
+     quoteNotice="报价与当前选择不符或金额无效，请重新核价。";paintReference(true);
+    }
    }catch(Exception){
-    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))pricing.Text="暂未取得 USDT 报价，请重新核价。";
+    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing)){
+     quoteNotice="暂未取得 USDT 报价，请重新核价。";paintReference(true);
+    }
    }
   };
   refreshUsdt();

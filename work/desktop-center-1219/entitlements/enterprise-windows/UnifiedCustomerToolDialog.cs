@@ -36,7 +36,9 @@ partial class Workspace {
         Func<CustomerModelSettings> connection=()=>{
             if(!active())return null;
             try{
-                var saved=ReadCustomerProfile(owner.Id,protocol);
+                var bound=thread.Unified.CustomerModel;
+                var saved=bound!=null&&bound.CatalogSource!=null&&bound.Protocol==protocol?
+                    ReadSelectedProfile(owner.Id,bound):ReadCustomerProfile(owner.Id,protocol);
                 return turn.Matches(saved)?saved:null;
             }catch(Exception){return null;}
         };

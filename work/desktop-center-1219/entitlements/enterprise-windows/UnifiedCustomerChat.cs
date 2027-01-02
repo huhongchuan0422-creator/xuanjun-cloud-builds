@@ -141,7 +141,7 @@ partial class Workspace {
     sealed class CustomerChatSelection {
         internal readonly ConnectionDraft Draft=new ConnectionDraft();
         internal readonly string Endpoint,Model,Credential,Protocol;
-        internal string DraftOwner,DraftBinding;
+        internal string DraftOwner,DraftBinding,CatalogSource;
         internal readonly List<string> Turns=new List<string>();
         internal readonly List<string> Files=new List<string>();
         internal readonly Dictionary<string,string> UsedFiles=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -190,6 +190,8 @@ partial class Workspace {
         public Guid Thread {get;set;}
         public string Binding {get;set;}
         public string Protocol {get;set;}
+        public string CatalogSource {get;set;}
+        public string CatalogModel {get;set;}
         public string Text {get;set;}
         public List<SavedCustomerAttempt> Pending {get;set;}
     }
@@ -197,6 +199,8 @@ partial class Workspace {
         public Guid Thread {get;set;}
         public string Binding {get;set;}
         public string Protocol {get;set;}
+        public string CatalogSource {get;set;}
+        public string CatalogModel {get;set;}
         public string Text {get;set;}
         public string Request {get;set;}
     }
@@ -258,6 +262,8 @@ partial class Workspace {
             if(draft.Text.Length==0&&(value.Thread!=chatThread.Id||value.Binding!=selection.DraftBinding))return;
             value.Thread=chatThread.Id;value.Binding=selection.DraftBinding;
             value.Protocol=selection.Protocol;value.Text=draft.Text;
+            value.CatalogSource=selection.CatalogSource;
+            value.CatalogModel=selection.CatalogSource==null?null:selection.Model;
             WriteCustomerDraft(account,value);
         }catch(Exception ex){
             if(!CustomerDraftStorageError(ex))throw;
@@ -286,14 +292,17 @@ partial class Workspace {
             if(saved==null)return false;
             if(String.IsNullOrEmpty(saved.Text)&&saved.Pending!=null){
                 var last=saved.Pending.LastOrDefault();
-                if(last!=null){saved.Thread=last.Thread;saved.Binding=last.Binding;saved.Protocol=last.Protocol;saved.Text=last.Text;}
+                if(last!=null){
+                    saved.Thread=last.Thread;saved.Binding=last.Binding;saved.Protocol=last.Protocol;saved.Text=last.Text;
+                    saved.CatalogSource=last.CatalogSource;saved.CatalogModel=last.CatalogModel;
+                }
             }
             if(saved.Thread==Guid.Empty||String.IsNullOrEmpty(saved.Text))return false;
-            var settings=ReadCustomerProfile(owner.Id,saved.Protocol);
+            var settings=ReadSelectedProfile(owner.Id,saved.Protocol,saved.CatalogSource,saved.CatalogModel);
             if(settings==null||CustomerDraftBinding(settings)!=saved.Binding||chatThreads.Any(t=>t.Id==saved.Thread))return false;
             var thread=CreateChat(generalChat,"");
             thread.Id=saved.Thread;
-            SelectCustomerConnection(owner,thread,settings);
+            SelectCustomerConnection(owner,thread,settings,saved.CatalogSource);
             thread.Unified.CustomerModel.Draft.Text=saved.Text;
             var pending=saved.Pending==null?null:saved.Pending.LastOrDefault(a=>a.Thread==saved.Thread&&a.Binding==saved.Binding);
             if(pending!=null)thread.Unified.CustomerModel.Status="原请求 "+pending.Request+" 待核。同文另发需要明确确认。";
@@ -310,7 +319,8 @@ partial class Workspace {
         var value=ReadCustomerDraft(selection.DraftOwner)??new SavedCustomerDraft();
         if(value.Pending==null)value.Pending=new List<SavedCustomerAttempt>();
         value.Pending.Add(new SavedCustomerAttempt{Thread=thread.Id,Binding=selection.DraftBinding,
-            Protocol=selection.Protocol,Text=input,Request=request});
+            Protocol=selection.Protocol,Text=input,Request=request,CatalogSource=selection.CatalogSource,
+            CatalogModel=selection.CatalogSource==null?null:selection.Model});
         WriteCustomerDraft(selection.DraftOwner,value);
     }
     static void ResolveCustomerDraftAttempt(string account,string request){
@@ -324,7 +334,21 @@ partial class Workspace {
             saved.Pending.Where(a=>a.Thread==thread.Id&&a.Binding==selection.DraftBinding);
     }
 
-    void SelectCustomerConnection(CenterSession owner,ChatThread thread,CustomerModelSettings settings){
+    // A catalog choice is local to the topic. Reopen the same account's original profile
+    // every time and never rewrite or reuse a changed binding.
+    static CustomerModelSettings ReadSelectedProfile(string owner,string protocol,string source,string model){
+        var profile=ReadCustomerProfile(owner,protocol);
+        if(source==null)return profile;
+        if(profile==null||!ClawCatalogAvailable(profile)||CustomerDraftBinding(profile)!=source||
+           String.IsNullOrWhiteSpace(model)||model.Any(Char.IsControl))return null;
+        profile.Model=model;
+        return profile;
+    }
+    static CustomerModelSettings ReadSelectedProfile(string owner,CustomerChatSelection selected){
+        if(selected==null||owner!=selected.DraftOwner)return null;
+        return ReadSelectedProfile(owner,selected.Protocol,selected.CatalogSource,selected.Model);
+    }
+    void SelectCustomerConnection(CenterSession owner,ChatThread thread,CustomerModelSettings settings,string catalogSource=null){
         var state=thread.Unified;
         if(state.CustomerConnections==null)
             state.CustomerConnections=new Dictionary<Tuple<string,string,string,string,string>,CustomerChatSelection>();
@@ -338,6 +362,7 @@ partial class Workspace {
             if(settings.Protocol==CustomerGenerateContent)selection.UseStream=ValidateCustomerDestination(settings);
             state.CustomerConnections.Add(key,selection);
         }
+        selection.CatalogSource=catalogSource;
         SwitchCustomerDraft(thread,selection);
     }
 
@@ -877,12 +902,12 @@ partial class Workspace {
             return;
         }
         CustomerModelSettings settings;
-        try{settings=nativeText?ReadCustomerProfile(owner.Id,selection.Protocol):ReadCustomerModel(owner.Id);}
+        try{settings=ReadSelectedProfile(owner.Id,selection);}
         catch(Exception){settings=null;}
         if(settings==null||settings.Endpoint!=selection.Endpoint||settings.Model!=selection.Model||
            settings.Protocol!=selection.Protocol||
            CustomerChatProfileKey(settings)!=selection.Credential){
-            notice("本机客户模型连接已变更，请在设置中重新选择。草稿已保留。");return;
+            notice("模型连接已变更，请点击“选模型”重新选择。草稿已保留。");return;
         }
         var turns=contextPreview??selection.Turns.ToArray();
         var priorFiles=new Dictionary<string,string>(selection.ReusedFiles,StringComparer.OrdinalIgnoreCase);
@@ -1001,7 +1026,7 @@ partial class Workspace {
                         if(toolCurrent())notice("未将所选文本发送给模型。草稿已保留。"+toolMeter.Summary());
                         return;
                     }
-                    var verified=ReadCustomerProfile(owner.Id,settings.Protocol);
+                    var verified=ReadSelectedProfile(owner.Id,selection);
                     var continuation=nativeText?
                         ((CustomerNativeToolTurn)turn).Continue(verified,approved,toolCurrent,stop.Token):
                         ((CustomerToolTurn)turn).Continue(verified,approved,toolCurrent,stop.Token);

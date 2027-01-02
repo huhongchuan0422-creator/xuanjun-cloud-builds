@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -138,6 +141,45 @@ partial class Workspace {
     }
     void ShowPro(){ShowProModelPicker(null,null);}
 
+    sealed class ClawDirectory {
+        public ClawEntry[] data;
+    }
+    sealed class ClawEntry {
+        public string id;
+    }
+    static bool ClawCatalogAvailable(CustomerModelSettings profile){
+        if(profile==null||String.IsNullOrWhiteSpace(profile.Key)||profile.Key.Any(Char.IsControl))return false;
+        var uri=CustomerModelEndpoint(profile.Endpoint);
+        return uri.IsDefaultPort&&uri.Host.Equals("claw.xuanjunai.xin",StringComparison.OrdinalIgnoreCase)&&
+            ((profile.Protocol==CustomerChatCompletions&&uri.PathAndQuery=="/v1/chat/completions")||
+             (profile.Protocol==CustomerResponses&&uri.PathAndQuery=="/v1/responses"));
+    }
+    static async Task<string[]> ClawAccountModels(CustomerModelSettings profile,CancellationToken token){
+        if(!ClawCatalogAvailable(profile))throw new InvalidDataException();
+        var request=(HttpWebRequest)WebRequest.Create("https://claw.xuanjunai.xin/v1/models");
+        request.AllowAutoRedirect=false;
+        request.UseDefaultCredentials=false;
+        request.Proxy=null;
+        request.KeepAlive=false;
+        request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
+        request.Accept="application/json";
+        request.Headers["Authorization"]="Bearer "+profile.Key;
+        using(token.Register(request.Abort)){
+            token.ThrowIfCancellationRequested();
+            using(var reply=(HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false)){
+                if(reply.StatusCode!=HttpStatusCode.OK)throw new InvalidDataException();
+                using(var reader=new StreamReader(reply.GetResponseStream())){
+                    var raw=await reader.ReadToEndAsync().ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    var result=new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Deserialize<ClawDirectory>(raw);
+                    if(result==null||result.data==null)throw new InvalidDataException();
+                    return result.data.Where(x=>x!=null&&!String.IsNullOrWhiteSpace(x.id)&&!x.id.Any(Char.IsControl))
+                        .Select(x=>x.id).Distinct(StringComparer.Ordinal).ToArray();
+                }
+            }
+        }
+    }
+
     void ShowProModelPicker(string openingPrompt,string openingCaption){
         if(thinking||closeAccountDialog!=null||!PersonalComputeAvailable())return;
         if(chatThread.GroupChat||chatThread.SharedRoom!=null||!chatThread.Scope.Equals(generalChat)){
@@ -165,9 +207,11 @@ partial class Workspace {
         var scrollArea=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         box.Children.Add(scrollArea);
+        var catalogStop=new CancellationTokenSource();
         Func<bool> current=()=>owner.Id==ownerId&&chatThread==thread&&CustomerChatActive(owner,thread)&&
             currentView==labels["assistant"]&&layers.Children.Contains(shade);
         closeAccountDialog=()=>{
+            catalogStop.Cancel();catalogStop.Dispose();
             layers.Children.Remove(shade);layers.Children[0].IsEnabled=true;closeAccountDialog=null;
             if(session==owner&&thread==chatThread&&draft.IsVisible)draft.Focus();
         };
@@ -186,48 +230,103 @@ partial class Workspace {
         Action lastOrder=null;
         ProState state=null;
         string checkedHint=null;
+        StackPanel personal=null;
         Action savedConnections=()=>{
-            bool listed=false;
+            if(personal!=null){content.Children.Add(personal);return;}
+            var list=personal=new StackPanel();
+            content.Children.Add(list);
+            bool listed=false,unreadable=false;
             foreach(var protocol in new[]{(string)null,CustomerMessages,CustomerGenerateContent}){
                 CustomerModelSettings profile;
                 try{profile=ReadCustomerProfile(ownerId,protocol);}
-                catch{continue;}
+                catch{unreadable=true;continue;}
                 if(profile==null)continue;
                 var binding=CustomerDraftBinding(profile);
-                var modelName=profile.Model;
                 var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
                 if(!listed){
-                    content.Children.Add(Text("已保存的本人直连模型",16,true));
+                    list.Children.Add(Text("本人可用模型",16,true));
                     listed=true;
                 }
+                Func<string,Button> modelButton=modelName=>{
                 var option=Btn(modelName,async()=>{
                     if(!current()||thread.Unified.Busy)return;
                     var startQuestion=openingPrompt!=null;
+                    var bringDraft=!startQuestion&&thread.Unified.Pro==null&&thread.Unified.CustomerModel==null&&
+                        !thread.Unified.LocalComputeExplicit&&thread.Unified.CustomerConnections==null&&draft.Text.Length!=0;
+                    var original=bringDraft?draft.Text:null;
                     string explanation=startQuestion?
                         "\n确认后由该模型发起「"+openingCaption+"」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。":
-                        "\n新消息由本人已保存的接口计费，不使用平台 Pro 额度。原草稿保留。";
+                        "\n本次选择由本人连接的服务计费，不扣平台 Pro 额度。"+
+                        (bringDraft?"将当前文字带入新对话，附件需重新选择。再次点击发送后才会提交。":"原草稿保留，不自动发送。");
                     if(!ConfirmEnterpriseAction("使用本人直连模型",modelName+" · "+destination+
                         explanation,startQuestion?"选择并开始提问":"选择模型")||
                         !current()||thread.Unified.Busy)return;
                     CustomerModelSettings latest;
                     try{latest=ReadCustomerProfile(ownerId,protocol);}
                     catch{latest=null;}
-                    if(latest==null||CustomerDraftBinding(latest)!=binding){
+                    if(latest==null||CustomerDraftBinding(latest)!=binding||bringDraft&&draft.Text!=original){
                         content.Children.Add(Text("连接已变更，请重新读取后选择。"));
                         return;
                     }
+                    var catalogSource=modelName==latest.Model?null:binding;
+                    if(catalogSource!=null){
+                        if(!ClawCatalogAvailable(latest))return;
+                        latest.Model=modelName;
+                    }
                     thread.Unified.Pro=null;
-                    SelectCustomerConnection(owner,thread,latest);
+                    SelectCustomerConnection(owner,thread,latest,catalogSource);
                     DismissAccountDialog();
                     ChatView();
+                    if(bringDraft&&chatThread==thread&&CustomerChatActive(owner,thread)&&draft.Text.Length==0){
+                        draft.Text=original;draft.CaretIndex=original.Length;
+                    }
                     if(startQuestion&&thread==chatThread&&CustomerChatActive(owner,thread)&&
                        currentView==labels["assistant"]&&thread.Unified.CustomerModel!=null&&
-                       thread.Unified.CustomerModel.DraftBinding==binding)
+                       thread.Unified.CustomerModel.DraftBinding==CustomerDraftBinding(latest))
                         await SendCustomerChat(openingPrompt,null,null,openingCaption);
                 });
                 option.ToolTip=destination;
-                content.Children.Add(option);
+                option.Name="DirectModelChoice";
+                System.Windows.Automation.AutomationProperties.SetName(option,modelName+" · "+destination);
+                return option;
+                };
+                var options=new StackPanel();
+                list.Children.Add(options);
+                if(!ClawCatalogAvailable(profile)){options.Children.Add(modelButton(profile.Model));continue;}
+                var loading=Text("正在读取本人授权模型…",14);
+                options.Children.Add(loading);
+                var token=catalogStop.Token;
+                Action discover=async()=>{
+                    string[] models;
+                    try{
+                        models=await ClawAccountModels(profile,token);
+                        if(token.IsCancellationRequested||!current()||list!=personal)return;
+                        var latest=ReadCustomerProfile(ownerId,protocol);
+                        if(latest==null||CustomerDraftBinding(latest)!=binding){
+                            loading.Text="模型连接已变更，请重新读取。";return;
+                        }
+                    }catch(Exception error){
+                        var failure=error as WebException;
+                        var response=failure==null?null:failure.Response as HttpWebResponse;
+                        int status=response==null?0:(int)response.StatusCode;
+                        if(response!=null)response.Close();
+                        if(token.IsCancellationRequested||!current()||list!=personal)return;
+                        loading.Text=status==401||status==403?"本人模型连接未获授权，请核对后重新读取。":
+                            status==429?"当前请求较多，请稍后重新读取。":"暂时无法读取本人授权模型。";
+                        if(status!=401&&status!=403){
+                            options.Children.Add(Text("上次保存的型号，当前授权未核实。",13));
+                            options.Children.Add(modelButton(profile.Model));
+                        }
+                        return;
+                    }
+                    options.Children.Clear();
+                    if(models.Length==0)options.Children.Add(Text("当前连接没有返回可选模型。",14));
+                    foreach(var name in models)options.Children.Add(modelButton(name));
+                };
+                discover();
             }
+            if(unreadable)list.Children.Add(Text("部分本机模型连接未能读取，请核对当前账号后重试。",14));
+            else if(!listed)list.Children.Add(Text("当前账号在这台设备上还没有可用的模型连接。原稿已保留。",14));
         };
         Action<string> failure=message=>{
             reset();content.Children.Add(Text(message));
@@ -344,7 +443,7 @@ partial class Workspace {
         };
         load=async()=>{
             if(!current())return;
-            reset();content.Children.Add(Text(tr("正在读取本人权益…")));
+            reset();personal=null;savedConnections();content.Children.Add(Text(tr("正在读取本人权益…")));
             try{
                 string input=draft.Text;
                 ProRequestSnapshot prior=null;
@@ -369,12 +468,13 @@ partial class Workspace {
                 back();
             }catch(CenterSession.Expired){if(current())ForgetAccount();}
             catch(CenterSession.AccountServiceUnavailable){if(current())failure(tr("平台 Pro 服务暂不可用，请稍后重试。"));}
+            catch(UnauthorizedAccessException){if(current())failure("平台未开放本次 Pro 权益查询，无法核实额度与平台模型。");}
             catch{if(current())failure(tr("暂未取得本人 Pro 权益和模型清单。当前算力与草稿保持不变。"));}
         };
         if(openingPrompt!=null){
             savedConnections();
-            if(content.Children.Count==0)DismissAccountDialog();
-            else action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+            action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+            action(tr("重新读取"),"ProRefresh",load,true);
             return;
         }
         load();

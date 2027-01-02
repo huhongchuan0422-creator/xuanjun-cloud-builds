@@ -47,7 +47,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 import com.xuanjun.customer.review.CustomerTransport.Protocol;
 
-/** Native, device-only customer profiles. No network or Center dependency. */
+/** Device-owned profiles. Only an explicit picker may query their own model directory. */
 public final class CustomerSettings {
     private CustomerSettings() {}
     private static final String[] NAMES={"Chat Completions","Responses","Claude Messages","Gemini generateContent"};
@@ -106,10 +106,13 @@ public final class CustomerSettings {
     static final class ModelChoice {
         final String model,destination;
         private final Protocol protocol;
-        private final String owner,revision,binding;
-        private ModelChoice(Selection selection){
+        final int connection;
+        private final String owner,revision,binding,sourceBinding;
+        private ModelChoice(Selection selection,String sourceBinding){
             owner=selection.owner;revision=selection.revision;binding=selection.binding;
             protocol=selection.profile.protocol;
+            this.sourceBinding=sourceBinding;
+            connection=protocol.ordinal()+1;
             model=selection.profile.model;
             destination=java.net.URI.create(selection.profile.endpoint).getRawAuthority();
         }
@@ -119,22 +122,57 @@ public final class CustomerSettings {
         }
     }
 
-    static synchronized java.util.List<ModelChoice> choices(Context context,String accountId)
-            throws IOException,GeneralSecurityException {
-        String owner=owner(accountId);
-        Store store=new Store(context,owner);
-        Slots slots=store.read();
-        java.util.List<ModelChoice> result=new java.util.ArrayList<>();
-        for(Protocol protocol:slots.sealed.keySet()){
-            try{
-                Slot slot=slots.open(owner,protocol,store.keys);
-                result.add(new ModelChoice(new Selection(owner,slot,slots.version())));
-            }catch(IOException|GeneralSecurityException|IllegalArgumentException unreadable){
-                // One unavailable slot must not suppress other valid choices.
-            }
+    // A directory belongs to one picker instance, never to another account or chat.
+    static final class Directory {
+        private volatile boolean closed;
+        private volatile CustomerTransport reading;
+        boolean failed,empty;
+        void close(){
+            closed=true;
+            CustomerTransport active=reading;
+            if(active!=null)new Thread(active::cancel,"U1-close-directory").start();
         }
-        if(result.isEmpty()&&!slots.sealed.isEmpty())throw new IOException();
-        return result;
+        java.util.List<ModelChoice> choices(Context context,String accountId,
+                                            java.util.function.BooleanSupplier current)throws IOException {
+            String owner=owner(accountId);
+            Store store=new Store(context,owner);
+            Slots slots;
+            synchronized(CustomerSettings.class){
+                slots=store.read();
+                live.put(owner,slots.version());
+            }
+            java.util.List<ModelChoice> result=new java.util.ArrayList<>();
+            for(Protocol protocol:slots.sealed.keySet()){
+                if(closed||!current.getAsBoolean())throw new java.io.InterruptedIOException();
+                try{
+                    Slot slot=slots.open(owner,protocol,store.keys);
+                    Selection source=new Selection(owner,slot,slots.version());
+                    if(!source.profile.hasClawDirectory()){
+                        result.add(new ModelChoice(source,source.binding));continue;
+                    }
+                    // No network I/O under the profile lock. Revocation can interrupt discovery.
+                    CustomerTransport call=new CustomerTransport(source.profile,
+                        ()->!closed&&current.getAsBoolean()&&slots.version().equals(live.get(owner)));
+                    reading=call;
+                    java.util.Set<String> ids;
+                    try{ids=call.clawModels();}finally{reading=null;}
+                    if(ids.isEmpty())empty=true;
+                    for(String id:ids){
+                        Selection candidate=new Selection(owner,slot.withModel(id),slots.version());
+                        result.add(new ModelChoice(candidate,source.binding));
+                    }
+                }catch(IOException|GeneralSecurityException|IllegalArgumentException unreadable){
+                    failed=true;
+                }
+            }
+            if(closed||!current.getAsBoolean())throw new java.io.InterruptedIOException();
+            synchronized(CustomerSettings.class){
+                Slots latest=store.read();
+                if(!slots.version().equals(latest.version())||!slots.sealed.keySet().equals(latest.sealed.keySet()))
+                    throw new IOException("Model connection changed");
+            }
+            return result;
+        }
     }
 
     static synchronized Selection forChat(Context context,String accountId,ModelChoice choice)
@@ -146,7 +184,11 @@ public final class CustomerSettings {
         Slots slots=store.read();
         if(!slots.version().equals(choice.revision))throw new IOException();
         Slot slot=slots.open(owner,choice.protocol,store.keys);
-        if(slot==null)throw new IOException();
+        if(slot==null||!binding(owner,slot).equals(choice.sourceBinding))throw new IOException();
+        if(!slot.model.equals(choice.model)){
+            if(!slot.profile().hasClawDirectory())throw new IOException();
+            slot=slot.withModel(choice.model);
+        }
         Selection selection=new Selection(owner,slot,slots.version());
         if(!choice.matches(selection))throw new IOException();
         live.put(owner,selection.revision);
@@ -199,6 +241,9 @@ public final class CustomerSettings {
         Slot(Protocol protocol,String address,String model,String header,String secret,String version,String workspace,String limit){
             this.protocol=protocol;this.address=address;this.model=model;this.header=header;this.secret=secret;
             this.version=version;this.workspace=workspace;this.limit=limit;
+        }
+        private Slot withModel(String id){
+            return new Slot(protocol,address,id,header,secret,version,workspace,limit);
         }
         boolean sameBinding(Slot other){
             return other!=null&&protocol==other.protocol&&address.equals(other.address)&&model.equals(other.model)

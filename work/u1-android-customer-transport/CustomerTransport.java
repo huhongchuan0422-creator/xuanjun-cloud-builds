@@ -75,6 +75,14 @@ public final class CustomerTransport {
         }
         private static boolean blank(String s){return s==null||s.trim().isEmpty();}
         private static boolean printable(String s){return s!=null&&s.matches("[!-~]+");}
+        boolean hasClawDirectory(){
+            // Exact paths only. Never send a custom API key to a guessed host or another tenant.
+            return "claw.xuanjunai.xin".equalsIgnoreCase(uri.getHost())&&
+                (uri.getPort()==-1||uri.getPort()==443)&&uri.getRawQuery()==null&&
+                "Authorization".equals(header)&&!blank(secret)&&
+                ((protocol==Protocol.CHAT&&"/v1/chat/completions".equals(uri.getRawPath()))||
+                 (protocol==Protocol.RESPONSES&&"/v1/responses".equals(uri.getRawPath())));
+        }
         private void apply(HttpsURLConnection c){
             if(secret!=null&&!secret.isEmpty())
                 c.setRequestProperty(header,"Authorization".equals(header)?"Bearer "+secret:secret);
@@ -135,6 +143,57 @@ public final class CustomerTransport {
     void check()throws InterruptedIOException{
         if(cancelled||Thread.currentThread().isInterrupted()||!current.getAsBoolean())
             throw new InterruptedIOException("Customer request scope ended");
+    }
+    /** Read-only catalog discovery. Its connection never carries chat, file, or account data. */
+    java.util.Set<String> clawModels()throws IOException{
+        if(!profile.hasClawDirectory()||CookieHandler.getDefault()!=null||!sent.compareAndSet(false,true))
+            throw new IOException("Model directory unavailable");
+        check();
+        HttpsURLConnection c=(HttpsURLConnection)profile.uri.resolve("/v1/models").toURL().openConnection(Proxy.NO_PROXY);
+        active=c;
+        try{
+            c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            c.setRequestMethod("GET");c.setRequestProperty("Accept","application/json");
+            c.setRequestProperty("Accept-Encoding","identity");
+            profile.apply(c);
+            check();
+            int code=c.getResponseCode();
+            check();
+            if(code!=200)throw new IOException("Model directory unavailable");
+            java.util.Set<String> ids=new java.util.LinkedHashSet<>();
+            try(android.util.JsonReader reader=new android.util.JsonReader(
+                    new java.io.InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8.newDecoder()))){
+                boolean data=false;
+                reader.beginObject();
+                while(reader.hasNext()){
+                    check();
+                    if(!"data".equals(reader.nextName())){reader.skipValue();continue;}
+                    if(data)throw new IOException("Ambiguous model directory");
+                    data=true;
+                    reader.beginArray();
+                    while(reader.hasNext()){
+                        check();
+                        reader.beginObject();
+                        String id=null;
+                        while(reader.hasNext()){
+                            if(!"id".equals(reader.nextName())){reader.skipValue();continue;}
+                            if(id!=null||reader.peek()!=android.util.JsonToken.STRING)
+                                throw new IOException("Invalid model entry");
+                            id=reader.nextString();
+                        }
+                        reader.endObject();
+                        if(id!=null&&!id.isEmpty()&&id.equals(id.trim())&&!id.contains(profile.secret)
+                                &&id.chars().noneMatch(Character::isISOControl))
+                            ids.add(id);
+                    }
+                    reader.endArray();
+                }
+                reader.endObject();
+                if(!data||reader.peek()!=android.util.JsonToken.END_DOCUMENT)
+                    throw new IOException("Invalid model directory");
+            }catch(IllegalStateException invalid){throw new IOException("Invalid model directory");}
+            check();return ids;
+        }finally{active=null;c.disconnect();}
     }
     public Result send(byte[] rawUtf8,Consumer<byte[]> frame)throws IOException{
         return send(rawUtf8,frame,null);

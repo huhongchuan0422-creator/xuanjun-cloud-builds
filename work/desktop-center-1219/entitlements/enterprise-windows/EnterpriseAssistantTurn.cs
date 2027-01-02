@@ -21,7 +21,8 @@ partial class Workspace {
         var bound=thread.Unified.CustomerModel;
         if(bound==null)return null;
         try{
-            var settings=ReadCustomerProfile(owner.Id,CustomerRawOnly(bound.Protocol)?bound.Protocol:null);
+            var settings=IsUnifiedEnterprise(thread)?ReadBoundEnterpriseProfile(owner.Id,bound):
+                ReadSelectedProfile(owner.Id,bound);
             if(settings==null||settings.Protocol!=bound.Protocol||settings.Endpoint!=bound.Endpoint||
                settings.Model!=bound.Model||CustomerChatProfileKey(settings)!=bound.Credential)return null;
             ValidateCustomerDestination(settings);
