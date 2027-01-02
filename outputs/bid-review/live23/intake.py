@@ -62,7 +62,7 @@ def basics(pages):
     lines=[line for page in rows for line in page]
     front='\n'.join(''.join(r) for r in rows)
     cover=''.join(rows[0])
-    title=first(front,r'(?:采购)?项目名称[:】]+',r'(?:[一二三四五六七八九\d]+[.、])?(?:采购(?:项目)?编号|项目编号|采购方式|采购人|采购预算|预算金额|包号|项目名称|项目地点|招标人|采购机构|服务地点|标段|招标范围|资金来源|项目概况|标的名称)|[;。\n]')
+    title=first(front,r'(?:采购)?项目名称[:】]+',r'(?:[一二三四五六七八九\d]+[.、])?(?:代理机构(?:内部)?编号|预算编号|采购计划(?:备案)?号|采购(?:项目)?编号|项目编号|采购方式|采购人|采购预算|预算金额|包号|项目名称|项目地点|招标人|采购机构|服务地点|标段|招标范围|资金来源|项目概况|标的名称)|[;。\n]')
     if not title or len(title)<6:
         title=first(cover,r'^[\d—-]*',r'(?:公开)?招标文件|采购文件|竞争性磋商文件|采购编号|项目编号')
     # Some covers put the procurement category above the title.

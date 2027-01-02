@@ -43,6 +43,13 @@ def run(out):
     info['issues']=issues
     info['scores']=[[s['title'],s['points'],s['page']] for s in sections]
     info['pack']=req['pack']
+    project=norm(info.get('code') or '')
+    if info['pack']=='整份文件' and project and len(project)>4:
+        codes=set(re.findall(r'(?:包号|标包编号|包编号|标段编号).{0,200}?('+re.escape(project)+r'[-_/][0-9A-Za-z]{1,8})(?![0-9A-Za-z])',text))
+        if len(codes)==1:
+            info['pack']=info['packCode']=codes.pop()
+        elif len(codes)>1:
+            raise ValueError('多个标包，请分别选择')
     if info['pack']=='整份文件' and not info.get('packCode') and norm(info.get('name','')):
         header=re.search(r'包号标的名称.{0,80}?(?<![0-9])([0-9]{1,3})'+re.escape(norm(info['name'])),text)
         if header:

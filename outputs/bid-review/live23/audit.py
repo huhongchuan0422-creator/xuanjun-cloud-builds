@@ -93,7 +93,7 @@ def review(info, company, answers, doc, chapters):
     if len(lot_names)>1 and pack.upper() not in lot_names:
         add('归属', '目标标包', '', '不通过', '多包项目未锁定有效标包', '先选包再重新生成')
     if pack:
-        actual = _lots(body) | {k for k in lot_names if len(k)>1 and re.search(r'(?<![0-9A-Z])'+re.escape(k)+r'(?!括|含|装|干)',body.upper())}
+        actual = _lots(body.replace(str(info.get('code') or ''),' ')) | {k for k in lot_names if len(k)>1 and re.search(r'(?<![0-9A-Z])'+re.escape(k)+r'(?!括|含|装|干)',body.upper())}
         def number(label):
             match=re.fullmatch(r'(?:第|标包|标段|包)?([一二三四五六七八九十0-9A-Z]+)(?:标包|包|标段)?',label.upper())
             if not match:return label

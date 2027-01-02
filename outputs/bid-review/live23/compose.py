@@ -458,18 +458,24 @@ def _sign(doc, name):
 
 _COLS = sorted(set('''序号 编号 分项名称 分类名称 项目名称 项目编号 采购编号 服务名称 明细内容 项目概况 项目规模 项目内容 服务内容 工作内容 主要内容 分项报价 报价费用 金额 费用 合同名称 合同金额 合同签订日期 合同签订时间 签订时间 签订日期 服务时间 实施时间 服务期 服务期限 履约期限 服务地点 项目负责人 采购单位 联系人 联系电话 联系方式 服务对象 甲方名称 名称 规格 规格型号 型号 品牌 生产厂家 产地 单位 计量单位 数量 单价 合价 总价 含税单价 含税总价 报价 备注 年份 姓名 性别 年龄 出生年月 文化程度 最高学历 学历 毕业院校 毕业时间 专业 证书名称 证书编号 证书号码 岗位 职务 职称 工龄 工作年限 主要工作经历 拟任职务 拟任岗位 人数 工资 月工资 年工资 采购要求 招标要求 技术要求 响应内容 商务条款 偏离情况 偏离说明 出资方式 出资金额 占全部股份比例 统一社会信用代码'''.split()),key=lambda x:-len(x))
 _COLS = sorted(set(_COLS).union('''品目号 包名称 采购项目名称 投标总报价 服务范围 服务要求 服务标准 交货或服务期 交货或服务地点 制造商名称 职称或执业资格 身份证号 身份证号码 本项目拟任职务 拟任岗位 拟任职务 姓名 职业资格 联系电话 执业资格 标的名称 招标技术要求 投标响应内容 偏离程度 使用单位 业绩名称 合同总价 上浮/下浮率'''.split()),key=lambda s:-len(s))
-_COL = re.compile(r'(?:'+ '|'.join(map(re.escape,_COLS))+r')(?:[（(][^()（）]{1,12}[)）])?')
+_COLS = sorted(set(_COLS).union('''获得时间 获证时间 取得时间 发证时间 发证日期 有效期 有效期限 有效期至 证书号 证书类型 发证机构 颁发机构 发证单位 签发机构或个人 签发机构 颁证单位 合同号 合同编号 项目概述 项目简介 证明人 证明人电话 案例名称 所在页码 页码 页次 附件页码'''.split()),key=lambda s:-len(s))
+_COL = re.compile(r'(?:(?:在)?(?:投标文件|响应文件|标书|文件)(?:中)?(?:的)?(?:页码|页次)|'+
+                  '|'.join(map(re.escape,_COLS))+r')(?:[（(][^()（）]{1,12}[)）])?')
 
 
 def _columns(line):
     plain = _flat(line).strip('｜|')
     tokens = [x for x in re.split(r'[ \t|｜]+',line.strip()) if x]
-    if 3<=len(tokens)<=10 and all(len(x)<=20 for x in tokens) and sum(bool(_COL.fullmatch(x)) for x in tokens)>=3:
-        return tokens
+    # Prefer an uninterrupted field-name parse. Spaces introduced inside a cell
+    # by text extraction must not create phantom columns.
     result=[]
     while plain:
         m=_COL.match(plain)
-        if not m:return []
+        if not m:
+            if (3<=len(tokens)<=12 and all(len(x)<=20 for x in tokens)
+                    and sum(bool(_COL.fullmatch(x)) for x in tokens)>=3):
+                return tokens
+            return []
         result.append(m[0])
         plain=plain[m.end():].lstrip('|｜')
     return result if 3<=len(result)<=10 else []
@@ -481,6 +487,10 @@ def _original(doc, text, vals):
     raw=re.sub(r'(?m)^[-—]\s*第\s*\d+\s*页\s*[-—]\s*$', '', _s(text))
     raw=re.sub(r'(?m)^投标投标人', '投标人',raw)
     raw=re.sub(r'([：:])\s*\n_+(?=\s*\n)',r'\1',raw)
+    # PDF table extraction can attach the first half of a header to the last
+    # line of the instructions, e.g. a closing bracket followed by 序 then 号.
+    raw=re.sub(r'(?<=[）)。：:；;])\s*(?=序\s*号(?:\s|[|｜]))','\n',raw)
+    raw=re.sub(r'(?m)^[ \t]*序\s*号(?=\s|[|｜])','序号',raw)
     lines=[]
     for line in raw.splitlines():
         stripped=_flat(line)
