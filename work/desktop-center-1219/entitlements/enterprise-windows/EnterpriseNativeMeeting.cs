@@ -890,7 +890,7 @@ partial class Workspace {
 
     CustomerModelSettings MeetingAudioModel(EnterpriseClient.Item room){
         var thread=chatThread;
-        if(thread==null||thread.Unified.CustomerModel==null||(thread.Unified.Room??thread.SharedRoom)!=room.chat)return null;
+        if(room==null||thread==null||thread.Unified.CustomerModel==null||(thread.Unified.Room??thread.SharedRoom)!=room.chat)return null;
         var model=CurrentMediaCustomerModel(session,thread);
         if(model==null||(model.Protocol!=CustomerChatCompletions&&model.Protocol!=CustomerResponses&&
             model.Protocol!=CustomerGenerateContent))return null;
@@ -926,7 +926,9 @@ partial class Workspace {
 #endif
             }else{
                 var proposer=meetingMembers.FirstOrDefault(p=>p.id==prior.audioOwner);
-                if(proposer==null||String.IsNullOrWhiteSpace(prior.audioDestination)||String.IsNullOrWhiteSpace(prior.audioModel))return;
+                if(proposer==null||String.IsNullOrWhiteSpace(prior.audioDestination)||String.IsNullOrWhiteSpace(prior.audioModel)){
+                    meetingConsentError="无法核对发起人或音频目的地，未同意外发。";RenderMeetingAiStatus();return;
+                }
                 model=prior.audioModel;destination=prior.audioDestination;
                 payer="发起人："+MeetingSpeakerName(proposer,meetingMembers)+"。用量计入发起人的话题。";
             }
@@ -1017,6 +1019,7 @@ partial class Workspace {
         }
         readonly Workspace host;
         readonly ChatThread thread;
+        readonly CustomerChatSelection selection;
         readonly CustomerModelSettings model;
         readonly EnterpriseClient.Item room;
         readonly EnterpriseClient.Item[] participants;
@@ -1029,13 +1032,15 @@ partial class Workspace {
         long renewed,cycle;
         bool disposed,busy;
         internal MeetingAudioSession(Workspace owner,EnterpriseClient.Item[] people,long revision){
-            host=owner;thread=host.audioThread;model=host.audioSelection;room=host.meeting;scope=host.approvedAudioScope;
+            host=owner;thread=host.audioThread;selection=thread.Unified.CustomerModel;
+            model=host.audioSelection;room=host.meeting;scope=host.approvedAudioScope;
             participants=people;generation=revision;
             foreach(var member in people)speakers.Add(member.id,new Speaker());
             timer.Tick+=(s,e)=>Tick();timer.Start();
         }
         bool Active(){
             return !disposed&&host.audioRun==this&&host.meeting==room&&host.audioThread==thread&&
+                thread==host.chatThread&&thread.Unified.CustomerModel==selection&&
                 host.approvedAudioScope==scope&&host.localTranscriptionAllowed&&!host.consentRequestPending&&
                 !host.MeetingPeerInterrupted()&&Interlocked.Read(ref host.listeningRevision)==generation;
         }
@@ -1140,8 +1145,8 @@ partial class Workspace {
 #endif
     void StartNativeListening(EnterpriseClient.Item[] joined){
 #if UNIFIED
-        if(audioThread==null||audioSelection==null||!SameMeetingCustomerModel(audioSelection,MeetingAudioModel(meeting))){
-            localTranscriptionAllowed=false;meetingConsentError="当前话题或模型已变化，未发送音频。";return;
+        if(audioThread==null||audioThread!=chatThread||audioSelection==null||!SameMeetingCustomerModel(audioSelection,MeetingAudioModel(meeting))){
+            localTranscriptionAllowed=false;StopNativeListening();meetingConsentError="当前话题或模型已变化，已停止发送音频。";return;
         }
         if(audioRun==null)audioRun=new MeetingAudioSession(this,joined,Interlocked.Increment(ref listeningRevision));
         if(!audioRun.Renew(audioSnapshot,joined)){
