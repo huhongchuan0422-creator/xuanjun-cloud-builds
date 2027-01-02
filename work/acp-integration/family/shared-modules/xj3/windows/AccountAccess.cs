@@ -234,10 +234,15 @@ partial class Workspace {
    if(target!=null)card.MaxWidth=420;
    root=(StackPanel)card.Child;
   }
+  Func<string,string> accessCopy=key=>key;
+#if UNIFIED
+  accessCopy=key=>EnterpriseLocaleText(enterpriseAccountRows,key,Math.Max(0,languages.SelectedIndex));
+#endif
   var email=new TextBox{Name="AccessEmail",Padding=new Thickness(10),Text=address};
-  root.Children.Add(Text("邮箱"));root.Children.Add(email);
+  var emailLabel=Text(accessCopy("邮箱"));
+  root.Children.Add(emailLabel);root.Children.Add(email);
   var options=new WrapPanel();root.Children.Add(options);
-  var send=Primary(reset?"发送重置邮件":"发送验证码",()=>{});send.Name="AccessSend";
+  var send=Primary(reset?"发送重置邮件":accessCopy("发送验证码"),()=>{});send.Name="AccessSend";
   var fields=new StackPanel{Visibility=Visibility.Collapsed};
   var code=new PasswordBox{Name="AccessCode",MaxLength=reset?512:6,Padding=new Thickness(10)};
   var existing=Btn(reset?"已有重置码":"已有验证码",()=>{
@@ -251,15 +256,24 @@ partial class Workspace {
   var pass=new PasswordBox{Name="AccessPassword",MaxLength=128,Padding=new Thickness(10)};
   var again=new PasswordBox{Name="AccessRepeat",MaxLength=128,Padding=new Thickness(10)};
   fields.Children.Add(Text("新密码（8 至 128 个字符）"));fields.Children.Add(pass);
-  fields.Children.Add(Text("确认新密码"));fields.Children.Add(again);
+  var confirmLabel=Text(accessCopy("确认新密码"));
+  fields.Children.Add(confirmLabel);fields.Children.Add(again);
   var submit=Primary(reset?"重置密码":"注册并登录",()=>{});submit.Name="AccessSubmit";
   fields.Children.Add(submit);
   Action clear=()=>{pass.Clear();again.Clear();code.Clear();};
   card.Unloaded+=(s,e)=>clear();
   email.TextChanged+=(s,e)=>{clear();status.Text="";};
-  var back=Btn("返回登录",()=>{clear();host.Children.Remove(card);done(email.Text.Trim(),null,"");});
+  var back=Btn(accessCopy("返回登录"),()=>{clear();host.Children.Remove(card);done(email.Text.Trim(),null,"");});
   root.Children.Add(back);
 #if UNIFIED
+  SelectionChangedEventHandler refreshAccessCopy=(s,e)=>{
+   emailLabel.Text=accessCopy("邮箱");
+   confirmLabel.Text=accessCopy("确认新密码");
+   back.Content=accessCopy("返回登录");
+   if(!reset)send.Content=accessCopy("发送验证码");
+  };
+  languages.SelectionChanged+=refreshAccessCopy;
+  card.Unloaded+=(s,e)=>languages.SelectionChanged-=refreshAccessCopy;
   if(target!=null&&!requested){
    foreach(Control field in new Control[]{email,code,nick,pass,again}){
     field.Padding=new Thickness(10,6,10,6);field.MinHeight=35;
@@ -299,7 +313,7 @@ partial class Workspace {
      clear();host.Children.Remove(card);
      done(mail,reset?null:secret,reset?"密码已重置，请用新密码登录。":"");
     }
-   }catch(CenterSession.Throttled){status.Text="操作频繁，请稍后再试。";}
+   }catch(CenterSession.Throttled){status.Text=accessCopy("操作频繁，请稍后再试。");}
    catch(CenterSession.Expired){status.Text=verify?"验证未通过，请核对最新邮件和填写的信息。":"未能发送，请核对邮箱或稍后重试。";}
    catch{status.Text=verify?"结果未确认，请检查网络并尝试登录。":"未确认邮件发送结果，请检查网络和收件箱。";}
    finally{root.IsEnabled=true;token=secret=null;}
