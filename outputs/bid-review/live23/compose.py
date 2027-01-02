@@ -40,10 +40,13 @@ def _lines(pages):
     """Strip repeating page furniture, preserving sign-off lines and original page numbers."""
     blocks = [[x.strip() for x in _s(p).splitlines() if x.strip()] for p in pages]
     headings = Counter(_flat(x) for b in blocks for x in b[:2])
+    furniture = Counter(re.sub(r'^\d+\s+', '', x) for b in blocks for x in b[:2]+b[-2:])
     result = []
     for page, lines in enumerate(blocks, 1):
         for pos, line in enumerate(lines):
             compact = _flat(line)
+            if (pos<2 or pos>=len(lines)-2) and re.fullmatch(r'\d+\s+.{3,60}(?:公司|中心|事务所)',line) and furniture[re.sub(r'^\d+\s+', '', line)]>=3:
+                continue
             if pos in (0,len(lines)-1) and re.fullmatch(r'[-—]*第?\d{1,4}页?[/／]?共?\d*页?[-—]*', compact):
                 continue
             if pos<2 and headings[compact] >= 3 and re.search('采购文件|招标文件|磋商文件|采购项目|竞争性谈判文件', compact):
@@ -207,7 +210,7 @@ def hydrate(pages, outline):
         if body>i:
             caption=''.join(s for _,s in lines[i:body])
             printed=_key(caption)
-            if len(printed)>=4 and not re.search('表|书|函|声明|证明|方案|说明|情况|格式|材料|文件|资料|承诺|信息',printed[-2:]):
+            if len(printed)>=4 and not printed.endswith('部分') and not re.search('表|书|函|声明|证明|方案|说明|情况|格式|材料|文件|资料|承诺|信息',printed[-2:]):
                 for j in range(body,min(body+2,stop)):
                     pg,tail=lines[j]
                     if pg!=lines[body-1][0] or len(_flat(tail))>24 or re.search(r'[：:；。]|^附件|^格式|^第',tail):
@@ -229,7 +232,10 @@ def hydrate(pages, outline):
         if n+1==len(anchors) and last>lines[i][0]:
             end=next((j for j in range(body,end) if lines[j][0]>last),end)
         values=[s for _,s in lines[body:end] if not _FORM.fullmatch(_flat(s))]
-        result.append(dict(title=title,page=lines[i][0],text=_clean_page_text(values)))
+        parts=_title_parts(title)
+        for part in parts[:-1]:
+            result.append(dict(title=part,page=lines[i][0],text=''))
+        result.append(dict(title=parts[-1],page=lines[i][0],text=_clean_page_text(values)))
     return result
 
 
@@ -333,6 +339,12 @@ def _table(doc, headers, rows):
     return t
 
 
+def _title_parts(title):
+    if re.match(r'^[一二三四五六七八九十]+、.{1,12}部分\s*\d+[.．]\d+',title):
+        return [x.strip() for x in re.split(r'(?<=[\u4e00-\u9fff])\s*(?=\d+[.．]\d+\s*[\u4e00-\u9fff])',title)]
+    return [title]
+
+
 def _normalized_title(title):
     """Keep a single source number; an annex sometimes repeats it in its caption."""
     value = _s(title)
@@ -433,7 +445,7 @@ def _destination(section, chapters):
 def _chapter_name(c, pages, number):
     """Use the actual source prefix, including repeated form numbers and subforms."""
     title=_normalized_title(c['title'])
-    if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册') or re.match(r'^\d{1,2}(?=[\u4e00-\u9fff])',title):
+    if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册') or re.match(r'^\d{1,2}(?=\s|[\u4e00-\u9fff])',title):
         return title
     page=c.get('page')
     if isinstance(page,int) and 1<=page<=len(pages):
@@ -489,10 +501,12 @@ _QUOTE_FIELD = re.compile(
     r'(?P<detail>服务内容|工作内容|规格型号|明细内容|服务要求|主要内容|技术要求)|'
     r'(?P<unit>计量单位|单位)|(?P<qty>工程量|工作量|采购数量|数量)|'
     r'(?P<price>含税单价|综合单价|报价单价|单价)|'
-    r'(?P<amount>含税合价|含税总价|小计|合价|总价|金额)|(?P<remark>备注|说明)')
+    r'(?P<amount>含税合价|含税总价|小计|合价|总价|金额)|(?P<remark>备注[/／]说明|备注|说明)|'
+    r'(?P<spec>规格、型号|型号)|(?P<extra>制造商(?:统一社会信用代码|规模|绝对所有权拥有者所属性别)?|'
+    r'生产厂家|产地[/／]国别|产地|外商投资类型|品牌)')
 _QUOTE_SUFFIX = re.compile(r'[（(][^()（）]{1,16}[)）]')
 _ROW_NUM = re.compile(r'^(\d{1,4})(?:[ \t、]+(.*)|$)')
-_ROW_END = re.compile(r'^(?:合计|小计|总计|报价合计|投标报价|报价大写|大写|注[：:]|说明[：:]|'
+_ROW_END = re.compile(r'^(?:合计|小计|总计|总价|报价合计|投标报价|报价大写|大写|注[：:]|说明[：:]|'
                       r'投标[人方][（(：:]|投标[人方]授权|法定代表人|日期[：:]|[.．…]{2,})')
 
 
@@ -514,13 +528,13 @@ def _quote_layout(lines, first):
         pos=0
         while pos<len(text):
             m=_QUOTE_FIELD.match(text,pos)
-            if not m or m.lastgroup in roles:break
+            if not m or (m.lastgroup!='extra' and m.lastgroup in roles):break
             suffix=_QUOTE_SUFFIX.match(text,m.end())
             after=suffix.end() if suffix else m.end()
             roles[m.lastgroup]=len(labels)
             labels.append(text[pos:after])
             pos=after
-        if pos==len(text) and {'no','label','unit','qty','price','amount'}<=roles.keys():
+        if pos==len(text) and {'no','label','qty','price','amount'}<=roles.keys():
             return labels,roles,end
     return None
 
@@ -539,7 +553,7 @@ def _quote_rows(lines, i, header, roles):
         while i<len(lines) and not _ROW_NUM.fullmatch(lines[i]) and not _ROW_END.match(lines[i]):
             if lines[i].startswith(('备注：','备注:','附件','附表','格式')):break
             fragments.append(lines[i]);i+=1
-        item=' '.join(fragments).strip()
+        item=re.sub(r'(?:^|\s)[…．.]+$', '', ' '.join(fragments).strip())
         cells=['']*len(header)
         cells[roles['no']]=start[1]
         if item:
@@ -549,7 +563,7 @@ def _quote_rows(lines, i, header, roles):
                 name,detail=name.split(None,1)
                 cells[roles['detail']]=detail
             cells[roles['label']]=_flat(name)
-            if quantity:
+            if quantity and 'unit' in roles:
                 cells[roles['unit']]=quantity[1]
                 cells[roles['qty']]=quantity[2]
                 rest=item[quantity.end():].strip()
@@ -558,13 +572,52 @@ def _quote_rows(lines, i, header, roles):
                         cells[roles['remark']]=_flat(rest)
                     else:
                         cells[roles['label']]+='\n'+rest
+            elif quantity:
+                cells[roles['label']]=item
         rows.append(cells)
     while i<len(lines) and re.fullmatch(r'[.．…]{2,}',lines[i]):
         i+=1
-    if i<len(lines) and re.fullmatch('合计|报价合计|总计',lines[i]):
+    if i<len(lines) and re.fullmatch(r'(?:合计|报价合计|总计|总价)(?:[（(].+?[）)])?',lines[i]):
         rows.append([lines[i]]+['']*(len(header)-1))
         i+=1
     return rows or [['']*len(header)],i
+
+
+def _applicable(text, subject):
+    forms=list(re.finditer(r'(?m)^[（(][^()\n（）]{0,20}适用于(服务|设备|货物|工程)[^()\n（）]*[）)]',text))
+    if len(forms)<2:return text
+    kind=re.search(r'(服务|设备|货物|工程)(?:类)?(?:采购)?(?:项目)?$',_flat(subject))
+    if not kind:return text
+    def category(s):
+        return '货物' if s=='设备' else s
+    chosen=[i for i,f in enumerate(forms) if category(f[1])==category(kind[1])]
+    if len(chosen)!=1:return text
+    n=chosen[0]
+    tail=re.search(r'(?m)^(?:注[：:]|投标人名称|投标人[（(])',text[forms[-1].end():])
+    end=forms[-1].end()+tail.start() if tail else len(text)
+    cut=forms[n+1].start() if n+1<len(forms) else end
+    return text[:forms[0].start()]+text[forms[n].end():cut]+text[end:]
+
+
+def _vertical_quote(doc, lines, vals):
+    first=next((i for i,x in enumerate(lines) if re.fullmatch('投标单位名称|投标人名称|供应商名称',x)),None)
+    if first is None:return False
+    end=next((i for i in range(first+1,len(lines)) if re.match(r'^(?:备注|注[：:]|说明[：:]|投标人[（(])',lines[i])),len(lines))
+    fields=lines[first:end]
+    if not any(re.match('^(投标总价|总报价|报价总额|投标报价)',x) for x in fields):return False
+    if any('序号' in x for x in fields):return False
+    rows=[]
+    for field in fields:
+        if rows and rows[-1][0].endswith(('、','，')):
+            rows[-1][0]+=field
+            continue
+        label,_,note=field.partition('（注：')
+        value=vals['投标人名称'] if not rows else vals['合同履行期限'] if field=='服务期' else ''
+        rows.append([label.strip(),('（注：'+note) if note else value])
+    _prose(doc,'\n'.join(lines[:first]),vals)
+    _table(doc,['项目','投标响应'],rows)
+    _prose(doc,'\n'.join(lines[end:]),vals)
+    return True
 
 
 def _original(doc, text, vals):
@@ -575,7 +628,8 @@ def _original(doc, text, vals):
     raw=re.sub(r'([：:])\s*\n_+(?=\s*\n)',r'\1',raw)
     # PDF table extraction can attach the first half of a header to the last
     # line of the instructions, e.g. a closing bracket followed by 序 then 号.
-    raw=re.sub(r'(?<=[）)。：:；;])\s*(?=序\s*号(?:\s|[|｜]))','\n',raw)
+    raw=re.sub(r'(?<=[）)。：:；;元])\s*(?=序\s*号(?:\s|[|｜]))','\n',raw)
+    raw=re.sub(r'(?<=[_＿])\s*(?=(?:项目名称|报价单位|采购编号|项目编号)[：:])','\n',raw)
     raw=re.sub(r'(?m)^[ \t]*序\s*号(?=\s|[|｜])','序号',raw)
     lines=[]
     for line in raw.splitlines():
@@ -584,6 +638,7 @@ def _original(doc, text, vals):
         if lines and stripped==_flat(lines[-1]) and not stripped.isdecimal():
             continue
         lines.append(stripped if _COL.fullmatch(stripped) else line.strip())
+    if _vertical_quote(doc,lines,vals):return True
     i=0
     pending=[]
     quote_found=False
@@ -670,11 +725,11 @@ def _prose(doc, text, vals):
         for label, val in vals.items():
             mask = r'\s*'.join(re.escape(ch) for ch in label)
             para = re.sub(r'[（(]\s*'+mask+r'\s*[）)]', lambda _:val, para)
-        for label in ('项目名称','采购项目编号','项目编号','采购编号','招标编号','代理机构内部编号',
+        for label in ('项目名称','采购项目编号','项目编号','采购编号/包号','采购编号','招标编号','代理机构内部编号',
                       '投标人名称','投标方名称','供应商名称','包件号（如有）','包件号','包号',
                       '投标有效期','合同履行期限','服务质量'):
             mask = r'\s*'.join(map(re.escape,label))
-            para = re.sub(r'('+mask+r'(?:[：:]|为))[ \t_]*(?=[；;）)。，]|招标的有关活动|(?:币种|货币单位|单位)[：:]|\n|$)',
+            para = re.sub(r'('+mask+r'(?:[：:]|为))[ \t_＿]*(?=[；;）)。，]|招标的有关活动|(?:币种|货币单位|单位)[：:]|\n|$)',
                           lambda m:m[1]+vals[label],para)
         para = re.sub(r'根据贵方为[ \t_]+项目',lambda _:'根据贵方为'+vals['项目名称+包段']+'项目',para)
         if re.match(r'^[(（][一二三四五六七八九十]+[)）]',para):
@@ -765,6 +820,7 @@ def build(out: Path, pages, info, company, answers):
     vals = {'项目名称':project,'项目名称+包段':label,'项目名称及标段':label,
             '项目编号':get('code','项目编号'),'采购项目编号':get('code','项目编号'),
             '采购编号':get('code','采购编号'),'招标编号':get('code','招标编号'),
+            '采购编号/包号':' / '.join(filter(None,[get('code','采购编号'),_s(info.get('packCode'))])),
             '投标方名称':name,'代理机构内部编号':get('agencyCode','代理机构内部编号'),
             '包号':pack,'包件号':pack,'包件号（如有）':pack,
             '采购人名称':get('buyer','采购人名称'),'招标人名称':get('buyer','招标人名称'),
@@ -773,7 +829,12 @@ def build(out: Path, pages, info, company, answers):
             '投标范围':get('scope','投标范围'),
             '合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
-    chapters=[dict(c,title=_normalized_title(c['title'])) for c in chapters]
+    normalized=[]
+    for c in chapters:
+        parts=_title_parts(c['title'])
+        normalized.extend(dict(c,title=p,text='') for p in parts[:-1])
+        normalized.append(dict(c,title=_normalized_title(parts[-1])))
+    chapters=normalized
     mapping = [[] for _ in chapters]
     for i,s in enumerate(sections):
         idx=_destination(s,chapters)
@@ -799,6 +860,11 @@ def build(out: Path, pages, info, company, answers):
         body=_s(c.get('text'))
         kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
+        if kind=='price':
+            body=_applicable(body,pack if re.search('货物|设备|工程|服务',pack) else project)
+        if not body and title.endswith(('报告','报告书','审计报表')):
+            doc.add_paragraph('【待企业补件】请核对本包适用要求，附企业出具或取得的报告原件。')
+            _table(doc,['报告名称','报告期间','出具单位','附件'],[(title,'【待核】','【待核】','【待提供】')])
         if kind=='statement' and '承诺' in title:
             _commitment(doc,title,body,vals,info)
         if kind=='index':
@@ -843,7 +909,9 @@ def build(out: Path, pages, info, company, answers):
     full.add_page_break()
     full.add_heading('目录',1)
     for heading in headings:
-        full.add_paragraph(heading)
+        line=full.add_paragraph(heading)
+        if re.match(r'^\d+[.．]\d+',heading):
+            line.paragraph_format.left_indent=Pt(18)
     titles=[]
     for i,c in enumerate(chapters):
         titles.append(c['title'])

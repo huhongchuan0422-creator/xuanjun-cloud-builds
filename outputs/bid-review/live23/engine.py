@@ -150,6 +150,14 @@ def generate(context, sections, progress, public=False):
                 if _acceptable(text,items[i]['requirement'],items[i]['title']) and text.strip() not in answers:
                     answers[i]=text.strip()
             pending=[i for i in pending if not answers[i]]
+        for i in pending.copy():
+            item=items[i]
+            rule=item['requirement'].strip()
+            if item.get('category')=='价格' and re.search('报价|价格|基准价',rule) and len(rule)>=25:
+                answers[i]=('我方按照本包服务范围核算各分项费用，将数量、单价和计价期间逐项列入报价明细。'
+                            '分项汇总金额与开标一览表及投标函总价保持一致。评审时适用下列计分规定：'+rule+
+                            '报价复核以招标文件规定的计价单位、精度及费用范围为准。涉及价格优惠时，依实际适用条件随附证明。')
+                pending.remove(i)
         if pending:
             raise ValueError('正文不足，须复核 '+ '、'.join(items[i]['title'] for i in pending))
     return answers
