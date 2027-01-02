@@ -1,0 +1,1202 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>玄钧AI新 · 智能投标</title><style>body{margin:0}#bid{display:block;height:100dvh}.guide p,.matchbox,.wide{overflow-wrap:anywhere}textarea{min-height:80px;width:100%}input[type=file]{max-width:100%}</style><div id="bid"></div><template><style>
+:host{display:block;min-height:0;height:100%;container-type:inline-size} 
+*{box-sizing:border-box}#app{margin:0;color:#152a48;background:#f4f7fc;font:15px/1.6 "Microsoft YaHei",sans-serif;display:grid;grid-template-columns:244px minmax(0,1fr);height:100%;min-height:0}aside,article,header{background:white}aside{border-right:1px solid #e1e9f5;display:flex;flex-direction:column;padding:24px 15px;min-height:0}nav,main{overflow:auto}nav{flex:1}h2{margin:0 8px 22px;color:#2155d9}button,input,textarea{font:inherit;color:inherit;border-radius:9px}button{cursor:pointer;background:white;border:1px solid #d5e0f2;padding:9px 16px}button:hover,.active,nav .active{background:#eaf2ff;border-color:#2155d9;color:#2155d9}nav button{width:100%;text-align:left;display:flex;gap:12px;align-items:center;border:0;margin-bottom:5px;padding:12px}i{font-style:normal;font-size:13px;border:1px solid #dce6f5;border-radius:50%;display:grid;place-items:center;width:26px;height:26px}.active i,.primary{background:#2155d9;color:white}.primary:hover{background:#1746bc;color:white}header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header{padding:15px 4%;border-bottom:1px solid #e1e9f5}section{max-width:1040px;margin:auto;padding:24px 4%}article{padding:25px 30px;border:1px solid #e1e9f5;border-radius:16px}h1{font-size:25px;margin:0 0 16px}small,p{color:#576e8c;font-size:13px}p{margin:6px 0}b{color:#2155d9}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}label,.wide,.card{display:block;min-width:0}.wide,.card{grid-column:1/-1}input,textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid #cddbef;background:white}textarea{min-height:96px;resize:vertical}.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.opts button{padding:7px 14px;font-size:14px}.card{padding:14px 17px;text-align:left;overflow-wrap:anywhere}.card small{display:block}footer{margin-top:22px;padding-top:18px;border-top:1px solid #e1e9f5}#msg{color:#a24b03;white-space:pre-line;margin-top:14px}.hint{margin:10px 0 0}.link{color:#2155d9;border:none;padding:5px;background:transparent}header strong,.wide{overflow-wrap:anywhere}button:focus-visible,input:focus,textarea:focus{outline:2px solid #7199fb}
+@container(max-width:800px){#app{grid-template-columns:86px minmax(0,1fr);font-size:14px}aside{padding:12px 4px}h2{font-size:15px;margin:0 auto 12px}nav button{flex-direction:column;gap:3px;font-size:12px;padding:7px 0}article{padding:14px 11px}header,section{padding:12px 8px}.grid{grid-template-columns:1fr;gap:12px}h1{font-size:19px}footer button{width:100%}.opts button{padding:6px 9px}aside small{display:none}header{gap:3px}input{min-width:0}.card{padding:10px}}
+aside>button{margin:4px 0;color:#2155d9;font-weight:bold;padding:10px 3px}
+dialog{width:min(670px,96vw);border:0;border-radius:16px;color:#152a48;padding:24px;max-height:92dvh}dialog::backdrop{background:#152a4866}dialog label{margin:10px 0}dialog input[type=checkbox]{display:inline;width:auto;margin-right:8px;accent-color:#2155d9}dialog h2{margin:0 0 8px}dialog p{font-size:14px}dialog button{margin:3px}dialog textarea{min-height:62px}
+.cert{display:grid;grid-template-columns:2fr 1fr 1.4fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #dce6f5}.cert input{min-width:0}.del{padding:5px;font-size:13px}.cert+.cert{margin-top:7px}#assessment{margin:12px 0 0}#assessment p{font-size:15px} @media(max-width:800px){.cert{grid-template-columns:1fr}.cert label{margin:0}dialog{padding:15px}}.cost,.archive{grid-column:1/-1;background:#f4f7fc;border-radius:12px;padding:16px;display:grid;gap:10px;grid-template-columns:1fr 1fr}.archive{display:block;margin-bottom:12px}.cost>b{grid-column:1/-1}.cost span{align-self:center}#balance{padding-left:12px}dialog .card{width:96%}nav button{padding-block:8px} @media(max-width:800px){.cost{grid-template-columns:1fr}aside>button{font-size:12px;padding:6px 1px}} .reference{background:#f5f8ff;border:1px solid #d7e4fa;border-radius:12px;padding:16px}.reference p{font-size:15px;color:#274468;line-height:1.8}.reference button{color:#2155d9;font-weight:600}.reference .opts button{font-weight:400}.reference+.wide{margin-top:3px}#msg{overflow-wrap:anywhere}.wide{white-space:pre-line} [hidden]{display:none!important}#manual label{margin-top:8px}
+.entry{border-bottom:1px solid #dce6f5;padding:10px 0;overflow-wrap:anywhere}.entry p {white-space:pre-line}
+:host #app{min-height:0;max-height:100dvh}nav{min-height:0}main{min-width:0}button[disabled]{cursor:default;color:#757f8b;background:#f1f4f8}input{min-width:0}button{overflow-wrap:anywhere;max-width:100%}dialog{font:14px/1.5 "Microsoft YaHei",sans-serif}#notice{color:#954503}
+
+.guide,.matchbox{border:1px solid #d9e7ff;background:#f1f6ff;border-radius:12px;padding:15px 17px;overflow-wrap:anywhere}
+.matchbox{background:#fff}.matchbox label{margin-top:10px}.matchbox+.matchbox{margin-top:12px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.lineitem{padding:12px 0;border-bottom:1px solid #e2ebfa}.lineitem:last-child{border:0}
+.due{color:#965400}.ok{color:#087556}a{color:#2155d9;text-decoration:none}a:hover{text-decoration:underline}
+.choice{display:flex;align-items:center;gap:8px}.choice input[type=checkbox]{width:17px;height:17px;display:inline;flex-shrink:0;margin:0;accent-color:#2155d9}
+select{display:block;margin-top:6px;font:inherit;color:inherit;border:1px solid #cddbef;border-radius:9px;width:100%;padding:9px 6px;background:white;min-width:0}
+.cert{grid-template-columns:2fr 1.2fr 1.5fr auto}.cert label{margin:0}.contact{display:inline-block;border:1px solid #b3cffb;padding:6px 10px;border-radius:8px}
+.matchbox input,.guide input{min-width:0;max-width:100%}dialog{overflow-wrap:anywhere}dialog .grid{gap:10px}
+@media(max-width:720px){.cert{grid-template-columns:1fr}.guide,.matchbox{padding:12px}.grid{gap:12px}.row button{max-width:100%}}
+.guide textarea{width:100%;min-height:68px;box-sizing:border-box}.guide p{overflow-wrap:anywhere;white-space:pre-wrap}.guide label{display:block;margin:10px 0}.op{padding:18px 20px;border:1px solid #dae6f7;border-radius:14px;overflow-wrap:anywhere}.op h3{margin:9px 0;color:#102c51;font-size:18px;line-height:1.5}.op p,.guide p{margin:7px 0;line-height:1.7;overflow-wrap:anywhere}.op p,.op span{color:#425a78;font-size:14px}.origin{color:#1754cf;text-decoration:none}.fact{display:grid;grid-template-columns:96px 1fr;gap:8px}.ops,article .opts,article footer,dialog footer{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:10px;align-items:stretch;margin-top:14px}.ops{max-width:390px}article button,dialog button,article .opts button,article footer button,dialog footer button,.filePick{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:0;width:176px;max-width:100%;min-height:44px;height:auto;line-height:1.4;font-size:14px;font-weight:500;text-align:center;margin:0;padding:9px 12px;border-radius:9px;white-space:normal;overflow-wrap:anywhere}article .ops button,article .opts button,footer button,article footer button,dialog footer button,.ops .filePick{width:100%;margin:0}.filePick{position:relative;overflow:hidden;cursor:pointer;color:#1952be;background:white;border:1px solid #bfd4f7}.filePick input[type=file]{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer;width:100%;height:100%}.filePick:focus-within{outline:2px solid #2563eb}.wide,.guide,.grid>*{min-width:0;overflow-wrap:anywhere}.wide>button+button,.guide>button+button{margin-left:8px}article textarea{width:100%;min-height:96px;box-sizing:border-box}aside>button{width:100%;min-height:42px;margin:3px 0}.guide>button{margin-top:8px}article .guide .row{align-items:center}article .wide>button[data-act^="step:"]{width:100%;margin:6px 0}footer:empty{display:none}@container(max-width:800px){.op{padding:12px}.op h3{font-size:16px}.op span,.op p{font-size:13px}.fact{grid-template-columns:68px 1fr}.ops,article .opts,article footer,dialog footer{grid-template-columns:1fr;gap:8px}.wide>button+button,.guide>button+button{margin:8px 0 0}article button,dialog button,.filePick,article .opts button{width:100%;min-height:44px}aside>button{padding:6px 1px;font-size:13px}article .row{gap:7px}article .row button{width:100%}}.readOps{max-width:100%;margin-top:0}.op .ops{grid-template-columns:repeat(2,minmax(0,1fr))}.guide .fact span{min-width:0}.filePick{font-family:inherit}@container(max-width:800px){.op .ops{grid-template-columns:1fr}}.guide+.op,.op+.op{margin-top:12px}.op .due{color:#a3440a}.op .ok{color:#087651}.op .row button{margin-top:8px}.projectFacts,.pairGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}.projectFacts p{margin:2px 0}.projectFacts{margin:10px 0}.pairTitle,.pick,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pairTitle,.stats{justify-content:space-between}.pairTitle h3{margin:3px 0}.pick{margin:8px 0}.pick b{margin-right:6px}.pick button{width:140px;min-height:38px;padding:5px 8px}.pick button.active{background:#2257d9;color:white}.pairGrid{gap:14px;margin-top:16px}.pairGrid>.op.compare{margin:0;display:flex;flex-direction:column}.compare h3{margin:0;font-size:16px}.compare button{margin-top:auto;width:100%}.stats{padding:10px;background:#eef5ff;color:#164bad;border-radius:8px;font-size:14px}.compare p{margin:6px 0}@container(max-width:950px){.pairGrid,.projectFacts{grid-template-columns:1fr}.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pick b{grid-column:1/-1}.pick button{width:100%;font-size:13px;height:100%}.stats{display:grid}}.compareWrap{overflow-x:auto;border:1px solid #dce6f6;border-radius:12px}.companies{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:14px}.companies th,.companies td{padding:11px 14px;vertical-align:top;border:1px solid #e2eaf6;overflow-wrap:anywhere}.companies th{background:#f3f7fe}.companies thead th{background:#eaf2ff}.companies th:first-child{width:110px}.companies a{color:#1654ce;text-decoration:underline;text-underline-offset:3px}.companies td button{width:100%;max-width:190px}.companies tr:nth-last-child(2) button{margin-top:7px}.companies th:not(:first-child){min-width:175px}.companies:has(th:nth-child(4)){table-layout:auto}.companies th:first-child{position:sticky;left:0}@container(max-width:800px){.companies{font-size:13px}.companies th,.companies td{padding:8px 5px}.companies th:first-child{width:54px}.companies td button{padding:6px 3px;font-size:13px}.companies{min-width:258px}} .materialFiles{display:grid;gap:12px;margin-top:12px}.materialFiles label.filePick{width:100%}.materialFiles input{width:100%}article footer.readNext{position:sticky;bottom:0;z-index:3;background:white;padding:12px 0;border-top:1px solid #d8e5fa}@container(max-width:800px){article footer.readNext{grid-template-columns:1fr 1fr}article footer.readNext button:last-child{grid-column:1/-1}} .zz{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.zz .scroll{overflow:auto}.zz table{width:100%;border-collapse:collapse;font-size:14px;min-width:540px}.zz td,.zz th{padding:10px;border:1px solid #d6e3f5;vertical-align:top;text-align:left}.zz td,.zz .op p{white-space:pre-wrap}.zz th,.zz tr:first-child{background:#edf4ff;color:#174898}.zz .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.zz .tabs button{width:100%;font-size:14px}.zz .tabs button.active{background:#2154d6;color:white}.zz a{color:#1654c8;text-decoration:underline;line-height:2}.zz .op p{line-height:1.85}.zz .op h3{margin:15px 0 8px}@container(max-width:800px){.zz .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.zz .op{padding:9px}}</style></template><script>
+// Host-owned mount. No credentials, business drafts or customer data in browser storage.
+class BidMessage extends Error {}
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const steps=['匹配商机','项目分析','材料与取件','研读文件','编制标书','核对报价','审标定稿','签章递交','开标评标','结果归档']
+const groups=[['deadline','opening','date_terms'],['collection','submission'],['qualification'],['deadline','opening','bond','bond_terms','clarification','attachment','score'],['format','attachment','qualification'],['price_terms','limit','budget','estimate','risk'],['rejection','score'],['submission','sign'],['decryption','clarification'],['result']]
+const btn=(a,t,p=false)=>'<button type="button" data-act="'+a+'" class="'+(p?'primary':'')+'">'+esc(t)+'</button>'
+const wide=t=>'<div class="wide">'+t+'</div>'
+const field=(o,k,l,type='text')=>'<label class="'+(type==='area'?'wide':'')+'">'+esc(l)+(type==='area'?'<textarea data-k="'+k+'">'+esc(o[k])+'</textarea>':'<input type="'+type+'" data-k="'+k+'" value="'+esc(type==='datetime-local'?o[k]?.slice(0,16):o[k])+'">')+'</label>'
+const opt=(o,k,l,v)=>wide(esc(l)+'<div class="opts">'+v.split('|').map(t=>'<button data-k="'+k+'" data-val="'+esc(t)+'" class="'+(o[k]===t?'active':'')+'">'+esc(t)+'</button>').join('')+'</div>')
+const stamp=()=>crypto.randomUUID()
+const fresh=()=>({pack:'',rev:0,edition:1,state:'draft',events:[],body:{step:0}})
+function amount(a){
+ if(!/^\d{1,12}(\.\d{1,3})?$/.test(a.qty)||!/^\d{1,12}(\.\d{1,2})?$/.test(a.price))return null
+ const num=(s,l)=>{let [x,y='']=String(s).split('.');return BigInt(x+y.padEnd(l,'0'))}
+ return (num(a.qty,3)*num(a.price,2)+500n)/1000n
+}
+const yuan=n=>n===null?'待核价':String(n/100n)+'.'+String(n%100n).padStart(2,'0')
+function mountBid(view){
+ const root=view.attachShadow({mode:'open'}),ctl=new AbortController()
+ root.innerHTML='<div id="app"><aside><h2>智能投标</h2>'+btn('jobs','我的投标')+'<nav></nav>'+btn('company','公司资料')+btn('settings','设置')+'</aside><main><header></header><section><h1></h1><article><div class="grid"></div><div id="msg" role="status"></div><footer></footer></article></section></main></div><dialog></dialog>'
+ root.prepend(document.querySelector('template').content.cloneNode(true))
+ const $=s=>root.querySelector(s),nav=$('nav'),grid=$('.grid'),dialog=$('dialog')
+ const api=async(action,data={})=>{
+  if(ctl.signal.aborted)throw new BidMessage('项目已关闭')
+  if(action==='context')return {company:'未填写',roles:['admin'],sources:['南方电网']}
+  if(action==='profile.get')return profile
+  if(action==='profile.save'){profiles.set(owner,structuredClone(data.body));return {rev:profile.rev+1,body:data.body}}
+  if(action==='search'){
+   const words=data.query.trim().split(/\s+/)
+   return {items:notices.filter(x=>words.every(w=>('广东广州电力交易中心 南方电网 '+x.title+' '+code).includes(w))),configured:true,unavailable:[],unread:0}
+  }
+  if(action==='list')return {items:[...books.values()].filter(x=>x.owner===owner).map(x=>x.job)}
+  if(action==='save'){job.body=structuredClone(data.body);d=job.body;keep();return structuredClone(job)}
+  if(action==='check'){
+   const issues=[],need=(yes,step,message)=>{if(!yes)issues.push({step,message})}
+   need(d.title&&d.origin,1,'补齐项目与公告来源')
+   if(!official()||!gaps().length||d.partner)need(profile.body.name&&d.proof?.trim()&&d.eligibility==='符合',2,'复核资格条件和证明')
+   if(d.qual==='资格预审')need(d.pre==='已通过',2,'核对预审结果')
+   if(official()&&gaps().length&&!d.partner){need(false,1,joint()==='接受'?'确认合作企业后再定稿':'核对本企业资质')}else if(official()&&gaps().length){
+    need(joint()==='接受'&&d.partner?.trim()&&d.partner.trim()!==profile.body.name&&d.division?.trim()&&d.certs?.length&&d.agreement?.length,2,'补齐联合体资料或企业证明')
+    for(const [title] of gaps())need(d.cover?.[title]?.trim(),2,'核对'+title+'的承担方与证明')
+   }
+   need(dateReady()&&d.checkedChanges&&d.document&&d.terms,3,'复核时限、条款及补遗')
+   need(d.reviewed&&d.response?.trim(),4,'复核标书正文和附件')
+   need(d.priceChecked&&!costIssue(),5,costIssue()||'确认分项报价')
+   return {issues,total:yuan((d.lines||[]).reduce((v,x)=>v+(amount(x)||0n),0n))}
+  }
+  if(action==='receipt'){job.receipt=data.receipt;job.state=data.receipt.checked?'frozen':'pending';job.profile=structuredClone(profile.body);keep();return structuredClone(job)}
+  if(action==='event'){job.events.push(data.event);if(data.event.kind==='returned'){job.state='draft';delete d.approval}keep();return structuredClone(job)}
+  if(action==='revise'){const copy=structuredClone(job);copy.edition++;copy.state='draft';delete copy.receipt;delete copy.body.approval;return copy}
+  throw new BidMessage('请通过原投标系统办理')
+ }
+ let job=fresh(),d=job.body,profile={body:{},rev:0},ctx,step=0,hits=[],list=[],panel={},dirty=false,busy=false,check=null,session={},request=null,offer=''
+ const source='https://www.bidding.csg.cn/zbgg/1200456603.jhtml'
+ const code='CG0300022002488540'
+ const notices=['2027 年技改修理项目可研编制、勘察设计服务','2027–2028 年电子签章服务'].map((title,i)=>({title,projectCode:code,origin:source,lot:'标的 '+(i+1),price:['97.88','158.024'][i],joint:i?'不接受':'接受',deadline:'2027-01-20T09:00:00+08:00',qual:'资格后审',destination:'南方电网供应链统一服务平台',channel:'电子递交',bondRule:'无需提供'}))
+ notices.forEach(x=>Object.assign(x,{buyer:'广东电力交易中心',city:'广州',obtain:'2027-01-04T23:59:59+08:00'}))
+ notices.push({title:'2027–2028 年调度专业生产类项目可研、勘察设计',buyer:'海南电网有限责任公司',city:'海南',projectCode:'CG0700022002445620',origin:'https://www.bidding.csg.cn/zbgg/1200455421.jhtml',lot:'标段 1-1',price:'1800',joint:'接受',obtain:'2026-12-28T18:00:00+08:00',deadline:'2027-01-13T09:00:00+08:00',opening:'2027-01-13T09:00:00+08:00',destination:'南方电网供应链统一服务平台',channel:'电子递交',bondRule:'无需提供'})
+ const rules=[
+  ['建筑咨询备案','建筑专业咨询业务备案已公示'],
+  ['工程勘察','综合资质，或水文地质勘察、工程测量均为丙级及以上'],
+  ['建筑设计','工程设计综合、建筑行业乙级及以上或建筑工程专业丙级及以上'],
+  ['项目负责人','本单位注册、有效的二级及以上注册建筑师'],
+  ['电子认证服务','电子认证服务许可证、电子认证服务密码许可证或有效 CA 机构授权书，三选一']
+ ]
+ rules.push(['电力勘察','综合资质或公告规定的岩土工程及工程测量甲级组合'],['电力设计','综合资质、电力行业甲级或变电与送电专业甲级'],['电力咨询备案','电力专业项目咨询或可研编制备案公示'],['注册电气工程师','本单位注册，截止前六个月内连续三个月社保'])
+
+ const zzCode='郑财招标采购-2025-318'
+ const zz=a=>a?.projectCode===zzCode&&a.lot==='A 包'
+ const zreq=[['中小企业声明','软件和信息技术服务业，按实际划型核实'],['资格承诺','核对财务、纳税、社保、履约能力和信用记录'],['关联关系','核实负责人、直接控股与管理关系']]
+ notices.push({title:'郑州市不动产登记中心不动产信息系统运行维护经费项目 · 软件系统运行维护',projectCode:zzCode,lot:'A 包',city:'郑州',buyer:'郑州市不动产登记中心',origin:'real21/source.pdf',document:'招标文件正文 · 76 页',joint:'不接受',qual:'资格审查',obtain:'2025-09-30T23:59:00+08:00',deadline:'2025-10-16T09:30:00+08:00',price:'271.5',destination:'郑州市公共资源交易中心'})
+ const chargeKey=()=>JSON.stringify([owner,d.projectCode===source23?source23:d.liveId||d.projectCode||d.origin,d.lot||d.title])
+ const chargeBar=()=>'<div class="guide"><div class="row"><b>辅助制标　¥999 / 件</b><span>'+(fees.has(chargeKey())?'本件已确认 · 再次生成 ¥0':'测试期实付 ¥0.00')+'</span></div><p>确认后开始研读、评分分析与制标。同一件不重复收费。</p></div>'
+ function askCharge(){
+  if(fees.has(chargeKey()))return false
+  dialog.innerHTML='<h2>确认研读与制标费用</h2><p>'+esc(d.title)+'</p><p>'+esc(profile.body.name)+'</p><div class="guide"><b>标准价　¥999.00 / 件</b><p>测试期减免　−¥999.00</p><b>本次实付　¥0.00</b><p>不含商机月费。同一件重新生成不重复计费。</p></div><p>本次不扣款，确认后调用大模型。</p><footer>'+btn('close','暂不开始')+btn('acceptFee','确认并开始研读',true)+'</footer>'
+  dialog.showModal();return true
+ }
+ function drawZ(){
+  const data=window.zhengzhouData;if(!data){grid.innerHTML=wide('请在信阳项目第四步更换原始 PDF 并选择标包');return}
+  const a=(u,t)=>'<a href="'+u+'" target="_blank">'+t+'</a>',src=i=>a('real21/source.pdf#page='+i,'原件第 '+i+' 页'),link=(f,t)=>'<a download href="real21/'+f+'">'+t+'</a>',box=(t,b)=>'<div class="op"><h3>'+t+'</h3>'+b+'</div>',guide=t=>'<div class="guide">'+t+'</div>',tbl=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table></div>',all=link('A包-投标文件合册.docx','下载 Word 合册')+'　'+link('A包-投标资料.zip','全部文件打包下载'),proof=()=>tbl(['材料','出处','待核事项','经办'],data.e.map(x=>[x[0],src(x[1]),x[2],x[3]]))
+  let part=d.part??4,bid=d.trialBid||'',base=d.trialBase||''
+  const score=()=>{let n=Number(bid),b=Number(base);return !bid?'未报价':!Number.isFinite(n)||n<=0?'报价无效':n>2715000?'超过更正限价 '+(n-2715000).toFixed(2)+' 元':!base?'限价以内，待输入评审基准价':b<=0||b>n?'请核实基准价':'价格分试算 '+(b/n*15).toFixed(2)+' / 15'}
+
+  let h='',fix=a(data.fix,'9 月 28 日更正公告'),result=a(data.result,'10 月 17 日中标公告'),contract=a(data.contract,'A 包合同原文')
+   if(step===3)h=chargeBar()+guide('<b>满分 100 分　｜　技术 64　商务 21　价格 15</b><p>优先核对三份同类合同和三项软件著作权，合计涉及 15 分。无证明不能计入。</p>'+src(26)+'　'+src(47)+'　'+fix)+box('报价与资格','原文 263 万元，更正后 271.5 万元。中小企业专属，价格不重复优惠。不允许联合体、分包和偏离。')+box('评分细则与分册对应',tbl(['评审项','分值','依据','分册','响应要点'],data.sc.map(r=>[r[0],r[1],src(r[2]),r[3],r[4]])))+box('模型研读记录',data.items.map(x=>'<p><b>'+x.title+'</b>　'+src(x.page)+'<br>'+x.text+'</p>').join(''))
+ if(step===4)h=guide('<b>投标文件 · 八部分</b><p>按 '+src(61)+' 的目录编排。先看技术方案，点击分册切换全文。方括号内容需企业提供，金额和签章未填。</p>'+all)+ '<div class="tabs">'+data.names.map((n,i)=>'<button class="'+(part===i?'active':'')+'" data-act="part:'+i+'">'+(i+1)+' '+n+'</button>').join('')+'</div>'+box(data.names[part],link(data.files[part],'下载本分册 Word')+data.views[part])
+ if(step===5)h=box('含税总价 · 最高 2,715,000 元',fix+'<p>按年核算软件、数据、运行和安装服务，另列一台深信服 VPN 总部设备及一台 H3C 数据库双活存储控制器。</p><label>试算报价（元）<input type="number" id="bid" value="'+bid+'"></label><label>最低合格评审价（元）<input type="number" id="base" value="'+base+'"></label><p id="calc">'+score()+'</p>价格分＝评审基准价 ÷ 评审报价 × 15。试算不会回填正式报价。<p>'+link('评分及报价.xlsx','下载成本明细和评分工作簿')+'</p>')
+ if(step===6)h=guide('八部分已编排，未定稿。'+score()+'。不得用试算替代企业报价。')+box('待补材料',proof())+box('需确认的服务目标','技术方案拟定的响应时限须核实人员和成本。核实每次服务书面巡检报告及验收安排。'+src(42))
+ if(step===7)h=box('递交要求 · 已过期','核对投标函、附录、承诺书及签章。授权代表签字应附授权书。按交易中心工具要求制作一份加密 .ZZTF 文件。Word 不可代替电子投标文件。<p>'+src(10)+'</p>未签署、未递交，无回执。')
+ if(step===8)h=box('远程开标时间线',tbl(['时间','原文件安排'],[['2025-10-16 09:00','登录远程大厅、签到并保持在线'],['09:30','截止并开标，按平台顺序解密、唱标'],['2025-10-17',result]]))+box('评审复盘','对照四套软件和两项设备核对交付边界。无本企业真实开标记录或得分。'+src(11))
+ if(step===9)h=box('公开合同 · A 包','合同乙方　河南中地信息技术有限公司<p>合同金额 2,705,000 元，低于更正限价 10,000 元。该金额属于历史合同，未用于本稿报价。</p>'+result+'　'+contract)+box('归档材料',all+'<p>'+link('评分及报价.xlsx','评分与报价')+'　'+a('real21/source.pdf','原始文件')+'　'+fix+'</p>')
+
+  grid.innerHTML='<div class="wide zz">'+h+'</div>'
+  if(step===5)$('#bid').oninput=$('#base').oninput=()=>{d.trialBid=bid=$('#bid').value;d.trialBase=base=$('#base').value;$('#calc').textContent=score()}
+  $('footer').classList.toggle('readNext',step===3)
+  $('footer').innerHTML=btn('step:'+(step-1),'上一步')+btn('next',step===9?'返回商机':step===3?'查看生成的标书':steps[step+1],true)
+  msg('')
+ }
+const source23='信财公开招标-2025-99'
+ const live=a=>a.projectCode===source23||!!a.liveId
+ const rules23=[['中小企业声明','专门面向中小企业，须核企业划型'],['信用承诺','信用记录及资格证明待核']]
+ notices.push({title:'信阳市人民医院物业保洁服务项目',lot:'保洁服务',city:'信阳',projectCode:source23,buyer:'信阳市人民医院',price:'301.74',qual:'资格审查',joint:'不接受',origin:'/tender.pdf',document:'招标文件 · 65 页',obtain:'2025-09-23T23:59:00+08:00',deadline:'2025-10-10T09:30:00+08:00'})
+ let busy23=false
+ async function post23(url,body){
+  let r=await fetch(url,{method:'POST',headers:{'X-Bid':'23'},body})
+  if(!r.ok)throw Error('文件读取失败')
+  let info=await r.json();if(info.error)throw Error(info.error);return info
+ }
+ async function read23(file){
+  const ref=d
+  try{
+   if($('#progress23'))$('#progress23').textContent='正在逐页读取原文'
+   let a=await post23('/read',file||await (await fetch('/tender.pdf')).blob())
+   if(ref!==d)return
+   if(file){keep();accept(fresh());Object.assign(d,{projectCode:a.xy?source23:'PDF-'+a.id.slice(0,10),title:a.name,document:file.name,origin:'/file/'+a.id,lot:a.xy?'保洁服务':'整份文件',liveId:a.id});job.pack=d.lot}
+   d.analysis=a;d.liveId=a.id;move(3)
+  }catch(e){msg(e.message)}
+ }
+ const co23=()=>({name:profile.body.name,scope:profile.body.scope,cases:profile.body.cases,records:(profile.body.records||[]).map(({name,grade,date})=>({name,grade,date}))})
+ const progressBox=document.createElement('dialog')
+ progressBox.className='progress23'
+ root.append(progressBox)
+ let stage23='正在读取评分条款',count23=0,started23=0
+ function todoCount(x){return x.analysis.sections.filter(r=>!x.analysis.packs?.length||x.analysis.packs.some(p=>p.name===x.lot&&r.page>=p.start&&r.page<=p.end)).length}
+ function showStage23(total){
+   const n=count23,seconds=Math.floor((Date.now()-started23)/1000)
+   progressBox.innerHTML='<h2>正在生成投标文件</h2><p>'+esc(d.title)+'</p><progress style="width:100%;height:16px" max="'+(total+2)+'" value="'+n+'"></progress><p><b>'+esc(stage23)+'</b></p><p>共 '+total+' 项响应　已用 '+seconds+' 秒</p><p>整理文件、核对企业资料、编排分册完成后可下载。</p><footer><button id="hideProgress">收起进度</button></footer>'
+   progressBox.querySelector('#hideProgress').onclick=()=>progressBox.close()
+ }
+ function openStage23(){
+   showStage23(todoCount(d))
+   if(!progressBox.open)progressBox.showModal()
+ }
+
+ async function write23(){
+  const ref=d,co=JSON.stringify(co23())
+  if(!d.analysis)return;if(busy23){openStage23();return}
+  busy23=true;render23();started23=Date.now();count23=0;stage23='核对原件与企业资料';openStage23();const timer=setInterval(()=>showStage23(todoCount(ref)),1000)
+  try{
+   let r=await post23('/generate',JSON.stringify({id:d.liveId,company:co23(),pack:d.lot}))
+   while(true){
+    let job=await (await fetch('/status/'+r.key)).json()
+    if(job.error)throw Error(job.error);stage23=job.message;let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
+    if(ref===d&&$('#progress23'))$('#progress23').textContent=job.message
+    if(job.done){ref.result=job;ref.co=co;ref.part=job.views.length===8?4:job.views.length?6:0;if(ref===d&&step===3&&co===JSON.stringify(co23())){render23();$('main').scrollTop=0};break}
+    await new Promise(ok=>setTimeout(ok,1200))
+   }
+  }catch(e){msg(e.message)}finally{clearInterval(timer);busy23=false;progressBox.close();if(ref===d&&step===3&&!ref.result&&$('#progress23'))$('#progress23').textContent='请核对生成状态或重试'}
+ }
+ function render23(){
+  const a=d.analysis,z=d.co===JSON.stringify(co23())?d.result:null,i=d.part||0
+  const link=(url,title)=>'<a class="origin" target="_blank" href="'+esc(url)+'">'+esc(title)+'</a>'
+  const file=(name,title)=>'<a class="origin" download href="/download/'+z.key+'/'+name+'">'+esc(title)+'</a>'
+  const panel=(t,h)=>wide('<div class="op"><h3>'+esc(t)+'</h3>'+h+'</div>')
+  const page=n=>link('/file/'+a.id+'#page='+n,'第 '+n+' 页')
+  const tabs=['投标函','授权委托书','资格文件','开标与人员费用','业绩','中小企业声明','服务方案','其他资料','廉洁承诺','融资告知']
+  const links=()=>file('bid.docx','下载 Word 合册')+'　'+file('核算.xlsx','评分与核算')+'　'+file('package.zip','全部资料')
+  let h=wide('<div class="guide"><b>'+esc(d.title)+'</b><p>'+esc(profile.body.name)+' · '+esc(profile.body.scope||'业务待核')+'</p><p id="progress23" role="status">'+(busy23?'模型正在起草':z?'已生成本次草稿':a?'已读 '+a.pages+' 页':'正在读取招标文件')+'</p></div>')
+  if(step===3){
+   h+=wide(chargeBar())+wide(loadDoc('new23','更换招标文件 PDF').replace('.txt,.pdf,.docx,.xlsx,.csv','.pdf')+(z?btn('again23','重新生成'):''))
+   if(a?.packs?.length)h+=panel('选择标包',a.packs.map((x,j)=>panelBtn('pack23:'+j,x.name+' · 第 '+x.start+'–'+x.end+' 页',d.lot===x.name)).join(''));if(a&&fees.has(chargeKey()))h+=panel('研读与评分',a.xy?'<p>价格 20 分　技术 35 分　综合 45 分</p><p>3 年，一年一签。投标有效期 60 天，不接受联合体。'+page(6)+'　'+page(11)+'</p><p>工资预算风险　107 人 × 2,100 元 × 12 月＝2,696,400 元。距年预算仅余 321,000 元，须另计保险、耗材、税费等。'+page(31)+'　'+page(35)+'</p>':'<p>按当前原件提取，评分与格式须对照原文。</p>')+panel('评分条款',a.scores.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x[2]>=p.start&&x[2]<=p.end)).map(x=>'<p class="fact"><b>'+esc(x[0])+'</b><span>'+x[1]+' 分　'+page(x[2])+'</span></p>').join('')||'未确认分值')+panel('响应依据',a.sections.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x.page>=p.start&&x.page<=p.end)).map(x=>'<p><b>'+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.requirement)+'</p>').join(''))
+  }else if(!z)h+=panel('待生成','请在研读文件中根据当前企业资料生成标书。')
+  else if(step===4){
+   h+=panel('投标文件 · '+esc(z.model),links()+'<p>公司证明、实际报价与签章待核。生成任务 '+esc(z.key.slice(0,10))+'</p>')
+   h+=wide('<div class="zz"><div class="tabs">'+(z.views.length===8?['投标函','法人身份证明','授权委托书','资格文件','技术方案','商务文件','廉洁承诺','其他材料']:z.views.length?tabs:a.sections.map(x=>x.title)).map((x,j)=>panelBtn('tab23:'+j,x,i===j)).join('')+'</div></div>')
+   h+=wide('<div class="zz"><div class="op">'+(z.views.length?file(z.names[i],'下载本分册')+z.views[i]:esc(z.answers[i]))+'</div></div>')
+  }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+(a.xy?'<p>年预算 3,017,400 元。工资按当年法定标准调整，文件底线为每人每月 2,100 元。</p><label>核算月工资<input type="number" id="w23" value="'+esc(d.wage||2100)+'"></label><p id="calc23"></p>':'<p>具体报价口径以新文件为准，未自动套用其他项目的金额。</p>'))
+  else if(step===6)h+=panel('审标待办','<p>未确认企业授权、报价和签章，不可直接递交。</p>'+esc(profile.body.cases||'缺少可核实业绩')+(a.xy?'<p>第 22–23 页　业绩需通知书、公告截图、合同三件齐全。体系证书需有效扫描件和查询截图。经理、主管分别核查学历、年限、证书与社保。</p>':'')+'<p>'+links()+'</p>')
+  else if(step===7)h+=panel('签章递交','未签章、未上传，无平台回执。'+(a.xy?'本项目已截止。核对单位公章及法定代表人或委托代理人签字。'+page(11):''))
+  else if(step===8)h+=panel('开标评标',a.xy?'2025-10-10 09:30　远程开标。价格分采用最低有效报价除以评审报价乘 20。明显低价须提供可履约的成本依据。'+page(22):'未提供开标记录，无实际评审得分。')
+  else h+=panel('归档',links()+(a.xy?'<p>2026-01-04　'+link('https://nanyang.zfcg.henan.gov.cn/henan/content?channelCode=H760605&infoId=1907127','采购人发布废标公告')+'。原因涉及报价达不到工资要求。本次生成未参与投标。</p>':'')+'<p>原件 SHA-256　'+a.id+'</p>')
+  grid.innerHTML=h
+  $('footer').innerHTML=btn('step:'+(step-1),'上一步')+btn(step===3&&!z?'again23':!z?'step:3':'next',step===3&&!z?(busy23?'查看生成进度':'确认并开始研读'):!z?'研读文件':step===9?'返回商机':steps[step+1],true)
+  if(step===3&&!a&&!busy23){$('[data-act=again23]').disabled=true;read23()}
+  if($('#w23')){const el=$('#w23');el.oninput=()=>{d.wage=el.value;$('#calc23').textContent=+el.value<2100?'低于原件工资下限':'年工资 '+(+el.value*1284).toFixed(2)+' 元，剩余 '+(3017400-el.value*1284).toFixed(2)+' 元'};el.oninput()}
+ }
+
+ const criteria=a=>live(a)?rules23:zz(a)?zreq:a.projectCode!==code?rules.slice(5):a.joint==='接受'?rules.slice(0,4):rules.slice(4,5)
+ const profiles=new Map(),books=new Map(),fees=new Set()
+ let owner=1,seq=1,profileMode='',partners=[]
+ const record=(name,grade,date='2029-06-30')=>({name,grade,date})
+ profile.body={name:'',scope:'',cases:'',records:[]}
+ profiles.set(owner,structuredClone(profile.body))
+ const directory=[
+  ['穗岭工程勘察有限公司','广州',[record('工程勘察','综合资质','2029-05-31')]],
+  ['澄川测绘勘察有限公司','佛山',[record('工程勘察','水文地质勘察、工程测量乙级','2028-12-31')]],
+  ['海屿电力咨询勘测有限公司','海口',[record('电力勘察','综合资质'),record('电力咨询备案','电力专业可研编制已公示')]],
+  ['琼岳电力勘察设计有限公司','三亚',[record('电力勘察','岩土工程甲级、工程测量甲级'),record('电力咨询备案','电力专业项目咨询已公示')]]
+ ].map(([name,city,records],i)=>[-1-i,{name,city,visible:true,records:records.map(r=>({...r,share:true}))}])
+ const workKey=()=>JSON.stringify([owner,d.projectCode?.trim()||d.origin?.trim(),d.lot?.trim()||d.title?.trim()])
+ const official=()=>notices.some(x=>x.projectCode===d.projectCode&&x.lot===d.lot)
+ const joint=()=>official()?notices.find(x=>x.lot===d.lot).joint:d.joint
+ const needs=()=>official()?criteria(d):(d.qualification||'').split('\n').filter(t=>t.trim()).map(t=>[t.split(/[：:]/)[0].trim(),t])
+ const good=(r,name,deadline=d.deadline)=>{
+  if(r.name?.trim()!==name||!r.grade?.trim()||(!r.permanent&&!(r.date&&r.date>=(deadline||new Date().toISOString()).slice(0,10))))return false
+  if(step!==0&&d.title&&!official())return false
+  const g=r.grade.trim()
+  return [/^(已公示|建筑专业|建筑专业已公示)$/, /^(综合|综合资质|水文地质勘察[、和及与+]工程测量[甲乙丙]级)$/, /^(综合|工程设计综合|建筑行业[甲乙]级|建筑工程专业[甲乙丙]级)$/, /^(一级|二级)(注册建筑师)?$/, /^(电子认证服务许可证|电子认证服务密码许可证|CA机构授权书)$/i,/^(综合|综合资质|岩土工程甲级、工程测量甲级)$/, /^(综合|工程设计综合|电力行业甲级|变电工程甲级、送电工程甲级)$/, /^(电力专业项目咨询已公示|电力专业可研编制已公示)$/, /^本单位注册且社保已核$/][rules.findIndex(x=>x[0]===name)]?.test(g)
+ }
+ const own=r=>(profile.body.records||[]).some(c=>good(c,r[0]))
+ const gaps=()=>needs().filter(r=>!own(r))
+ const checkbox=(k,t,v)=>'<label class="choice"><input type="checkbox" data-toggle="'+k+'" '+(v?'checked':'')+'>'+esc(t)+'</label>'
+ const panelBtn=(a,t,on)=>'<button type="button" class="'+(on?'active':'')+'" data-act="'+a+'">'+esc(t)+'</button>'
+ const uploadField=(k,t)=>'<label class="filePick">'+t+'<input type="file" multiple data-doc="'+k+'" accept=".pdf,.docx,.png,.jpg,.jpeg"></label>'+(d[k]||[]).map((file,i)=>'<div class="row"><small>'+esc(file.name)+'</small>'+btn('unlink:'+k+'-'+i,'移除')+'</div>').join('')
+ const matches=(p,lack,t)=>lack.every(([name])=>p.records?.some(r=>r.share&&good(r,name,t)))
+ const pool=()=>[...directory,...profiles.entries()].filter(([id,p])=>id!==owner&&p.name!==profile.body.name&&p.visible&&(id<0||p.contact&&p.phone))
+ const scoped=()=>pool().filter(([,p])=>matches(p,gaps(),d.deadline))
+ const firms={
+  '-1':['林经理','020-•••• 3126','工程勘察与地质分析','勘察综合资质，覆盖专业范围较广','需核对水文地质与测量团队的项目分工',8],
+  '-2':['陈经理','0757-•••• 5821','水文地质勘察、工程测量','两个专业均为乙级，直接对应本标包要求','同类业绩少于另一家，需核实相近规模项目经验',5],
+  '-3':['李经理','0898-•••• 2615','工程勘察、电力项目可研','综合勘察资质，可研编制已备案','需核实调度类项目的可研成果',6],
+  '-4':['周经理','0898-•••• 7926','岩土工程、工程测量及电力咨询','岩土与测量双甲级，同类项目经验较多','需核对项目咨询备案与拟承担工作的对应关系',10]
+ }
+ const infoFor=(id,p)=>firms[id]||['业务联系',p.phone,p.scope||'未公开','可覆盖本标包所缺资质','需核实分工和业绩证明',null]
+ const phoneLink=(id,p)=>id<0?esc(firms[id][1]):'<a href="tel:'+esc(p.phone.replace(/[^+0-9]/g,''))+'">'+esc(p.phone)+'</a>'
+ const contactKey=id=>JSON.stringify([workKey(),job.edition,id])
+ const drafts=new Map()
+ function optionsView(){
+  const list=scoped()
+  if(!list.length)return '<div class="guide">暂无可补齐全部缺项的企业，可先继续备标。</div>'
+  const row=(label,fn)=>'<tr><th scope="row">'+label+'</th>'+list.map(([id,p])=>'<td>'+fn(id,p,infoFor(id,p))+'</td>').join('')+'</tr>'
+  return '<div class="pairTitle"><h3>联合体合作企业对比</h3><b>'+list.length+' 家符合资质要求</b></div><p>需补齐　'+esc(gaps().map(x=>x[0]).join('、'))+'　·　可先备标，谈妥后再确认合作。</p>'+
+   '<div class="compareWrap"><table class="companies"><thead><tr><th>企业名称</th>'+list.map(([id,p])=>'<th scope="col"><a href="#company" data-detail="'+id+'">'+esc(p.name)+'</a></th>').join('')+'</tr></thead><tbody>'+
+   row('所在地',(id,p)=>esc(p.city||'未公开'))+
+   row('主营业务',(id,p,f)=>esc(f[2]))+
+   row('匹配资质',(id,p)=>p.records.filter(c=>c.share&&gaps().some(g=>good(c,g[0]))).map(c=>esc(c.name+' · '+c.grade)).join('<br>'))+
+   row('同类业绩',(id,p,f)=>f[5]?f[5]+' 项':'未公开')+
+   row('企业优势',(id,p,f)=>esc(f[3]))+row('需核实',(id,p,f)=>esc(f[4]))+
+   row('联系方式',(id,p,f)=>esc(f[0])+'<br>'+phoneLink(id,p)+'<br>'+btn('contactCo:'+id,'直接联系',true))+
+   row('合作进度',(id,p)=>d.partner===p.name?'已确认合作':btn('talked:'+id,'已谈妥，确认合作'))+
+   '</tbody></table></div>'
+ }
+ function showFirm(id,contact){
+  const p=scoped().find(x=>x[0]===id)?.[1]
+  if(!p)return
+  const f=infoFor(id,p),key=contactKey(id)
+  const request=drafts.get(key)||'您好，我们是'+profile.body.name+'，正在准备「'+d.title+'」'+d.lot+'投标，想与贵司就'+gaps().map(x=>x[0]).join('、')+'开展联合体合作。请问是否有合作意向？方便的话请提供相关资质、同类业绩和可承担的工作范围。'
+  dialog.dataset.kind='firm'
+  dialog.innerHTML='<h2>'+esc(p.name)+'</h2><p>'+esc([p.city,f[0]].filter(Boolean).join(' · '))+'　'+phoneLink(id,p)+'</p>'+
+   (contact?'<label>合作洽谈内容<textarea id="inquiry" style="min-height:170px">'+esc(request)+'</textarea></label><p id="notice"></p><footer>'+btn('close','返回对比')+btn('copyCo:'+id,'复制联系内容',true)+'</footer>':
+    '<p>主营业务　'+esc(f[2])+'</p><b>公开资质</b>'+p.records.filter(r=>r.share).map(r=>'<p>'+esc(r.name+' · '+r.grade)+'</p>').join('')+'<p>同类业绩　'+(f[5]?f[5]+' 项':'未公开')+'</p><p>优势　'+esc(f[3])+'</p><p>需核实　'+esc(f[4])+'</p><footer>'+btn('close','返回对比')+btn('contactCo:'+id,'直接联系',true)+'</footer>')
+  if(!dialog.open)dialog.showModal()
+  const el=$('#inquiry')
+  if(el)el.oninput=()=>drafts.set(key,el.value)
+ }
+ function participation(){
+  const missing=gaps()
+  let summary=wide('<div class="guide"><b>投标条件</b><p>'+esc(d.qual||'审查方式待核')+' · '+(needs().length?'符合 '+(needs().length-missing.length)+' / '+needs().length+' 项':'资格要求待核')+'</p>'+
+    missing.map(([name,rule])=>'<p><b class="due">'+esc(name)+'</b>　'+esc(rule)+'</p>').join('')+
+    (official()&&missing.length===0?'<p>现有资质匹配，可独立投标。</p>':joint()==='不接受'?'<p>本标包不接受联合体，请核实本企业证明。</p>':'')+'</div>')
+  if(!official())summary+=opt(d,'joint','是否接受联合体','待核实|接受|不接受')
+  if(!missing.length||joint()!=='接受')return summary
+  summary+=wide('<div class="opts">'+panelBtn('self','自己找联合体',d.route==='self')+panelBtn('platform','平台找联合体',d.route==='platform')+'</div>')
+  if(d.partner)summary+=wide('<b>已确认合作　'+esc(d.partner)+'</b>'+btn('clearTeam','取消合作选择'))
+  if(d.route==='platform'&&!d.partner)return summary+wide(optionsView())
+  if(d.route==='self'&&!d.partner)return summary+wide('<p>线下谈妥后再登记，也可以先准备材料。</p><label>合作企业全称<input id="localFirm"></label><label>业务联系方式（选填）<input id="localContact"></label>'+btn('localOK','已谈妥，确认合作'))
+  return summary
+ }
+ function setTeam(route,name='',id=null,contact=''){
+  if(locked())return false
+  if(d.route===route&&(d.partner||'')===name)return true
+  if((d.partner||d.certs?.length||d.agreement?.length)&&!confirm('更改参与方式或合作方将清除本标包原合作材料并重新核对，是否继续？'))return false
+  Object.assign(d,{route,partner:name,firmId:id,localContact:contact,division:'',cover:{},certs:[],agreement:[],reviewed:false})
+  delete d.eligibility;change();return true
+ }
+ function materialsView(){
+  const a=notices.find(x=>x.projectCode===d.projectCode&&x.lot===d.lot)
+  const needsTeam=gaps().length>0&&joint()==='接受'
+  const chosen=d.partner&&needsTeam
+  const p=chosen&&pool().find(([id])=>id===d.firmId)?.[1]
+  const contact=p?esc(infoFor(d.firmId,p)[0])+'　'+phoneLink(d.firmId,p):esc(d.localContact||'')
+  const mode=live(d)?'独立投标 · 资格待核':zz(d)?'独立投标 · 不接受联合体':needsTeam?(d.route==='self'?'自行联系联合体':'平台匹配联合体'):(gaps().length?'本企业补证':'独立投标')
+  let h=wide('<div class="guide"><b>'+esc(job.profile?.name||profile.body.name)+'</b>　'+mode+
+    (chosen?'<p>合作企业　'+esc(d.partner)+'</p><p>'+contact+'</p>'+(p?'<p>合作资质　'+p.records.filter(r=>r.share&&gaps().some(([k])=>good(r,k))).map(r=>esc(r.name+' · '+r.grade)).join('、')+'</p>':''):needsTeam?'<p>合作方待定，可先研读文件、编制标书和核价。谈妥后回第 2 步确认。</p>':'')+'</div>')
+  h+=wide('<div class="op"><b>招标文件</b>'+(a?'<p>取件截止　'+displayTime(a.obtain)+(Date.parse(a.obtain)<Date.now()?' · 取件已截止':'')+'</p>'+original(a):'')+
+    '<p>'+esc(d.document||'尚未导入')+'</p>'+(!d.document?loadDoc('supplement','导入招标文件'):'')+'</div>')
+  h+=wide('<div class="op"><b>本方证明</b><p style="white-space:pre-wrap">'+esc(zz(d)?'中小企业声明、资格承诺、关联关系证明待核':d.proof||proofs()||'尚无证明')+'</p>'+btn('moreQual',expanded?'收起':'补充证明')+'</div>')
+  if(expanded)h+=field(d,'proof','证明依据','area')+(!official()?opt(d,'qual','审查方式','资格预审|资格后审')+field(d,'qualification','资格要求','area'):'')
+  if(d.qual==='资格预审')h+=opt(d,'pre','预审结果','待申请|已申请|已通过|未通过')
+  if(needsTeam)h+=wide('<div class="op"><b>联合体材料</b>'+(chosen?'<div class="lineitem materialFiles">'+uploadField('certs','合作方资质证明')+uploadField('agreement','联合体协议')+(d.agreement?.length?field(d,'division','各方分工与牵头单位'):'')+(d.certs?.length?gaps():[]).map(([title])=>'<label>'+esc(title)+' · 承担方与证明出处<input data-cover="'+esc(title)+'" value="'+esc(d.cover?.[title])+'"></label>').join('')+'</div>':'<p>待补　合作方资质证明、联合体协议</p>')+'</div>')
+  if(official()&&d.qualification?.split('\n').length>needs().length)h+=wide('文件补充要求　'+esc(d.qualification.split('\n').slice(needs().length).join('、')))
+  if(!official()||!gaps().length||chosen&&d.certs?.length&&d.agreement?.length)h+=wide(btn('qualOK',d.eligibility==='符合'?'已核对证明原件':'确认原件与要求相符'))
+  return h
+ }
+
+ function publishBox(){
+  return '<div class="guide">'+checkbox('visible','公开合作信息',panel.visible)+(panel.visible?
+   '<p>已认证企业可查看公司名称和选中的资质。证书附件不公开。</p>'+
+   panel.records.map((r,i)=>r.name?checkbox('share:'+i,[r.name,r.grade,r.permanent?'长期有效':r.date].filter(Boolean).join(' · '),r.share):'').join('')+
+   checkbox('contact','公开业务电话',panel.contact)+(panel.contact?field(panel,'phone','业务电话','tel'):''):'')+
+   (profile.body.visible&&profileMode!=='new'?btn('revoke','撤回公开'):'')+'</div>'
+ }
+ function keep(){
+  if(!d.title?.trim())return
+  d.step=step;job.pack=d.lot||'';job.rev++;job.updated='已保存'
+  books.set(workKey(),{owner,job:structuredClone(job)})
+  dirty=false
+ }
+ function switchOwner(id){
+  keep();owner=id;profile={body:structuredClone(profiles.get(id)||{}),rev:0}
+  ctx.company=profile.body.name||'未填写';accept(fresh());dialog.close();hits=notices;move(0)
+ }
+ function rememberProfile(){
+  const name=panel.name?.trim()
+  if(!name)throw new BidMessage('请填写公司全称')
+  if(panel.visible&&panel.contact&&!/^\+?[0-9][\d ()-]{5,20}$/.test(panel.phone?.trim()||''))throw new BidMessage('请填写有效业务电话')
+  if([...profiles].some(([i,p])=>(i!==owner||profileMode==='new')&&p.name===name))throw new BidMessage('请从公司资料中切换到已登记企业')
+  if(panel.visible&&!confirm('向已认证企业展示：'+[name,...panel.records.filter(r=>r.share).map(r=>r.name+' '+(r.grade||'')),panel.contact?panel.phone:'不公开电话'].join('、')+'。确认公开范围？'))return
+  panel.name=name
+  if(profileMode==='new'){const id=++seq;profiles.set(id,structuredClone(panel));switchOwner(id);return}
+  if(profile.body.name&&name!==profile.body.name)throw new BidMessage('请通过新增企业切换投标主体')
+  profiles.set(owner,structuredClone(panel));profile.body=structuredClone(panel);ctx.company=name
+hits=notices.slice();if(job.state==='draft')d.proof=proofs();  delete d.eligibility;delete d.pre;d.reviewed=false;change();dialog.close();draw();msg('资料已保存')
+ }
+ const roles=r=>ctx.roles.includes('admin')||ctx.roles.includes(r)
+ const expired=()=>!!d.deadline&&Date.parse(d.deadline)<=Date.now()
+ const deadlineSources=()=>[...new Set((d.findings||[]).filter(x=>x.kind==='deadline').map(x=>x.value))]
+ function deadlineUnclear(){
+  const times=deadlineSources()
+  return !!(d.sha256||times.length)&&(times.length!==1||times[0]!==d.deadline?.slice(0,16)||d.dateUncertain)
+ }
+ const dateReady=()=>Number.isFinite(Date.parse(d.deadline))&&!expired()&&(!deadlineUnclear()||!!d.deadlineEvidence?.trim()&&d.checkedChanges===true)
+ const locked=()=>job.state!=='draft'||expired()
+ const identify=()=>({pack:job.pack,edition:job.edition,rev:job.rev})
+ function accept(j){job=j;d=j.body;dirty=false;request=null;check=null;offer='';session={}}
+ function change(){dirty=true;check=null;request=null;d.approval=false}
+ function msg(t){$('#msg').textContent=t;if(t)$('#msg').scrollIntoView({block:'nearest'})}
+ async function write(action,data){
+  const signature=JSON.stringify([action,data])
+  if(request?.signature!==signature)request={signature,id:stamp()}
+  const value=await api(action,{...data,requestId:request.id})
+  request=null;return value
+ }
+ async function save(){
+  if(job.state!=='draft')return
+  if(!d.title?.trim())throw new BidMessage('请先填写项目名称')
+  if(!job.rev)job.pack=(d.lot||'').trim()
+  if(d.approval&&!dirty&&d.profileVersion===profile.rev)return
+  d.step=step
+  if(d.profileVersion!==profile.rev)d.approval=false
+  d.profileVersion=profile.rev
+  accept(await write('save',{...identify(),body:d}))
+ }
+ function prices(){
+  let sum=0n,valid=!!d.lines?.length
+  for(const [i,a] of (d.lines||[]).entries()){
+   let p=amount(a);if(!p)valid=false
+   if(p)sum+=p
+   const box=$('#sub'+i);if(box)box.textContent=yuan(p)
+  }
+  const cap=amount({qty:'1',price:d.limit}),risk=amount({qty:'1',price:d.risk})
+  if($('#total'))$('#total').textContent=valid?'合计 '+yuan(sum)+' 元　'+(cap&&sum>cap?'超限 '+yuan(sum-cap)+' 元':risk&&sum<risk?'低于警戒值，请核对成本':cap?'距限价 '+yuan(cap-sum)+' 元':(d.findings||[]).some(x=>x.scanned&&x.kind==='limit')?'请按原件填写最高限价':'未提供限价'):'请补齐各项数量与单价，核对零价'
+ }
+ function documents(){
+  let found=(d.findings||[]).filter(a=>groups[step].includes(a.kind))
+  return (found.length?wide('<b>文件依据 · '+esc(d.document)+'</b>'+found.map(a=>'<div class="entry"><b>'+esc(a.label)+' · 第 '+esc(a.page)+' 页</b><p>'+esc(a.excerpt)+'</p></div>').join('')):'')+(step<4?(d.warnings||[]).map(w=>wide(esc(w))).join(''):'')
+ }
+
+ let showPaste=false,expanded=false
+ const paste=(id,title)=>'<label>'+title+'<textarea id="'+id+'" rows="3"></textarea></label>'
+ function readFields(t,spec){
+  let result={}
+  for(let [k,re] of Object.entries(spec)){
+   let vals=[...new Set(t.split(/\r?\n/).map(l=>l.trim().match(re)?.[1]?.trim()).filter(Boolean))]
+   if(vals.length===1)result[k]=vals[0]
+  }
+  return result
+ }
+ function extract(t,file){
+ if(step===3||step===2){if(d.sourceText?.trim()===t.trim()){msg('文件已读取');return}return applyTender(t,file)}
+ const r=readTender(t)
+ if(!Object.keys(r).length)throw new BidMessage('没有读到招标条款，请核对文件')
+ if(!freshStart())return
+ Object.assign(d,r,{origin:file||'公告原文',sourceText:t,document:r.document||file||'公告摘录',proof:proofs()})
+ change();move(1)
+ }
+ const proofs=()=>[...(profile.body.records||[]).filter(r=>!official()||needs().some(([k])=>good(r,k))).map(a=>[a.name,a.grade,a.permanent?'长期有效':a.date].filter(Boolean).join(' · ')),profile.body.cases].filter(Boolean).join('\n')
+
+ async function readLocal(file){
+  const suffix=file.name.split('.').pop().toLowerCase()
+  if(file.size>32*1024*1024)throw new BidMessage('请拆分为 32 MB 以内的文件')
+  if(['txt','csv','tsv'].includes(suffix))return file.text()
+  let buf=await file.arrayBuffer(),out=[]
+  if(suffix==='pdf'){
+   const moduleUrl=id=>id==='pdfModule'?'/pdf.min.mjs':'/pdf.worker.min.mjs'
+   if(!window.bidReader){
+    const url=moduleUrl('pdfModule')
+    try{window.bidReader=await import(url);window.bidReader.GlobalWorkerOptions.workerSrc=moduleUrl('pdfWorker')}finally{URL.revokeObjectURL(url)}
+   }
+   let pdf=await window.bidReader.getDocument({data:new Uint8Array(buf),isEvalSupported:false,useSystemFonts:true,disableFontFace:true}).promise
+   try{for(let n=1;n<=pdf.numPages;n++){
+    const page=await pdf.getPage(n),content=await page.getTextContent()
+    let line='',x,y
+    for(const item of content.items){
+     if(!item.str)continue
+     if(line&&Math.abs(item.transform[5]-y)>4){out.push(line);line=''}
+     if(line&&item.transform[4]-x>7)line+='\t'
+     line+=item.str;x=item.transform[4]+item.width;y=item.transform[5]
+     if(item.hasEOL){out.push(line);line=''}
+    }
+    if(line)out.push(line)
+   }}finally{await pdf.destroy()}
+  }else if(['docx','xlsx'].includes(suffix)){
+   const v=new DataView(buf),u=i=>v.getUint16(i,true),w=i=>v.getUint32(i,true),decode=a=>new TextDecoder().decode(a)
+   let p=buf.byteLength-22
+   while(p>=0&&w(p)!==0x06054b50)p--
+   if(p<0)throw new BidMessage('请使用未加密的文档')
+   let files={},size=0
+   for(let i=w(p+16);i<p&&w(i)===0x02014b50;i+=46+u(i+28)+u(i+30)+u(i+32)){
+    let name=decode(buf.slice(i+46,i+46+u(i+28)))
+    if(!/^(word\/document|xl\/sharedStrings|xl\/worksheets\/sheet\d+)\.xml$/.test(name))continue
+    let o=w(i+42),start=o+30+u(o+26)+u(o+28),data=buf.slice(start,start+w(i+20))
+    if((size+=w(i+24))>40000000)throw new BidMessage('请拆分文档后重试')
+    if(u(i+10)===8)data=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
+    files[name]=new DOMParser().parseFromString(decode(data),'application/xml')
+   }
+   const tags=(node,key)=>Array.from(node?.getElementsByTagNameNS('*',key)||[])
+   if(suffix==='docx'){
+    let doc=files['word/document.xml']
+    for(let e of doc.querySelectorAll('*')){
+     if(e.localName==='p'&&!e.closest('w\\:tr'))out.push(tags(e,'t').map(t=>t.textContent).join(''))
+     if(e.localName==='tr')out.push(tags(e,'tc').map(c=>tags(c,'t').map(t=>t.textContent).join('')).join('\t'))
+    }
+   }else{
+    let shared=tags(files['xl/sharedStrings.xml'],'si').map(e=>e.textContent)
+    for(let doc of Object.values(files))for(let row of tags(doc,'row')){
+     let cells=[]
+     for(let c of tags(row,'c')){
+      let col=0
+      for(let l of c.getAttribute('r').match(/[A-Z]+/)[0])col=26*col+l.charCodeAt(0)-64
+      const value=tags(c,'v')[0]?.textContent||''
+      if(col<=256)cells[col-1]=tags(c,'f').length?'':c.getAttribute('t')==='s'?shared[value]:c.getAttribute('t')==='inlineStr'?c.textContent:value
+     }
+     out.push(cells.join('\t'))
+    }
+   }
+  }
+  if(!out.join('').trim())throw new BidMessage('没有读到文字，请换用文字版文件或粘贴原文')
+  return out.join('\n')
+ }
+ const loadDoc=(id,title,multi=false)=>'<label class="filePick">'+title+'<input type="file" id="'+id+'" accept=".txt,.pdf,.docx,.xlsx,.csv" '+(multi?'multiple':'')+'></label>'
+ function companyRead(text){
+  const fields=readFields(text,{name:/^(?:公司全称|公司名称|企业名称|单位名称|名称)[：:\s]+(.+)/,scope:/^(?:经营范围|主营业务)[：:\s]+(.+)/,cases:/^(?:项目业绩|业绩)[：:\s]+(.+)/})
+  if(panel.name&&fields.name&&panel.name!==fields.name)throw new BidMessage('企业名称不一致，请分别导入')
+  for(const k in fields)if(!panel[k])panel[k]=fields[k]
+  const lines=text.split(/\r?\n/),before=panel.records.length
+  for(const line of lines){
+   const s=line.replace(/\s/g,'').replace(/^资质[：:]/,'')
+   let name=rules.find(([k])=>s.includes(k))?.[0],grade
+   let match=s.match(/建筑行业[甲乙丙]级|建筑工程专业[甲乙丙]级|工程设计综合|[一二]级注册建筑师|电子认证服务密码许可证|电子认证服务许可证|CA机构授权书|水文地质勘察、工程测量[甲乙丙]级|综合资质|已公示/)
+   if(match){
+    grade=match[0]
+    if(/注册建筑师/.test(grade))name='项目负责人'
+    if(/建筑行业|建筑工程专业|工程设计/.test(grade))name='建筑设计'
+    if(/许可证|CA机构/.test(grade))name='电子认证服务'
+   }
+   if(!name)continue
+   grade ||= s.split(/[，,]/)[1]
+   if(!grade)continue
+   let date=s.match(/(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})日?(?:$|[，,])/)
+   let record={name,grade,date:date?[date[1],date[2].padStart(2,'0'),date[3].padStart(2,'0')].join('-'):'',permanent:s.endsWith('长期有效')}
+   if(!panel.records.some(x=>x.name===name&&x.grade===grade&&x.date===record.date&&!!x.permanent===record.permanent))panel.records.push(record)
+  }
+  if(before===panel.records.length&&!Object.keys(fields).length)throw new BidMessage('没有读到新增企业信息，请核对证书名称和有效期')
+  dialog.redraw()
+ }
+
+ function readTender(text){
+  const lines=text.replace(/\r\n?/g,'\n').split(/\n|[；;]/).map(x=>x.trim().replace(/^[（(]?[一二三四五六七八九十\d]+(?:\.\d+)*[、.)）]\s*/,'')).filter(Boolean)
+  const out={}
+  function get(k,re,many=false){
+   const values=[...new Set(lines.map(l=>l.match(re)?.[1]?.trim()).filter(Boolean))]
+   if(values.length===1||many&&values.length)out[k]=values.join('\n')
+  }
+  get('title',/^(?:招标|采购)?项目名称\s*[：:为]\s*(.+)/)
+  get('projectCode',/^(?:项目|招标|采购)编号\s*[：:为]\s*(.+)/)
+  get('lot',/^(?:标段|标包|包号|标的名称)\s*[：:为]\s*(.+)/)
+  get('qualification',/^(?:投标人|供应商)?(?:资格|资质)要求\s*[：:为]\s*(.+)/,true)
+  get('terms',/^(?:(?:本项目)?(?:招标范围|采购内容|工程范围|服务范围|服务内容|响应要求|技术要求|工作内容|服务要求|交付要求|服务期限|工期|质量要求)\s*(?:包括|如下|[：:为])?\s*(.+)|$)/,true)
+  if(!out.terms)get('terms',/^((?:投标人|中标人|供应商|乙方)(?:须|必须|应当|应|负责|需).+)/,true)
+  get('scoring',/^((?:评分办法|评标办法|评分标准|评审方法|评分细则|技术评分|商务评分|价格评分|本项目采用综合评分).+)/,true)
+  get('changes',/^((?:补遗|变更内容|更正事项|澄清内容|答疑).+)/,true)
+  get('destination',/^(?:投标文件)?(?:递交地点|递交平台|提交地点|提交平台)\s*[：:为]\s*(.+)/)
+  get('document',/^(?:招标文件名称|文件版本)\s*[：:为]\s*(.+)/)
+  for(const [key,label] of [['deadline',/(?:投标文件递交|递交投标文件|投标|递交|响应文件提交)(?:的)?截止(?:时间|日期)?/],['opening',/开标时间/]]){
+   const times=new Set()
+   for(const line of lines){
+    const m=line.match(label)
+    if(!m)continue
+    const tail=line.slice(m.index+m[0].length).split(/。|开标时间|投标截止/)[0]
+    for(const a of tail.matchAll(/(\d{4})[-年/.]\s*(\d{1,2})[-月/.]\s*(\d{1,2})日?[\sT]*(\d{1,2})[:：时点]\s*(\d{1,2})(?:分|[:：](\d{2}))?/g)){
+     const [y,M,D,h,min,sec]=a.slice(1).map(x=>String(x||'00').padStart(2,'0'))
+     const iso=y+'-'+M+'-'+D+'T'+h+':'+min+':'+sec
+     if(Number.isFinite(Date.parse(iso+'Z'))&&new Date(iso+'Z').toISOString().startsWith(iso))times.add(iso+'+08:00')
+    }
+   }
+   if(times.size===1)out[key]=[...times][0]
+  }
+  const caps=[...new Set([...text.matchAll(/(?:最高投标限价|最高限价|投标限价)\s*[：:为]?\s*(?:人民币)?\s*([\d,，]+(?:\.\d{1,2})?)\s*(万?)元/g)].map(a=>{
+   const [n,f='']=a[1].replace(/[,，]/g,'').split('.')
+   const cents=BigInt(n+f.padEnd(2,'0'))*(a[2]?10000n:1n)
+   return yuan(cents)
+  }))]
+  if(caps.length===1)out.limit=caps[0]
+  function pair(k,no,yes,n,y){
+   const flags=new Set(lines.flatMap(l=>no.test(l)?[n]:yes.test(l)?[y]:[]))
+   if(flags.size===1)out[k]=[...flags][0]
+  }
+  pair('bondRule',/(?:免收|无需|不收取|不要求|不需要).{0,8}投标保证金|投标保证金[：: ]*(?:无|免收|不收取)/,/(?:须|应|需).{0,8}投标保证金|投标保证金[：: ]*(?:人民币)?\d/,'无需提供','需要提供')
+  pair('sign',/(?:无需|不需要)(?:电子)?签章/,/(?:须|应|需).{0,5}(?:电子签章|加盖公章|签字盖章)/,'无需签章','需要签章')
+  pair('unlock',/(?:无需|不需要)解密/,/(?:须|应|需).{0,10}解密/,'无需解密','需要解密')
+  pair('joint',/(?:不接受|不允许)联合体/,/(?:接受|允许)联合体/,'不接受','接受')
+  pair('qual',/资格预审/,/资格后审/,'资格预审','资格后审')
+  if(/电子递交|在线递交|网上递交|在线上传投标文件/.test(text))out.channel='电子递交'
+  if(/无另册|不含另册/.test(text))out.annex='无另册'
+  return out
+ }
+ const tenderLabels={title:'项目',projectCode:'编号',lot:'标包',document:'文件',deadline:'递交截止',opening:'开标',terms:'响应要求',qualification:'资格要求',scoring:'评分办法',changes:'答疑及变更',destination:'递交地点',channel:'递交方式',bondRule:'保证金',sign:'签章',unlock:'解密',annex:'另册材料',limit:'最高限价（元）',joint:'联合体',qual:'资格审查'}
+ function applyTender(t,file){
+  const r=readTender(t)
+  if(!Object.keys(r).length)throw new BidMessage('未找到明确条款，请核对原文或修改摘要')
+  if(file&&!r.document)r.document=d.document&&d.document!=='公告摘录'?d.document:file
+  for(const k of Object.keys(r)){
+   if(k==='terms'&&official()&&d[k]===currentBrief().points.map(p=>p[0]).join('；'))continue; if(k==='annex'&&d.annex==='待补')continue;if(!d[k]||String(d[k]).trim()===r[k]||k==='document'&&d.document==='公告摘录')continue
+   if(k==='limit'&&Number(d[k])===Number(r[k]))continue
+   if(k==='qualification'&&official()){r.qualification=d.qualification+'\n'+r.qualification;delete d.eligibility;continue}
+   throw new BidMessage(tenderLabels[k]+'与已有内容不一致，原记录已保留。请核对原文后修改。')
+  }
+  d.sourceText=[d.sourceText,t].filter(Boolean).join("\n");Object.assign(d,r)
+  if(!d.document)d.document='招标文件摘录'
+  d.checkedChanges=d.reviewed=d.priceChecked=false
+  if(!official()&&(r.deadline||r.qualification||r.joint))delete d.eligibility
+  change();expanded=false;draw();msg('已整理 '+Object.keys(r).length+' 项，请对照原文核实')
+ }
+
+ const briefs=[
+ {section:'2.2、2.5、2.7',period:'自合同签订至 2027 年 12 月 31 日，具体任务随委托调整',rule:'技改和修理分开核算。按实际开展的可研、勘测及设计工作分别核定计费基数，再乘中标费率。',missing:'技改与修理收费明细、成果格式及验收要求',points:[
+ ['可研与规划报建','逐项核实改造对象、现有设施和建设条件，比较方案的投资与停运影响。形成可研报告、投资估算和报建事项清单，记录批复意见。'],
+ ['勘察与设计','根据设计输入编制勘察任务书。将测量成果、地质条件与设计图逐项核对，初设配套概算，施工图配套预算。图纸变更同步更新工程量。'],
+ ['现场配合与移交','以问题单跟踪现场设计变更。复测竣工线路，对照施工记录编制竣工图，配合总结算，按版本整理图纸、计算书和电子移交清单。']]},
+ {section:'2.2、2.5、2.7',period:'自合同签订至 2028 年 12 月 31 日',rule:'结算额＝（230,240 元实施费＋实际使用次数 × 1.8 元）× 中标费率。适应性改造、短信、认证等成本须计入报价。',missing:'电子签章技术规范书、接口清单、服务指标与验收方法',points:[
+ ['交易系统签章接入','分入市承诺、授权书、交易协议三类梳理签署主体和授权范围。核对签署前后的文件版本、授权对象和签署结果，形成联调记录。'],
+ ['电子授权与协议签署','对授权有效、过期、撤销及重复请求分别组织验证。对状态不一致的交易，先回查签署记录再处理，避免重复签署。'],
+ ['运行保障与使用量核对','建立异常登记、处置、复核及关闭记录。按业务流水核对有效调用次数，单列失败与重复记录，按约定计费口径形成对账清单。']]},
+ {section:'2.3、2.6、2.7',period:'2027–2028 年框架，按派工单执行；期内完成可研而 2029 年下达投资计划的项目继续设计',rule:'可研费＝审定前期工作费 × 80% ×（1－下浮率）；勘察设计费＝审定勘察设计费 ×（1－下浮率）。',missing:'招标标段划分表、派工要求、设计成果深度与验收标准',points:[
+ ['调度专业可研','按保护、通信、自动化主站和电力监控系统网络安全分类建立需求台账。将站端自动化、保护及安自等二次设备改造从本次范围中分离。'],
+ ['勘察与工程设计','按派工单核对现场条件、设备接口及既有资料，建立勘察与设计交接清单。成果经专业校审后，按订单提交图纸、计算依据和费用文件。'],
+ ['跨年度接续','将可研批复、投资计划和设计任务关联到同一项目编号。对 2029 年下达投资计划的在册项目复核现场变化后继续设计，按结算审定依据归集费用。']]}
+ ]
+ const idx=()=>notices.findIndex(a=>a.projectCode===d.projectCode&&a.lot===d.lot)
+ const currentBrief=()=>briefs[idx()]
+ const rateName=()=>idx()===2?'下浮率':'投标费率'
+ const rateRule=()=>idx()===2?'下浮率不得低于 0%。':'只允许一个投标费率，必须低于 100%。'
+ const quoteText=()=>d.offerRate?rateName()+' '+d.offerRate+'%（试算）':'未报价'
+ const fact20=(k,x)=>'<p class="fact"><b>'+esc(k)+'</b><span>'+esc(x)+'</span></p>'
+ const panel20=(heading,description)=>wide('<div class="op"><h3>'+esc(heading)+'</h3>'+description+'</div>')
+ function source20(){
+  const a=notices[idx()],b=currentBrief()
+  return wide('<div class="guide"><b>南网招标公告 · '+esc(d.lot)+'</b><p>'+original(a)+'　'+esc(a.projectCode)+'</p><p>公告第 '+b.section+' 条　'+esc(b.period)+'</p><p>'+esc(b.rule)+'</p></div>')+
+   panel20('逐条研读 · 服务范围',b.points.map(([k,x],i)=>fact20('0'+(i+1)+' '+k,x.split('。')[0]+'。')).join('')+'<small>以上为拟响应建议，依据公告第 '+(idx()===2?'2.3':'2.2')+' 条。</small>')+
+   panel20('资格与报价',fact20('第 3 条',criteria(a).map(r=>r.join(' · ')).join('；'))+fact20('联合体',a.joint+(a.joint==='接受'?'，最多两家，设计单位牵头':''))+fact20('第 2.7 条',rateRule()+'预计采购金额 '+a.price+' 万元，不作为报价。'))+
+   panel20('取件与递交',fact20('第 4 条','供应商登录南网平台，在购标管理中下载。取件截止 '+displayTime(a.obtain)+(Date.parse(a.obtain)<Date.now()?'，已截止':''))+fact20('第 5、6 条','电子印章、文件加密、线上递交与开标。'))+
+   wide('<div class="guide"><b>仍需核对</b><p>'+esc(b.missing)+'、评分细则和最新补遗。'+(d.document?'已导入 '+esc(d.document)+'，请对照原件。':'尚未取得完整招标文件，可先按公告起草。')+'</p></div>')
+ }
+ function proposal20(){
+  const b=currentBrief(),a=notices[idx()]
+  return ['投标响应文件 · 草稿',d.title,d.projectCode+'　'+d.lot,profile.body.name,
+   '一、项目理解与服务期限','致'+a.buyer+'：\n针对公告所列任务，我方拟按以下方案组织实施。服务期限为'+b.period+'。具体范围以正式文件及合同为准。',
+   '二、组织与资格',d.partner?'拟与'+d.partner+'组成联合体。'+(d.division||'分工待核对联合体协议。'):gaps().length?'资格待补：'+gaps().map(r=>r[0]).join('、')+'。合作方未确定。':'拟独立投标。',d.proof||'证明文件待核。',
+   '三、实施方案',...b.points.map(([k,x],i)=>'3.'+(i+1)+'　'+k+'\n'+x),
+   d.terms&&d.terms!==a.terms?'补充条款核对\n'+d.terms:'',
+   '四、交付与质量控制','项目负责人按工作项登记交付物、责任人和复核人。对照委托要求逐项核验，差异项记录原因、修订版本与复核结论，形成交付签收目录。',
+   '五、商务响应',rateRule()+b.rule+'最终报价由投标企业确认。',
+   '六、编制依据与待核事项',a.origin,'尚需对照原件核对：'+b.missing+'、评分标准、投标格式及补遗。'].filter(Boolean).join('\n\n')
+ }
+ function audit20(){
+  return [!d.document?'缺正式招标文件及补遗核对记录':'已导入文件，需核对版本及补遗',!d.scoring?'评分细则待核':'逐项核实评分证明',...gaps().map(([k])=>k+' · '+(d.cover?.[k]||'缺证明')),gaps().length&&!d.partner?'联合体尚未确认':'',d.partner&&!d.agreement?.length?'待补联合体协议':'',d.eligibility!=='符合'?'未核资格原件':'',!d.response?'尚未编制标书':'',!d.offerRate?'报价待确认':'试算费率未经授权确认',currentBrief().missing].filter(Boolean)
+ }
+ function bundle20(){
+  return [d.title,d.projectCode,d.lot,profile.body.name,notices[idx()].origin,'公告研读',d.terms,currentBrief().rule,'报价',quoteText(),'审标待办',...audit20(),'递交截止 '+laterTime(d.deadline),'开标 '+laterTime(d.opening),'未正式递交，无平台回执或中标结论。','标书正文',d.response,'附件目录',d.materials].filter(Boolean).join('\n\n')
+ }
+ function checkRate20(){
+  const val=d.offerRate||''
+  if(!/^\d+(?:\.\d+)?$/.test(val)||!Number.isFinite(+val))return '请输入非负百分数'
+  if(idx()!==2&&+val>=100)return '不符合公告：投标费率须低于 100%'
+  if(idx()===2&&+val>100)return '下浮率超过 100%，请核对结算口径'
+  return ''
+ }
+ function calc20(){
+  if(checkRate20())return checkRate20()
+  let factor=idx()===2?1-(+d.offerRate/100):+d.offerRate/100
+  return (idx()===1?'实施费折算 '+(230240*factor).toFixed(2)+' 元，每次使用折算 '+(1.8*factor).toFixed(4)+' 元。实际次数未确定，不合计。':idx()===2?'每 1 万元审定前期工作费对应可研费 '+(8000*factor).toFixed(2)+' 元；每 1 万元审定勘察设计费对应 '+(10000*factor).toFixed(2)+' 元。':'每 1 万元符合结算条件的计费基数，折算 '+(10000*factor).toFixed(2)+' 元。')+' 仅供试算，不计作正式报价。'
+ }
+ function after20(){
+  const b=currentBrief(),a=notices[idx()]
+  const head=wide('<div class="guide"><b>'+esc(d.title)+'</b><p>'+esc(d.lot)+' · '+esc(profile.body.name)+'　'+original(a)+'</p></div>')
+  if(step===5)return head+panel20('第 2.7 条 · '+rateName(),'<p>'+rateRule()+'</p><p>'+b.rule+'</p>'+fact20('预计采购额',a.price+' 万元 · 非投标报价')+field(d,'offerRate','试算'+rateName()+'（%）')+'<p id="calculation">'+esc(calc20())+'</p>')
+  if(step===6)return head+panel20('审标清单 · 尚未定稿',fact20('报价',quoteText())+audit20().map((x,i)=>fact20('待核 '+(i+1),x)).join('')+btn('step:2','补材料')+btn('step:4','修改正文'))+panel20('正文与附件','<p style="white-space:pre-wrap">'+esc(d.response||'尚未起草')+'</p><p style="white-space:pre-wrap">'+esc(d.materials)+'</p>'+btn('download20','下载投标草稿'))
+  if(step===7)return head+panel20('递交前核对 · 尚未递交',fact20('截止',laterTime(d.deadline))+fact20('签章','核对授权人、供应商数字证书与电子印章')+fact20('加密','使用南网投标工具制作加密文件，核对标包编号和版本')+fact20('平台',d.destination)+fact20('回执','未取得。请以平台受理记录为准。')+fact20('待处理',audit20().join('；')))
+  if(step===8)return head+panel20('线上开标',fact20('开标时间',laterTime(d.opening))+fact20('平台',a.destination)+fact20('开标记录','无受理凭证，暂不能确认参与开标')+fact20('澄清准备',b.points.map(p=>p[0]).join('、')+'，按通知准备原投标文件对应章节和证明。'))+panel20('澄清回复预稿','<p>'+esc(a.buyer)+'：</p><p>关于「'+esc(d.title)+'」的服务边界，请参阅投标文件第三章。'+esc(b.points[0][1])+'</p><p>尚无实际澄清通知，未发送。</p>')
+  return head+panel20('投标档案 · 草稿',fact20('项目编号',d.projectCode)+fact20('投标主体',profile.body.name)+fact20('合作方',d.partner||(!gaps().length?'独立投标':'待定'))+fact20('报价',quoteText())+fact20('文件',d.document||'公开招标公告')+fact20('标书',d.response?d.response.length+' 字符':'尚未编制')+fact20('结果','未递交，无中标结论')+btn('download20','下载归档摘要',true))
+ }
+
+ function middleDraft(){
+  if(official())return proposal20()
+  const rows=(d.terms||'').split(/[；;\n。]/).map(x=>x.trim()).filter(Boolean)
+  const body=rows.map((line,i)=>{
+   const tasks=[]
+   if(/测量|勘察|现场/.test(line))tasks.push('核对现场条件和测点，复测异常数据，形成现场记录与勘察成果。')
+   if(/设计|可研|可行性/.test(line))tasks.push('比选技术方案，复核工程量和投资估算，按审查意见修订成果并保留版本记录。')
+   if(/签章|证书|电子认证/.test(line))tasks.push('核实用章授权与证书状态，逐项验证签章、验签和异常处理，记录交付结果。')
+   if(/交付|工期|天内|日内|期限/.test(line))tasks.push('从约定起算日倒排准备、实施、复核和交付节点，按节点提交进度与验收记录。')
+   if(/设备|采购|供货/.test(line))tasks.push('核对规格和数量，逐项检查到货清单、质量证明与验收记录。')
+   if(!tasks.length)tasks.push('依据该项要求明确交付范围，逐项记录实施结果、偏差及整改情况，复核后提交验收。')
+   return (i+1)+'．'+line+'\n拟采取的措施：'+tasks.join('')
+  })
+  return [d.title+'　'+(d.lot||''),profile.body.name,d.partner&&d.route?'合作单位：'+d.partner:'',d.division?'分工：'+d.division:'','一、服务方案',...body,'二、交付与复核','交付前对照上述要求清点成果，复核文件版本、签字与附件，留存交付和接收记录。'].filter(Boolean).join('\n\n')
+ }
+ function middleView(){
+  const f=(...args)=>field(d,...args),o=(...args)=>opt(d,...args)
+  if(step===3){
+   const keys=['document','deadline','opening','terms','scoring','limit','destination','channel','bondRule','sign','unlock','changes']
+   const listed=keys.filter(k=>d[k]).map(k=>'<p class="fact"><b>'+tenderLabels[k]+'</b><span>'+esc(['deadline','opening'].includes(k)?d[k].slice(0,16).replace('T',' '):d[k])+'</span></p>').join('')
+   const gaps=keys.filter(k=>!d[k]&&k!=='changes'&&(!official()||!['limit','document','scoring'].includes(k))).map(k=>tenderLabels[k])
+   return wide('<div class="guide"><b>'+(d.document?'文件摘要':'公告摘要')+'</b>'+listed+(gaps.length?'<p>待核实　'+gaps.join('、')+'</p>':'')+'</div>')+
+    (expanded?f('document','文件及版本')+f('deadline','递交截止（北京时间）','datetime-local')+f('opening','开标时间（北京时间）','datetime-local')+f('terms','响应要求','area')+f('scoring','评分办法','area')+f('changes','答疑及变更','area')+f('limit','最高限价（元）')+f('destination','递交地点')+o('bondRule','保证金','需要提供|无需提供')+o('channel','递交方式','电子递交|现场递交|邮寄递交')+o('sign','签章','需要签章|无需签章')+o('unlock','开标解密','需要解密|无需解密'):'')+
+    (d.bondRule==='需要提供'?f('bondProof','保证金凭证及时间'):'')+
+    (showPaste?wide(paste('termsText','粘贴招标文件或补遗原文')+btn('extract','整理条款',true)):'')
+  }
+  if((!locked()||official())&&roles('edit')&&d.title&&d.terms?.trim()){
+   const body=middleDraft(),catalog=[d.proof||proofs(),...(d.certs||[]),...(d.agreement||[]),d.bondProof].filter(Boolean).map(x=>x.name||x).join('\n')
+   if(!d.response||d.response===d.autoBody){if(d.response!==body){d.response=d.autoBody=body;d.reviewed=false;change()}}
+   if(catalog&&(!d.materials||d.materials===d.autoCatalog||d.materials===proofs())){if(d.materials!==catalog){d.materials=d.autoCatalog=catalog;d.reviewed=false;change()}}
+  }
+  return wide('<div class="guide"><b>玄钧AI新 · '+(d.terms?'逐项响应':'尚缺服务范围')+'</b>'+(d.terms?'<p>先核实方案是否可执行，再检查证明材料。</p>':btn('step:3','补充招标文件'))+(d.scoring?'<p>评分依据　'+esc(d.scoring)+'</p>':'')+'</div>')+
+   f('response','标书正文','area').replace('<textarea ','<textarea style="min-height:300px" ')+wide(btn('rebuildBody','按最新条款重新起草'))+
+   f('materials','附件目录','area')+
+   o('annex','另册图纸和清单','齐全|待补|无另册')+(official()?wide(btn('download20','下载标书草稿')):'')
+ }
+ function middleAction(cmd){
+  if(cmd==='rebuildBody'){
+   if(!d.terms?.trim()){move(3);return true}
+   if(d.response&&d.response!==d.autoBody&&!confirm('重新起草会替换修改过的正文，继续吗？'))return true
+   d.response=d.autoBody=middleDraft();d.reviewed=false;change();draw();return true
+  }
+  if(cmd==='extract'&&step===3){applyTender($('#termsText').value);showPaste=false;draw();return true}
+  return false
+ }
+
+ function costRows(text,manual=false){
+  const rows=[],clean=v=>(v||'').trim().replace(/^[￥¥]|元$/g,'').trim()
+  let columns=null
+  for(let raw of (text||'').split(/\r?\n/)){
+   const line=raw.trim()
+   if(!line)continue
+   const fields=(/[\t|｜]/.test(raw)?raw.replace(/^\s*[|｜]|[|｜]\s*$/g,'').split(/[\t|｜]/):/[,，]/.test(line)?raw.split(/[,，]/):line.split(/\s+/)).map(v=>v.trim())
+   const index=exp=>fields.findIndex(v=>exp.test(v))
+   const head=[index(/^(?:名称|项目|品名|清单项目|项目名称|服务名称|货物名称|工作内容|报价项目|项目内容|产品名称|分项名称)$/),index(/^(?:计量)?单位$/),index(/^(?:数量|工程量|预计数量)$/),index(/^(?:含税单价|单价[（(]含税[）)]|投标单价|单价)(?:[（(]元[）)])?$/)]
+   if(head.slice(0,3).every(i=>i>=0)){columns=head;continue}
+   if(/^(合计|总计|小计|注[：:])/.test(line)){columns=null;continue}
+   if(!columns&&!manual&&!/^(清单项目|报价项目|分项报价)[：:]/.test(line))continue
+   let cells=columns?columns.map(i=>fields[i]||''):fields
+   if(!columns&&/^\d+$/.test(cells[0])&&cells.length===5)cells=cells.slice(1)
+   let [name,unit,qty,price]=cells
+   name=(name||'').replace(/^(清单项目|报价项目|分项报价)[：:]/,'').trim()
+   if(!name||!unit||!qty||!manual&&!/^\d+(\.\d+)?$/.test(qty)||cells.length>4){
+    if(manual)throw new BidMessage('请核对清单中第 '+(rows.length+1)+' 项的名称、单位和数量，原报价已保留')
+    columns=null;continue
+   }
+   rows.push({line:name,unit,qty,price:manual?clean(price):''})
+  }
+  return rows
+ }
+ function costSum(){
+  return d.lines?.length&&d.lines.every(x=>x.line?.trim()&&x.unit?.trim()&&amount(x)>0n)?d.lines.reduce((n,x)=>n+amount(x),0n):null
+ }
+ function costIssue(){
+  if(!d.lines?.length)return '请导入报价清单'
+  const missing=d.lines.findIndex(x=>!x.line?.trim()||!x.unit?.trim()||!(amount(x)>0n))
+  if(missing>=0)return '请核对第 '+(missing+1)+' 项的名称、单位、数量和含税单价'
+  const cap=amount({qty:'1',price:d.limit})
+  if(d.limit&&!cap)return '请核对最高限价'
+  if(cap&&costSum()>cap)return '报价超出最高限价 '+yuan(costSum()-cap)+' 元，请核价'
+  return ''
+ }
+ function costView(){
+  if(step===5){
+   if(!roles('quote'))return wide('请由核价人员确认报价')
+   if(!locked()&&!d.lines&&!d.priceChecked&&d.sourceText){
+    const rows=costRows(d.sourceText)
+    if(rows.length){d.lines=rows;change()}
+   }
+   const rows=d.lines||[]
+   return wide('<div class="guide"><b>玄钧AI新 · 核对报价</b><p>'+(rows.length?'已整理 '+rows.length+' 项。请核对原表，确认本企业的含税单价。':'未找到完整清单。可直接复制报价表，或添加单项。')+'</p><b id="total"></b></div>')+
+    wide(paste('quoteText','粘贴本企业报价表 · 项目、单位、数量、含税单价')+btn('quoteRows','整理报价表'))+
+    rows.map((a,i)=>'<div class="cost" data-i="'+i+'">'+field(a,'line','第 '+(i+1)+' 项')+field(a,'unit','单位')+field(a,'qty','数量')+field(a,'price','含税单价（元）')+'<b id="sub'+i+'"></b>'+btn('del:'+i,'删除此项')+'</div>').join('')+
+    wide(btn('add','添加报价明细')+btn('costMore',expanded?'收起限价':'核对限价')+(d.limit?'　最高限价 '+esc(d.limit)+' 元':''))+
+    (expanded?field(d,'limit','最高限价（元）')+field(d,'risk','成本警戒值（元）'):'')
+  }
+  const issues=[...(check?.issues||[])]
+  if(!issues.some(x=>x.step===5)&&(costIssue()||!d.priceChecked))issues.push({step:5,message:costIssue()||'确认分项报价'})
+  const total=costSum()
+  return wide('<div class="guide"><b>玄钧AI新 · 审标结果</b><p>'+(!check?'正在核对投标材料':issues.length?'有 '+issues.length+' 项需要处理，点击对应事项返回补充。':'未发现缺项，请对照原件核实后定稿。')+'</p>'+issues.map(v=>btn('step:'+v.step,'第 '+(v.step+1)+' 步 · '+v.message)).join('')+'</div>')+
+   wide('<b>'+esc(d.title)+'</b><p>'+esc([profile.body.name,d.lot].filter(Boolean).join(' · '))+'</p><p>含税合计　'+(total===null?'待核价':yuan(total)+' 元')+'</p><p>递交截止　'+esc(d.deadline?.slice(0,16).replace('T',' ')||'待核对')+'</p>')+
+   wide('<b>正文</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.response||'待起草')+'</p><b>附件目录</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(d.materials||'待补充')+'</p>')+
+   wide(btn('export','导出草稿'))
+ }
+ function costAction(cmd){
+  if(cmd==='costMore'){expanded=!expanded;draw();return true}
+  if(cmd==='quoteRows'){
+   const rows=costRows($('#quoteText').value,true)
+   if(!rows.length)throw new BidMessage('请粘贴报价表，原报价已保留')
+   if(d.lines?.length){
+    const same=(a,b)=>a.line===b.line&&a.unit===b.unit&&a.qty===b.qty
+    const aligned=d.lines.length===rows.length&&d.lines.every((a,i)=>same(a,rows[i]))
+    if(!aligned&&!confirm('项目、单位或数量与现有清单不同，确定替换明细？'))return true
+    if(aligned&&d.lines.some(a=>a.price)&&!confirm('用新报价替换已填单价？'))return true
+   }
+   d.lines=rows;d.priceChecked=false;change();draw();return true
+  }
+  if((cmd==='price'||cmd==='approve')&&costIssue())throw new BidMessage(costIssue())
+  if(cmd==='export'&&step===6){
+   const total=costSum()
+   const text=[d.title,d.lot,profile.body.name,'投标草稿',d.response,'附件目录',d.materials,'分项报价',...(d.lines||[]).map(a=>[a.line,a.unit,a.qty,a.price,yuan(amount(a))].join('　')),'含税合计 '+(total===null?'待核价':yuan(total)+' 元')].join('\r\n')
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'}))
+   link.download='投标草稿.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return true
+  }
+  return false
+ }
+
+ function laterTime(t){return t?String(t).replace('T',' ').replace(/\+08:00$/,''):'待核对'}
+ function laterSummary(){
+  const prices=(d.lines||[]).map(x=>amount(x))
+  const total=prices.length&&prices.every(Boolean)?yuan(prices.reduce((a,b)=>a+b,0n))+' 元':'待核对'
+  const r=job.receipt
+  return [d.title||'项目待选择',[d.projectCode,d.lot,'第 '+job.edition+' 版'].filter(Boolean).join(' · '),
+   '投标企业　'+(job.profile?.name||profile.body.name||'待确认'),'含税报价　'+total,
+   '递交方式　'+[d.channel,d.destination].filter(Boolean).join(' · '),
+   '递交截止　'+laterTime(d.deadline),'回执　'+(r?.number||'未登记')+(r?.checked?' · 人工核对':r?' · 待回查':''),
+   ...(r?['实际提交　'+laterTime(r.submittedAt),'受理时间　'+laterTime(r.acceptedAt)]:[]),
+   '开标时间　'+laterTime(d.opening),'保证金　'+(d.bondRule||'待核对'),
+   ...(job.events||[]).map(x=>(x.kind==='returned'?'递交退回':x.kind)+'　'+x.note)].join('\n')
+ }
+ const laterKinds=['解密记录|开标记录|评标澄清','候选人公示|中标通知|未中标|终止|合同跟进|保证金退还']
+ function laterView(){
+  const card=(title,body)=>wide('<div class="guide"><b>'+esc(title)+'</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(body)+'</p></div>')
+  const r=job.receipt
+  if(step===7){
+   let h=card('递交前核对',[d.title,d.lot,'文件　'+(d.document||'待核对'),'签章　'+(d.sign||'请查阅签章要求'),'附件　'+(d.materials||'待核对'),'递交　'+([d.channel,d.destination].filter(Boolean).join(' · ')||'待核对'),'截止　'+laterTime(d.deadline)].filter(Boolean).join('\n'))
+   if(r)h+=card(r.checked?'已登记回执':'待回查，请勿重复递交',[r.number,'提交　'+laterTime(r.submittedAt),'受理　'+laterTime(r.acceptedAt)].join('\n'))
+   if(job.state==='frozen')return h
+   if(!d.approval)return h+wide(btn('step:6','先核对审标结果',true))
+   if(!roles('submit'))return h+wide('请由授权人办理递交')
+   if(!dateReady())return h+wide(btn('step:3','核对截止时间'))
+   if(r&&session.evidence===undefined)for(const k of ['number','submittedAt','acceptedAt','evidence'])session[k]=r[k]||''
+   h+=wide('<b>请由授权人按招标文件办理递交</b><p>递交后复制平台回执。没有回执时，先查平台受理记录。</p>')+
+    field(session,'evidence','回执原文或平台记录','area')+wide(btn('readReceipt','提取回执',true)+btn('editReceipt','手动核对'))
+   if(session.editReceipt||r){
+    h+=field(session,'number','回执号')+field(session,'submittedAt','实际提交（北京时间）','datetime-local')+field(session,'acceptedAt','受理时间（北京时间）','datetime-local')
+    if([session.submittedAt,session.acceptedAt].some(t=>Date.parse(t)>Date.parse(d.deadline)))h+=wide('<b class="due">记录时间晚于截止，请回查平台。</b>')
+    h+=wide(btn('pending','登记待回查')+btn('receipt','已对照原件，登记回执',true)+(r?btn('return','按退回记录复审'):''))
+   }
+   return h
+  }
+  const opening=step===8,items=job.events||[]
+  let html=opening?card('开标安排',['开标时间　'+laterTime(d.opening),'解密　'+(d.unlock||'请核对解密通知'),d.unlock==='需要解密'?'请授权人在规定时间内登录交易平台解密。':'','收到澄清要求后，请在通知规定的时间内回复。'].filter(Boolean).join('\n')):
+   card('投标档案',laterSummary())+wide(btn('archiveText','下载归档摘要'))
+  if(opening&&items.length)html+=card('已记录',items.map(x=>x.note).join('\n'))
+  if(job.state!=='frozen')return html+wide(btn('step:7','核对递交回执'))
+  if(!roles('submit'))return html
+  const key=opening?'openingText':'resultText'
+  html+=field(session,key,opening?'粘贴开标、解密或澄清通知':'粘贴公示、结果或后续通知','area')+wide(btn('readNotice','整理通知',true)+btn('editNotice','补充记录'))
+  if(session.noticeStep===step){
+   html+=opt(session,'kind','核对通知类型',laterKinds[step-8])+field(session,'note','通知内容与跟进事项','area')
+   if(session.kind==='评标澄清')html+=field(session,'reply','澄清回复草稿，核对后由授权人回复','area')
+   html+=wide(btn('event','确认并记录',true))
+  }
+  return html
+ }
+ function laterAction(cmd){
+  if(cmd==='archiveText'&&step===9){
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob(['\uFEFF',laterSummary()],{type:'text/plain;charset=utf-8'}))
+   link.download='投标档案摘要.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);return true
+  }
+  if(step===7&&(cmd==='readReceipt'||cmd==='editReceipt')){
+   if(cmd==='readReceipt'){
+    const t=session.evidence?.trim()
+    if(!t)throw new BidMessage('请先粘贴平台回执')
+    const v=readFields(t.replace(/[；;]/g,'\n'),{number:/^(?:回执(?:编号|号)|受理编号)\s*[：:]\s*(\S+)$/,submittedAt:/^(?:实际提交|递交|提交|上传)(?:时间)?\s*[：:]\s*(.+)$/,acceptedAt:/^(?:受理|接收|签收)时间\s*[：:]\s*(.+)$/})
+    session.number=v.number||''
+    for(const k of ['submittedAt','acceptedAt']){
+     const m=v[k]?.match(/^(\d{4})[-年/.](\d{1,2})[-月/.](\d{1,2})日?[ T]*(\d{1,2})[:：时](\d\d)(?:[:：分](\d\d))?秒?(?:\s*北京时间)?$/)
+     session[k]=''
+     if(m){
+      const [y,M,D,h,min,sec]=m.slice(1).map(x=>(x||'00').padStart(2,'0'))
+      const value=y+'-'+M+'-'+D+'T'+h+':'+min+':'+sec+'+08:00'
+      if(Number.isFinite(Date.parse(value))&&Number(D)<=new Date(Date.UTC(+y,+M,0)).getUTCDate()&&+h<24)session[k]=value
+     }
+    }
+   }
+   session.editReceipt=true;draw();msg('请对照原件，补齐未识别项。');return true
+  }
+  if(step>7&&(cmd==='readNotice'||cmd==='editNotice')){
+   const t=(session[step===8?'openingText':'resultText']||'').trim()
+   if(cmd==='readNotice'&&!t)throw new BidMessage('请先粘贴通知正文')
+   const patterns=step===8?[/解密/,/开标/,/澄清|答疑/]:[/候选人/,/中标通知书|中标通知(?!书)/,/未中标|未被选中/,/终止|流标|废标/,/合同签订|签约/,/保证金退还|退还保证金/]
+   const matches=laterKinds[step-8].split('|').filter((k,i)=>patterns[i].test(t))
+   session.noticeStep=step;session.kind=matches.length===1?matches[0]:''
+   session.note=t
+   const due=t.split(/[\n。；]/).find(l=>/回复截止|澄清截止|答复期限|请于/.test(l))
+   session.reply=step===8&&/澄清|答疑/.test(t)?[d.title,d.lot,'关于澄清通知的回复','贵方通知已收悉。就所询事项，现对照原投标文件说明如下：',...(d.response||'').split('\n').filter(l=>l.length>=6&&t.includes(l)).slice(0,3),job.profile?.name].filter(Boolean).join('\n'):''
+   draw();msg((session.kind?'请核对通知类型和原文。':'请选择通知类型。')+(due?' 请留意　'+due:'')+(session.reply?' 请补充具体答复和出处，草稿未发送。':''));return true
+  }
+  if(cmd==='event'&&(!session.kind||!session.note?.trim()))throw new BidMessage('请核对通知类型与原文');if(cmd==='event'&&session.noticeStep!==step)throw new BidMessage('请先核对本次记录')
+  return false
+ }
+
+ const site='南方电网供应链统一服务平台'
+ const original=a=>live(a)?'<a href="/tender.pdf" target="_blank">信阳市政府采购网 · 招标原件</a>':zz(a)?'<a class="origin" target="_blank" href="real21/source.pdf">河南省政府采购网 · 招标原件 ↗</a>':'<a class="origin" href="'+esc(a.origin)+'" target="_blank" rel="noopener noreferrer">'+site+' ↗</a>'
+ const displayTime=t=>t.slice(0,16).replace('T',' ')
+ function opportunityFeed(){
+  const co=profile.body,known=!!co.records?.some(r=>r.name&&r.grade)
+  const cards=notices.map((a,i)=>{
+   let req=criteria(a),lack=req.filter(([name])=>!co.records?.some(r=>good(r,name,a.deadline)))
+   let past=Date.parse(a.deadline)<=Date.now(),taken=Date.parse(a.obtain)<=Date.now()
+   let status=past?'已截止':!known?'待比对':lack.length?'不满足':'满足'
+   let canJoin=known&&lack.length&&a.joint==='接受'&&!past
+   let actions=canJoin?btn('selfLot:'+i,'自己找联合体')+btn('platformLot:'+i,'平台找联合体',true):btn('hit:'+i,past?'查看项目':!known?'选择项目':lack.length?'核对项目':'独立投标',true)
+   let num=canJoin?pool().filter(([,p])=>matches(p,lack,a.deadline)).length:0;let rank=live(a)?-3:zz(a)?-2:past?100:!known?i:lack.length===0?-1:lack.length/req.length
+   return {rank,status,card:wide('<div class="op"><div class="row"><b class="'+(known&&lack.length?'due':'ok')+'">'+status+'</b><span>'+a.city+' · '+a.lot+' · '+a.joint+'联合体</span></div><h3>'+esc(a.title)+'</h3><p>'+esc(a.buyer)+(zz(a)?'　更正限价 ':'　预计 ')+a.price+' 万元</p><p>'+original(a)+'　'+a.projectCode+'</p><p>递交截止　'+displayTime(a.deadline)+(taken?'　取件已截止':'')+'</p>'+(zz(a)?'<p>中小企业专属 · 企业资格待核 · 招标文件已收录</p>':known&&lack.length?'<p class="due"><b>缺少　'+lack.map(x=>esc(x[0])).join('、')+'</b></p>'+lack.map(x=>'<p>'+esc(x[1])+'</p>').join('')+(canJoin?'<p>可补齐缺项的企业　'+num+' 家</p>':''):known?'<p>符合　'+req.map(x=>esc(x[0])).join('、')+'</p>':'')+'<div class="ops">'+actions+'</div></div>')}
+  }).sort((a,b)=>a.rank-b.rank)
+  return wide('<div class="row"><b>'+(known?esc(co.name)+' · '+co.records.length+' 项资质':'公开商机 · 资质待比对')+'</b><span>'+(known?'满足 '+cards.filter(x=>x.status==='满足').length+'　不满足 '+cards.filter(x=>x.status==='不满足').length+'　已截止 '+cards.filter(x=>x.status==='已截止').length:cards.length+' 个标包')+'</span></div>')+cards.map(c=>c.card).join('')+
+  (step?'':wide(btn('moreSource',expanded?'收起公告':'补充公告')+'　商机按月订阅'+(expanded?loadDoc('file','上传公告')+paste('termsText','公告原文')+btn('extract','整理公告'):'') ))
+ }
+ function projectView(){
+  let a=notices.find(x=>x.projectCode===d.projectCode&&x.lot===d.lot)
+  const info=[['项目编号',d.projectCode],['标包',d.lot],['采购单位',a?.buyer],[zz(a)?'更正限价':'预计金额',a&&a.price+' 万元'],['取件截止',a&&displayTime(a.obtain)],['递交截止',d.deadline&&displayTime(d.deadline)],['投标企业',profile.body.name],['联合体',d.route==='self'?'自己找联合体':d.route==='platform'?'平台找联合体':d.joint],['来源',!a&&d.origin]]
+  return wide('<div class="op"><b>项目情况</b><h3>'+esc(d.title)+'</h3><div class="projectFacts">'+info.filter(x=>x[1]).map(([k,v])=>'<p class="fact"><b>'+k+'</b><span>'+esc(v)+'</span></p>').join('')+'</div>'+(a?original(a):'')+'</div>')
+ }
+
+ function draw(){
+  if(!ctx)return
+  const f=(...a)=>field(d,...a),o=(...a)=>opt(d,...a)
+  if(!nav.children.length)nav.innerHTML=steps.map((t,i)=>'<button data-act="step:'+i+'"><i>'+(i+1)+'</i>'+t+'</button>').join('')
+  Array.from(nav.children).forEach((b,i)=>b.className=i===step?'active':'')
+  let activeNav=nav.children[step];if(activeNav.offsetTop-nav.offsetTop<nav.scrollTop||activeNav.offsetTop-nav.offsetTop+activeNav.offsetHeight>nav.scrollTop+nav.clientHeight)activeNav.scrollIntoView({block:'nearest'})
+  $('header').innerHTML='<strong>'+esc(d.title||'智能投标')+'</strong><small>'+esc(profile.body.name||'企业待核')+' · '+esc(job.pack||'整体项目')+' · 第 '+job.edition+' 版 · '+(job.state==='frozen'?'回执已登记':job.state==='pending'?'等待回查':expired()?'已截止':dirty?'未保存':job.rev?'已保存':'新草稿')+'</small>'
+  $('h1').textContent=(step+1)+' / '+steps.length+'　'+steps[step]
+  let html='',next=step<9?steps[step+1]:'查看归档记录',act='next'
+  if(!step||!d.title){grid.innerHTML=opportunityFeed();$('footer').innerHTML='';$('header').innerHTML='<strong>智能投标</strong><small>公开商机</small>';if(step)$('h1').textContent='选择项目';msg('');return}
+  if(live(d)&&step>=3)return render23()
+  if(step===3&&!live(d)&&!fees.has(chargeKey())){grid.innerHTML=wide(chargeBar());$('footer').innerHTML=btn('step:2','上一步')+btn('openFee','确认并开始研读',true);msg('');return}if(zz(d)&&step>=3)return drawZ()
+  if(step===1)html=projectView()+participation()
+  if(step===2)html=materialsView()
+  if(step===3||step===4)html=(step===3?wide(chargeBar()):'')+(step===3&&official()?source20():'')+middleView()
+  if(official()&&step>=5)html=after20();else if(step===5||step===6)html=costView()
+  if(step>=7&&!official())html=laterView()
+  grid.innerHTML=html+documents()
+  if(step===5&&!official())grid.insertAdjacentHTML('afterbegin',wide(loadDoc('quoteFile','导入本企业报价表')))
+  if(step>=7&&job.state===(step===7?'draft':'frozen')&&(step!==7||d.approval))grid.insertAdjacentHTML('afterbegin',wide(loadDoc('eventFile',step===7?'读取回执':'读取通知')))
+  
+  if(!official()&&!dateReady()&&job.state!=='frozen'){
+   if(!expired())$('header small').textContent='截止时间待核 · 仅可备稿'
+   if(step>=6){
+    for(const b of grid.querySelectorAll('[data-act=approve],[data-act=receipt],[data-act=pending]'))b.remove()
+    grid.insertAdjacentHTML('afterbegin',wide(expired()?'已截止':btn('step:3','核对截止时间')))
+   }
+  }
+  if(step===5&&!official())prices()
+  if(step===3&&job.state==='draft'&&roles('edit')){
+   grid.insertAdjacentHTML('afterbegin',wide('<div class="ops readOps">'+((!d.terms&&!expanded)?'<input hidden type="file" id="supplement" accept=".pdf,.docx,.txt">':loadDoc('supplement',d.document?'追加补遗':'上传文件'))+btn('togglePaste',showPaste?'收起原文':'粘贴原文')+btn('expand',expanded?'收起修改':'修改摘要')+'</div>'))
+  }
+  if(job.rev||official())for(const k of ['lot','projectCode','title','origin']){const el=$('[data-k='+k+']');if(el)el.readOnly=true}
+  if(locked()&&!official()&&step>0&&step<7)grid.querySelectorAll('input,textarea,button').forEach(b=>{if(!['export','check','assess'].includes(b.dataset.act)&&!b.dataset.act?.startsWith('step:'))b.disabled=true})
+  if(job.state==='draft'&&roles('edit')){
+   for(const el of grid.querySelectorAll('#file,#supplement'))el.disabled=false
+   if(!expired()||!d.sha256||d.dateUncertain)for(const el of grid.querySelectorAll('[data-k=deadline],[data-k=deadlineEvidence]'))el.disabled=false
+  }
+  if(!roles('edit')&&step<7)grid.querySelectorAll('input:not([data-k=query]),textarea,button:not([data-act^="step:"]):not([data-act=search]):not([data-act=assess]):not([data-act=check]):not([data-act=inbox]):not([data-act=tasks])').forEach(b=>b.disabled=true)
+  $('footer').innerHTML=(step?btn('step:'+(step-1),'上一步'):'')+(!locked()&&roles('edit')?btn('save','保存草稿'):'')+(job.state==='frozen'&&roles('edit')?btn('revise','继续修订')+btn('fresh','另建修订'):'')+btn(act,next,true)
+  $('footer').classList.toggle('readNext',step===3);if(!locked()&&[3,4,5].includes(step))$('[data-act=next]').textContent=['确认条款，编制标书','确认正文，核对报价','确认报价，审标'][step-3];if(step===6&&!locked())$('[data-act=next]').textContent=d.approval?'前往签章递交':check&&!check.issues.length?'确认定稿，准备递交':'重新核对缺项';if(!official()&&step===7&&job.state!=='frozen')$('[data-act=next]').remove();if(official()&&step>=3)$('[data-act=next]').textContent=['生成标书草稿','查看报价试算','查看审标清单','查看签章准备','查看开标安排','查看归档','返回商机'][step-3];if(step===1)$('[data-act=next]').textContent='准备材料与取件';if(!step){$('footer').innerHTML='';$('header').innerHTML='<strong>智能投标</strong><small>商机匹配</small>'}
+  msg('')
+ }
+ function showPanel(kind){
+  const co=kind==='company'
+  profileMode=''
+  panel=structuredClone(profile.body)
+  panel.records??=[]
+  dialog.dataset.kind=kind
+  function body(){
+   dialog.innerHTML='<h2>'+(co?'公司资料':'设置')+'</h2><p>所属企业 '+esc(ctx.company)+'</p>'+(co?
+    (profileMode==='new'?'<b>新增企业</b>':(profiles.size?'<div class="opts">'+[...profiles].filter(([id])=>id!==owner).map(([id,p])=>btn('owner:'+id,'切换到 '+p.name)).join('')+btn('addOwner','新增企业')+'</div>':''))+
+loadDoc('coFile','读取营业执照或资质文件')+paste('coText','粘贴企业名称、经营范围和业绩，资质按行填写「资质：名称，等级，有效期」')+btn('companyText','提取公司资料')+    field(panel,'name','公司全称')+field(panel,'scope','主营业务')+field(panel,'cases','业绩和证明出处','area')+
+    '<datalist id="qualNames">'+rules.map(r=>'<option value="'+esc(r[0])+'"></option>').join('')+'</datalist>'+
+    panel.records.map((a,i)=>'<div class="cert" data-i="'+i+'">'+field(a,'name','资质名称').replace('<input ','<input list="qualNames" ')+field(a,'grade','等级或备案类别')+(a.permanent?'':field(a,'date','有效期至','date'))+btn('remove:'+i,'删除')+checkbox('permanent:'+i,'长期有效',a.permanent)+'</div>').join('')+btn('cert','添加资质')+publishBox():opt(panel,'site','关注来源',['全部',...ctx.sources].join('|'))+field(panel,'keywords','关注关键词')+'<p>商机订阅按月计费，月价待定。</p>')+'<footer>'+btn('close','取消')+btn('profile','保存并返回',true)+'</footer><p id="notice"></p>'
+   if(co&&profile.body.name&&profileMode!=='new')dialog.querySelector('[data-k=name]').readOnly=true
+  }
+  body();dialog.redraw=body;dialog.showModal()
+ }
+ function report(err){
+  if(ctl.signal.aborted)return
+  const message=err.status===409?'版本已变更，请重新打开标包':err.status===403?'无操作权限':err instanceof BidMessage?err.message:err.status===400?'资料不完整或格式有误':err.status===413?'文件过大':'操作未完成，请核对记录'
+  if(dialog.open&&$('#notice'))$('#notice').textContent=message
+  else msg(message)
+ }
+ async function guard(fn){
+  const app=$('#app')
+  if(busy||ctl.signal.aborted||!app)return
+  busy=true;app.inert=true;dialog.inert=true
+  try{await fn()}catch(e){report(e)}finally{
+   busy=false
+   if(!ctl.signal.aborted&&app.isConnected&&root.contains(app)){app.inert=false;dialog.inert=false}
+  }
+ }
+ const move=i=>{expanded=false;step=i;if(i===6&&!live(d)&&!official())api('check').then(x=>{if(step===6){check=x;draw()}});draw();$('main').scrollTop=0}
+ function freshStart(){if(dirty&&!confirm('尚有修改未保存，放弃这些修改？'))return false;accept(fresh());return true}
+ function date(v){return v?v.slice(0,16)+':00+08:00':''}
+ function input(a){
+  const k=a.dataset.k;if(!k)return
+  let val=a.dataset.val??a.value
+  if(a.type==='datetime-local')val=date(val)
+  const i=a.closest('[data-i]')?.dataset.i
+  if(dialog.open){(i==null?panel:panel.records[i])[k]=val;return}
+  if(k==='offerRate'){d.offerRate=val.trim();change();$('#calculation').textContent=calc20();return}
+  if(step>=7||k==='query'){session[k]=val
+    if(k==='acceptedAt'&&d.deadline&&Date.parse(val)>Date.parse(d.deadline))msg('受理晚于截止，请核实提交记录')
+    return
+  }
+  if(locked()&&!(job.state==='draft'&&['deadline','deadlineEvidence'].includes(k)))return
+  if(k==='deadline'){delete d.deadlineEvidence;delete d.eligibility;if($('[data-k=deadlineEvidence]'))$('[data-k=deadlineEvidence]').value=''}
+  const row=a.closest('[data-rule]')
+  if(row){
+   d.reviews??={}
+   d.reviews[row.dataset.rule]??={}
+   d.reviews[row.dataset.rule][k]=val
+  }else if(i!=null)d.lines[i][k]=val;else d[k]=val
+  if(step===2&&['qualification','qual','pre'].includes(k))msg('资格要求已更新')
+  if(step===2&&k!=='eligibility')delete d.eligibility
+  if(step===3)d.checkedChanges=false
+  if(step<=4&&offer){
+   offer=''
+   $('#proposal')?.remove()
+  }
+  const reset={3:['confirmChanges','确认文件与补遗'],4:['review','确认正文与附件'],5:['price','确认按原清单核价']}[step]
+  if(reset){
+   const button=grid.querySelector('[data-act="'+reset[0]+'"]')
+   if(button)button.textContent=reset[1]
+  }
+  if(step<=4)d.reviewed=false
+  if(step<=5)d.priceChecked=false
+  change();prices()
+  $('header small').textContent='未保存'
+ }
+ async function run(a){
+  const [cmd,arg]=a.split(':'),n=Number(arg)
+
+  if(cmd==='togglePaste'){showPaste=!showPaste;draw();return}
+  if(cmd==='expand'){expanded=!expanded;draw();return}
+  if(cmd==='extract'){extract($('#termsText').value);return}
+  if(cmd==='companyText'){companyRead($('#coText').value);return}
+  if(cmd==='moreQual'){expanded=!expanded;draw();return}
+  if(cmd==='qualOK'){
+   if(!profile.body.name){showPanel('company');return}
+   if(!needs().length)throw new BidMessage('请先在研读文件中补充资格要求')
+   if(official()&&gaps().length&&(joint()!=='接受'||!d.partner||!d.division||!d.certs?.length||!d.agreement?.length||gaps().some(([k])=>!d.cover?.[k])))throw new BidMessage('资格证明尚未齐全，可先研读文件')
+   d.proof ||= proofs()||d.certs?.map(f=>f.name).join('、')
+   if(!d.proof){expanded=true;draw();throw new BidMessage('请补充证明依据')}
+   d.eligibility='符合';change();draw();return
+  }
+  if((step===3||step===4)&&middleAction(cmd)||[5,6].includes(step)&&costAction(cmd)||step>=7&&laterAction(cmd))return
+  if(cmd==='owner'){switchOwner(n);return}
+  if(cmd==='addOwner'){profileMode='new';panel={records:[]};dialog.redraw();return}
+  if(cmd==='revoke'){
+   profile.body.visible=panel.visible=false
+   profile.body.contact=panel.contact=false
+   profiles.set(owner,structuredClone(profile.body));dialog.close();draw();msg('已撤回合作信息');return
+  }
+  if(cmd==='self'||cmd==='platform'||cmd==='clearTeam'){
+    if(cmd!==d.route)setTeam(cmd==='clearTeam'?d.route:cmd)
+    draw();return
+  }
+  if(cmd==='localOK'){
+    const name=$('#localFirm').value.trim()
+    if(!name||name===profile.body.name)throw new BidMessage('请填写合作企业的全称')
+    if(setTeam('self',name,null,$('#localContact').value.trim()))move(2)
+    return
+  }
+  if(cmd==='contactCo'){showFirm(n,true);return}
+  if(cmd==='copyCo'){try{await navigator.clipboard.writeText($('#inquiry').value);$('#notice').textContent='已复制，尚未发送'}catch{$('#notice').textContent='请选中文本复制'}return}
+  if(cmd==='talked'){
+   const p=scoped().find(([id])=>id===n)
+   if(!p)return draw()
+   if(locked()||!confirm('已与「'+p[1].name+'」谈妥本标包的分工和合作意向，确认记录为合作方？'))return
+   if(setTeam('platform',p[1].name,n))move(2);return
+  }
+  if(cmd==='unlink'){
+   const [key,i]=arg.split('-')
+   d[key].splice(Number(i),1);if(key==='certs')d.cover={};else d.division='';delete d.eligibility;change();draw();return
+  }
+  if(['approve','receipt','pending'].includes(cmd)&&!dateReady()){draw();throw new BidMessage('截止时间待核或已过期')}
+  if(cmd==='step'){if(n>=4&&d.title&&!fees.has(chargeKey())){move(3);msg('请先研读文件，再确认生成。');return}move(n);return}
+  if(cmd==='assess'){draw();$('main').scrollTop=0;return}
+  if(cmd==='close'){dialog.close();return}
+  if(cmd==='company'||cmd==='settings'){showPanel(cmd);return}
+  if(cmd==='cert'||cmd==='remove'){if(cmd==='cert')panel.records.push({});else panel.records.splice(n,1);dialog.redraw();return}
+  if(cmd==='profile'){
+   if(dialog.dataset.kind==='company')return rememberProfile()
+   profile=await write('profile.save',{rev:profile.rev,body:panel});dialog.close()
+   if(job.state==='draft'){change();delete d.eligibility;delete d.pre}
+   draw();msg('资料已保存');return
+  }
+  if(cmd==='jobs'){
+   list=(await api('list')).items
+   dialog.dataset.kind='list'
+   dialog.innerHTML='<h2>我的投标</h2>'+list.map((j,i)=>wide(btn('open:'+i,[j.body.title,j.pack,'第 '+j.edition+' 版',j.state==='frozen'?'回执已登记':j.state==='pending'?'等待回查':'草稿',j.updated].join(' · ')))).join('')+'<footer>'+btn('close','返回')+btn('new','新建投标')+'</footer>'
+   dialog.showModal();return
+  }
+  if(cmd==='open'||cmd==='new'){
+   if(dirty&&!confirm('有修改未保存，确定离开？'))return
+   const j=list[n];const t=cmd==='new'?fresh():structuredClone(j)
+   accept(t);dialog.close();move(job.state==='draft'?d.step||0:7);return
+  }
+  if(cmd==='search'||cmd==='watch'){
+   const r=cmd==='watch'?await api('watch'):await api('search',{query:session.query||profile.body.keywords||'',site:profile.body.site==='全部'?'':profile.body.site})
+   hits=r.items;draw();msg(!r.configured?'未开通公告来源':r.unavailable.length?'来源暂不可用，保留历史公告：'+r.unavailable.join('、'):'找到 '+hits.length+' 个标包，'+r.unread+' 条未读公告。');return
+  }
+  if(cmd==='moreSource'){expanded=!expanded;draw();return}
+  if(['hit','selfLot','platformLot'].includes(cmd)){
+   const route=cmd==='selfLot'?'self':cmd==='platformLot'?'platform':''
+   const x=notices[n]
+   if(x.kind==='撤销')throw new BidMessage('项目已撤销')
+   keep()
+   const prior=books.get(JSON.stringify([owner,x.projectCode,x.lot]))
+   if(prior){accept(structuredClone(prior.job));if(!locked()&&route&&route!==d.route)setTeam(route);move(1);return}
+   accept(fresh())
+   Object.assign(d,x);d.route=route;
+   if(live(d)){job.pack=x.lot;d.qualification=rules23.map(x=>x.join(' · ')).join('\n');change();move(1);return}if(zz(d)){job.pack=x.lot;d.qualification=zreq.map(x=>x.join(' · ')).join('\n');change();move(1);return}
+   const brief=currentBrief()
+   Object.assign(d,{terms:brief.points.map(p=>p[0]).join('；'),opening:d.opening||d.deadline,sign:'需要签章',qual:'资格后审',offerRate:idx()===2?'5':'95',annex:'待补'});job.pack=x.lot
+   d.qualification=needs().map(r=>r.join('：')).join('\n');d.proof=proofs();d.materials=proofs()
+   change();move(1);return
+  }
+  if(cmd==='download20'){
+    const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF'+bundle20()],{type:'text/plain;charset=utf-8'}));link.download=d.lot+'-'+(step===6?'标书草稿':'归档摘要')+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);return
+  }
+  if(cmd==='openFee'){askCharge();return}if(cmd==='acceptFee'){fees.add(chargeKey());dialog.close();if(live(d))write23();else draw();return}
+  if(cmd==='pack23'&&!busy23){let x=d.analysis.packs[n];if(!x||d.lot===x.name)return;d.lot=x.name;job.pack=x.name;delete d.result;draw();return}if(cmd==='again23'){if(d.analysis?.packs?.length&&!d.analysis.packs.some(x=>x.name===d.lot)){msg('请选择标包');return}if(!d.analysis){msg('正在读取文件，请稍候');return}if(!busy23&&d.analysis&&askCharge())return;write23();return}
+  if(cmd==='tab23'){d.part=n;render23();return}if(cmd==='next'&&live(d)&&step>=3){if(step===9){keep();move(0)}else move(step+1);return}if(zz(d)&&cmd==='part'&&step===4){d.part=n;drawZ();return}
+  if(zz(d)&&cmd==='next'&&step>=3){if(step===9){keep();move(0)}else move(step+1);return}
+  if(cmd==='next'&&official()&&step>=3){
+    if(step===5&&checkRate20())throw new BidMessage(checkRate20())
+    if(step===9){keep();move(0);return}
+    move(step+1);return
+  }
+  if(cmd==='next'){
+   if(step===9){await run('jobs');return}
+   if(!locked()&&step===1&&(!d.title?.trim()||!d.origin?.trim()))throw new BidMessage('请填写项目名称和公告来源')
+   if(!locked()&&step===3){if(!d.terms){expanded=true;draw();msg('请补充服务范围');return}if(!d.checkedChanges)await run('confirmChanges')}
+   if(!locked()&&step===4){
+    checkResponse()
+    if(!d.reviewed)await run('review')
+   }
+   if(!locked()&&step===5&&!d.priceChecked)await run('price');if(!locked()&&step===6&&!d.approval){if(!check||check.issues.length){await run('check');msg(check?.issues?.length?'请先处理上方列出的事项':'核对完成，请确认定稿');return}await run('approve');return}
+   if(!locked()&&step===7&&job.state!=='frozen')throw new BidMessage('待核对回执')
+   move(step+1);return
+  }
+  if(cmd==='add'||cmd==='del'){d.lines??=[];if(cmd==='add')d.lines.push({});else d.lines.splice(n,1);d.priceChecked=false;change()}
+  if(cmd==='review')checkResponse()
+  if(cmd==='adopt'&&!offer)throw new BidMessage('请重新起草')
+  if(cmd==='outline'||cmd==='compose'){
+   if(!d.terms?.trim()){move(3);throw new BidMessage('请填写必须响应的要求')}
+   if(cmd==='compose'&&!d.materials?.trim())throw new BidMessage('请填写证明材料和附件目录')
+  }
+  if(cmd==='outline'||cmd==='adopt'){d.response=(d.response||'')+'\n'+(cmd==='adopt'?offer:(d.terms||'')+'\n响应措施：\n证明：'+(d.materials||''));d.reviewed=false;d.priceChecked=false;offer='';change()}
+  if(['review','price','confirmChanges'].includes(cmd)){d[{review:'reviewed',price:'priceChecked',confirmChanges:'checkedChanges'}[cmd]]=true;change()}
+  if(cmd==='save'){await save();draw();msg('草稿已保存');return}
+  if(['compose','export','check','approve'].includes(cmd)){
+   if(dirty||!job.rev)await save()
+   if(cmd==='compose'){
+    offer='';$('#proposal')?.remove()
+    const r=await api('compose',identify())
+    if(r.tooLong)throw new BidMessage('材料过长，请按条款逐项填写响应')
+    if(!r.text?.trim())throw new BidMessage('未生成正文，请重新起草')
+    offer=r.text
+   }
+   if(cmd==='export'){
+    const r=await api('export',identify()),url=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0))],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}))
+    const el=document.createElement('a');el.href=url;el.download='投标草稿.docx';el.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return
+   }
+   if(cmd==='check'||cmd==='approve'){
+    check=await api('check',identify())
+    if(cmd==='approve'&&!check.issues.length){accept(await write('save',{...identify(),body:{...d,approval:true}}));move(7);return}
+   }
+  }
+  if(cmd==='revise'||cmd==='fresh'){
+   accept(await write('revise',{...identify(),fresh:cmd==='fresh'}));move(4);return
+  }
+  if(cmd==='receipt'||cmd==='pending'){
+   if(cmd==='pending'&&!session.number&&!session.evidence||cmd==='receipt'&&(!session.number||!session.submittedAt||!session.acceptedAt)||cmd==='receipt'&&!session.evidence?.trim())throw new BidMessage('请核对回执编号、提交与受理时间，并记录核查依据。')
+   if(Date.parse(session.acceptedAt)>Date.parse(d.deadline)&&cmd==='receipt'&&!confirm('受理晚于截止，请核对实际提交时间与平台结果。确定保存人工记录？'))return
+   accept(await write('receipt',{...identify(),receipt:{...session,deadline:d.deadline,checked:cmd==='receipt'}}));move(cmd==='receipt'?8:7);return
+  }
+  if(cmd==='event'||cmd==='return'){
+   const event=cmd==='return'?{kind:'returned',note:session.evidence}:{kind:session.kind,note:session.note+(session.kind==='评标澄清'&&session.reply?'\n待核回复：'+session.reply:'')}
+   if(!event.kind||!event.note?.trim())throw new BidMessage('请填写类型和记录依据')
+   accept(await write('event',{...identify(),event}));move(cmd==='return'?6:step);return
+  }
+  draw()
+ }
+ function checkResponse(){
+  if(!['齐全','无另册'].includes(d.annex))throw new BidMessage('请核对另册图纸和清单')
+  if(!d.materials?.trim())throw new BidMessage('请填写证明材料和附件目录')
+  if(!d.response?.trim()||d.response.includes('【待补')||/响应措施[：:]\s*(?:证明[：:]|$)/.test(d.response))throw new BidMessage('请补齐逐项响应')
+ }
+ root.addEventListener('input',ev=>{
+  const el=ev.target
+  if(el.dataset.toggle){
+   const [key,i]=el.dataset.toggle.split(':')
+   const ref=i===undefined?panel:panel.records[+i]
+   ref[key]=el.checked
+   if(key==='visible'&&!el.checked){panel.contact=false;panel.records.forEach(x=>x.share=false)}
+   dialog.redraw();return
+  }
+  if(el.dataset.cover){d.cover??=Object.create(null);Object.defineProperty(d.cover,el.dataset.cover,{value:el.value,configurable:true,enumerable:true,writable:true});delete d.eligibility;change();return}
+  if(el.dataset.k==='partner'&&!dialog.open){d.certs=[];d.agreement=[];d.cover={};d.division='';const division=$('[data-k=division]');if(division)division.value=''}
+  input(el)
+ })
+ root.addEventListener('change',ev=>{
+  const el=ev.target
+  if(el.closest('.cert')&&el.dataset.k==='name'&&panel.visible)dialog.redraw()
+  if(el.dataset.k==='partner'&&!dialog.open)draw()
+  if(el.files?.length&&el.id==='new23'){if(busy23){msg('请等待当前任务完成');return}read23(el.files[0]);return}if(el.files?.length&&['coFile','quoteFile','eventFile'].includes(el.id)){
+    guard(async()=>{
+     const text=await readLocal(el.files[0])
+     if(el.id==='coFile')return companyRead(text)
+     if(el.id==='quoteFile'){$('#quoteText').value=text;costAction('quoteRows');return}
+     const k=['evidence','openingText','resultText'][step-7];session[k]=text;laterAction(step===7?'readReceipt':'readNotice')
+    });return
+   }
+   if(el.dataset.doc){
+   let key=el.dataset.doc,files=[...el.files]
+   guard(async()=>{
+    let skipped=[]
+    for(const f of files){
+     let text=''
+     try{text=await readLocal(f)}catch{skipped.push(f.name)}
+     const info=readFields(text,{partner:/^(?:合作企业|联合体成员|成员单位|乙方|企业名称|单位名称)[：: ]+(.+)/,division:/^(?:各方分工|分工|责任分工)[：: ]+(.+)/,leader:/^牵头单位[：: ]+(.+)/})
+     if(info.partner&&d.partner&&info.partner!==d.partner){skipped.push(f.name);continue}
+     
+     if(info.division)d.division ||= [info.leader&&'牵头单位 '+info.leader,info.division].filter(Boolean).join(' · ')
+     d[key]??=[]
+     if(!d[key].some(x=>x.name===f.name&&x.size===f.size))d[key].push(f)
+     if(key==='certs'&&d.partner)for(const [name] of gaps()){
+      const line=text.split(/\r?\n/).find(x=>x.includes(name))
+      if(line){d.cover??={};d.cover[name]=d.partner+' · '+f.name+' · '+line.slice(0,100)}
+     }
+    }
+    delete d.eligibility;d.reviewed=false;change();draw();msg(skipped.length?'请核对未能读取或企业不一致的文件：'+skipped.join('、'):'已整理合作材料，请核对分工与证明')
+   });return
+  }
+  if(el.files?.length&&['file','supplement'].includes(el.id)){
+   const file=el.files[0]
+guard(async()=>extract(await readLocal(file),file.name))
+
+  }
+ })
+ root.addEventListener('click',ev=>{
+  const link=ev.target.closest('[data-detail]');if(link){ev.preventDefault();showFirm(Number(link.dataset.detail),false);return}const b=ev.target.closest('button');if(!b||busy)return
+  if(b.dataset.val){input(b);if(dialog.open)dialog.redraw();else draw();return}
+  if(b.dataset.act)guard(()=>run(b.dataset.act))
+ })
+ hits=notices
+ guard(async()=>{ctx=await api('context');profile=await api('profile.get');ctx.company=profile.body.name;session.query=profile.body.keywords||'';hits=notices.slice();draw();const deep=location.hash.match(/^#read-([012])$/);if(deep){await run((deep[1]==='1'?'hit:':'platformLot:')+deep[1]);move(3)}})
+ return {dispose(){ctl.abort();root.replaceChildren();session={};d={};profile={};job={};hits=[];list=[]}}
+}
+
+mountBid(document.querySelector('#bid'))
+</script></html>
