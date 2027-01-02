@@ -81,8 +81,10 @@ partial class Workspace {
             result.Text=reply.answer+Environment.NewLine+"本次用量 · "+(reply.inputTokens+reply.outputTokens)+" Token";
             result.Visibility=Visibility.Visible;
         };
+        bool loadingOrder=false;
         input.Loaded+=async(s,e)=>{
-            if(!current()||terms.Children.Count!=0)return;
+            if(!current()||loadingOrder||terms.Children.Count!=0)return;
+            loadingOrder=true;
             SupplyState state;
             try{
                 state=await Task.Run(()=>owner.SupplyOrder(room.source));
@@ -90,7 +92,7 @@ partial class Workspace {
             catch{
                 if(current())status.Text="供应方 AI 暂未接通，仍可与对方沟通。";
                 return;
-            }
+            }finally{loadingOrder=false;}
             if(!current())return;
             if(!state.available){
                 supplyResults.Remove(room.source);

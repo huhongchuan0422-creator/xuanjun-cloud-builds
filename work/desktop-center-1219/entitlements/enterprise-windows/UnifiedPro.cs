@@ -184,8 +184,44 @@ partial class Workspace {
         Action lastOrder=null;
         ProState state=null;
         string checkedHint=null;
+        Action savedConnections=()=>{
+            bool listed=false;
+            foreach(var protocol in new[]{(string)null,CustomerMessages,CustomerGenerateContent}){
+                CustomerModelSettings profile;
+                try{profile=ReadCustomerProfile(ownerId,protocol);}
+                catch{continue;}
+                if(profile==null)continue;
+                var binding=CustomerDraftBinding(profile);
+                var modelName=profile.Model;
+                var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
+                if(!listed){
+                    content.Children.Add(Text("已保存的本人直连模型",16,true));
+                    listed=true;
+                }
+                var option=Btn(modelName,()=>{
+                    if(!current()||thread.Unified.Busy)return;
+                    if(!ConfirmEnterpriseAction("使用本人直连模型",modelName+" · "+destination+
+                        "\n新消息由本人已保存的接口计费，不使用平台 Pro 额度。原草稿保留。","选择模型")||
+                        !current()||thread.Unified.Busy)return;
+                    CustomerModelSettings latest;
+                    try{latest=ReadCustomerProfile(ownerId,protocol);}
+                    catch{latest=null;}
+                    if(latest==null||CustomerDraftBinding(latest)!=binding){
+                        content.Children.Add(Text("连接已变更，请重新读取后选择。"));
+                        return;
+                    }
+                    thread.Unified.Pro=null;
+                    SelectCustomerConnection(owner,thread,latest);
+                    DismissAccountDialog();
+                    ChatView();
+                });
+                option.ToolTip=destination;
+                content.Children.Add(option);
+            }
+        };
         Action<string> failure=message=>{
             reset();content.Children.Add(Text(message));
+            savedConnections();
             if(lastOrder!=null)lastOrder();
             action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
             action(tr("重新读取"),"ProRefresh",load,true);
@@ -234,6 +270,7 @@ partial class Workspace {
             reset();
             content.Children.Add(Text("平台 Pro 权益",16,true));
             content.Children.Add(Text("暂未取得支持平台额度结算的厂商直连授权。保留选择不会发送消息或扣款。",14));
+            savedConnections();
             ProChoice preference;
             if(!savedProChoices.TryGetValue(thread,out preference))preference=thread.Unified.Pro;
             if(preference!=null&&preference.ModelWithdrawn)

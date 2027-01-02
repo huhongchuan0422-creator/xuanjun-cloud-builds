@@ -169,8 +169,7 @@ public final class CustomerFiles {
             throws IOException {
         check(current);
         try {
-            if (!item.name.equals(name(resolver, item.uri)) || !item.mime.equals(mime(resolver, item.uri, item.name)))
-                throw reselect();
+            requireSameMetadata(resolver, item, current);
             check(current);
             try (InputStream input = resolver.openInputStream(item.uri)) {
                 if (input == null) throw reselect();
@@ -183,6 +182,7 @@ public final class CustomerFiles {
                         at += n;
                     }
                     if (input.read() != -1) throw reselect();
+                    requireSameMetadata(resolver, item, current);
                     check(current);
                     // Attachment clones and verifies these exact bytes, then encodes that clone.
                     return new CustomerPayload.Attachment(item.name, item.mime, bytes, item.digest);
@@ -194,6 +194,13 @@ public final class CustomerFiles {
             check(current);
             throw reselect();
         }
+    }
+
+    private static void requireSameMetadata(ContentResolver resolver, Item item, BooleanSupplier current)
+            throws IOException {
+        check(current);
+        if (!item.name.equals(name(resolver, item.uri)) || !item.mime.equals(mime(resolver, item.uri, item.name)))
+            throw reselect();
     }
 
     /** Return all approved byte snapshots together or none. No provider is contacted here. */
