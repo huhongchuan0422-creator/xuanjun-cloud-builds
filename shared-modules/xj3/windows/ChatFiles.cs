@@ -961,7 +961,7 @@ internal static class DesktopSkydive {
         return (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(s);
     }
     // The external application owns screen sharing and its stop control.
-    internal static void Show(Window owner,Func<bool> authorized,bool traditional,Action<Window> track=null){
+    internal static void Show(Window owner,Func<bool> authorized,bool traditional,Action<Window> track=null,Action computerUse=null){
         if(!owner.IsVisible||!authorized())return;
         Func<string,string,string> tr=(cn,tw)=>traditional?tw:cn;
         var win=new Window{Owner=owner,Title=tr("看屏协助","看屏協助"),
@@ -994,7 +994,20 @@ internal static class DesktopSkydive {
         var start=btn(tr("打开 Skydive","開啟 Skydive"),true);
         start.ToolTip=help;
         System.Windows.Automation.AutomationProperties.SetHelpText(start,help);
-        body.Children.Add(start);
+        bool useBuiltIn=false;
+        if(computerUse==null)body.Children.Add(start);
+        else{
+            var choices=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=2};
+            choices.Children.Add(start);
+            var local=btn(tr("内置看屏协助","內建看屏協助"),false);
+            local.Click+=(s,e)=>{
+                if(!authorized())return;
+                useBuiltIn=true;
+                win.Close();
+            };
+            choices.Children.Add(local);
+            body.Children.Add(choices);
+        }
         var close=btn("×",false);
         close.Width=32;close.Padding=new Thickness(0);close.BorderBrush=System.Windows.Media.Brushes.Transparent;
         close.VerticalAlignment=VerticalAlignment.Top;close.HorizontalAlignment=HorizontalAlignment.Right;
@@ -1037,5 +1050,6 @@ internal static class DesktopSkydive {
             timer.Stop();
             if(track!=null)track(null);
         }
+        if(useBuiltIn&&owner.IsVisible&&authorized())computerUse();
     }
 }

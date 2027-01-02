@@ -216,8 +216,12 @@ internal static class VisionWindowActions {
         return null;
     }
 
+    internal static void Execute(VisionWindowCapture.Target target,string type,int x,int y,string text){
+        Execute(target,type,x,y,text,CancellationToken.None);
+    }
+
     internal static void Execute(VisionWindowCapture.Target target,string type,int x,int y,string text,
-                                 CancellationToken cancellation=default(CancellationToken)){
+                                 CancellationToken cancellation){
         cancellation.ThrowIfCancellationRequested();
         if(target==null)throw Changed();
         var previous=SetThreadDpiAwarenessContext(new IntPtr(-4));
