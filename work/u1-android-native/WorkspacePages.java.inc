@@ -1179,7 +1179,11 @@
             });
         },"U1-read-selection").start();
     }
-    private void leaveCustomerChat(){privateChoice++;}
+    private Runnable cancelSavedDirectSend;
+    private void leaveCustomerChat(){
+        privateChoice++;
+        if(cancelSavedDirectSend!=null)cancelSavedDirectSend.run();
+    }
     private void keepPersonalDraft(ConversationList.Entry entry){
         conversations.keepText(entry,!entry.asked.isEmpty()&&
                 entry.asked.contains(DirectReceipt.key(entry.draft,Collections.emptyList())));
@@ -1319,15 +1323,17 @@
         LinearLayout controls=line();
         TextView attach=icon(0xf64d,21,BLUE);controls.addView(attach,lp(dp(40),dp(44),0));
         tap(attach,"选择本轮附件",()->{
-            if(pendingPicker!=null||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
+            if(entry.sending||pendingPicker!=null||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
             pendingPicker=new PendingPicker(entry);
             try{a.startActivityForResult(CustomerFiles.intent(),2462);}
             catch(android.content.ActivityNotFoundException|SecurityException unavailable){
                 pendingPicker=null;entry.receipt="无法打开本机文件选择器。";open(chatPage);
             }
         });
-        String connectionStatus="AI 对话暂不可用，仍可编写草稿。";
-        if(entry.receipt.startsWith("无法"))connectionStatus=entry.receipt+" "+connectionStatus;
+        final boolean modelReady=thread==null&&selection!=null&&conversations.ordinary(entry)&&conversations.local!=null;
+        String connectionStatus=modelReady?"当前模型："+selection.profile.model:
+            "AI 对话暂不可用，仍可编写草稿。";
+        if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
         TextView status=text(connectionStatus,12,0xff536986,false);
         TextView invite=button("邀请成员",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active)return;
@@ -1358,7 +1364,10 @@
         TextView models=button("选模型",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
             LinearLayout body=col();
-            body.addView(text("暂未取得当前账号可用的模型列表，请稍后再试。",14,INK,false));
+            if(modelReady&&CustomerSettings.isCurrent(a,host.personalAccount(),selection)){
+                body.addView(text("当前已选 · "+selection.profile.model,14,INK,true));
+                body.addView(text("使用此账号原已保存的直连模型。",13,INK,false),lp(-1,-2,8));
+            }else body.addView(text("暂未取得当前账号可用的模型连接，请稍后再试。",14,INK,false));
             dialog("选模型",body);
         });
         LinearLayout.LayoutParams modelBounds=lp(-2,dp(44),0);
@@ -1401,7 +1410,7 @@
                 final int index=i;
                 String name=CustomerFiles.label(entry.documents,i);
                 TextView chip=button(name+"  ×",false,()->{
-                    if(index>=entry.documents.size())return;
+                    if(entry.sending||index>=entry.documents.size())return;
                     entry.documents.remove(index);
                     if(thread==null)keepPersonalDraft(entry);
                     entry.receipt=entry.latestReceipt;open(chatPage);
@@ -1417,9 +1426,92 @@
         }else{
             compose.addView(status);compose.addView(controls);
         }
-        send.setEnabled(false);
-        send.setAlpha(.5f);
-        bindChatDraftKeys(field,send,false);
+        if(modelReady)bindSavedDirectSend(field,send,status,entry,selection,voiceCurrent);
+        else{send.setEnabled(false);send.setAlpha(.5f);}
+    }
+    private void bindSavedDirectSend(EditText field,TextView send,TextView status,ConversationList.Entry entry,
+            CustomerSettings.Selection selection,java.util.function.BooleanSupplier accountCurrent){
+        final String account=host.personalAccount();
+        final View frame=root;
+        final ConversationList.Drafts store=conversations.local;
+        final java.util.function.BooleanSupplier current=()->accountCurrent.getAsBoolean()&&root==frame&&
+            active("chat")&&companyThread==null&&entry==conversations.active&&conversations.ordinary(entry)&&
+            store==conversations.local&&CustomerSettings.isCurrent(a,account,selection);
+        Runnable paint=()->{
+            boolean enabled=current.getAsBoolean()&&!entry.sending&&
+                (!field.getText().toString().trim().isEmpty()||!entry.documents.isEmpty());
+            send.setEnabled(enabled);send.setAlpha(enabled?1f:.5f);
+        };
+        final CustomerTurn[] running={null};
+        field.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View view){}
+            public void onViewDetachedFromWindow(View view){
+                if(running[0]!=null&&cancelSavedDirectSend!=null)cancelSavedDirectSend.run();
+            }
+        });
+        field.addTextChangedListener(watch(value->paint.run()));
+        send.setOnClickListener(view->{
+            if(!send.isEnabled()||!field.isAttachedToWindow()||host.frozen()||overlayShowing()||
+                !current.getAsBoolean()||entry.sending||pendingPicker!=null)return;
+            String question=field.getText().toString();
+            if(isLocalTaskCommand(question)){
+                status.setText("此任务命令暂不可用，原稿已保留。");return;
+            }
+            List<CustomerFiles.Item> files=new ArrayList<>(entry.documents);
+            List<String> history=new ArrayList<>(entry.messages);
+            String digest=DirectReceipt.key(question,files);
+            if(entry.asked.contains(digest)){
+                status.setText("相同请求已有一笔待核，本次未重复发送。");return;
+            }
+            UUID request=UUID.randomUUID();
+            ConversationList.PendingText pending=new ConversationList.PendingText(request,entry.localId,digest,
+                question.isEmpty()?"（附件消息）":question);
+            Runnable storageFailed=()->a.runOnUiThread(()->{
+                if(current.getAsBoolean())status.setText("暂未保存本机用量核对记录。");
+            });
+            CustomerTurn turn=new CustomerTurn(a,account,selection,current,null,()->{});
+            turn.beforeDispatch=()->store.beforeSend(pending);
+            turn.cancelledBeforeSend=()->store.resolve(request,!question.isEmpty(),storageFailed);
+            running[0]=turn;entry.sending=true;entry.asked.add(digest);
+            field.setEnabled(false);paint.run();
+            status.setText("正在向 "+selection.profile.model+" 发送…");
+            TextView partial=text("",17,INK,false);
+            partial.setBackground(bg(0xfff0f3f7,18,0));partial.setPadding(dp(16),dp(13),dp(16),dp(13));
+            partial.setMaxWidth(dp(308));partial.setVisibility(View.GONE);main.addView(partial,lp(-2,-2,10));
+            cancelSavedDirectSend=()->{
+                turn.cancel();running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
+                if(turn.dispatched()){
+                    entry.receipt="已停止接收回复，原请求与用量待核。";entry.latestReceipt=entry.receipt;
+                }else entry.asked.remove(digest);
+                if(partial.getParent() instanceof LinearLayout)((LinearLayout)partial.getParent()).removeView(partial);
+                field.setEnabled(true);paint.run();
+            };
+            boolean stream=selection.profile.protocol!=CustomerTransport.Protocol.GEMINI||selection.profile.geminiStream();
+            turn.start(history,question,stream,files,delta->{
+                if(!current.getAsBoolean()||running[0]!=turn)return;
+                partial.setVisibility(View.VISIBLE);partial.append(delta);
+            },result->{
+                if(!current.getAsBoolean()||running[0]!=turn)return;
+                main.removeView(partial);running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
+                entry.receipt=DirectReceipt.describe(result,selection.profile.model);entry.latestReceipt=entry.receipt;
+                boolean complete=DirectReceipt.complete(result,selection.profile.model);
+                if(complete){
+                    conversations.receive(question,result.text);entry.documents.clear();
+                    if(result.usage!=null){entry.asked.remove(digest);store.resolve(request,false,storageFailed);}
+                    open("chat");
+                }else{field.setEnabled(true);status.setText(entry.receipt);paint.run();}
+            },failure->{
+                if(running[0]!=turn)return;
+                main.removeView(partial);running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
+                if(!turn.dispatched())entry.asked.remove(digest);
+                if(current.getAsBoolean()){
+                    entry.receipt=failure;entry.latestReceipt=failure;
+                    field.setEnabled(true);status.setText(failure);paint.run();
+                }
+            });
+        });
+        bindChatDraftKeys(field,send,true);
+        paint.run();
     }
     private LinearLayout.LayoutParams mobileToolSlot(){
         LinearLayout.LayoutParams slot=weight(dp(44));
