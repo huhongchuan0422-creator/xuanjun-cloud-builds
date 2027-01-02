@@ -79,7 +79,17 @@
                     return;
                 }
                 if("chat".equals(key)){
-                    if(active("company-chat"))return;
+                    if(active("chat")||active("company-chat")){
+                        if(enterpriseNavigation!=null){
+                            enterpriseNavigation=null;
+                            UnifiedMembership member=active("company-chat")?host.selectedCompany():null;
+                            host.rememberCompany(member==null?null:member.org);
+                            if(workspaceNavigationControl!=null)
+                                host.uiLanguage().description(workspaceNavigationControl,navigationLabel());
+                            refreshWorkspaceDock.run();
+                        }
+                        return;
+                    }
                     if(active("company")){
                         if(host.selectedCompany()!=null){
                             choosePrivate(null);
@@ -89,13 +99,6 @@
                             show("chat");
                         }
                         return;
-                    }
-                    if(active("chat")&&enterpriseNavigation!=null){
-                        enterpriseNavigation=null;
-                        host.rememberCompany(null);
-                        if(workspaceNavigationControl!=null)
-                            host.uiLanguage().description(workspaceNavigationControl,navigationLabel());
-                        refreshWorkspaceDock.run();
                     }
                 }
                 if("company".equals(key)&&active("company")){
