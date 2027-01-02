@@ -239,20 +239,22 @@
         }
         private <T> void messageCompany(UnifiedMembership picked,boolean visible,MessageInbox.CompanyRead<T> read,
                                           java.util.function.Consumer<T> loaded,Runnable unavailable){
-            if(frozen()||!started||proof==null||!pages.active("messages"))return;
+            WorkspacePages view=pages;
+            if(frozen()||!started||view==null||!view.active("messages")){unavailable.run();return;}
             RequestScope scope=new RequestScope();
+            if(scope.member==null||scope.csrf==null){unavailable.run();return;}
             int attempt=++choice;
             UnifiedMembership.Session existing=companySession;
-            java.util.function.BooleanSupplier current=()->started&&scope.current()&&attempt==choice;
+            java.util.function.BooleanSupplier current=()->started&&scope.current()&&attempt==choice&&
+                pages==view&&view.active("messages");
             UnifiedMembership.Enterprise enterprise=(token,action)->{
                 if(!current.getAsBoolean())throw new IOException();
                 return UnifiedMembership.CENTER.read(token,action);
             };
-            java.util.function.BooleanSupplier live=()->scope.live()&&started&&attempt==choice
-                &&pages!=null&&pages.active("messages");
+            java.util.function.BooleanSupplier live=()->scope.live()&&current.getAsBoolean();
             network.submit(()->{
                 try{
-                    if(!started||!scope.current()||attempt!=choice)return;
+                    if(!current.getAsBoolean())return;
                     UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
                     UnifiedMembership.Session authorized=existing!=null&&existing.member.sameGrant(picked)?
                         existing.resume(java.util.Collections.singletonList(picked),enterprise):picked.select(center,enterprise);
