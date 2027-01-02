@@ -1,6 +1,7 @@
 """Build and verify the native U1 Android APK in the original hosted workflow."""
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -44,6 +45,7 @@ def prepare_sdk():
     sdk = sdk_root()
     java = Path(os.environ["JAVA_HOME_17_X64"]).resolve(strict=True)
     env = dict(os.environ, JAVA_HOME=str(java), PATH=str(java / "bin") + os.pathsep + os.environ["PATH"])
+    env.pop("GH_TOKEN", None)
     if not (sdk / "platforms" / f"android-{SDK_LEVEL}" / "android.jar").is_file() or not all(
         (tools_dir() / path).is_file() for path in ("aapt", "aapt2", "zipalign", "lib/d8.jar")
     ):
@@ -73,8 +75,25 @@ def stage_source(work):
     return tree, items
 
 
+def restore_notice_receipt(work):
+    spec = importlib.util.spec_from_file_location("original_cloud_artifacts", JOB.parent / "enterprise-windows-msi/ci.py")
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    pin = json.loads((JOB / "webrtc-notice-input.json").read_bytes())
+    archive = helper.fetch(pin, work)
+    directory = work / "webrtc-notices"
+    expected = {*MEDIA_LICENSES, "provenance.json"}
+    with zipfile.ZipFile(archive) as notice:
+        if sorted(notice.namelist()) != sorted(expected):
+            raise ValueError("Unexpected files in the verified WebRTC notice artifact")
+        for name in expected:
+            helper.copy_member(notice, name, directory / name)
+    return directory / "review.json"
+
+
 def prepare_media(work, env):
-    receipt = Path(env.get("XJ_ANDROID_WEBRTC_NOTICES") or JOB / "webrtc" / "review.json")
+    configured = env.get("XJ_ANDROID_WEBRTC_NOTICES")
+    receipt = Path(configured) if configured else restore_notice_receipt(work)
     if not receipt.is_file():
         raise FileNotFoundError("The original ARM64 WebRTC build requires its matching reviewed notices")
     if env.get("XJ_ANDROID_WEBRTC_AAR"):
@@ -87,6 +106,8 @@ def prepare_media(work, env):
         raise ValueError("WebRTC AAR differs from the original Maven artifact")
     env["XJ_ANDROID_WEBRTC_AAR"] = str(aar)
     env["XJ_ANDROID_WEBRTC_NOTICES"] = str(receipt.resolve())
+    return {"aarSha256": WEBRTC_SHA256, "review": file_info(receipt),
+            "noticeArtifact": None if configured else json.loads((JOB / "webrtc-notice-input.json").read_bytes())}
 
 
 def build(work, out):
@@ -98,7 +119,7 @@ def build(work, out):
     if manifest.get("package") != PACKAGE or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not code.isdecimal():
         raise ValueError("Invalid U1 Android package or version in the checked-in manifest")
     env = prepare_sdk()
-    prepare_media(work, env)
+    media_input = prepare_media(work, env)
     subprocess.run([sys.executable, "-B", "build.py"], cwd=app, env=env, check=True, timeout=1500)
     name = f"Xuanjun-U1-{version}-native-qa-unsigned.apk"
     source_apk = app / "dist" / name
@@ -124,6 +145,7 @@ def build(work, out):
         "apk": {"file": name, **info},
         "signing": "unsigned",
         "meetingMediaIncluded": meeting_media,
+        "meetingMediaInput": media_input,
         "inputs": inputs,
     }
     (out / "u1-android.json").write_text(json.dumps(receipt, indent=2) + "\n", "utf-8")

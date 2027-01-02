@@ -1,0 +1,45 @@
+name: U1 Android 0.1.16 unsigned QA candidate
+on:
+  push:
+    branches: [qa/u1-235-016-candidate]
+    paths:
+      - '.github/workflows/u1-android-package.yml'
+      - 'jobs/u1-android/webrtc-notice-input.json'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  unsigned:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      XJ_CLOUD_ONLY: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Create isolated cloud build and readback directories
+        shell: bash
+        run: |
+          for item in WORK OUT EXTRACT; do
+            path="$RUNNER_TEMP/u1-android-${item,,}"
+            mkdir "$path"
+            echo "XJ_$item=$path" >> "$GITHUB_ENV"
+          done
+      - name: Fetch pinned notices and build the native unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B jobs/u1-android/ci.py build
+      - name: Unpack the APK on the runner
+        run: python3 -B jobs/u1-android/ci.py unpack
+      - name: Verify the exact package, media, identity and permissions
+        run: python3 -B jobs/u1-android/ci.py test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: u1-android-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.XJ_OUT }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
