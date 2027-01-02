@@ -1216,6 +1216,8 @@ partial class Workspace {
    Interval=TimeSpan.FromMilliseconds(300)};
   VisionWindowCapture.Target target;
   VisionVoice voice;
+  readonly CheckBox spokenApproval=new CheckBox{Content="允许朗读本次预览口令确认点击或输入",Margin=new Thickness(4,6,4,6)};
+  string approvalPhrase;
   System.Threading.CancellationTokenSource request;
   VisionReply proposal;
   byte[] digest;
@@ -1250,18 +1252,21 @@ partial class Workspace {
    localScroll.Checked+=(s,e)=>Paint();
    if(modelAvailable){
     body.Children.Add(voiceQuestions);
+    body.Children.Add(spokenApproval);
+    spokenApproval.Unchecked+=(s,e)=>Interrupt("已关闭语音确认。");
     voiceQuestions.Checked+=(s,e)=>{
      StopVoice();
      Interrupt("请核对所选窗口和模型，再开启语音。");
     };
     voiceQuestions.Unchecked+=(s,e)=>{
+     spokenApproval.IsChecked=false;
      StopVoice();
      Interrupt("语音已关闭，不再发送画面。");
     };
    }
    body.Children.Add(Text("说“向上滚动”或“向下滚动”仅在本机操作。可说暂停协助、继续协助、取消或停止协助。",13));
    body.Children.Add(Text(modelAvailable?
-    "每次提问会发送所选窗口的一帧画面，按所选模型计量。仅勾选直接滚动时，语音只在本机处理。点击及输入需手动确认。":
+    "每次提问发送所选窗口的一帧画面，按所选模型计量。点击和输入默认手动确认。开启语音确认后，请先核对位置和内容。":
     "如需分析画面或操作其他控件，请先在对话中选择支持图片的模型。",13));
    if(modelAvailable)body.Children.Add(input);
    ask=owner.Primary("发送画面并提问",()=>Ask(input.Text));
@@ -1303,6 +1308,7 @@ partial class Workspace {
    // Existing permissions can always be withdrawn, including during an action.
    localScroll.IsEnabled=localScroll.IsChecked==true||ready;
    voiceQuestions.IsEnabled=voiceQuestions.IsChecked==true||ready;
+   spokenApproval.IsEnabled=spokenApproval.IsChecked==true||(ready&&voiceQuestions.IsChecked==true);
    listen.IsEnabled=voice!=null||(ready&&(voiceQuestions.IsChecked==true||localScroll.IsChecked==true));
    listen.Content=voice==null?"开启语音":"关闭语音";
   }
@@ -1345,6 +1351,14 @@ partial class Workspace {
    if(line=="取消"){Interrupt("已取消本次操作。");return;}
    if(request!=null)return;
    string command=line.Trim().TrimEnd('。','！','.','!').Trim().ToLowerInvariant();
+   string spoken=command.Replace(" ","");
+   if(spoken.StartsWith("执行点击",StringComparison.Ordinal)||spoken.StartsWith("执行输入",StringComparison.Ordinal)){
+    for(int i=0;i<10;i++)spoken=spoken.Replace("零一二三四五六七八九"[i],(char)('0'+i));
+    if(voice!=null&&voiceQuestions.IsChecked==true&&spokenApproval.IsChecked==true&&proposal!=null&&
+       approvalPhrase!=null&&spoken==approvalPhrase)Execute();
+    else status.Text="口令与当前预览不符，未执行。";
+    return;
+   }
    bool up=command=="向上滚动"||command=="向上滾動"||command=="scroll up";
    bool down=command=="向下滚动"||command=="向下滾動"||command=="scroll down";
    if(up||down){
@@ -1365,7 +1379,7 @@ partial class Workspace {
    Interrupt(value?(voice==null?"已暂停。":"已暂停，仅监听继续和停止指令。"):"已继续，请重新提问。");
   }
   void ClearProposal(){
-   proposal=null;digest=null;suggestion.Text="";preview.Source=null;
+   approvalPhrase=null;proposal=null;digest=null;suggestion.Text="";preview.Source=null;
   }
   void Interrupt(string notice){
    if(request!=null){
@@ -1410,6 +1424,13 @@ partial class Workspace {
     suggestion.Text="待确认 · "+action+" ("+result.X+", "+result.Y+")"+
      (result.Type=="type"?"\n"+result.Value:"")+
      (voice!=null&&result.Type.StartsWith("scroll_",StringComparison.Ordinal)?"\n可说“确认"+action+"”。":"");
+    if(voice!=null&&voiceQuestions.IsChecked==true&&spokenApproval.IsChecked==true&&
+       (result.Type=="click"||result.Type=="type")){
+     var code=Guid.NewGuid().ToByteArray();
+     approvalPhrase=result.Type=="click"?"执行点击":"执行输入";
+     for(int i=0;i<4;i++)approvalPhrase+=(code[i]%10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+     suggestion.Text+="\n核对后可说“"+approvalPhrase+"”。";
+    }
     digest=Hash(frame);proposal=result;
    }catch(Exception){
     if(!token.IsCancellationRequested&&Current())status.Text=submitted?
