@@ -102,6 +102,23 @@
                 });
             });
         }
+        public void inviteCompanyDiscussion(UnifiedMembership member,String request,String email,
+                java.util.function.BooleanSupplier open,java.util.function.Consumer<String> complete){
+            final UnifiedMembership.Session selected=companySession;
+            final int attempt=choice;
+            final java.util.function.BooleanSupplier account=currentChat();
+            java.util.function.BooleanSupplier current=()->attempt==choice&&account.getAsBoolean()&&open.getAsBoolean();
+            if(frozen()||selected==null||!member.sameGrant(selectedCompany())||!current.getAsBoolean()){
+                complete.accept("请重新核对企业身份。");return;
+            }
+            network.submit(()->{
+                String result;
+                try{result=selected.inviteDiscussion(request,email,current);}
+                catch(Exception unavailable){result="邀请结果未确认，请先在消息中核对企业讨论。";}
+                final String message=result;
+                runOnUiThread(()->{if(current.getAsBoolean())complete.accept(message);});
+            });
+        }
         public void invitePersonalDiscussion(String localId,String email,java.util.function.BooleanSupplier visible,
                                              java.util.function.Consumer<String> complete){
             RequestScope scope=new RequestScope();

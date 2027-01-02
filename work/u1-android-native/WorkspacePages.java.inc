@@ -1612,8 +1612,7 @@
         TextView status=text(connectionStatus,12,0xff536986,false);
         TextView invite=button("邀请成员",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active)return;
-            if(thread==null)showPersonalInvite(entry);
-            else status.setText("当前企业私聊暂不支持邀请成员。");
+            showDiscussionInvite(entry,thread);
         });
         invite.setTextSize(13*scale());invite.setMinHeight(dp(44));invite.setPadding(dp(6),dp(4),dp(6),dp(4));
         host.uiLanguage().description(invite,"邀请成员");
@@ -1896,12 +1895,18 @@
         Object value=model.opt(field);
         return value instanceof String&&!((String)value).trim().isEmpty()?(String)value:"";
     }
-    private void showPersonalInvite(ConversationList.Entry entry){
-        if(!active("chat")||companyThread!=null||entry!=conversations.active||overlayShowing())return;
+    private void showDiscussionInvite(ConversationList.Entry entry,CompanyThread thread){
+        final ConversationList records=thread==null?conversations:thread.records;
+        java.util.function.BooleanSupplier samePage=()->active(thread==null?"chat":"company-chat")&&
+            companyThread==thread&&records.active==entry&&
+            (thread==null||thread.belongs(host.personalAccount(),host.selectedCompany()));
+        if(!samePage.getAsBoolean()||overlayShowing())return;
         final java.util.function.BooleanSupplier account=host.currentChat();
         if(!account.getAsBoolean())return;
         LinearLayout body=col();
-        body.addView(text("邀请对方加入独立讨论。当前私聊的标题、历史和附件不会共享。",14,INK,false));
+        String note=thread==null?"邀请对方加入独立讨论。":
+            "使用「"+thread.member.company+"」身份邀请对方加入独立企业讨论。对方仅可见加入后的新消息。";
+        body.addView(text(note+"当前私聊的标题、历史和附件不会共享。",14,INK,false));
         EditText email=input("对方注册邮箱",false);
         email.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         body.addView(email,lp(-1,dp(46),8));
@@ -1912,8 +1917,10 @@
         body.addView(confirm,lp(-1,dp(44),8));
         dialog("邀请成员",body);
         final android.app.Dialog invitation=overlay;
-        java.util.function.BooleanSupplier current=()->account.getAsBoolean()&&active("chat")&&
-            conversations.active==entry&&companyThread==null&&overlay==invitation&&invitation.isShowing();
+        java.util.concurrent.atomic.AtomicBoolean opened=new java.util.concurrent.atomic.AtomicBoolean(true);
+        invitation.setOnDismissListener(ignored->opened.set(false));
+        java.util.function.BooleanSupplier current=()->account.getAsBoolean()&&samePage.getAsBoolean()&&
+            overlay==invitation&&invitation.isShowing();
         java.util.function.BooleanSupplier validEmail=()->android.util.Patterns.EMAIL_ADDRESS.matcher(
             email.getText().toString().trim()).matches();
         Runnable refresh=()->confirm.setEnabled(current.getAsBoolean()&&email.isEnabled()&&validEmail.getAsBoolean());
@@ -1925,10 +1932,13 @@
             if(!validEmail.getAsBoolean())return;
             confirm.setEnabled(false);email.setEnabled(false);
             status.setText("正在发送邀请…");
-            host.invitePersonalDiscussion(entry.localId.toString().replace("-",""),address,current,message->{
+            java.util.function.Consumer<String> complete=message->{
+                if(!current.getAsBoolean())return;
                 status.setText(message);
                 email.setEnabled(true);refresh.run();
-            });
+            };
+            if(thread==null)host.invitePersonalDiscussion(entry.localId.toString().replace("-",""),address,current,complete);
+            else host.inviteCompanyDiscussion(thread.member,thread.discussionRequest,address,opened::get,complete);
         });
     }
     private void showPersonalScreenAssist(EditText field,View attach,View invite,ConversationList.Entry entry){

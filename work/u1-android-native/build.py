@@ -169,6 +169,8 @@ def pages():
         void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable);
         com.xuanjun.mobile.UiLanguage uiLanguage();
         void personalProState(java.util.function.Consumer<org.json.JSONObject> loaded,Runnable unavailable);
+        void inviteCompanyDiscussion(UnifiedMembership member,String request,String email,
+            java.util.function.BooleanSupplier open,java.util.function.Consumer<String> complete);
         void invitePersonalDiscussion(String localId,String email,java.util.function.BooleanSupplier current,
                                       java.util.function.Consumer<String> complete);
         void readPersonalDiscussions(String room,long after,java.util.function.BooleanSupplier visible,

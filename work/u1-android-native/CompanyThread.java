@@ -8,6 +8,7 @@ final class CompanyThread {
     final UnifiedMembership member;
     final String revision;
     final EmployeeRole employee;
+    final String discussionRequest=java.util.UUID.randomUUID().toString().replace("-","");
     final ConversationList records=new ConversationList(Collections.emptyList());
     CompanyThread(String account,UnifiedMembership member,String revision){
         this(account,member,revision,null);
