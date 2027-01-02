@@ -545,7 +545,7 @@ partial class Workspace {
    // FULL reads stored funds, statement entries and service gifts independently of WEB-23.
    if(v.rule==null&&r.user_id==Id){
     var history=v.statement;
-    return new Benefits{verifiedOwner=true,storedWallet=v.storedWallet,serviceGifts=v.serviceGifts,
+    return new Benefits{verifiedOwner=true,storedWallet=v.storedWallet,serviceGifts=v.serviceGifts,servicePacks=v.servicePacks,
      statement=history==null?null:new Statement{entries=history.entries,nextCursor=history.nextCursor}};
    }
    if(v.rule!="WEB-23")throw new InvalidDataException();
