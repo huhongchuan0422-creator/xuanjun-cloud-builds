@@ -1,10 +1,9 @@
 """Build and independently read back U1 QA MSI on the original cloud runner."""
 
-import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -43,69 +42,22 @@ def wix_tools():
     raise FileNotFoundError("Hosted WiX 3 toolset unavailable")
 
 
-def stage_runtime(inputs, helpers):
-    model = load_module("u1_runtime", HOST / "u1_runtime.py").model_digests(NATIVE)
-    model_dir = (NATIVE / "candidate/local-ai").resolve()
-    destinations = {}
-    for name in model:
-        member = PurePosixPath(name)
-        if member.is_absolute() or ".." in member.parts or "\\" in name or ":" in name:
-            raise ValueError("Unexpected checked-out model lock path")
-        dest = (model_dir / name).resolve()
-        if not dest.is_relative_to(model_dir) or dest.relative_to(model_dir).as_posix() != name:
-            raise ValueError("Unexpected checked-out model lock path")
-        destinations[name] = dest
-    tools = {name for name in model if name.startswith("context-mode/")}
-    acp = {name for name in model if name.startswith("acp/")}
-    offline = set(model) - tools - acp
-
-    def restore(artifact_key, filename, members, metadata=None):
-        archive = WORK / filename
-        artifact = helpers.fetch(inputs[artifact_key], WORK)
-        helpers.stage_files(artifact, {filename: archive})
-        with ZipFile(archive) as bundle:
-            expected = set(members)
-            if metadata:
-                expected.add(metadata)
-            if sorted(bundle.namelist()) != sorted(expected):
-                raise ValueError("Runtime archive differs from the reviewed member list: " + filename)
-            if metadata and json.loads(bundle.read(metadata)) != {name: model[name] for name in offline}:
-                raise ValueError("Offline runtime receipt differs from the current installer lock")
-            for member, name in members.items():
-                dest = destinations[name]
-                if dest.exists():
-                    with bundle.open(member) as source:
-                        if hashlib.file_digest(source, "sha256").hexdigest() != model[name]:
-                            raise ValueError("Runtime archive differs from the installer lock: " + name)
-                else:
-                    helpers.copy_member(bundle, member, dest)
-                if helpers.sha(dest) != model[name]:
-                    raise ValueError("Runtime file differs from the installer lock: " + name)
-
-    restore("offline", "general-windows-offline.zip", {name: name for name in offline}, "offline-hashes.json")
-    restore("tools", "u1-tools.zip", {"local-ai/" + name: name for name in tools})
-    artifact = helpers.fetch(inputs["acp"], WORK)
-    helpers.stage_files(artifact, {name.removeprefix("acp/"): destinations[name] for name in acp})
-    for name in acp:
-        if helpers.sha(destinations[name]) != model[name]:
-            raise ValueError("ACP file differs from the installer lock: " + name)
-    return WORK / "runtime"
-
-
-def stage_asr(staging, helpers):
-    pin = json.loads((HERE / "asr-input.json").read_bytes())
-    artifact = helpers.fetch(pin, WORK)
-    archive = WORK / "u1-asr.zip"
-    helpers.stage_files(artifact, {archive.name: archive})
-    asr = load_module("u1_asr", HOST / "u1_asr.py")
-    lock = staging / "asr.sha256"
-    with ZipFile(archive) as bundle:
-        helpers.copy_member(bundle, "asr.sha256", lock)
-        files = asr.parse_lock(lock)
-        if sorted(bundle.namelist()) != sorted(["asr.sha256", *("asr/" + name for name in files)]):
-            raise ValueError("ASR archive differs from its reviewed lock")
-        for name in files:
-            helpers.copy_member(bundle, "asr/" + name, staging / "asr" / name)
+def stage_tools(inputs, helpers):
+    pins = load_module("u1_runtime", HOST / "u1_runtime.py").tool_digests(NATIVE)
+    root = NATIVE / "candidate/local-ai"
+    tools = WORK / "u1-tools.zip"
+    helpers.stage_files(helpers.fetch(inputs["tools"], WORK), {tools.name: tools})
+    context = {"local-ai/" + name: root / name for name in pins if name.startswith("context-mode/")}
+    with ZipFile(tools) as bundle:
+        if sorted(bundle.namelist()) != sorted(context):
+            raise ValueError("Unexpected Context Mode archive contents")
+        for member, destination in context.items():
+            helpers.copy_member(bundle, member, destination)
+    acp = {name.removeprefix("acp/"): root / name for name in pins if name.startswith("acp/")}
+    helpers.stage_files(helpers.fetch(inputs["acp"], WORK), acp)
+    for name, digest in pins.items():
+        if helpers.sha(root / name) != digest:
+            raise ValueError("Desktop tool differs from the installer lock: " + name)
 
 
 def build_candidate(helpers):
@@ -113,10 +65,8 @@ def build_candidate(helpers):
     if not config.is_file():
         raise FileNotFoundError("No approved U1 Windows runtime artifact and version have been pinned")
     inputs = json.loads(config.read_bytes())
-    if not all(name in inputs for name in ("offline", "tools", "acp")):
-        raise ValueError("The current Windows offline, tools and ACP cloud receipts must be pinned")
-    staging = stage_runtime(inputs, helpers)
-    stage_asr(staging, helpers)
+    stage_tools(inputs, helpers)
+    staging = WORK / "runtime"
     media = staging / "media"
     media_input = json.loads((HERE / "media-input.json").read_bytes())
     media_archive = helpers.fetch(media_input, WORK)
@@ -139,8 +89,6 @@ def build_candidate(helpers):
                XJ_U1_WIX_DIR=str(wix_tools()))
     subprocess.run(["py", "-3.12", "-B", str(HOST / "build.py"),
                     "--u1-hosted-qa", "--u1-version", inputs["version"], "--qa-msi",
-                    "--meeting-asr-bundle", str(staging / "asr"),
-                    "--meeting-asr-lock", str(staging / "asr.sha256"),
                     "--output", str(OUTPUT)], check=True, env=env)
 
 
@@ -171,6 +119,12 @@ def readback(helpers, stage):
         unpack_installer(msi, layout, EXTRACT)
         return
     paths = verify_installer_payload(receipt, layout, EXTRACT)
+    tools = load_module("u1_runtime", HOST / "u1_runtime.py").tool_digests(NATIVE)
+    expected = {receipt["candidate"], "XuanjunOcr.exe", "XuanjunOcr-NOTICE.md", "XuanjunOcr-LICENSE.txt",
+                "native-meeting/XuanjunMeetingMedia.exe", "native-meeting/THIRD-PARTY-NOTICES.txt"}
+    expected.update("local-ai/" + name for name in tools)
+    if set(paths.values()) != expected:
+        raise ValueError("U1 QA installer component mismatch: " + str(sorted(set(paths.values()) ^ expected)))
     # WiX dark uses file IDs (NativeExe, R...) instead of installation names.
     smoke = EXTRACT / "app"
     for key, relative in paths.items():
@@ -187,7 +141,7 @@ def readback(helpers, stage):
         "verifiedInstallerEntries": len(paths),
         "inputs": {"runtime": json.loads((HERE / "cloud-inputs.json").read_bytes()),
                    **{name: json.loads((HERE / (name + "-input.json")).read_bytes())
-                      for name in ("asr", "media", "ocr")}},
+                      for name in ("media", "ocr")}},
         "msi": {"file": msi.name, "bytes": receipt["msiBytes"], "sha256": receipt["msiSha256"]},
     }
     with (OUTPUT / "u1-windows-cloud.json").open("x", encoding="utf-8") as report:

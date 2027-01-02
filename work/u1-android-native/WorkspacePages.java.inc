@@ -2518,7 +2518,7 @@
         controls.addView(invite,weight(-2));
         final java.util.function.BooleanSupplier voiceCurrent=host.currentChat();
         TextView dictate=thread==null?icon(0xf490,23,0xff14447e):button("语音转文字",false,()->{});
-        tap(dictate,"语音转文字",()->requestChatDictation(field,()->
+        tap(dictate,"语音转文字",()->requestChatDictation(field,entry,modelReady?selection:null,()->
             voiceCurrent.getAsBoolean()&&active(chatPage)&&entry==conversations.active&&
             thread==companyThread&&field.isAttachedToWindow()&&field.isEnabled()&&!host.frozen()));
         host.uiLanguage().description(dictate,"语音转文字");
@@ -2943,7 +2943,8 @@
         body.addView(actions,lp(-1,-2,8));body.addView(stop,lp(-1,-2,8));
         TextView capture=button("预览当前对话画面",false,()->{});
         if(selected!=null)body.addView(capture,lp(-1,-2,8));
-        body.addView(text("说“暂停协助”保留监听，点“暂停语音”关闭麦克风。",13,INK,false),lp(-1,-2,8));
+        body.addView(text(selected==null?"未选模型，可手动输入指令。":voiceRoute(selected)+
+            "。开启语音即同意录音逐句直发该模型转写并执行本页指令。点“暂停语音”关闭麦克风。",13,INK,false),lp(-1,-2,8));
         dialog("看屏协助",body);
         final Dialog window=overlay;
         final ScrollView chat=scroll;
@@ -2952,9 +2953,8 @@
         window.getWindow().setGravity(Gravity.BOTTOM);
         window.getWindow().setDimAmount(.12f);
         class Session {
-            android.speech.SpeechRecognizer listener;
+            VoiceTurn listener;
             Runnable request;
-            VoiceEvents turn;
             android.app.AlertDialog preview;
             boolean ended,paused;
             boolean current(){
@@ -3027,12 +3027,9 @@
             }
             void stopVoice(){
                 if(request!=null&&pendingDictation==request)pendingDictation=null;
-                request=null;turn=null;paused=false;
-                android.speech.SpeechRecognizer old=listener;listener=null;
-                if(old!=null){
-                    try{old.cancel();}catch(RuntimeException ignored){}
-                    try{old.destroy();}catch(RuntimeException ignored){}
-                }
+                request=null;paused=false;
+                VoiceTurn old=listener;listener=null;
+                if(old!=null)old.cancel();
                 host.uiLanguage().text(voice,"开启语音");
                 host.uiLanguage().description(voice,"开启语音");
             }
@@ -3091,9 +3088,8 @@
             void microphone(){
                 if(!visible())return;
                 if(listener!=null){stopVoice();status.setText("语音已暂停。");return;}
-                if(!localDictationAvailable()){
-                    status.setText("本机语音识别不可用，可输入指令。");return;
-                }
+                String reason=voiceUnavailable(selected);
+                if(reason!=null){status.setText(reason);return;}
                 if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                     if(pendingDictation!=null)return;
                     request=new Runnable(){
@@ -3111,82 +3107,39 @@
                 }
                 try{
                     request=null;
-                    listener=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
                     host.uiLanguage().text(voice,"暂停语音");
                     host.uiLanguage().description(voice,"暂停语音");
                     listen();
-                }catch(RuntimeException unavailable){stopVoice();status.setText("无法启动本机语音识别。");}
+                }catch(RuntimeException unavailable){stopVoice();status.setText("无法启动语音转写。");}
             }
             void listen(){
-                if(listener==null||!visible()){stopVoice();return;}
-                android.content.Intent intent=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-                try{
-                    turn=new VoiceEvents(listener);
-                    listener.setRecognitionListener(turn);
-                    listener.startListening(intent);
-                }catch(RuntimeException unavailable){voiceFailed();}
-            }
-            void voiceFailed(){
-                stopVoice();if(visible())status.setText("语音已暂停，可重新开启或输入指令。");
-            }
-            final class VoiceEvents implements android.speech.RecognitionListener {
-                final android.speech.SpeechRecognizer owner;
-                boolean finished,negated,speaking,superseded;
-                VoiceEvents(android.speech.SpeechRecognizer owner){this.owner=owner;}
-                boolean activeTurn(){return listener==owner&&turn==this&&!finished;}
-                void next(long delay){
-                    body.postDelayed(()->{if(listener==owner&&turn==this)listen();},delay);
-                }
-                String recognized(Bundle result){
-                    List<String> lines=result==null?null:result.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
-                    return lines==null||lines.isEmpty()||lines.get(0)==null?"":normalize(lines.get(0));
-                }
-                public void onPartialResults(Bundle result){
-                    if(!activeTurn())return;
-                    speaking=true;
-                    String value=recognized(result);
-                    if("停止协助".equals(value)||"立即停止协助".equals(value)||"停止看屏".equals(value)){
-                        end();return;
+                if(!visible()||voiceUnavailable(selected)!=null){stopVoice();return;}
+                VoiceTurn owner=new VoiceTurn(entry,selected);
+                listener=owner;
+                owner.start(true,progress->{
+                    if(listener==owner&&visible())status.setText(paused?"协助已暂停，仅监听继续和停止。":progress);
+                },result->{
+                    if(listener!=owner||!visible())return;
+                    String receipt="看屏语音 · "+DirectReceipt.describe(result,selected.profile.model);
+                    entry.receipt=receipt;entry.latestReceipt=receipt;
+                    if(!DirectReceipt.complete(result,selected.profile.model)){
+                        stopVoice();status.setText(receipt);return;
                     }
-                    if(value.startsWith("别")||value.startsWith("不")||value.startsWith("请别")||
-                       value.startsWith("请不")||value.startsWith("取消"))negated=true;
-                    if("暂停协助".equals(value)||"暂停操作".equals(value)){paused=true;listeningStatus();}
-                }
-                public void onResults(Bundle result){
-                    if(!activeTurn())return;
-                    finished=true;
-                    String value=recognized(result);
-                    if(superseded&&!stopping(value))status.setText("已忽略手动操作前的语音。");
-                    else if(negated&&!stopping(value))status.setText("听到否定指令，未执行。");
+                    String value=normalize(result.text);
+                    if(!stopping(value)&&(value.startsWith("别")||value.startsWith("不")||value.startsWith("请别")||
+                        value.startsWith("请不")||value.startsWith("取消")))status.setText("听到否定指令，未执行。");
                     else execute(value);
-                    if(listener==owner)next(0);
-                }
-                public void onError(int error){
-                    if(!activeTurn())return;
-                    finished=true;
-                    if(visible()&&(error==android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT||
-                       error==android.speech.SpeechRecognizer.ERROR_NO_MATCH)){
-                        listeningStatus();
-                        next(500);
-                        return;
-                    }
-                    voiceFailed();
-                }
-                public void onReadyForSpeech(Bundle params){if(activeTurn()&&visible())listeningStatus();}
-                public void onBeginningOfSpeech(){if(activeTurn())speaking=true;}
-                public void onRmsChanged(float rms){}
-                public void onBufferReceived(byte[] buffer){}
-                public void onEndOfSpeech(){}
-                public void onEvent(int type,Bundle params){}
+                    if(listener==owner&&visible())listen();
+                },error->{
+                    if(listener!=owner)return;
+                    stopVoice();if(visible())status.setText(error);
+                });
             }
         }
         Session session=new Session();
         capture.setOnClickListener(v->session.previewFrame());
         run.setOnClickListener(v->{
-            if(session.turn!=null&&session.turn.activeTurn()&&session.turn.speaking)session.turn.superseded=true;
+            if(session.listener!=null)session.stopVoice();
             session.execute(command.getText().toString());
         });
         voice.setOnClickListener(v->session.microphone());

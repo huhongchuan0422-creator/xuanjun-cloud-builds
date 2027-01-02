@@ -4,7 +4,6 @@ jobs/enterprise-windows-ocr/public-inputs.txt
 jobs/enterprise-windows-ocr/requirements-cloud.txt
 jobs/u1-windows-media/ci.py
 jobs/u1-windows/ci.py
-jobs/u1-windows/asr-input.json
 jobs/u1-windows/cloud-inputs.json
 jobs/u1-windows/media-input.json
 jobs/u1-windows/ocr-input.json
@@ -58,7 +57,6 @@ work/acp-integration/family/shared-modules/xj3/windows/earth-daymap-attribution.
 work/acp-integration/family/shared-modules/xj3/windows/earth-daymap.jpg
 work/acp-integration/family/shared-modules/xj3/windows/host.version
 work/acp-integration/family/shared-modules/xj3/windows/languages.txt
-work/acp-integration/family/shared-modules/xj3/windows/local-model.json
 work/acp-integration/family/shared-modules/xj3/windows/local-tools.json
 work/acp-integration/family/shared-modules/xj3/windows/localized.tsv
 work/acp-integration/family/shared-modules/xj3/windows/login-letter.png
@@ -98,6 +96,10 @@ work/desktop-center-1219/entitlements/enterprise-windows/UnifiedEmployeeSources.
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedIdentity.cs
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedKnowledge.cs
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedLocalGoals.cs
+work/desktop-center-1219/entitlements/enterprise-windows/UnifiedPaidMicrophone.cs
+work/desktop-center-1219/entitlements/enterprise-windows/UnifiedSpeech.cs
+work/desktop-center-1219/entitlements/enterprise-windows/UnifiedSpeechPayload.cs
+work/desktop-center-1219/entitlements/enterprise-windows/UnifiedSpeechUsage.cs
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedMedia.cs
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedMembership.cs
 work/desktop-center-1219/entitlements/enterprise-windows/UnifiedPro.cs
@@ -125,8 +127,6 @@ work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/MfH264Co
 work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/Program.cs
 work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/THIRD-PARTY-NOTICES.txt
 work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/XuanjunMeetingMedia.csproj
-work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/meeting-asr-worker.py
-work/desktop-center-1219/entitlements/enterprise-windows/u1_asr.py
 work/desktop-center-1219/entitlements/enterprise-windows/u1_media.py
 work/desktop-center-1219/entitlements/enterprise-windows/u1_runtime.py
 work/desktop-center-1219/entitlements/enterprise-windows/u1_update.py

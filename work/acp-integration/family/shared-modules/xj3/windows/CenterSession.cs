@@ -956,7 +956,11 @@ partial class Workspace {
  }
  async Task RefreshProjectCards(CenterSession source,int seq){
   CenterSession.ProjectSnapshot snapshot;string hint;
-  try{snapshot=await Task.Run(()=>source.ReadProjects());hint=snapshot.Ready?"当前没有已授权项目":"暂时无法读取项目清单";}
+  try{
+   snapshot=await Task.Run(()=>source.ReadProjects());
+   hint=snapshot.Ready?(snapshot.Grants.Length==0?"当前没有已授权项目":"选择项目以继续工作。"):
+    snapshot.View==null?"项目读取失败，请重试":"暂时无法读取项目清单";
+  }
   catch(CenterSession.Expired){if(seq==accountGeneration&&session==source)ForgetAccount();return;}
   catch{snapshot=new CenterSession.ProjectSnapshot(null,new Feature[0],null,false);hint="项目读取失败，请重试";}
   finally{EndPersonalTaskRead(seq);}

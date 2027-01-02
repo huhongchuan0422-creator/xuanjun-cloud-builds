@@ -20,7 +20,7 @@ partial class Workspace {
         public Dictionary<string,ProRequestSnapshot> ProRequests;
         public Dictionary<int,string> TurnUsage;
         public readonly List<string> ProTurns=new List<string>(), LocalTurns=new List<string>();
-        public bool Owner=true,Unread,Busy,Pinned,DefaultTitle,LocalComputeExplicit;
+        public bool Owner=true,Unread,Busy,Pinned,DefaultTitle;
         public long LastSeq,MessageTime;
 
         public int Caret;

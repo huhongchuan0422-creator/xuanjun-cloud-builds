@@ -22,7 +22,7 @@ def sha(path):
 def run(*args,cwd=native):
     subprocess.run(args,cwd=cwd,check=True,timeout=600 if Path(args[0]).name.lower()=='light.exe' else 180)
 
-def verify_native_ui(binary):
+def verify_native_ui(binary, *, unified=False):
     """Check the extracted managed client, including types from shared WPF assemblies."""
     command = """
     $ErrorActionPreference='Stop'
@@ -31,12 +31,20 @@ def verify_native_ui(binary):
     $webAssets=$assembly.GetManifestResourceNames() -match '\\.(html?|js|mjs)$'
     if($browserDependencies -or $webAssets){throw 'Embedded browser or web UI resource detected'}
     """
+    if unified:
+        command += """
+        $names=$assembly.GetManifestResourceNames()
+        if($names -contains 'localmodel' -or $names -contains 'Workspace.MeetingAsrManifest'){
+            throw 'Unexpected offline model resource in U1'
+        }
+        if($names -notcontains 'xj.desktop.tools.json'){throw 'Missing U1 desktop tool manifest'}
+        """
     subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
                    env=dict(os.environ,XJ_VERIFY_ENTERPRISE_BINARY=str(binary.resolve())),check=True,timeout=30)
     if b'WebBrowser\x00' in binary.read_bytes():
         raise ValueError('Embedded WebBrowser control detected')
 
-def compile_host(target,test=False,*,local_preview=False,tool_manifest=None,stage_ocr=True,unified_preview=False,asr_manifest=None):
+def compile_host(target,test=False,*,local_preview=False,tool_manifest=None,stage_ocr=True,unified_preview=False):
     parts=version.split('.')
     if len(parts)!=3 or not all(p.isascii() and p.isdecimal() and int(p)<=65534 for p in parts):
         raise ValueError('Invalid Enterprise product version')
@@ -52,13 +60,13 @@ def compile_host(target,test=False,*,local_preview=False,tool_manifest=None,stag
             f'[assembly: AssemblyFileVersion("{version}.0")]\n'
             f'[assembly: AssemblyInformationalVersion("{version}")]\n'
             + display_name,encoding='utf8')
-        flow_hashes = _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,unified_preview,asr_manifest)
+        flow_hashes = _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,unified_preview)
     if stage_ocr:
         for name,source in ocr_files.items():
             shutil.copyfile(source,target.parent/name)
     return flow_hashes
 
-def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,unified_preview=False,asr_manifest=None):
+def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,unified_preview=False):
     line=next(s for s in (native/'build.ps1').read_text('utf8').splitlines() if '/target:winexe' in s)
     flags=[arg.replace('"','').replace('$fx',str(fx)) for arg in line.split()[2:] if not arg.startswith('/out:') and arg!='ChatFiles.cs']
     shared_desktop=here.parents[3]/'shared-modules/xj3/windows'
@@ -66,9 +74,7 @@ def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,uni
     entry = 'NativeAccountTest' if test else 'EnterpriseEntry'
     if unified_preview:
         import u1_runtime
-        model_manifest=metadata.with_name('u1-local-model.json')
-        model_manifest.write_text(json.dumps(u1_runtime.model_digests(native)),encoding='utf8')
-        flags[flags.index('/resource:local-model.json,localmodel')]=f'/resource:{model_manifest},localmodel'
+        flags=[arg for arg in flags if not arg.endswith(',localmodel')]
         tool_manifest=metadata.with_name('u1-local-tools.json')
         tool_manifest.write_text(json.dumps(u1_runtime.tool_pins(native)),encoding='utf8')
         entry = 'UnifiedDesktopEntry'
@@ -83,6 +89,7 @@ def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,uni
         flags.extend('/r:'+str(Path(os.environ['WINDIR'])/'System32'/'WinMetadata'/('Windows.'+n+'.winmd'))
                      for n in ('Data','Storage','Foundation','Graphics'))
         extra.extend(here/('Unified'+part+'.cs') for part in (
+            'PaidMicrophone','Speech','SpeechPayload','SpeechUsage',
             'DesktopEntry','TokenSelection','Identity','BusinessNavigation',
             'Conversations','AccountPages','Workforce','Knowledge','EmployeeSources','Media','ApplicationRoutes','Referral','Membership','Pro','Publication','Supply','AssistEditor','TextFile','CustomerModel','CustomerProtocols','CustomerNativeText','CustomerNativeTools','CustomerChat','CustomerMedia','CustomerEnterprise','CustomerStream','CustomerTools','CustomerToolDialog','CustomerToolMeter'))
     if test:
@@ -93,8 +100,6 @@ def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,uni
     flow_hashes={p.relative_to(flows).as_posix():sha(p) for p in flow_sources}
     extra.extend(flow_sources)
     extra.append(metadata)
-    if asr_manifest:
-        flags.append("/resource:"+str(asr_manifest)+",Workspace.MeetingAsrManifest")
     if tool_manifest:flags.append("/resource:"+str(tool_manifest)+",xj.desktop.tools.json")
     if test:
         flags[flags.index('/target:winexe')]='/target:exe'
@@ -272,7 +277,7 @@ def package(*,media,output,archived_tools=None):
         (output/'verified.json').write_text(json.dumps(receipt,indent=2),'utf8')
         print(receipt['sha256'])
 
-def package_u1_qa(candidate, output, asr_payload=None):
+def package_u1_qa(candidate, output):
     qa_family='F1AD8E78-FB1B-4FE9-82AF-91F7E84511D6'
     qa_directory='XuanjunU1LocalQA'
     qa_key=r'Software\Xuanjun\U1LocalQA'
@@ -304,7 +309,6 @@ def package_u1_qa(candidate, output, asr_payload=None):
                 target.remove(directory)
         import u1_runtime
         runtime=u1_runtime.payloads(native,ocr_files)
-        runtime.update(asr_payload or {})
         paths=u1_runtime.add_files(install,product.find('{*}Feature'),qa_family,qa_key,runtime)
         paths['NativeExe']=candidate.name
         expected={name:sha(path) for name,path in runtime.items()}
@@ -326,7 +330,7 @@ def package_u1_qa(candidate, output, asr_payload=None):
         payload=files/'NativeExe'
         u1_runtime.verify_files(install,files,paths,expected)
         binary=payload.rename(files/candidate.name)
-        verify_native_ui(binary)
+        verify_native_ui(binary,unified=True)
         receipt=dict(
             purpose='Local isolated QA using a separate Windows profile or test VM',
             installed=False, productName=product_name, productVersion=version, upgrade=u1_update.verify(msi,version),
@@ -349,16 +353,8 @@ if __name__=='__main__':
     parser.add_argument('--u1-version',help='Explicit product version for the hosted U1 QA build')
     parser.add_argument('--qa-msi',action='store_true',help='Package the U1 candidate in the isolated QA installation family')
     parser.add_argument('--output',type=lambda value:Path(value).resolve(),required=True)
-    parser.add_argument('--meeting-asr-bundle', type=lambda value:Path(value).resolve(),
-                        help='Prepared isolated Windows x64 Python 3.12 ASR bundle')
-    parser.add_argument('--meeting-asr-lock', type=lambda value:Path(value).resolve(),
-                        help='Explicit reviewed SHA-256 file list for the ASR bundle')
     options=parser.parse_args()
-    if bool(options.meeting_asr_bundle)!=bool(options.meeting_asr_lock):
-        parser.error('Specify both meeting ASR bundle and lock')
     u1_candidate=options.u1_preview or options.u1_hosted_qa
-    if options.meeting_asr_bundle and not (u1_candidate and options.qa_msi):
-        parser.error('The meeting ASR bundle is opt-in for the U1 QA MSI')
     if options.qa_msi and not u1_candidate:
         parser.error('--qa-msi requires a U1 QA build mode')
     if options.u1_hosted_qa:
@@ -369,8 +365,6 @@ if __name__=='__main__':
         if len(parts)!=3 or not all(p.isascii() and p.isdecimal() and int(p)<=65534 for p in parts):
             parser.error('--u1-hosted-qa requires an explicit three-component --u1-version')
         if options.qa_msi:
-            if not options.meeting_asr_bundle:
-                parser.error('Hosted U1 QA MSI requires the reviewed meeting ASR bundle and lock')
             required_inputs=('XJ_U1_OCR_DIR','XJ_U1_OCR_RECEIPT','XJ_U1_MEDIA','XJ_U1_MEDIA_RECEIPT')
             missing=[name for name in required_inputs if not os.getenv(name)]
             if missing:
@@ -389,19 +383,10 @@ if __name__=='__main__':
         candidate=options.output/'Xuanjun-U1-Preview.exe'
         if candidate.exists():
             parser.error('Use a fresh output directory for --u1-preview')
-        with tempfile.TemporaryDirectory(dir=options.output) as temporary:
-            asr_manifest=None
-            asr_payload=None
-            if options.meeting_asr_bundle:
-                import u1_asr
-                asr_manifest=Path(temporary)/'manifest.sha256'
-                asr_payload=u1_asr.payloads(options.meeting_asr_bundle,options.meeting_asr_lock,
-                                            here/'native-meeting/meeting-asr-worker.py',asr_manifest)
-            compile_host(candidate,local_preview=True,stage_ocr=False,unified_preview=True,
-                         tool_manifest=native/'local-tools.json',asr_manifest=asr_manifest)
-            verify_native_ui(candidate)
-            print(candidate,candidate.stat().st_size,sha(candidate))
-            if options.qa_msi:
-                package_u1_qa(candidate,options.output,asr_payload)
+        compile_host(candidate,local_preview=True,stage_ocr=False,unified_preview=True)
+        verify_native_ui(candidate)
+        print(candidate,candidate.stat().st_size,sha(candidate))
+        if options.qa_msi:
+            package_u1_qa(candidate,options.output)
     else:
         package(media=options.native_media,output=options.output)

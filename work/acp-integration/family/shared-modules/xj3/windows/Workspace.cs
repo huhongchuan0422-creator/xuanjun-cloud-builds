@@ -1915,7 +1915,7 @@ partial class Workspace:Window{
    return projects.Length==0?EnterpriseAccountText("当前没有项目"):WalletCopy("项目")+" · "+projects.Length;
   }
 #endif
-  if(!SourceReady(workspace,"projects")||workspace.projects==null)return ProjectOverviewText("暂时无法读取项目清单");
+  if(!SourceReady(workspace,"projects")||workspace.projects==null)return ProjectOverviewText(projectHint);
   if(workspace.projects.Length==0)return "暂无获授权的客户跟进项目";
   if(featureButtons.Keys.Any(f=>f.Id=="customer-consulting-followup"&&authorized!=null&&authorized(f)))return null;
   return "项目已读取，暂未取得客户跟进功能。";
@@ -1972,6 +1972,19 @@ partial class Workspace:Window{
      if(current())await OpenUnifiedBusiness("我的应用",EnterpriseMyApplications);
     }));
     return;
+   }
+#endif
+   // The entitlement catalogue and a runnable feature are different grants.
+   // Keep the paid project on its existing verification path, never open a notes
+   // editor as a substitute for a missing customer-followup function.
+#if UNIFIED
+   if(owner!=null&&SourceReady(workspace,"purchases")&&workspace.purchases!=null&&
+      workspace.purchases.Any(x=>x!=null&&x.key=="customer-consulting-followup"&&
+       (x.kind=="system"||x.kind=="module")&&x.expires>Now()&&x.expires<253401000000L)){
+    panel.Children.Add(Btn(Translate("我的应用"),()=>{
+     if(session==owner&&account==null&&currentView=="经营助手"&&panel.Children.Contains(status))
+      ShowView("我的应用");
+    }));
    }
 #endif
    if(owner!=null){

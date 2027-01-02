@@ -11,14 +11,21 @@ def _sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def model_digests(native):
-    model = json.loads((native / 'local-model.json').read_bytes())
-    return {name: digest for name, digest in model.items() if not name.startswith('freefall/')}
-
-
 def tool_pins(native):
     tools = json.loads((native / 'local-tools.json').read_bytes())
     return {'context': tools['context']}
+
+
+def tool_digests(native):
+    # The U1 assistant uses the customer's configured service. Only the two
+    # explicitly packaged desktop tools share the historical local-ai directory.
+    root = Path(__file__).resolve().parents[4]
+    acp = json.loads((root / 'jobs/u1-windows/cloud-inputs.json').read_bytes())['acp']['files']
+    context = tool_pins(native)['context']['digests']
+    files = {'acp/' + name: acp[name] for name in ('codex-acp.exe', 'package.json', 'LICENSE.txt')}
+    files.update({'context-mode/' + name: context[name]
+                  for name in ('node.exe', 'server.mjs', 'package.json', 'LICENSE', 'node-LICENSE.txt')})
+    return files
 
 
 def _component_digests(here, *, legacy_media):
@@ -65,12 +72,6 @@ def _ocr_digests(root, receipt):
 def payloads(native, ocr_files):
     """Return install-relative POSIX paths mapped to the original verified files."""
     here = Path(__file__).resolve().parent
-    model = model_digests(native)
-    tools = tool_pins(native)
-    locked = {'context-mode/' + name: digest for name, digest in tools['context']['digests'].items()}
-    if locked != {name: digest for name, digest in model.items() if name.startswith('context-mode/')}:
-        raise ValueError('local-tools.json and local-model.json disagree on U1 Context Mode')
-
     media = Path(os.environ.get('XJ_U1_MEDIA',
                  Path(here.anchor) / 'Xuanjun-UI-QA-cache/enterprise-meeting-commercial-mmcss/media-publish'))
     if (media / 'XuanjunMeetingMedia.runtimeconfig.json').exists():
@@ -98,12 +99,8 @@ def payloads(native, ocr_files):
         else:
             paths[name] = path
 
-    root = (native / 'candidate/local-ai').resolve()
-    for name, digest in model.items():
-        path = (root / name).resolve()
-        if not path.is_relative_to(root) or name != path.relative_to(root).as_posix():
-            raise ValueError('Invalid local model path: ' + name)
-        include('local-ai/' + name, path, digest)
+    for name, digest in tool_digests(native).items():
+        include('local-ai/' + name, native / 'candidate/local-ai' / name, digest)
     for name, path in ocr_files.items():
         if ocr is None:
             include(name, path, component.get(name))

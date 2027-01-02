@@ -148,7 +148,7 @@ partial class Workspace {
   var refresh=Btn(SettingsCopy("刷新设置"),async()=>await RefreshAccount());
   var viewState=session==null?null:session.Applications;
   if(!SourceReady(viewState,"projects")||viewState.projects==null){
-   connections.Children.Add(Text(ProjectOverviewText("暂时无法读取项目清单"),14));
+   connections.Children.Add(Text(ProjectOverviewText(projectHint),14));
   }else if(viewState.projects.Length==0){
    connections.Children.Add(Text(ProjectOverviewText("当前没有已授权项目"),14));
   }else if(!SourceReady(viewState,"settings")||items==null||viewState.projects.Any(p=>!titles.ContainsKey(p.id))||

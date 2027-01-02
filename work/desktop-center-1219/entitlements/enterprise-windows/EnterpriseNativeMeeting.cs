@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Speech.AudioFormat;
-using System.Speech.Recognition;
 using System.Speech.Synthesis;
 using System.Text;
 using System.Threading;
@@ -18,10 +16,6 @@ using System.Windows.Threading;
 partial class Workspace {
     readonly DispatcherTimer callWatcher=new DispatcherTimer{Interval=TimeSpan.FromSeconds(4)};
     readonly JavaScriptSerializer voiceJson=new JavaScriptSerializer{MaxJsonLength=131072};
-    readonly ConcurrentDictionary<string,NativeSpeech> nativeSpeech=new ConcurrentDictionary<string,NativeSpeech>();
-    volatile MeetingAsrBridge meetingAsr;
-    EnterpriseClient.Item[] pendingMeetingAsr;
-    bool meetingAsrFailed;
     readonly Dictionary<string,string> nativePeerStates=new Dictionary<string,string>();
     TextBox activeComposer, meetingEntry, nativeNotes;
     TextBlock nativePeople,nativeStatus,nativeAiStatus;
@@ -102,9 +96,7 @@ partial class Workspace {
     long meetingAudioEpoch, nextMeetingAudioEpoch;
     readonly List<Tuple<int,int>> aiTranscriptRanges=new List<Tuple<int,int>>();
     int consentRevision;
-    string activeSpeechLanguage;
     volatile bool hearing;
-    string speechUnavailableLocale;
 
     bool CanAskMeetingAi(EnterpriseClient.Item room,long revision,int sessionRevision){
 #if UNIFIED
@@ -191,8 +183,7 @@ partial class Workspace {
                 state=MeetingText("等待 AI 同意")+"："+String.Join("、",names)+
                     (waiting.Length>4?" +"+(waiting.Length-4):"");
             }else if(consentRequestPending||!localTranscriptionAllowed)state=MeetingText("正在核对同意状态。");
-            else if(!hearing)state=speechUnavailableLocale==Language.IetfLanguageTag?
-                MeetingText("语音识别不可用"):MeetingText("全员已同意，等待本机转写就绪。");
+            else if(!hearing)state=audioNotice??"尚未开始模型转写。";
             else if(activeChat!=meeting.chat)state=MeetingText("请回到发起通话的聊天后再提问。");
             else if(!CanAskMeetingAi(meeting,listeningRevision,enterprise.SessionRevision))
                 state=MeetingText("正在核对同意状态。");
@@ -485,7 +476,7 @@ partial class Workspace {
     class VoicePacket {
         public string kind,target,source,state,pcm,code,speech;
         public bool enabled;
-        public long epoch;
+        public long epoch,generation;
         public object signal;
     }
 
@@ -561,7 +552,7 @@ partial class Workspace {
         aiTranscriptRanges.Clear();
         meetingMembers=new EnterpriseClient.Item[0];remoteMeetingAiSpeakers.Clear();meetingAiPhase=null;meetingConsentError=null;meetingAiFailed=false;
         meetingAiConsentUntil=DateTime.MinValue;liveTranscriptStart=0;meetingAiUsageUnconfirmed=false;
-        speechUnavailableLocale=null;
+        ResetMeetingAudio();
         var content=new DockPanel{Margin=new Thickness(18)};
         var heading=new StackPanel();
         nativeStatus=EnterpriseLabel(MeetingText("正在连接原生语音"),SectionSize,true);
@@ -596,36 +587,7 @@ partial class Workspace {
         nativeConsent.HorizontalAlignment=HorizontalAlignment.Left;
         nativeConsent.Template=EnterpriseButtonFace;nativeConsent.MinHeight=32;
         nativeConsent.Padding=new Thickness(12,4,12,4);nativeConsent.FontSize=BodySize;
-        nativeConsent.Click+=async(sender,args)=>{
-            if(meeting!=room||consentRequestPending)return;
-            var consentButton=(Button)sender;
-            bool allow=!consented;
-            bool allowAi=allow&&meetingAiAvailable&&ConfirmEnterpriseAction(MeetingText("AI 选文协助"),
-                MeetingText("是否也允许将本人明确选择并确认的当轮转写片段发给 AI，并在当前会议播报回答？不发送其他转写。取消仅同意本机转写。"),
-                MeetingText("同意 AI 选文协助"),meetingWindow);
-            if(meeting!=room)return;
-            consentRequestPending=true;
-            meetingConsentError=null;
-            consentButton.IsEnabled=false;
-            consentRevision++;
-            localTranscriptionAllowed=false;
-            localMeetingAiAllowed=false;
-            StopNativeListening();
-            try{
-                if(meetingAiAvailable)await SendMeeting(new{action="call_consent",room.call,room.chat,consent=allow,aiConsent=allowAi});
-                else await SendMeeting(new{action="call_consent",room.call,room.chat,consent=allow});
-                if(meeting!=room)return;
-                consented=allow;
-                localTranscriptionAllowed=allow;
-                localMeetingAiAllowed=allowAi;
-                nativeConsent.Content=MeetingText(consented?"撤回转写同意":"同意转写");
-                RenderMeetingAiStatus();
-            }catch(Exception){
-                if(meeting==room)meetingConsentError=allow?"未能确认同意状态，请重试。":"本机已停止，撤回尚未得到服务器确认，请重试或挂断。";
-            }finally{
-                if(meeting==room){consentRequestPending=false;consentButton.IsEnabled=true;RenderMeetingAiStatus();}
-            }
-        };
+        nativeConsent.Click+=async(sender,args)=>await ChangeMeetingAudioConsent(room);
         buttons.Children.Add(mute);buttons.Children.Add(nativeConsent);
         nativeAsk=Btn(MeetingText("向 AI 提问"),()=>{});
         nativeAsk.IsEnabled=false;
@@ -778,17 +740,18 @@ partial class Workspace {
             bool currentConsent=!consentRequestPending&&pollConsentRevision==consentRevision;
             if(currentConsent){
                 var self=joined.First(p=>p.id==room.selfId);
-                consented=self.consent;
+                consented=AudioSigned(state,room.selfId);
                 if(!self.aiConsent)localMeetingAiAllowed=false;
             }
             if(joined.Length==1&&!state.participants.Any(p=>p.state=="ringing")){EndMeeting();return;}
-            bool allConsent=currentConsent&&localTranscriptionAllowed&&joined.Length>1&&joined.All(p=>p.consent);
+
             meetingAiAvailable=MeetingAiCapability(state);
             meetingMembers=joined;
 #if UNIFIED
             RefreshMeetingVideo(room,joined);
 #endif
             remoteMeetingAiSpeakers.IntersectWith(joined.Select(p=>p.id));
+            bool allConsent=currentConsent&&UpdateAudioGrant(room,state,joined);
             bool readyForAi=meetingAiAvailable&&allConsent&&localMeetingAiAllowed&&joined.All(p=>p.aiConsent);
             bool aiScopeChanged=readyForAi!=meetingAiScopeAuthorized;
             meetingAiScopeAuthorized=readyForAi;
@@ -797,12 +760,8 @@ partial class Workspace {
                 InvalidateMeetingAi();
                 if(nativeNotes!=null)liveTranscriptStart=nativeNotes.Text.Length;
             }
-            string language=Language.IetfLanguageTag;
-            if((hearing||pendingMeetingAsr!=null)&&(!allConsent||
-                activeSpeechLanguage!=language||!MeetingSpeechMembersMatch(joined)))StopNativeListening();
-            if(allConsent){
-                if(!hearing&&speechUnavailableLocale!=language)StartNativeListening(joined);
-            }
+            if(!allConsent&&hearing)StopNativeListening();
+            if(allConsent)StartNativeListening(joined);
             SetMeetingAiMediaPermission(readyForAi&&hearing&&!muted);
             var allAi=readyForAi&&hearing&&!muted;
             if(allAi){
@@ -819,9 +778,7 @@ partial class Workspace {
                 RenderMeetingPeople();
                 nativeStatus.Text=String.Format(MeetingText("{0} 人已接听"),joined.Length)+
                     (microphoneUnavailable?" · "+MeetingText("麦克风不可用，已静音。"):"")+
-                    (hearing?" · "+MeetingText("本机转写中"):
-                    allConsent&&pendingMeetingAsr!=null?" · "+MeetingText("转写准备中，尚未开始记录"):
-                    allConsent&&speechUnavailableLocale==Language.IetfLanguageTag?" · "+MeetingText("语音识别不可用"):"");
+                    (hearing?" · 模型转写中":String.IsNullOrEmpty(audioNotice)?"":" · "+audioNotice);
                 RenderMeetingAiStatus();
             };
             refreshNativeMeetingLanguage();
@@ -866,21 +823,14 @@ partial class Workspace {
         catch(ArgumentException){return;}
         if(packet==null)return;
         if(packet.kind=="pcm"){
-            var offline=meetingAsr;
-            if(offline!=null){
-                if(hearing && packet.pcm!=null && packet.pcm.Length<=8192 &&
-                    offline.Matches(room,packet.source,Interlocked.Read(ref listeningRevision)))
-                    offline.Feed(line);
-                return;
+#if UNIFIED
+            if(hearing&&packet.generation==Interlocked.Read(ref listeningRevision)&&packet.source!=null&&
+               packet.pcm!=null&&packet.pcm.Length<=8192&&ReferenceEquals(room,Volatile.Read(ref meeting))){
+                Dispatcher.BeginInvoke(new Action(()=>{
+                    if(hearing&&meeting==room&&audioRun!=null)audioRun.Feed(packet);
+                }));
             }
-            NativeSpeech speech;
-            // A previous media process can finish a line after a new call has opened.
-            // Participant ids alone cannot identify a call or a consent epoch.
-            if(hearing&&ReferenceEquals(room,Volatile.Read(ref meeting))&&packet.source!=null&&
-                packet.pcm!=null&&packet.pcm.Length<=8192&&nativeSpeech.TryGetValue(packet.source,out speech)&&
-                speech.Scope.Matches(room,packet.source,Interlocked.Read(ref listeningRevision))){
-                try{speech.Input.Feed(Convert.FromBase64String(packet.pcm),packet.epoch);}catch(FormatException){}
-            }
+#endif
             return;
         }
         Dispatcher.BeginInvoke(new Action(async()=>{
@@ -923,121 +873,303 @@ partial class Workspace {
             }catch(Exception){NativeMeetingFailed(room);}
         }));
     }
-    bool MeetingSpeechMembersMatch(EnterpriseClient.Item[] joined){
-        var pending=pendingMeetingAsr;
-        if(pending!=null)return pending.Length==joined.Length&&joined.All(p=>pending.Any(v=>v.id==p.id));
-        var offline=meetingAsr;
-        if(offline!=null)return offline.MemberCount==joined.Length&&joined.All(p=>offline.Contains(p.id));
-        return nativeSpeech.Count==joined.Length&&joined.All(p=>nativeSpeech.ContainsKey(p.id));
+    EnterpriseClient.Item audioSnapshot;
+    string approvedAudioScope,audioNotice;
+    static bool SameAudioCall(EnterpriseClient.Item room,EnterpriseClient.Item state){
+        return room!=null&&state!=null&&state.call==room.call&&state.chat==room.chat&&state.selfId==room.selfId;
     }
-
-    void StartNativeListening(EnterpriseClient.Item[] joined){
-        if(pendingMeetingAsr!=null)return;
-        string language=Language.IetfLanguageTag;
-        var culture=new System.Globalization.CultureInfo(language);
-        string family=culture.TwoLetterISOLanguageName;
-        if(!meetingAsrFailed&&(family=="zh"||family=="en")&&
-            typeof(Workspace).Assembly.GetManifestResourceInfo("Workspace.MeetingAsrManifest")!=null){
-            StartMeetingAsr(joined,language);
-            return;
-        }
-        StartSystemMeetingSpeech(joined);
+    bool AudioSigned(EnterpriseClient.Item state,string id){
+        return state!=null&&state.audioConsentAvailable&&!String.IsNullOrWhiteSpace(state.audioConsentScope)&&
+            state.participants!=null&&state.participants.Any(p=>p.id==id&&p.state=="joined"&&p.audioConsent&&
+                p.consent&&p.audioConsentScope==state.audioConsentScope);
     }
+#if UNIFIED
+    ChatThread audioThread;
+    CustomerModelSettings audioSelection;
+    MeetingAudioSession audioRun;
 
-    async void StartMeetingAsr(EnterpriseClient.Item[] joined,string language){
-        var room=meeting;
-        long revision=Interlocked.Read(ref listeningRevision);
-        pendingMeetingAsr=joined;
-        activeSpeechLanguage=language;
-        MeetingAsrBridge bridge=null;
-        try{
-            bridge=await Task.Run(()=>MeetingAsrBridge.Start(room,joined,revision,
-                ()=>Interlocked.Read(ref listeningRevision)==revision));
-            if(!ReferenceEquals(meeting,room)||room==null||pendingMeetingAsr!=joined||
-                Interlocked.Read(ref listeningRevision)!=revision){
-                bridge.Dispose();
+    CustomerModelSettings MeetingAudioModel(EnterpriseClient.Item room){
+        var thread=chatThread;
+        if(thread==null||thread.Unified.CustomerModel==null||(thread.Unified.Room??thread.SharedRoom)!=room.chat)return null;
+        var model=CurrentMediaCustomerModel(session,thread);
+        if(model==null||(model.Protocol!=CustomerChatCompletions&&model.Protocol!=CustomerResponses&&
+            model.Protocol!=CustomerGenerateContent))return null;
+        var endpoint=CustomerModelEndpoint(model.Endpoint);
+        return endpoint.Query.Length==0&&endpoint.Fragment.Length==0?model:null;
+    }
+#endif
+    async Task ChangeMeetingAudioConsent(EnterpriseClient.Item room){
+        if(meeting!=room||consentRequestPending)return;
+        bool allow=!consented,allowAi=false;
+        var prior=audioSnapshot;
+        var scope=prior==null?"":prior.audioConsentScope??"";
+        string model="",destination="";
+#if UNIFIED
+        var thread=chatThread;
+        CustomerModelSettings chosen=null;
+#endif
+        if(allow){
+            if(!SameAudioCall(room,prior)||!prior.audioConsentAvailable||meetingMembers.Length<2){
+                meetingConsentError="需要多人加入并支持独立音频外发授权。未发送音频。";RenderMeetingAiStatus();return;
+            }
+            string payer;
+            if(scope.Length==0){
+#if UNIFIED
+                chosen=MeetingAudioModel(room);
+                if(chosen==null){
+                    meetingConsentError="请在本会议对应话题选择支持语音的模型。未发送音频。";RenderMeetingAiStatus();return;
+                }
+                model=chosen.Model;destination=CustomerModelEndpoint(chosen.Endpoint).AbsoluteUri;
+                payer=IsFreeEndpoint(chosen.Endpoint)?"由我发起，使用本话题免费算力。":"由我发起，按本话题选定模型及账户计费。";
+#else
+                meetingConsentError="当前版本未接入模型音频转写。";RenderMeetingAiStatus();return;
+#endif
+            }else{
+                var proposer=meetingMembers.FirstOrDefault(p=>p.id==prior.audioOwner);
+                if(proposer==null||String.IsNullOrWhiteSpace(prior.audioDestination)||String.IsNullOrWhiteSpace(prior.audioModel))return;
+                model=prior.audioModel;destination=prior.audioDestination;
+                payer="发起人："+MeetingSpeakerName(proposer,meetingMembers)+"。用量计入发起人的话题。";
+            }
+            if(!ConfirmEnterpriseAction("允许会议音频外发转写？",
+                "全体同意后，发起人的设备将分段发送本轮所有参会人的语音，含我的发言。转写结果在发起人设备显示。\n模型："+model+
+                "\n接收地址："+destination+"\n"+payer+"\n撤回后停止后续发送，已发送的内容无法收回。",
+                "同意发送音频",meetingWindow))return;
+            allowAi=meetingAiAvailable&&ConfirmEnterpriseAction(MeetingText("AI 选文协助"),
+                "是否另行允许发起人将本轮明确选出的转写文字发给 AI，并在会议中播报回答？取消仅同意上一步音频转写。",
+                MeetingText("同意 AI 选文协助"),meetingWindow);
+            if(meeting!=room||consentRequestPending||!SameAudioCall(room,audioSnapshot)||
+               (audioSnapshot.audioConsentScope??"")!=scope||!audioSnapshot.audioConsentAvailable||
+               !SameJoinedMembers(prior,audioSnapshot)){
+                if(meeting==room){meetingConsentError="参会人或转写提议已变化，请重新核对。";RenderMeetingAiStatus();}
                 return;
             }
-            meetingAsr=bridge;
-            var ready=await Task.WhenAny(bridge.Ready,Task.Delay(TimeSpan.FromSeconds(30)));
-            if(!ReferenceEquals(meetingAsr,bridge)||!ReferenceEquals(meeting,room)||
-                Interlocked.Read(ref listeningRevision)!=revision)return;
-            if(ready!=bridge.Ready||!await bridge.Ready)throw new IOException("Meeting ASR did not start.");
-            pendingMeetingAsr=null;
-            liveTranscriptStart=nativeNotes.Text.Length;
-            bridge.Transcript=(source,text,epoch)=>Dispatcher.BeginInvoke(new Action(()=>{
-                if(hearing&&ReferenceEquals(meetingAsr,bridge)&&bridge.Matches(meeting,source,Interlocked.Read(ref listeningRevision))){
-                    var member=joined.First(p=>p.id==source);
-                    AppendMeetingTranscript(MeetingSpeakerName(member,joined),text,epoch);
-                }
-            }));
-            bridge.Failed=()=>Dispatcher.BeginInvoke(new Action(()=>{
-                if(!ReferenceEquals(meetingAsr,bridge)||Interlocked.Read(ref listeningRevision)!=revision)return;
-                FallbackMeetingSpeech(joined);
-            }));
-            if(bridge.IsStopped)throw new IOException("Meeting ASR stopped.");
-            hearing=true;
-            MediaCommand(new{kind="listen",enabled=true});
+#if UNIFIED
+            if(chosen!=null&&(thread!=chatThread||!SameMeetingCustomerModel(chosen,MeetingAudioModel(room)))){
+                meetingConsentError="话题或模型已变化，请重新核对。";RenderMeetingAiStatus();return;
+            }
+#endif
+        }
+        consentRequestPending=true;nativeConsent.IsEnabled=false;consentRevision++;
+        localTranscriptionAllowed=localMeetingAiAllowed=false;
+        approvedAudioScope=null;meetingConsentError=null;audioNotice=null;
+        StopNativeListening();
+#if UNIFIED
+        audioThread=null;audioSelection=null;
+#endif
+        try{
+            var response=allow?await SendMeeting(new{action="call_consent",room.call,room.chat,consent=true,
+                aiConsent=allowAi,audioConsent=true,audioConsentScope=scope,audioModel=model,audioDestination=destination}):
+                await SendMeeting(new{action="call_consent",room.call,room.chat,consent=false});
+            if(meeting!=room)return;
+            if(!SameAudioCall(room,response))throw new IOException();
+            if(allow){
+                if(!AudioSigned(response,room.selfId)||response.audioModel!=model||response.audioDestination!=destination||
+                   response.audioOwner!=(scope.Length==0?room.selfId:prior.audioOwner)||
+                   (scope.Length!=0&&response.audioConsentScope!=scope)||!SameJoinedMembers(prior,response))throw new IOException();
+                approvedAudioScope=response.audioConsentScope;
+#if UNIFIED
+                audioThread=thread;audioSelection=chosen;
+#endif
+            }else if(AudioSigned(response,room.selfId))throw new IOException();
+            audioSnapshot=response;
+            consented=allow;localTranscriptionAllowed=allow;localMeetingAiAllowed=allowAi;
+            RefreshNativeMeetingControls();
         }catch(Exception){
-            if(bridge!=null)bridge.Dispose();
-            if(ReferenceEquals(meeting,room)&&room!=null&&Interlocked.Read(ref listeningRevision)==revision)
-                FallbackMeetingSpeech(joined);
+            if(meeting==room)meetingConsentError=allow?"未确认音频外发授权，请核对后重试。":"本机已停止，撤回尚未得到服务器确认，请重试或挂断。";
+        }finally{
+            if(meeting==room){consentRequestPending=false;nativeConsent.IsEnabled=true;RenderMeetingAiStatus();}
         }
     }
-
-    void FallbackMeetingSpeech(EnterpriseClient.Item[] joined){
-        meetingAsrFailed=true;
-        StopNativeListening();
-        StartSystemMeetingSpeech(joined);
+    static bool SameJoinedMembers(EnterpriseClient.Item a,EnterpriseClient.Item b){
+        return a!=null&&b!=null&&a.participants!=null&&b.participants!=null&&
+            new HashSet<string>(a.participants.Where(p=>p.state=="joined").Select(p=>p.id))
+             .SetEquals(b.participants.Where(p=>p.state=="joined").Select(p=>p.id));
     }
-
-    void StartSystemMeetingSpeech(EnterpriseClient.Item[] joined){
-        try{
-            var culture=new System.Globalization.CultureInfo(Language.IetfLanguageTag);
-            foreach(var member in joined){
-                var room=meeting;
-                if(room==null||String.IsNullOrWhiteSpace(member.id))throw new InvalidOperationException();
-                var speech=new NativeSpeech(culture,new SpeechScope(room,member.id,listeningRevision));
-                nativeSpeech[member.id]=speech;
-                speech.Engine.SpeechRecognized+=(s,e)=>{
-                    var audio=e.Result.Audio;
-                    long epoch=audio==null?0:speech.Input.AcquisitionEpoch(audio.AudioPosition,audio.Duration);
-                    string text=e.Result.Text;
-                    Dispatcher.BeginInvoke(new Action(()=>{
-                        NativeSpeech current;
-                        if(hearing&&speech.Scope.Matches(meeting,member.id,listeningRevision)&&
-                           nativeSpeech.TryGetValue(member.id,out current)&&current==speech)
-                            AppendMeetingTranscript(MeetingSpeakerName(member,joined),text,epoch);
-                    }));
-                };
-                speech.Engine.RecognizeAsync(RecognizeMode.Multiple);
+    bool UpdateAudioGrant(EnterpriseClient.Item room,EnterpriseClient.Item state,EnterpriseClient.Item[] joined){
+        audioSnapshot=state;
+        bool verified=SameAudioCall(room,state)&&AudioSigned(state,room.selfId);
+        consented=verified;
+        if(!verified||approvedAudioScope!=state.audioConsentScope){
+            localTranscriptionAllowed=localMeetingAiAllowed=false;
+            approvedAudioScope=null;
+#if UNIFIED
+            audioThread=null;audioSelection=null;
+#endif
+        }
+        if(!state.audioConsentAvailable)audioNotice="当前会议未提供音频外发授权，未发送音频。";
+        else if(!verified)audioNotice=String.IsNullOrEmpty(state.audioConsentScope)?"未授权音频外发。":"有新的语音转写提议，请核对模型和地址。";
+        else if(!state.audioConsentReady)audioNotice="等待全体成员同意音频外发。";
+        else if(state.audioOwner!=room.selfId)audioNotice="全员已同意，由发起端负责转写。";
+        else if(!localTranscriptionAllowed)audioNotice="请撤回后重新发起音频授权。";
+        else audioNotice="已授权 "+state.audioModel+" 转写。";
+        return verified&&localTranscriptionAllowed&&state.audioOwner==room.selfId&&state.audioConsentReady&&
+            joined.Length>1&&joined.All(p=>AudioSigned(state,p.id))&&!MeetingPeerInterrupted();
+    }
+#if UNIFIED
+    sealed class MeetingAudioSession:IDisposable {
+        sealed class Speaker {
+            internal readonly MemoryStream Samples=new MemoryStream();
+            internal long Epoch;
+            internal long LastVoice;
+            internal void Clear(){
+                Array.Clear(Samples.GetBuffer(),0,(int)Samples.Length);Samples.SetLength(0);LastVoice=Epoch=0;
             }
-            activeSpeechLanguage=Language.IetfLanguageTag;
-            liveTranscriptStart=nativeNotes.Text.Length;
-            hearing=true;MediaCommand(new{kind="listen",enabled=true});
-        }catch(Exception){StopNativeListening();speechUnavailableLocale=Language.IetfLanguageTag;}
+        }
+        readonly Workspace host;
+        readonly ChatThread thread;
+        readonly CustomerModelSettings model;
+        readonly EnterpriseClient.Item room;
+        readonly EnterpriseClient.Item[] participants;
+        readonly string scope;
+        readonly long generation;
+        readonly CancellationTokenSource cancel=new CancellationTokenSource();
+        readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(150)};
+        readonly Dictionary<string,Speaker> speakers=new Dictionary<string,Speaker>();
+        readonly Queue<Tuple<string,long,byte[]>> queue=new Queue<Tuple<string,long,byte[]>>();
+        long renewed,cycle;
+        bool disposed,busy;
+        internal MeetingAudioSession(Workspace owner,EnterpriseClient.Item[] people,long revision){
+            host=owner;thread=host.audioThread;model=host.audioSelection;room=host.meeting;scope=host.approvedAudioScope;
+            participants=people;generation=revision;
+            foreach(var member in people)speakers.Add(member.id,new Speaker());
+            timer.Tick+=(s,e)=>Tick();timer.Start();
+        }
+        bool Active(){
+            return !disposed&&host.audioRun==this&&host.meeting==room&&host.audioThread==thread&&
+                host.approvedAudioScope==scope&&host.localTranscriptionAllowed&&!host.consentRequestPending&&
+                !host.MeetingPeerInterrupted()&&Interlocked.Read(ref host.listeningRevision)==generation;
+        }
+        internal bool Renew(EnterpriseClient.Item grant,EnterpriseClient.Item[] people){
+            if(!Active()||grant.audioConsentScope!=scope||grant.audioOwner!=room.selfId||!grant.audioConsentReady||
+               grant.audioModel!=model.Model||grant.audioDestination!=CustomerModelEndpoint(model.Endpoint).AbsoluteUri||
+               participants.Length!=people.Length||!people.All(p=>speakers.ContainsKey(p.id))||
+               !SameMeetingCustomerModel(model,host.MeetingAudioModel(room)))return false;
+            if(renewed!=0&&!Fresh())return false;
+            renewed=Stopwatch.GetTimestamp();cycle++;return true;
+        }
+        bool Fresh(){return Stopwatch.GetTimestamp()-renewed<2*Stopwatch.Frequency;}
+        void Halt(string message){
+            if(disposed||host.audioRun!=this)return;
+            host.localTranscriptionAllowed=false;
+            host.StopNativeListening();host.meetingConsentError=message;
+            host.RenderMeetingAiStatus();
+        }
+        internal void Feed(VoicePacket packet){
+            Speaker speaker;
+            if(packet.generation!=generation||!Active()||!Fresh()||!speakers.TryGetValue(packet.source,out speaker))return;
+            byte[] data;
+            try{data=Convert.FromBase64String(packet.pcm);}catch(FormatException){return;}
+            try{
+                if(data.Length==0||data.Length%2!=0)return;
+                long power=0;
+                for(int i=0;i<data.Length;i+=2){int sample=BitConverter.ToInt16(data,i);power+=(long)sample*sample;}
+                bool voiced=power>90L*90*(data.Length/2);
+                if(!voiced&&speaker.Samples.Length==0)return;
+                if(voiced){
+                    if(speaker.Samples.Length==0)speaker.Epoch=packet.epoch;
+                    else if(speaker.Epoch!=packet.epoch)speaker.Epoch=0;
+                    speaker.LastVoice=Stopwatch.GetTimestamp();
+                }
+                speaker.Samples.Write(data,0,data.Length);
+            }finally{Array.Clear(data,0,data.Length);}
+        }
+        void Tick(){
+            if(!Active()||!Fresh()){Halt("转写授权中断，已停止发送。");return;}
+            foreach(var pair in speakers){
+                var speaker=pair.Value;
+                if(speaker.Samples.Length==0||Stopwatch.GetTimestamp()-speaker.LastVoice<Stopwatch.Frequency*9/10)continue;
+                var name=MeetingSpeakerName(participants.First(p=>p.id==pair.Key),participants);
+                queue.Enqueue(Tuple.Create(name,speaker.Epoch,speaker.Samples.ToArray()));
+                speaker.Clear();
+            }
+            if(!busy&&queue.Count>0)Pump();
+        }
+        byte[] Encode(byte[] pcm){
+            int size=checked(pcm.Length*2);
+            byte[] wave=new byte[44+size];
+            using(var output=new BinaryWriter(new MemoryStream(wave))){
+                output.Write(0x46464952);output.Write(size+36);output.Write(0x45564157);output.Write(0x20746d66);
+                output.Write(16);output.Write((short)1);output.Write((short)1);output.Write(16000);
+                output.Write(32000);output.Write((short)2);output.Write((short)16);output.Write(0x61746164);output.Write(size);
+                for(int i=0;i<pcm.Length;i+=2){
+                    short sample=BitConverter.ToInt16(pcm,i);
+                    short next=i+2<pcm.Length?BitConverter.ToInt16(pcm,i+2):sample;
+                    output.Write(sample);output.Write((short)((sample+next)/2));
+                }
+            }
+            try{return SpeechPayload(model,wave);}finally{Array.Clear(wave,0,wave.Length);}
+        }
+        async void Pump(){
+            busy=true;
+            var turn=queue.Dequeue();
+            byte[] payload=null;
+            try{
+                var token=cancel.Token;
+                payload=await Task.Run(()=>Encode(turn.Item3),token);
+                long previous=cycle;
+                while(Active()&&Fresh()&&previous==cycle)await Task.Delay(40,token);
+                if(!Active()||!Fresh()||!SameMeetingCustomerModel(model,host.MeetingAudioModel(room))){
+                    Halt("授权或模型已变化，已停止转写。");return;
+                }
+                var settle=host.BeginSpeechUsage(thread,model);
+                CustomerModelResponse response=null;
+                try{response=await SendCustomerModel(model,payload,token);}
+                finally{settle(response);}
+                if(!Active()||!Fresh()||!SameMeetingCustomerModel(model,host.MeetingAudioModel(room)))return;
+                string detail;
+                string text=CustomerRawOnly(model.Protocol)?CustomerNativeTextAnswer(response,model,out detail,false):
+                    response.IsEventStream?CustomerStreamText(response,model.Model,model.Protocol,out detail,false):
+                    CustomerTextAnswer(response,model.Model,model.Protocol,out detail,false);
+                if(text==null){Halt("未取得完整转写，已停发，请核对本话题用量。");return;}
+                if(!String.IsNullOrWhiteSpace(text))host.AppendMeetingTranscript(turn.Item1,text,turn.Item2);
+            }catch(Exception){Halt("会议转写中断，未自动重发。请核对本话题用量。");}
+            finally{
+                Array.Clear(turn.Item3,0,turn.Item3.Length);
+                if(payload!=null)Array.Clear(payload,0,payload.Length);
+                busy=false;
+            }
+        }
+        public void Dispose(){
+            if(disposed)return;
+            disposed=true;timer.Stop();cancel.Cancel();cancel.Dispose();
+            foreach(var speaker in speakers.Values){speaker.Clear();speaker.Samples.Dispose();}
+            foreach(var part in queue)Array.Clear(part.Item3,0,part.Item3.Length);
+            queue.Clear();
+        }
+    }
+#endif
+    void StartNativeListening(EnterpriseClient.Item[] joined){
+#if UNIFIED
+        if(audioThread==null||audioSelection==null||!SameMeetingCustomerModel(audioSelection,MeetingAudioModel(meeting))){
+            localTranscriptionAllowed=false;meetingConsentError="当前话题或模型已变化，未发送音频。";return;
+        }
+        if(audioRun==null)audioRun=new MeetingAudioSession(this,joined,Interlocked.Increment(ref listeningRevision));
+        if(!audioRun.Renew(audioSnapshot,joined)){
+            localTranscriptionAllowed=false;StopNativeListening();
+            meetingConsentError="转写授权已变化，请撤回后重新发起。";return;
+        }
+        if(hearing)return;
+        liveTranscriptStart=nativeNotes.Text.Length;hearing=true;
+        MediaCommand(new{kind="listen",enabled=true,generation=listeningRevision});
+#endif
     }
     void StopNativeListening(){
+        hearing=false;
         Interlocked.Increment(ref listeningRevision);
-        pendingMeetingAsr=null;
-        var bridge=Interlocked.Exchange(ref meetingAsr,null);
-        if(bridge!=null)bridge.Dispose();
+#if UNIFIED
+        var run=audioRun;audioRun=null;
+        if(run!=null)run.Dispose();
+#endif
         InvalidateMeetingAi();
         SetMeetingAiMediaPermission(false);
         if(transcriptPreview!=null&&transcriptPreview.IsVisible)transcriptPreview.Close();
-        hearing=false;
-        activeSpeechLanguage=null;
         if(nativeMedia!=null&&!nativeMedia.HasExited){
             try{MediaCommand(new{kind="listen",enabled=false});}catch(IOException){}
-        }
-        foreach(var pair in nativeSpeech.ToArray()){
-            NativeSpeech speech;
-            if(nativeSpeech.TryRemove(pair.Key,out speech))speech.Dispose();
         }
     }
     void EndMeeting(){
         if(meeting==null)return;
-        meetingAsrFailed=false;
+        ResetMeetingAudio();
 #if UNIFIED
         EndMeetingVideo();
 #endif
@@ -1062,171 +1194,11 @@ partial class Workspace {
 #endif
     }
 
-    sealed class MeetingAsrBridge:IDisposable {
-        readonly object room;
-        readonly long revision;
-        readonly HashSet<string> members;
-        readonly Process process;
-        readonly BlockingCollection<string> packets=new BlockingCollection<string>(128);
-        readonly TaskCompletionSource<bool> ready=new TaskCompletionSource<bool>();
-        int stopped;
-        public Action<string,string,long> Transcript;
-        public Action Failed;
-        public Task<bool> Ready {get{return ready.Task;}}
-        public bool IsStopped {get{return Volatile.Read(ref stopped)!=0;}}
-        public int MemberCount {get{return members.Count;}}
-
-        sealed class Reply {
-            public string kind {get;set;}
-            public string source {get;set;}
-            public string text {get;set;}
-            public bool final {get;set;}
-            public long epoch {get;set;}
-        }
-
-        MeetingAsrBridge(object owner,EnterpriseClient.Item[] people,long generation,Process worker){
-            room=owner;
-            revision=generation;
-            members=new HashSet<string>(people.Select(p=>p.id),StringComparer.Ordinal);
-            process=worker;
-        }
-
-        public bool Contains(string source){return source!=null&&members.Contains(source);}
-        public bool Matches(object owner,string source,long generation){
-            return !IsStopped&&ReferenceEquals(room,owner)&&revision==generation&&Contains(source);
-        }
-
-        static void VerifyFiles(string root,Func<bool> current){
-            var required=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
-                "python.exe","meeting-asr-worker.py","model/tokens.txt","model/encoder.int8.onnx",
-                "model/decoder.onnx","model/joiner.int8.onnx"
-            };
-            var verified=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException();
-            using(var receipt=typeof(Workspace).Assembly.GetManifestResourceStream("Workspace.MeetingAsrManifest"))
-            using(var reader=new StreamReader(receipt,Encoding.UTF8))
-            using(var hash=System.Security.Cryptography.SHA256.Create()){
-                string entry;
-                while((entry=reader.ReadLine())!=null){
-                    if(!current())throw new OperationCanceledException();
-                    if(String.IsNullOrWhiteSpace(entry))continue;
-                    if(entry.Length<67||entry.Substring(64,2)!="  ")throw new InvalidDataException();
-                    string relative=entry.Substring(66);
-                    if(!verified.Add(relative))throw new InvalidDataException();
-                    string path=root;
-                    foreach(string part in relative.Split('/')){
-                        if(part.Length==0||part=="."||part==".."||part.IndexOfAny(Path.GetInvalidFileNameChars())>=0||
-                            part.EndsWith(".")||part.EndsWith(" "))throw new InvalidDataException();
-                        path=Path.Combine(path,part);
-                        if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException();
-                    }
-                    using(var source=File.OpenRead(path)){
-                        string digest=BitConverter.ToString(hash.ComputeHash(source)).Replace("-","");
-                        if(!String.Equals(digest,entry.Substring(0,64),StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException();
-                    }
-                }
-            }
-            if(!required.IsSubsetOf(verified))throw new InvalidDataException();
-            var dirs=new Stack<string>();
-            dirs.Push(root);
-            while(dirs.Count!=0){
-                if(!current())throw new OperationCanceledException();
-                foreach(string item in Directory.EnumerateFileSystemEntries(dirs.Pop())){
-                    var flags=File.GetAttributes(item);
-                    if((flags&FileAttributes.ReparsePoint)!=0)throw new IOException();
-                    if((flags&FileAttributes.Directory)!=0){
-                        dirs.Push(item);
-                        continue;
-                    }
-                    string relative=item.Substring(root.Length+1).Replace('\\','/');
-                    if(String.Equals(relative,"manifest.sha256",StringComparison.OrdinalIgnoreCase)){
-                        VerifyMeetingAsrReceipt(item);
-                        continue;
-                    }
-                    if(!verified.Contains(relative))throw new InvalidDataException();
-                }
-            }
-        }
-
-        static void VerifyMeetingAsrReceipt(string path){
-            using(var embedded=typeof(Workspace).Assembly.GetManifestResourceStream("Workspace.MeetingAsrManifest"))
-            using(var disk=File.OpenRead(path)){
-                if(disk.Length!=embedded.Length)throw new InvalidDataException();
-                for(int next=embedded.ReadByte();next!=-1;next=embedded.ReadByte())
-                    if(disk.ReadByte()!=next)throw new InvalidDataException();
-            }
-        }
-
-        public static MeetingAsrBridge Start(object room,EnterpriseClient.Item[] people,long revision,Func<bool> current){
-            var root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"native-meeting","asr");
-            VerifyFiles(root,current);
-            var info=new ProcessStartInfo(Path.Combine(root,"python.exe"),"-I -B meeting-asr-worker.py --model model"){
-                WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,
-                RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
-                StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
-            };
-            info.EnvironmentVariables.Remove("PYTHONPATH");
-            info.EnvironmentVariables.Remove("PYTHONHOME");
-            var worker=new Process{StartInfo=info,EnableRaisingEvents=true};
-            var bridge=new MeetingAsrBridge(room,people,revision,worker);
-            worker.Exited+=(s,e)=>bridge.Fail();
-            worker.OutputDataReceived+=(s,e)=>bridge.Read(e.Data);
-            worker.ErrorDataReceived+=(s,e)=>{};
-            try{
-                if(!current())throw new OperationCanceledException();
-                if(!worker.Start())throw new IOException();
-                if(!current())throw new OperationCanceledException();
-                worker.BeginErrorReadLine();
-                worker.BeginOutputReadLine();
-                Task.Run(()=>bridge.Write());
-                return bridge;
-            }catch{bridge.Dispose();throw;}
-        }
-
-        void Read(string line){
-            if(IsStopped||line==null)return;
-            try{
-                if(line.Length>32768)throw new InvalidDataException();
-                var reply=new JavaScriptSerializer().Deserialize<Reply>(line);
-                if(reply.kind=="ready"){ready.TrySetResult(true);return;}
-                if(reply.kind!="transcript")throw new InvalidDataException();
-                var handler=Transcript;
-                if(handler!=null&&reply.final&&Contains(reply.source)&&!String.IsNullOrWhiteSpace(reply.text))
-                    handler(reply.source,reply.text,reply.epoch);
-            }catch(Exception){Fail();}
-        }
-
-        public void Feed(string line){
-            if(IsStopped)return;
-            try{if(!packets.TryAdd(line))Fail();}
-            catch(InvalidOperationException){}
-        }
-
-        void Write(){
-            try{
-                var input=process.StandardInput.BaseStream;
-                foreach(string packet in packets.GetConsumingEnumerable()){
-                    if(IsStopped)return;
-                    var utf8=Encoding.UTF8.GetBytes(packet+"\n");
-                    input.Write(utf8,0,utf8.Length);
-                    input.Flush();
-                }
-            }catch(Exception){Fail();}
-        }
-
-        void Fail(){Stop(true);}
-        public void Dispose(){Stop(false);}
-        void Stop(bool notify){
-            if(Interlocked.Exchange(ref stopped,1)!=0)return;
-            packets.CompleteAdding();
-            ready.TrySetResult(false);
-            try{if(!process.HasExited)process.Kill();}catch(InvalidOperationException){}
-            catch(System.ComponentModel.Win32Exception){}
-            process.Dispose();
-            var handler=Failed;
-            if(notify&&handler!=null)handler();
-        }
+    void ResetMeetingAudio(){
+        audioSnapshot=null;approvedAudioScope=null;audioNotice=null;
+#if UNIFIED
+        audioThread=null;audioSelection=null;
+#endif
     }
     async void LeaveNativeCall(EnterpriseClient.Item room){
         try{await SendMeeting(new{action="call_leave",room.chat,room.call});}
@@ -1243,104 +1215,5 @@ partial class Workspace {
             requested.Name=="zh-TW"||requested.Name=="zh-HK"||requested.Name=="zh-MO";
         return (traditional?(offered.Name=="zh-TW"||offered.Name=="zh-HK"):
             (offered.Name=="zh-CN"||offered.Name=="zh-SG"))?2:1;
-    }
-    sealed class SpeechScope {
-        readonly object room;
-        readonly string source;
-        readonly long revision;
-        public SpeechScope(object owner,string member,long generation){
-            room=owner;source=member;revision=generation;
-        }
-        public bool Matches(object owner,string member,long generation){
-            return owner!=null&&ReferenceEquals(room,owner)&&!String.IsNullOrWhiteSpace(member)&&
-                String.Equals(source,member,StringComparison.Ordinal)&&generation==revision;
-        }
-    }
-    sealed class NativeSpeech:IDisposable {
-        public readonly SpeechRecognitionEngine Engine;
-        public readonly PcmInput Input=new PcmInput();
-        public readonly SpeechScope Scope;
-        public NativeSpeech(System.Globalization.CultureInfo culture,SpeechScope scope){
-            Scope=scope;
-            var locale=SpeechRecognitionEngine.InstalledRecognizers().Where(x=>SameSpeechLanguage(x.Culture,culture))
-                .OrderByDescending(x=>SpeechLocaleRank(x.Culture,culture)).FirstOrDefault();
-            if(locale==null)throw new InvalidOperationException("No local recognizer for this meeting language.");
-            Engine=new SpeechRecognitionEngine(locale.Id);
-            try{
-                Engine.LoadGrammar(new DictationGrammar());
-                Engine.SetInputToAudioStream(Input,new SpeechAudioFormatInfo(8000,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
-            }catch{Input.Dispose();Engine.Dispose();throw;}
-        }
-        public void Dispose(){Input.Dispose();Engine.RecognizeAsyncCancel();Engine.Dispose();}
-    }
-    sealed class PcmInput:Stream {
-        sealed class Frame {
-            public byte[] Bytes;
-            public long Epoch;
-        }
-        sealed class Span {
-            public long Start,End,Epoch;
-        }
-        readonly BlockingCollection<Frame> frames=new BlockingCollection<Frame>(64);
-        readonly List<Span> spans=new List<Span>();
-        Frame current;
-        int offset;
-        long position;
-        public void Feed(byte[] data,long epoch){
-            if(data.Length>0&&data.Length%2==0&&!frames.IsAddingCompleted)
-                try{frames.TryAdd(new Frame{Bytes=data,Epoch=epoch});}catch(InvalidOperationException){}
-        }
-        void RecordSpan(long start,int count,long epoch){
-            lock(spans){
-                var last=spans.Count==0?null:spans[spans.Count-1];
-                if(last!=null&&last.End==start&&last.Epoch==epoch){last.End+=count;return;}
-                spans.Add(new Span{Start=start,End=start+count,Epoch=epoch});
-                if(spans.Count>128)spans.RemoveAt(0);
-            }
-        }
-        public long AcquisitionEpoch(TimeSpan audioPosition,TimeSpan duration){
-            const long ticksPerByte=TimeSpan.TicksPerSecond/16000;
-            if(audioPosition.Ticks<0||duration.Ticks<=0||audioPosition.Ticks>Int64.MaxValue-duration.Ticks)return 0;
-            long start=audioPosition.Ticks/ticksPerByte;
-            long endTicks=audioPosition.Ticks+duration.Ticks;
-            long end=endTicks/ticksPerByte+(endTicks%ticksPerByte==0?0:1);
-            lock(spans){
-                var span=spans.FirstOrDefault(item=>item.Start<=start&&item.End>=end);
-                return span==null?0:span.Epoch;
-            }
-        }
-        public override int Read(byte[] buffer,int at,int length){
-            int copied=0;
-            while(copied<length&&!frames.IsAddingCompleted){
-                if(current==null||offset==current.Bytes.Length){
-                    if(!frames.TryTake(out current,System.Threading.Timeout.Infinite)||frames.IsAddingCompleted)break;
-                    offset=0;
-                }
-                int take=Math.Min(length-copied,current.Bytes.Length-offset);
-                Buffer.BlockCopy(current.Bytes,offset,buffer,at+copied,take);
-                RecordSpan(Position+copied,take,current.Epoch);
-                offset+=take;
-                copied+=take;
-            }
-            if(frames.IsAddingCompleted)return 0;
-            System.Threading.Interlocked.Add(ref position,copied);
-            return copied;
-        }
-        protected override void Dispose(bool disposing){if(disposing)frames.CompleteAdding();base.Dispose(disposing);}
-        public override bool CanRead{get{return true;}}
-        public override bool CanSeek{get{return false;}}
-        public override bool CanWrite{get{return false;}}
-        // SAPI snapshots the length at startup. The live stream ends when Read returns zero.
-        public override long Length{get{return Int64.MaxValue;}}
-        public override long Position{get{return System.Threading.Interlocked.Read(ref position);}set{throw new NotSupportedException();}}
-        public override void Flush(){}
-        public override long Seek(long offset,SeekOrigin origin){
-            long currentPosition=Position;
-            if((origin==SeekOrigin.Current&&offset==0)||(origin==SeekOrigin.Begin&&offset==currentPosition))
-                return currentPosition;
-            throw new NotSupportedException();
-        }
-        public override void SetLength(long value){throw new NotSupportedException();}
-        public override void Write(byte[] buffer,int offset,int count){throw new NotSupportedException();}
     }
 }

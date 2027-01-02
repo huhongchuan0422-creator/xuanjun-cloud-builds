@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Speech.Recognition;
 using System.Speech.Synthesis;
 using System.Threading.Tasks;
 using System.Windows;
@@ -127,8 +126,7 @@ partial class Workspace {
         var state=item.Unified;
         bool corporate=IsUnifiedEnterprise(item);
         var selected=state.CustomerModel;
-        bool local=!corporate&&selected==null&&state.Pro==null&&state.LocalComputeExplicit&&HasLocalModel();
-        if(!local&&selected==null){
+        if(selected==null){
             if(!corporate&&CustomerChatActive(owner,item)){
                 var choices=new StackPanel{Margin=new Thickness(18)};
                 var picker=new Window{Owner=this,Title="与 AI 通话",Content=choices,Width=408,
@@ -139,39 +137,32 @@ partial class Workspace {
                     "当前 Pro 直连尚不可用，未切换模型或扣费。"));
                 var pick=Primary("选模型",()=>picker.DialogResult=true);
                 choices.Children.Add(pick);
-                bool offline=false;
-                if(HasLocalModel())choices.Children.Add(Btn("使用本机 Qwen2.5 通话（不扣平台额度）",()=>{
-                    offline=true;picker.DialogResult=true;
-                }));
+                bool free=false;
+                choices.Children.Add(Btn("免费算力",()=>{free=true;picker.DialogResult=true;}));
                 choices.Children.Add(Btn("取消",picker.Close));
                 if(picker.ShowDialog()!=true||chatThread!=item||!CustomerChatActive(owner,item)||state.Busy||
                    state.CustomerModel!=null)return;
-                if(!offline){ShowDirectModels();return;}
-                state.LocalComputeExplicit=true;
-                state.Pro=null;
-                local=true;
-                ChatView();
+                if(free)ShowFreeModels();else ShowDirectModels();
             }else if(corporate){
                 var startEpoch=chatEpoch;
                 ChoosePrivateEnterpriseVoice(item,()=>chatEpoch==startEpoch&&currentView==labels["assistant"]&&active==null);
                 return;
             }else chatHint.Text="请回到当前身份的私聊发起 AI 通话。";
-            if(!local)return;
+            return;
         }
         var epoch=chatEpoch;
         Func<bool> authorized=()=>session==owner&&item==chatThread&&item.Unified==state&&
             chatEpoch==epoch&&!item.GroupChat&&state.CustomerModel==selected&&
             currentView==labels["assistant"]&&UnifiedChatAllowed(item)&&
-            (corporate?CustomerEnterpriseScope(owner,item):CustomerChatActive(owner,item))&&
-            (!local||state.LocalComputeExplicit&&state.Pro==null);
+            (corporate?CustomerEnterpriseScope(owner,item):CustomerChatActive(owner,item));
         if(!authorized()){chatHint.Text="请回到当前身份的私聊发起 AI 通话。";return;}
         var panel=new StackPanel{Margin=new Thickness(20)};
         var dialog=new Window{Owner=this,Title="与 AI 通话",Width=460,SizeToContent=SizeToContent.Height,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,Content=panel,
             ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface};
-        panel.Children.Add(Text(local?"本机模型 · Qwen2.5":selected.Model+" · "+(IsFreeEndpoint(selected.Endpoint)?"免费算力":CustomerModelEndpoint(selected.Endpoint).Authority),17,true));
-        panel.Children.Add(Text(local?"使用本机语音识别和播报，保留当前话题，不发送草稿和附件。":
-            "开始后，发言在本机转为文字，随本话题历史发送到所选模型。"+(IsFreeEndpoint(selected.Endpoint)?"不扣 Pro 额度。":"由本人连接计费。")+"不会发送未发草稿或附件。"+
+        panel.Children.Add(Text(selected.Model+" · "+(IsFreeEndpoint(selected.Endpoint)?"免费算力":CustomerModelEndpoint(selected.Endpoint).Authority),17,true));
+        panel.Children.Add(Text(
+            "所选模型先转写语音，再结合本话题历史回答。转写和回答分别计量。回答在本机播报，不发送未发草稿或附件。"+
             (state.Employee==null?"":"一并发送岗位名称、职责和部门。"),13));
         var status=Text("点击开始通话后才开启麦克风。",14,true);
         panel.Children.Add(status);
@@ -188,12 +179,12 @@ partial class Workspace {
         var lifetime=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};
         bool live=false,closed=false,waiting=false;
         int generation=0;
-        SpeechRecognitionEngine mic=null;
+        var speechConsent=new PaidSpeechConsent();
+        PaidSpeech mic=null;
         SpeechSynthesizer speaker=null;
         Action silence=()=>{
             var old=mic;mic=null;
             if(old!=null){
-                try{old.RecognizeAsyncCancel();}catch(Exception){}
                 try{old.Dispose();}catch(Exception){}
             }
             var output=speaker;speaker=null;
@@ -212,25 +203,11 @@ partial class Workspace {
         Action listen=null;
         listen=()=>{
             int n=generation;
-            if(!current(n)||waiting)return;
+            if(!current(n)||waiting||mic!=null)return;
             try{
-                var culture=System.Globalization.CultureInfo.GetCultureInfo(Language.IetfLanguageTag);
-                var recognizer=SpeechRecognitionEngine.InstalledRecognizers()
-                    .Where(x=>SameSpeechLanguage(x.Culture,culture))
-                    .OrderByDescending(x=>SpeechLocaleRank(x.Culture,culture)).FirstOrDefault();
-                if(recognizer==null){pause("本机缺少当前语言的语音识别组件。");return;}
-                var engine=mic=new SpeechRecognitionEngine(recognizer.Id);
-                engine.LoadGrammar(new DictationGrammar());
-                engine.SetInputToDefaultAudioDevice();
-                engine.RecognizeCompleted+=(sender,e)=>Dispatcher.BeginInvoke(new Action(async()=>{
-                    if(!current(n)||mic!=engine)return;
-                    if(e.Error!=null||e.Cancelled){pause("麦克风不可用，请检查后继续。");return;}
-                    if(e.Result==null||String.IsNullOrWhiteSpace(e.Result.Text)){
-                        try{engine.RecognizeAsync(RecognizeMode.Single);}
-                        catch(Exception){pause("麦克风已停止，请检查后继续。");}
-                        return;
-                    }
-                    string question=e.Result.Text;
+                PaidSpeech engine=null;
+                engine=StartPaidSpeech(()=>current(n)&&!waiting&&(engine==null||mic==engine),async question=>{
+                    if(!current(n)||engine==null||mic!=engine||String.IsNullOrWhiteSpace(question))return;
                     string command=question.Trim().TrimEnd('。','！','.','!').ToLowerInvariant();
                     if(command=="挂断"||command=="结束通话"||command=="掛斷"||command=="結束通話"||command=="hang up"){
                         dialog.Close();return;
@@ -243,16 +220,17 @@ partial class Workspace {
                     waiting=true;
                     try{
                         transcript.AppendText("我："+question+"\n");transcript.ScrollToEnd();
-                        meter.Text="";status.Text="正在等待回答…";
-                        var turns=local?state.LocalTurns:selected.Turns;
+                        var speechSummary=selected.SpeechUsage==null?"":"本话题 · "+selected.SpeechUsage.Summary();
+                        meter.Text=speechSummary;status.Text="正在等待回答…";
+                        var turns=selected.Turns;
                         int before=turns.Count;
-                        if(local)await SendLocalChatTurn(question,question,()=>current(n));
-                        else if(corporate)await SendCustomerEnterpriseTurn(item,question,null,true);
+                        if(corporate)await SendCustomerEnterpriseTurn(item,question,null,true);
                         else await SendCustomerChatTurn(question,null,null,null,true);
-                        if(!closed&&authorized()&&!local)meter.Text=selected.Status??"";
+                        if(!closed&&authorized())meter.Text=speechSummary+
+                            (String.IsNullOrEmpty(selected.Status)?"":"\n"+selected.Status);
                         if(!current(n))return;
                         if(turns.Count!=before+2||turns[before]!=question){
-                            pause(local?chatHint.Text:"未取得完整回答，请先核对本轮状态。");return;
+                            pause("未取得完整回答，请先核对本轮状态。");return;
                         }
                         var reply=turns[before+1];
                         transcript.AppendText("AI："+reply+"\n\n");transcript.ScrollToEnd();
@@ -263,8 +241,12 @@ partial class Workspace {
                     }finally{
                         waiting=false;if(!closed)toggle.IsEnabled=true;
                     }
-                }));
-                engine.RecognizeAsync(RecognizeMode.Single);
+                },error=>{
+                    if(current(n)&&mic==engine)pause(error);
+                },speechConsent);
+                if(!current(n)){if(engine!=null)engine.Dispose();return;}
+                if(engine==null){pause("未开启语音转写。");return;}
+                mic=engine;
                 status.Text="正在听，请说话。说“挂断”可结束通话。";
             }catch(Exception){pause("无法开启麦克风，请检查设备和录音权限。");}
         };
@@ -386,9 +368,9 @@ partial class Workspace {
         finally{incomingCallDialog=null;checkingCalls=false;}
     }
 
-    internal static string VisionCommand(RecognitionResult result,RecognizerInfo recognizer,bool accepted){
-        if(result==null||String.IsNullOrWhiteSpace(result.Text))return null;
-        string command=result.Text.Trim().TrimEnd('。','！','？','.','!','?').Trim();
+    internal static string VisionCommand(string result){
+        if(String.IsNullOrWhiteSpace(result))return null;
+        string command=result.Trim().TrimEnd('。','！','？','.','!','?').Trim();
         var halt=ScreenStopRequest(command);
         if(halt!=null)return halt;
         if(CancelAssistCommand(command)||ManualAssistConfirmation(command))return "取消";
@@ -400,78 +382,47 @@ partial class Workspace {
             case "取消操作":case "取消协助":case "取消協助":case "cancel":return "取消";
             case "继续":case "繼續":case "继续协助":case "繼續協助":case "继续操作":
             case "恢复协助":case "恢復協助":case "resume":case "continue":
-                return accepted?"继续协助":null;
-        }
-        // A rejected utterance can only interrupt. It must never become a new instruction.
-        if(!accepted){
-            var interrupt=AssistInterruption(result,recognizer);
-            return interrupt=="确认操作"?"取消":interrupt;
+                return "继续协助";
         }
         if(System.Text.RegularExpressions.Regex.IsMatch(normalized,
            @"\A(?:请|請|麻烦|麻煩|please\s+)?(?:不要|别|別|不用|不许|不許|取消|禁止|do not\b|don't\b|never\b)"))
             return "取消";
-        return result.Text;
+        return result;
     }
-}
+    sealed class VisionVoice : IDisposable {
+        readonly Workspace owner;
+        readonly Func<bool> current;
+        readonly Action<string> phrase,fault;
+        PaidSpeech listener;
+        bool disposed;
 
-internal sealed class VisionVoice : IDisposable {
-    readonly Action<string> phrase,fault;
-    volatile SpeechRecognitionEngine listener;
-    bool disposed;
-
-    internal VisionVoice(Action<string> phrase,Action<string> fault){
-        this.phrase=phrase;
-        this.fault=fault;
-    }
-
-    internal void Start(){Start(System.Globalization.CultureInfo.CurrentUICulture.Name);}
-
-    internal void Start(string languageTag){
-        if(disposed||listener!=null)return;
-        try{
-            var culture=System.Globalization.CultureInfo.GetCultureInfo(languageTag);
-            var installed=SpeechRecognitionEngine.InstalledRecognizers();
-            var recognizer=installed.FirstOrDefault(item=>item.Culture.Equals(culture));
-            if(recognizer==null&&culture.IsNeutralCulture)
-                recognizer=installed.FirstOrDefault(item=>item.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);
-            if(recognizer==null){fault("本机没有当前语言的语音识别器，请使用文字指令。");return;}
-            var engine=new SpeechRecognitionEngine(recognizer.Id);
-            listener=engine;
-            var language=recognizer.Culture.TwoLetterISOLanguageName;
-            if(language=="zh"||language=="en"){
-                var controls=new GrammarBuilder{Culture=recognizer.Culture};
-                controls.Append(language=="zh"?
-                    new Choices("停止","停止协助","停止看屏","立即停止","暂停","暂停协助","暂停操作","取消","取消操作",
-                        "继续","继续协助","继续操作","别继续","不要继续","不要继续操作","别动","不要动"):
-                    new Choices("stop","stop now","pause","cancel","resume","continue","do not resume","do not continue"));
-                engine.LoadGrammar(new Grammar(controls){Priority=10});
-            }
-            engine.LoadGrammar(new DictationGrammar());
-            Action<RecognitionResult,bool> hear=(result,accepted)=>{
-                if(listener!=engine)return;
-                var text=Workspace.VisionCommand(result,recognizer,accepted);
-                if(listener==engine&&!String.IsNullOrWhiteSpace(text))phrase(text);
-            };
-            engine.SpeechRecognized+=(sender,e)=>hear(e.Result,true);
-            engine.SpeechRecognitionRejected+=(sender,e)=>hear(e.Result,false);
-            engine.RecognizeCompleted+=(sender,e)=>{
-                if(listener==engine)fault("语音监听已中断，请检查麦克风后重新开启。");
-            };
-            engine.SetInputToDefaultAudioDevice();
-            engine.RecognizeAsync(RecognizeMode.Multiple);
-        }catch(Exception){
-            Dispose();
-            fault("无法开启语音监听，请检查本机语音识别和麦克风权限。");
+        internal VisionVoice(Workspace owner,Func<bool> current,Action<string> phrase,Action<string> fault){
+            this.owner=owner;
+            this.current=current;
+            this.phrase=phrase;
+            this.fault=fault;
         }
-    }
 
-    public void Dispose(){
-        disposed=true;
-        var engine=listener;
-        listener=null;
-        if(engine==null)return;
-        try{engine.RecognizeAsyncCancel();}
-        catch(InvalidOperationException){}
-        finally{engine.Dispose();}
+        internal bool Start(){
+            if(disposed||listener!=null||!current())return false;
+            var channel=owner.StartPaidSpeech(()=>!disposed&&current(),line=>{
+                if(disposed||!current())return;
+                var command=VisionCommand(line);
+                if(!String.IsNullOrWhiteSpace(command))phrase(command);
+            },error=>{
+                if(!disposed)fault(error);
+            });
+            if(channel==null)return false;
+            if(disposed||!current()){channel.Dispose();return false;}
+            listener=channel;
+            return true;
+        }
+
+        public void Dispose(){
+            disposed=true;
+            var old=listener;
+            listener=null;
+            if(old!=null)old.Dispose();
+        }
     }
 }

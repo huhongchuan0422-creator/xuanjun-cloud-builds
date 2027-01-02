@@ -112,8 +112,7 @@ partial class Workspace {
   var start=new DatePicker{Name="WalletStatementFrom",FontSize=14};
   var end=new DatePicker{Name="WalletStatementTo",FontSize=14};
   var results=new StackPanel();var owner=session;
-  int viewEpoch=walletViewEpoch;
-  Func<bool> isCurrent=()=>owner!=null&&session==owner&&viewEpoch==walletViewEpoch&&currentView==labels["wallet"]&&results.IsLoaded;
+  Func<bool> isCurrent=()=>owner!=null&&session==owner&&currentView==labels["wallet"]&&results.IsLoaded&&panel.Children.Contains(recordCard);
   bool readingStatement=false;
   string statementNotice=null;
   CenterSession.StatementPage firstStatementPage=null;
@@ -315,8 +314,9 @@ partial class Workspace {
    if(start.SelectedDate>end.SelectedDate){refreshStatement();return;}
    readingStatement=true;
    query.IsEnabled=false;
-   int readGeneration=accountGeneration;
-   Func<bool> currentRead=()=>isCurrent()&&readGeneration==accountGeneration;
+   // Deactivation invalidates in-flight reads, not future clicks on the same page.
+   int readGeneration=accountGeneration,readEpoch=walletViewEpoch;
+   Func<bool> currentRead=()=>isCurrent()&&readEpoch==walletViewEpoch&&readGeneration==accountGeneration;
    firstStatementPage=null;
    statementNotice="正在读取流水…";
    refreshStatement();
@@ -353,7 +353,10 @@ partial class Workspace {
    }finally{
     readingStatement=false;
     query.IsEnabled=true;
-    if(isCurrent())RefreshWalletText();
+    if(isCurrent()&&readEpoch==walletViewEpoch){
+     if(readGeneration!=accountGeneration)statementNotice=null;
+     RefreshWalletText();
+    }
    }
   };
   query=Btn(WalletCopy("查询"),readStatement);query.Name="WalletStatementQuery";

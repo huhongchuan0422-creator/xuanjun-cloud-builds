@@ -115,7 +115,13 @@ public final class CustomerPayload {
         boolean document = mime.equals("application/pdf") || (responses && mime.matches(
                 "application/(msword|rtf|vnd\\.ms-(excel|powerpoint)|vnd\\.oasis\\.opendocument\\.text|" +
                 "vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|presentationml\\.presentation|spreadsheetml\\.sheet))"));
-        boolean audio = protocol == Protocol.CHAT && mime.matches("audio/(wav|mp3|mpeg)");
+        if (responses) {
+            if ("audio/x-wav".equals(mime)) mime = "audio/wav";
+            if ("audio/mp3".equals(mime)) mime = "audio/mpeg";
+            if ("audio/m4a".equals(mime) || "audio/x-m4a".equals(mime)) mime = "audio/mp4";
+        }
+        boolean audio = responses ? mime.matches("audio/(wav|mpeg|mp4|webm|ogg|pcm)") :
+                protocol == Protocol.CHAT && mime.matches("audio/(wav|mp3|mpeg)");
         boolean media = gemini && mime.matches("audio/(wav|mp3|aiff|aac|ogg|flac|mpeg|m4a|l16|opus|alaw|mulaw|webm)|video/(mp4|mpeg|mov|avi|x-flv|mpg|webm|wmv|3gpp)");
         JSONObject block = new JSONObject();
         if (utf8) {
@@ -133,6 +139,8 @@ public final class CustomerPayload {
         if (protocol == Protocol.CLAUDE)
             return block.put("type", image ? "image" : "document").put("source", new JSONObject()
                     .put("type", "base64").put("media_type", mime).put("data", data));
+        if (audio && responses) return block.put("type", "input_audio")
+                .put("audio_url", "data:" + mime + ";base64," + data);
         if (audio) return block.put("type", "input_audio").put("input_audio", new JSONObject()
                 .put("format", mime.equals("audio/wav") ? "wav" : "mp3").put("data", data));
         String url = "data:" + mime + ";base64," + data;

@@ -259,7 +259,7 @@ partial class Workspace {
                     if(!current()||thread.Unified.Busy)return;
                     var startQuestion=openingPrompt!=null;
                     var bringDraft=!startQuestion&&thread.Unified.Pro==null&&thread.Unified.CustomerModel==null&&
-                        !thread.Unified.LocalComputeExplicit&&thread.Unified.CustomerConnections==null&&draft.Text.Length!=0;
+                        thread.Unified.CustomerConnections==null&&draft.Text.Length!=0;
                     var original=bringDraft?draft.Text:null;
                     string explanation=startQuestion?
                         "\n确认后由该模型发起「"+openingCaption+"」需求对话，按本人已保存的接口计费。原草稿和未发送附件不会随首问发送。":
@@ -321,10 +321,6 @@ partial class Workspace {
                         if(token.IsCancellationRequested||!current()||list!=personal)return;
                         loading.Text=status==401||status==403?"本人模型连接未获授权，请核对后重新读取。":
                             status==429?"当前请求较多，请稍后重新读取。":"暂时无法读取本人授权模型。";
-                        if(!free&&status!=401&&status!=403){
-                            options.Children.Add(Text("上次保存的型号，当前授权未核实。",13));
-                            options.Children.Add(modelButton(profile.Model));
-                        }
                         return;
                     }
                     options.Children.Clear();
@@ -333,7 +329,7 @@ partial class Workspace {
                 };
                 discover();
             }
-            if(unreadable)list.Children.Add(Text("部分本机模型连接未能读取，请核对当前账号后重试。",14));
+            if(unreadable)list.Children.Add(Text("部分直连模型授权未能读取，请核对当前账号后重试。草稿和附件已保留。",14));
             else if(!listed)list.Children.Add(Text(free?"当前账号尚未连接免费专区。":"当前账号在这台设备上还没有可用的模型连接。原稿已保留。",14));
         };
         Action<string> failure=message=>{

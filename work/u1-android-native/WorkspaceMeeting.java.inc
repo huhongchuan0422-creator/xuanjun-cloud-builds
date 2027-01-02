@@ -31,7 +31,7 @@
         final TextView action=button("开始通话",true,this::toggle);
         final StringBuilder receipts=new StringBuilder();
         Dialog window;
-        android.speech.SpeechRecognizer mic;
+        VoiceTurn mic;
         android.speech.tts.TextToSpeech audio;
         CustomerTurn running;
         String key,playId;
@@ -57,7 +57,7 @@
         }
         void openCall(){
             panel.addView(text(selected.profile.model+" · "+(thread==null?"当前话题":"企业私聊"),16,INK,true));
-            panel.addView(text("语音在本机转写，逐句发送给当前模型，"+(selected.profile.freeZone()?"使用免费算力。":"由本人连接计费。")+"沿用本话题问答，不发送草稿或待选附件。"+
+            panel.addView(text("开始通话即同意录音逐句直发当前模型转写，再交同一模型回答。"+(selected.profile.freeZone()?"使用免费算力。":"由本人连接计费。")+"沿用本话题问答，不发送草稿或待选附件。"+
                 (thread!=null&&thread.employee!=null?"包含当前数字员工的名称、岗位和部门。":""),13,INK,false),lp(-1,-2,6));
             state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             panel.addView(state,lp(-1,-2,10));
@@ -77,7 +77,8 @@
         void toggle(){
             if(activeCall){pause("已暂停。");return;}
             if(!current()){hangup();return;}
-            if(!localDictationAvailable()){state.setText("此设备未提供本机语音识别，未发起模型请求。");return;}
+            String reason=voiceUnavailable(selected);
+            if(reason!=null){state.setText(reason);return;}
             if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                 if(permissionCall!=null)return;
                 permissionCall=this;
@@ -117,52 +118,36 @@
             }catch(RuntimeException unavailable){pause("本机语音启动失败，未发送。");}
         }
         void releaseMic(){
-            android.speech.SpeechRecognizer old=mic;mic=null;
-            if(old!=null){
-                try{old.cancel();}catch(RuntimeException ignored){}
-                try{old.destroy();}catch(RuntimeException ignored){}
-            }
+            VoiceTurn old=mic;mic=null;
+            if(old!=null)old.cancel();
         }
         void listen(){
             if(!ready()||mic!=null||running!=null||playId!=null)return;
+            String reason=voiceUnavailable(selected);
+            if(reason!=null){pause(reason);return;}
             int session=generation;
-            try{
-                android.speech.SpeechRecognizer owner=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
-                mic=owner;
-                owner.setRecognitionListener(new android.speech.RecognitionListener(){
-                    boolean valid(){return mic==owner&&session==generation&&ready();}
-                    public void onReadyForSpeech(Bundle params){if(valid())state.setText("正在听，请说话…");}
-                    public void onBeginningOfSpeech(){}
-                    public void onRmsChanged(float level){}
-                    public void onBufferReceived(byte[] buffer){}
-                    public void onEndOfSpeech(){}
-                    public void onPartialResults(Bundle parts){}
-                    public void onEvent(int type,Bundle event){}
-                    public void onError(int error){
-                        if(!valid())return;
-                        releaseMic();
-                        if(error==android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT||error==android.speech.SpeechRecognizer.ERROR_NO_MATCH)
-                            panel.postDelayed(()->{if(session==generation)listen();},400);
-                        else pause("本机语音识别暂不可用，未发送。");
-                    }
-                    public void onResults(Bundle result){
-                        if(!valid())return;
-                        releaseMic();
-                        List<String> lines=result==null?null:result.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
-                        String phrase=lines==null||lines.isEmpty()?null:lines.get(0);
-                        if(phrase==null||phrase.trim().isEmpty()){listen();return;}
-                        String command=phrase.trim().replaceFirst("[。！？.!?]+$","");
-                        if(command.matches("挂断(通话)?|掛斷(通話)?|结束通话|結束通話|(?i:hang up|end call)")){hangup();return;}
-                        if(command.matches("暂停通话|暫停通話|(?i:pause call)")){pause("已暂停。");return;}
-                        ask(phrase);
-                    }
-                });
-                android.content.Intent intent=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,a.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
-                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-                owner.startListening(intent);
-            }catch(RuntimeException issue){pause("本机语音识别无法启动。");}
+            VoiceTurn owner=new VoiceTurn(entry,selected);
+            mic=owner;
+            java.util.function.BooleanSupplier live=()->mic==owner&&session==generation&&ready();
+            owner.start(true,progress->{if(live.getAsBoolean())state.setText(progress);},result->{
+                if(!live.getAsBoolean())return;
+                mic=null;
+                if(result.usage!=null)known+=result.usage.total;else unknown++;
+                String receipt="语音转文字 · "+DirectReceipt.describe(result,selected.profile.model);
+                record(receipt);
+                if(!DirectReceipt.complete(result,selected.profile.model)){pause(receipt);return;}
+                String phrase=result.text;
+                if(phrase.trim().isEmpty()){pause("未识别到语音，已暂停。");return;}
+                String command=phrase.trim().replaceFirst("[。！？.!?]+$","");
+                if(command.matches("挂断(通话)?|掛斷(通話)?|结束通话|結束通話|(?i:hang up|end call)")){hangup();return;}
+                if(command.matches("暂停通话|暫停通話|(?i:pause call)")){pause("已暂停。");return;}
+                ask(phrase);
+            },error->{
+                if(mic!=owner||session!=generation||closed)return;
+                mic=null;
+                if(owner.issued){unknown++;record("语音转文字 · 用量待核");}
+                pause(error);
+            });
         }
         void ask(String phrase){
             if(!ready()||running!=null)return;

@@ -139,6 +139,7 @@ partial class Workspace {
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ConnectionDraft> localChatDrafts=
         new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ConnectionDraft>();
     sealed class CustomerChatSelection {
+        internal SpeechUsageBook SpeechUsage;
         internal readonly ConnectionDraft Draft=new ConnectionDraft();
         internal readonly string Endpoint,Model,Credential,Protocol;
         internal string DraftOwner,DraftBinding,CatalogSource;
@@ -375,12 +376,12 @@ partial class Workspace {
 
     void SwitchCustomerDraft(ChatThread thread,CustomerChatSelection next){
         var state=thread.Unified;
-        if(next!=null||state.Pro!=null)state.LocalComputeExplicit=false;
         var prior=state.CustomerModel;
         if(prior==next)return;
         if(thread==chatThread&&unifiedHistory!=null&&unifiedHistory.IsLoaded)
             state.Top=UnifiedHistoryPosition(unifiedHistory);
         state.CustomerModel=next;
+        RefreshSpeechUsage();
         // A new enterprise or discussion thread has no composer of its own yet.
         if(thread!=chatThread||IsUnifiedEnterprise(thread))return;
         var local=localChatDrafts.GetValue(thread,key=>new ConnectionDraft());
@@ -866,10 +867,6 @@ partial class Workspace {
         if(item.Unified.CustomerModel!=null){await SendCustomerChat(prompt,null,null,caption);return;}
         if(item.Unified.Pro!=null){
             chatHint.Text=ProDraftHint(item);
-            return;
-        }
-        if(item.Unified.LocalComputeExplicit&&HasLocalModel()){
-            await SendLocalChat(prompt,caption);
             return;
         }
         chatHint.Text="当前对话暂无可用的直连模型。请先选择模型。草稿和附件已保留。";

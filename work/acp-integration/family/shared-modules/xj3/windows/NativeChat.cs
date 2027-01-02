@@ -695,6 +695,7 @@ partial class Workspace {
   if(history!=null)history.Children.Clear();
  }
  static string ModelPath(){return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"local-ai");}
+#if !UNIFIED
  static bool HasLocalModel(){
   var dir=ModelPath();
   return File.Exists(Path.Combine(dir,"python.exe"))&&File.Exists(Path.Combine(dir,"offline-chat.py"))&&
@@ -741,6 +742,7 @@ partial class Workspace {
   internal readonly string Reply;
   internal LocalIncompleteReplyException(string reply){Reply=reply;}
  }
+#endif
  System.Windows.Media.Imaging.BitmapSource chatMark;
  Image ChatMark(double height){
   if(chatMark==null){
@@ -879,15 +881,14 @@ partial class Workspace {
 #if UNIFIED
   if(IsUnifiedEnterprise(chatThread)){await SendUnifiedEnterprise(original);return;}
   if(chatThread.Unified.Pro!=null){await SendPro(original);return;}
-  if(!chatThread.Unified.LocalComputeExplicit){
-   chatHint.Text=EnterpriseAccountText("请先选择模型。草稿和附件已保留。");
-   if(CustomerChatActive(session,chatThread))ShowDirectModels();
-   return;
-  }
-#endif
+  chatHint.Text=EnterpriseAccountText("请先选择模型。草稿和附件已保留。");
+  if(CustomerChatActive(session,chatThread))ShowDirectModels();
+#else
   await SendLocalChat(original);
+#endif
  }
 
+#if !UNIFIED
  Task SendLocalChat(string original,string openingCaption=null){
   return SendLocalChatTurn(original,openingCaption,()=>true);
  }
@@ -900,12 +901,7 @@ partial class Workspace {
    if(files.Any(name=>!name.EndsWith(".txt",StringComparison.OrdinalIgnoreCase))){
     chatHint.Text="本机模型只支持文字。请移除非文本附件后再发送。";return;
    }
-#if UNIFIED
-   var localTurns=chatThread.Unified.LocalTurns;
-   var historySnapshot=localTurns.ToArray();
-#else
    var historySnapshot=conversation.ToArray();
-#endif
    thinking=true;submit.IsEnabled=false;draft.IsReadOnly=true;
    chatHint.Text="正在本机生成回答…";
    var input=await Task.Run(()=>{
@@ -927,11 +923,6 @@ partial class Workspace {
    conversation.Add(input);conversation.Add(answer);
    if(openingCaption==null){draft.Clear();attached.Clear();}
    thinking=false;
-#if UNIFIED
-   localTurns.Add(input);localTurns.Add(answer);
-   chatThread.Unified.MessageTime=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-   if(chatThread.Title=="新对话")chatThread.Title=UnifiedSummary(displayed[0]);
-#endif
    if(currentView==labels["assistant"]&&active==null){
     DrawChatList();ChatView();
    }
@@ -945,6 +936,7 @@ partial class Workspace {
   }catch{if(epoch==chatEpoch)chatHint.Text="本机模型或附件读取失败，请检查后重试。草稿已保留。";}
   finally{if(epoch==chatEpoch){thinking=false;submit.IsEnabled=true;draft.IsReadOnly=false;}}
  }
+#endif
  async Task ChatTest(){
   ShowView(labels["assistant"]);UpdateLayout();
   var file=Path.GetTempFileName();var text=Path.Combine(Path.GetDirectoryName(file),Guid.NewGuid().ToString("N"));Directory.CreateDirectory(text);text=Path.Combine(text,"项目资料.txt");
@@ -1031,7 +1023,12 @@ partial class Workspace {
   field.MinHeight=48;
  }
  sealed class ChatDictation {
+#if UNIFIED
+  public PaidSpeech Engine;
+  public Func<bool> Authorized;
+#else
   public SpeechRecognitionEngine Engine;
+#endif
   public CenterSession Owner;
   public ChatThread Thread;
   public Button Button,Send;
@@ -1042,17 +1039,25 @@ partial class Workspace {
   public int Epoch;
   public int SelectionStart,SelectionLength;
   public double ButtonWidth;
-  public bool SendWasEnabled,SeparateWords,Stopping;
+  public bool SendWasEnabled,Stopping;
+#if !UNIFIED
+  public bool SeparateWords;
+#endif
  }
  ChatDictation dictation;
  bool ChatDictationScope(ChatDictation run){
+#if UNIFIED
+  if(run.Authorized==null||!run.Authorized())return false;
+#endif
   return session==run.Owner&&chatThread==run.Thread&&chatEpoch==run.Epoch&&run.Input==draft&&
    run.Button.IsLoaded&&draft.IsLoaded&&currentView==labels["assistant"];
  }
  void AddChatDictationText(ChatDictation run,string words){
   if(dictation!=run||!ChatDictationScope(run)||String.IsNullOrWhiteSpace(words))return;
+#if !UNIFIED
   if(run.SeparateWords&&run.Transcript.Length>0&&!Char.IsWhiteSpace(run.Transcript[run.Transcript.Length-1])&&!Char.IsWhiteSpace(words[0]))
    run.Transcript.Append(' ');
+#endif
   run.Transcript.Append(words);
  }
  void ReviewChatDictation(ChatDictation run,bool traditional){
@@ -1086,6 +1091,11 @@ partial class Workspace {
   RoutedEventHandler unloaded=(s,e)=>{if(review.IsVisible)review.Close();};
   run.Button.Unloaded+=unloaded;
   review.Loaded+=(s,e)=>{text.Focus();text.CaretIndex=text.Text.Length;};
+#if UNIFIED
+  var guard=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(250)};
+  guard.Tick+=(s,e)=>{if(review.IsVisible&&!ChatDictationScope(run))review.Close();};
+  guard.Start();
+#endif
   try{
    if(review.ShowDialog()==true&&ChatDictationScope(run)&&!thinking&&!draft.IsReadOnly&&draft.Text==run.OriginalText){
     draft.Select(run.SelectionStart,run.SelectionLength);
@@ -1093,7 +1103,11 @@ partial class Workspace {
     draft.Select(run.SelectionStart+text.Text.Length,0);
     draft.Focus();
    }
-  }finally{run.Button.Unloaded-=unloaded;text.Clear();}
+  }finally{
+#if UNIFIED
+   guard.Stop();
+#endif
+   run.Button.Unloaded-=unloaded;text.Clear();}
  }
  void StopChatDictation(string notice=null){
   var run=dictation;
@@ -1102,7 +1116,9 @@ partial class Workspace {
   dictation=null;
   Closing-=StopChatDictationOnClose;
   if(run.Engine!=null){
+#if !UNIFIED
    try{run.Engine.RecognizeAsyncCancel();}catch(Exception error){Trace.WriteLine(error.GetType().Name);}
+#endif
    try{run.Engine.Dispose();}catch(Exception error){Trace.WriteLine(error.GetType().Name);}
   }
   run.Button.Width=run.ButtonWidth;run.Button.Content=run.Caption;
@@ -1120,7 +1136,19 @@ partial class Workspace {
    pending.Button.Content=traditional?"取消聽寫":"取消听写";
    pending.Button.ToolTip=pending.Button.Content;
    System.Windows.Automation.AutomationProperties.SetName(pending.Button,(string)pending.Button.Content);
-   try{pending.Engine.RecognizeAsyncStop();}
+   try{
+#if UNIFIED
+    if(pending.Engine==null){StopChatDictation();return;}
+    pending.Engine.Finish(()=>{
+     if(dictation!=pending)return;
+     bool review=ChatDictationScope(pending);
+     StopChatDictation();
+     if(review)ReviewChatDictation(pending,traditional);
+    });
+#else
+    pending.Engine.RecognizeAsyncStop();
+#endif
+   }
    catch(Exception){StopChatDictation(traditional?"無法結束聽寫，草稿已保留。":"无法结束听写，草稿已保留。");}
    return;
   }
@@ -1128,6 +1156,28 @@ partial class Workspace {
   var run=new ChatDictation{Owner=session,Thread=chatThread,Epoch=chatEpoch,Button=button,Send=send,Hint=hint,Input=draft,
    OriginalText=draft.Text,SelectionStart=draft.SelectionStart,SelectionLength=draft.SelectionLength,
    Caption=caption,PreviousHint=hint.Text,ButtonWidth=button.Width,SendWasEnabled=send.IsEnabled,
+#if UNIFIED
+   RunningHint=traditional?"正在聽寫。停止後可先校對，再插入草稿。":"正在听写。停止后可先校对，再插入草稿。"};
+  try{
+   var member=account;
+   var thread=run.Thread;
+   var model=thread==null?null:thread.Unified.CustomerModel;
+   var region=unifiedChatIdentity;
+   run.Authorized=()=>account==member&&region==unifiedChatIdentity&&
+    (thread==null||UnifiedChatAllowed(thread)&&thread.Unified.CustomerModel==model);
+   if(!ChatDictationScope(run))return;
+   dictation=run;Closing+=StopChatDictationOnClose;
+   Func<bool> current=()=>dictation==run&&ChatDictationScope(run);
+   var speech=StartPaidSpeech(current,value=>AddChatDictationText(run,value),message=>{
+    if(dictation==run)StopChatDictation(ChatDictationScope(run)?message:null);
+   });
+   if(!current()||speech==null){
+    if(dictation==run)StopChatDictation();
+    if(speech!=null)speech.Dispose();
+    return;
+   }
+   run.Engine=speech;
+#else
    RunningHint=traditional?"正在本機聽寫。停止後可先校對，再插入草稿。":"正在本机听写。停止后可先校对，再插入草稿。"};
   try{
    var culture=CultureInfo.GetCultureInfo(words[0]);
@@ -1154,14 +1204,21 @@ partial class Workspace {
     }));
    };
    engine.SetInputToDefaultAudioDevice();
+#endif
    string stop=traditional?"停止聽寫":"停止听写";
    if(button.ActualWidth>0)button.Width=button.ActualWidth;
    button.Content=stop;button.ToolTip=stop;
    System.Windows.Automation.AutomationProperties.SetName(button,stop);
    send.IsEnabled=false;hint.Text=run.RunningHint;
+#if !UNIFIED
    engine.RecognizeAsync(RecognizeMode.Multiple);
+#endif
   }catch{
+#if UNIFIED
+   string error=traditional?"無法啟動聽寫，草稿已保留。":"无法启动听写，草稿已保留。";
+#else
    string error=traditional?"無法啟動本機聽寫，請檢查麥克風與 Windows 語音設定。":"无法启动本机听写，请检查麦克风及 Windows 语音设置。";
+#endif
    if(dictation==run)StopChatDictation(error);else hint.Text=error;
   }
  }
@@ -1274,7 +1331,7 @@ partial class Workspace {
      Interrupt("语音已关闭，不再发送画面。");
     };
    }
-   body.Children.Add(Text("说“向上滚动”或“向下滚动”仅在本机操作。可说暂停协助、继续协助、取消或停止协助。",13));
+   body.Children.Add(Text("语音按本话题所选算力转写并归账，滚动在本机执行。可说暂停协助、取消或停止协助。暂停后关闭收音。",13));
    body.Children.Add(Text(modelAvailable?
     "每次提问发送所选窗口的一帧画面，按所选模型计量。点击和输入默认手动确认。开启语音确认后，请先核对位置和内容。":
     "如需分析画面或操作其他控件，请先在对话中选择支持图片的模型。",13));
@@ -1351,7 +1408,7 @@ partial class Workspace {
    if(voice!=null){StopVoice();Interrupt("语音已关闭。");return;}
    if(!Current()||paused||request!=null)return;
    VisionVoice channel=null;
-   channel=new VisionVoice(
+   channel=new VisionVoice(owner,()=>voice==channel&&Current()&&!paused,
     line=>{
      int epoch=speechEpoch;
      var heardFor=proposal;
@@ -1364,8 +1421,13 @@ partial class Workspace {
      if(voice==channel){StopVoice();Interrupt(failure);}
     })));
    voice=channel;
+   status.Text="正在准备语音转写…";
+   bool started=false;
+   try{started=channel.Start();}
+   catch(Exception){if(voice==channel){StopVoice();Interrupt("未能开启语音转写，请核对模型及麦克风权限。");}return;}
+   if(voice!=channel)return;
+   if(!started){StopVoice();Interrupt("未开启语音转写。");return;}
    status.Text="正在听取语音指令。说“停止协助”关闭。";
-   channel.Start(Dialog.Language.IetfLanguageTag);
    Paint();
   }
   void Hear(string line,VisionReply heardFor){
@@ -1417,8 +1479,8 @@ partial class Workspace {
   }
   void Pause(bool value){
    paused=value;
-   if(value)ClearReplies();
-   Interrupt(value?(voice==null?"已暂停。":"已暂停，仅监听继续和停止指令。"):"已继续，请重新提问。");
+   if(value){StopVoice();ClearReplies();}
+   Interrupt(value?"已暂停并关闭收音。点击继续后可重新开启语音。":"已继续，请重新提问。");
   }
   void ClearReplies(){
    priorReplies.Children.Clear();replyToKeep=null;usage.Text="";
@@ -1686,6 +1748,9 @@ partial class Workspace {
 #endif
   chatHint.Margin=new Thickness(2,0,2,6);
   bottom.Children.Add(chatHint);
+#if UNIFIED
+  AttachSpeechUsage(chatThread,bottom);
+#endif
   var actions=new WrapPanel{Margin=new Thickness(0,0,0,7)};
   int actionIndex=0;
   foreach(string name in new[]{"改功能","加功能","开发新工具","开发新系统"}){

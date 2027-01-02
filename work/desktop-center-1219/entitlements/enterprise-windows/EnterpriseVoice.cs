@@ -4,7 +4,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+#if !UNIFIED
 using System.Speech.Recognition;
+#endif
 
 partial class Workspace {
     static Button ComposerIcon(string glyph,string label) {
@@ -19,7 +21,6 @@ partial class Workspace {
         System.Windows.Automation.AutomationProperties.SetName(button,label);
     }
     string VoiceCaption(){return enterpriseLanguageIndex==0?"语音转文字":MeetingText("语音录入");}
-    static readonly string[] AssistNegations={"别","不要","不用","不","请别","请不要","取消","別","請別","請不要"};
     // Ambiguous confirmations can only explain the manual step, never prepare or run it.
     static bool ManualAssistConfirmation(string spoken){
         return spoken=="确认操作"||spoken=="確認操作"||
@@ -29,6 +30,8 @@ partial class Workspace {
         return !String.IsNullOrWhiteSpace(spoken)&&System.Text.RegularExpressions.Regex.IsMatch(spoken,
             @"\A(?:暂时|暫時)?(?:请|請)?(?:别|別|不用|不要|不|取消)\s*(?:打开|打開|开启|開啟|点击|點擊|编辑|編輯|发送|發送|保存|确认|確認|准备|準備|停止|暂停|暫停|操作|$)");
     }
+#if !UNIFIED
+    static readonly string[] AssistNegations={"别","不要","不用","不","请别","请不要","取消","別","請別","請不要"};
     static void LoadAssistGrammar(SpeechRecognitionEngine engine){
         var culture=engine.RecognizerInfo.Culture;
         string[] words;
@@ -89,6 +92,7 @@ partial class Workspace {
             }
         }catch(Exception){return null;}
     }
+#endif
     Action BindDictation(TextBox entry,Button mic,Button send,Action stopped=null,Func<string,bool> command=null,Action started=null,
                          Action<string> feedback=null){
         var originalCaption=mic.Content;
@@ -96,6 +100,75 @@ partial class Workspace {
             if(feedback==null)ShowLocalizedNotice(()=>MeetingText(label));
             else feedback(label);
         };
+#if UNIFIED
+        PaidSpeech listener=null;
+        bool previousSendState=false,finishing=false,starting=false;
+        int revision=0;
+        Action stop=()=>{
+            revision++;
+            var old=listener;
+            listener=null;
+            finishing=false;
+            if(old==null)return;
+            old.Dispose();
+            mic.Content=feedback==null?VoiceCaption():originalCaption;
+            send.IsEnabled=previousSendState;
+            if(feedback==null)enterpriseNotice.Text="";else feedback("");
+            if(stopped!=null)stopped();
+        };
+        mic.Click+=(s,e)=>{
+            if(starting||finishing)return;
+            if(listener!=null){
+                var ending=listener;
+                finishing=true;
+                try{ending.Finish(()=>{if(listener==ending)stop();});}
+                catch(Exception){if(listener==ending){stop();notify("语音识别不可用");}}
+                return;
+            }
+            var owner=session;
+            var member=account;
+            var client=enterprise;
+            var chat=activeChat;
+            var thread=chatThread;
+            var model=thread==null?null:thread.Unified.CustomerModel;
+            var region=unifiedChatIdentity;
+            int run=++revision;
+            Func<bool> current=()=>revision==run&&entry.IsLoaded&&mic.IsLoaded&&session==owner&&
+                account==member&&enterprise==client&&activeChat==chat&&unifiedChatIdentity==region&&
+                chatThread==thread&&(thread==null||thread.Unified.CustomerModel==model);
+            starting=true;
+            try{
+                var speech=StartPaidSpeech(current,text=>{
+                    if(!current()||String.IsNullOrWhiteSpace(text))return;
+                    if(command!=null){
+                        var phrase=text.Trim().TrimEnd('。','！','？','.','!','?').Trim();
+                        if(command(ScreenStopRequest(phrase)??phrase))return;
+                    }
+                    if(!current()||entry.IsReadOnly)return;
+                    entry.SelectedText=text;
+                    entry.CaretIndex=entry.SelectionStart+entry.SelectionLength;
+                },message=>{
+                    if(revision!=run)return;
+                    bool visible=current();
+                    stop();
+                    if(visible){
+                        if(feedback!=null)feedback(message);
+                        else enterpriseNotice.Text=message;
+                    }
+                });
+                if(speech==null)return;
+                if(!current()){speech.Dispose();return;}
+                listener=speech;
+                previousSendState=send.IsEnabled;
+                mic.Content="■";
+                send.IsEnabled=false;
+                if(started!=null)started();
+                if(current())notify("正在听写 · 再点麦克风停止");
+            }catch(Exception){
+                if(revision==run){stop();notify("无法启动听写，请检查麦克风。");}
+            }finally{starting=false;}
+        };
+#else
         SpeechRecognitionEngine listener=null;
         bool previousSendState=false;
         bool recognizing=false;
@@ -153,6 +226,7 @@ partial class Workspace {
                 notify("无法启动听写，请检查麦克风。");
             }
         };
+#endif
         entry.Unloaded+=(s,e)=>stop();
         return stop;
     }

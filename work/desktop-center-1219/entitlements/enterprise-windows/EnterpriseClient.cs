@@ -85,6 +85,8 @@ sealed partial class EnterpriseClient {
         public bool changeRequired, more, canReadBills, staffBills;
         public bool defaultTitle,groupChat,wakeAI,merged,localContent,external,unavailable,changed;
         public bool aiConsent,aiConsentAvailable;
+        public bool audioConsent,audioConsentAvailable,audioConsentReady;
+        public string audioConsentScope,audioModel,audioDestination,audioOwner;
         public string pendingRequest,pendingService,roomRevision;
         public long pendingSeq;
         public int pendingFiles;
