@@ -1,0 +1,13 @@
+name: Admin finance refund overlay
+on:
+  push:
+    branches: [admin-finance-receipts]
+    paths: ['jobs/admin-finance/**', '.github/workflows/admin-finance.yml']
+permissions:
+  contents: read
+jobs:
+  finance:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: admin-finance
+      platform: ubuntu-24.04
