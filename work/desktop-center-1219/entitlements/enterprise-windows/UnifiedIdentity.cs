@@ -237,13 +237,17 @@ partial class Workspace {
                 var title=name+(current?" · "+WalletCopy("当前"):lastCompanies.Contains(org)?" · "+WalletCopy("最近使用"):"");
                 var pick=IdentityChoiceButton(title,()=>{});
                 pick.Tag=org;pick.ToolTip=title;pick.HorizontalContentAlignment=HorizontalAlignment.Left;
+                pick.HorizontalAlignment=HorizontalAlignment.Stretch;
                 System.Windows.Automation.AutomationProperties.SetName(pick,title);
                 if(companyNumbers.ContainsKey(org)){
                     var company=memberships[org].company;
                     pick.DataContext=new{Company=company,Suffix=title.Substring(company.Length)};
                     pick.ContentTemplate=numberedCompany;
                 }
-                if(current)pick.Background=Ink("#e6f1ff");
+                if(current){
+                    pick.Background=Ink("#e6f1ff");
+                    pick.BorderBrush=Ink("#0759c7");
+                }
                 pick.Click+=async(s,e)=>await ApplyIdentitySelection(org,true);
                 item.Children.Add(pick);
                 items.Children.Add(item);

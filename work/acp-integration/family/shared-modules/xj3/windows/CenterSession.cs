@@ -779,7 +779,9 @@ partial class Workspace {
   menu.Opened+=(s,e)=>{
    enterpriseLanguageIndex=Math.Max(0,languages.SelectedIndex);
    urgent.Header=EnterpriseAccountText("紧急求助");
+   accountButton.Background=Ink("#e7f0ff");
   };
+  menu.Closed+=(s,e)=>accountButton.Background=Ink("#ffffff");
   urgent.Click+=(s,e)=>ShowAccountHelp();
   menu.Items.Add(urgent);
   menu.Template=UnifiedAccountMenu;
@@ -787,11 +789,15 @@ partial class Workspace {
   menu.BorderBrush=Ink("#d5e4f4");
   menu.BorderThickness=new Thickness(1);
   menu.Padding=new Thickness(5);
+  menu.UseLayoutRounding=true;
+  menu.SnapsToDevicePixels=true;
   menu.MinWidth=154;
   menu.Items.Add(new Separator{Template=UnifiedAccountMenuSeparator,
    Margin=new Thickness(8,4,8,4),Background=Ink("#d5e4f4")});
   foreach(var option in new[]{toolsOption,settingsOption,urgent,logoutOption}){
    option.Template=UnifiedAccountMenuItem;
+   option.FocusVisualStyle=null;
+   option.HorizontalAlignment=HorizontalAlignment.Stretch;
    option.Padding=new Thickness(10,7,10,7);
    option.Foreground=Ink("#17365a");
   }
