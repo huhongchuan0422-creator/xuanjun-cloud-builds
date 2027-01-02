@@ -41,7 +41,7 @@ partial class Workspace {
 
     static string ClawRequestId(Uri endpoint,string trace){
         if((!String.Equals(endpoint.Host,"claw.xuanjunai.xin",StringComparison.OrdinalIgnoreCase)&&
-           endpoint.AbsoluteUri!=FreeChat)||
+           !IsFreeEndpoint(endpoint.AbsoluteUri))||
            String.IsNullOrEmpty(trace))return null;
         var parts=trace.Split(new[]{'-'},3);
         return parts.Length==3&&parts[0].Length!=0&&parts[1].Length!=0&&
@@ -72,6 +72,15 @@ partial class Workspace {
     }
     const string FreeApi="https://xuanjunai.xin/free/v1/";
     const string FreeChat=FreeApi+"chat/completions";
+    const string FreeResponses=FreeApi+"responses";
+    static bool IsFreeEndpoint(string endpoint){
+        return endpoint==FreeChat||endpoint==FreeResponses;
+    }
+    static bool IsFreeProfile(CustomerModelSettings settings){
+        return settings!=null&&((settings.Endpoint==FreeChat&&settings.Protocol==CustomerChatCompletions)||
+            (settings.Endpoint==FreeResponses&&settings.Protocol==CustomerResponses))&&
+            !String.IsNullOrWhiteSpace(settings.Key)&&!settings.Key.Any(Char.IsControl);
+    }
     const string FreeBinding="free-v1:";
     static byte[] FreeScope(string owner){
         if(String.IsNullOrWhiteSpace(owner))throw new InvalidDataException();
@@ -86,8 +95,7 @@ partial class Workspace {
             var settings=new JavaScriptSerializer().Deserialize<CustomerModelSettings>(Encoding.UTF8.GetString(data));
             if(settings==null||String.IsNullOrWhiteSpace(settings.Model))throw new InvalidDataException();
             if(String.IsNullOrEmpty(settings.Protocol))settings.Protocol=CustomerChatCompletions;
-            if(free&&(settings.Endpoint!=FreeChat||settings.Protocol!=CustomerChatCompletions||
-               String.IsNullOrWhiteSpace(settings.Key)||settings.Key.Any(Char.IsControl)))throw new InvalidDataException();
+            if(free&&!IsFreeProfile(settings))throw new InvalidDataException();
             if(CustomerRawOnly(protocol)?settings.Protocol!=protocol:CustomerRawOnly(settings.Protocol))
                 throw new InvalidDataException();
             ValidateCustomerDestination(settings);
@@ -97,8 +105,7 @@ partial class Workspace {
 
     static void SaveCustomerModel(string owner,CustomerModelSettings settings,bool free=false){
         ValidateCustomerDestination(settings);
-        if(free&&(settings.Endpoint!=FreeChat||settings.Protocol!=CustomerChatCompletions||
-           String.IsNullOrWhiteSpace(settings.Model)||String.IsNullOrWhiteSpace(settings.Key)||settings.Key.Any(Char.IsControl)))
+        if(free&&(!IsFreeProfile(settings)||String.IsNullOrWhiteSpace(settings.Model)))
             throw new InvalidDataException();
         var scope=free?FreeScope(owner):CustomerProtocolScope(owner,settings.Protocol);
         var path=CustomerModelPath(scope);

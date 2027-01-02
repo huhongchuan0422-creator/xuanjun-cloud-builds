@@ -142,7 +142,7 @@ partial class Workspace {
     void ShowPro(){ShowProModelPicker(null,null);}
     void ShowDirectModels(){
         var selected=chatThread==null||chatThread.Unified==null?null:chatThread.Unified.CustomerModel;
-        ShowProModelPicker(null,null,true,selected!=null&&selected.Endpoint==FreeChat);
+        ShowProModelPicker(null,null,true,selected!=null&&IsFreeEndpoint(selected.Endpoint));
     }
     void ShowFreeModels(){ShowProModelPicker(null,null,true,true);}
 
@@ -154,7 +154,7 @@ partial class Workspace {
     }
     static bool ClawCatalogAvailable(CustomerModelSettings profile){
         if(profile==null||String.IsNullOrWhiteSpace(profile.Key)||profile.Key.Any(Char.IsControl))return false;
-        if(profile.Endpoint==FreeChat)return profile.Protocol==CustomerChatCompletions;
+        if(IsFreeEndpoint(profile.Endpoint))return IsFreeProfile(profile);
         var uri=CustomerModelEndpoint(profile.Endpoint);
         return uri.IsDefaultPort&&uri.Host.Equals("claw.xuanjunai.xin",StringComparison.OrdinalIgnoreCase)&&
             ((profile.Protocol==CustomerChatCompletions&&uri.PathAndQuery=="/v1/chat/completions")||
@@ -162,7 +162,7 @@ partial class Workspace {
     }
     static async Task<string[]> ClawAccountModels(CustomerModelSettings profile,CancellationToken token){
         if(!ClawCatalogAvailable(profile))throw new InvalidDataException();
-        var request=(HttpWebRequest)WebRequest.Create(profile.Endpoint==FreeChat?FreeApi+"models":"https://claw.xuanjunai.xin/v1/models");
+        var request=(HttpWebRequest)WebRequest.Create(IsFreeEndpoint(profile.Endpoint)?FreeApi+"models":"https://claw.xuanjunai.xin/v1/models");
         request.AllowAutoRedirect=false;
         request.UseDefaultCredentials=false;
         request.Proxy=null;
@@ -247,7 +247,7 @@ partial class Workspace {
                 CustomerModelSettings profile;
                 try{profile=ReadCustomerProfile(ownerId,protocol,free);}
                 catch{unreadable=true;continue;}
-                if(profile==null||free!=(profile.Endpoint==FreeChat))continue;
+                if(profile==null||free!=IsFreeEndpoint(profile.Endpoint))continue;
                 var binding=CustomerDraftBinding(profile);
                 var destination=CustomerModelEndpoint(profile.Endpoint).Authority;
                 if(!listed){

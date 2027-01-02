@@ -261,15 +261,16 @@ partial class Workspace {
             return settings.Protocol+" · "+settings.Model+" · "+CustomerModelEndpoint(settings.Endpoint).GetLeftPart(UriPartial.Path);
         }
         CustomerModelSettings FreeGoalProfile(CustomerChatSelection selected){
-            if(selected==null||selected.Endpoint!=FreeChat||selected.CatalogSource==null||
+            if(selected==null||!IsFreeEndpoint(selected.Endpoint)||selected.CatalogSource==null||
                !selected.CatalogSource.StartsWith(FreeBinding,StringComparison.Ordinal))return null;
             var saved=ReadSelectedProfile(user,selected);
-            return saved!=null&&saved.Endpoint==FreeChat&&saved.Model==selected.Model&&
+            return saved!=null&&IsFreeProfile(saved)&&saved.Endpoint==selected.Endpoint&&
+                saved.Protocol==selected.Protocol&&saved.Model==selected.Model&&
                 CustomerChatProfileKey(saved)==selected.Credential?saved:null;
         }
         List<CustomerModelSettings> Profiles(CustomerChatSelection selected){
             var profiles=new List<CustomerModelSettings>();
-            if(selected!=null&&selected.Endpoint==FreeChat){
+            if(selected!=null&&IsFreeEndpoint(selected.Endpoint)){
                 try{
                     var free=FreeGoalProfile(selected);
                     if(free!=null)profiles.Add(free);
@@ -341,7 +342,7 @@ partial class Workspace {
                 profiles.FindIndex(profile=>profile.Protocol==conversationModel.Protocol&&profile.Model==conversationModel.Model&&
                     profile.Endpoint==conversationModel.Endpoint&&CustomerChatProfileKey(profile)==conversationModel.Credential)+1;
             content.Children.Add(Text("只发送选中连接的子任务正文。未选项不派发，不附带聊天、文件和其他子任务。"));
-            if(conversationModel!=null&&conversationModel.Endpoint==FreeChat)
+            if(conversationModel!=null&&IsFreeEndpoint(conversationModel.Endpoint))
                 content.Children.Add(Text("仅使用当前对话选定的免费专区模型。核对后才会派发。"));
             else if(inherited>0)content.Children.Add(Text("已带入当前对话的模型。可更改模型或选择不发送，核对后才会派发。"));
             if(profiles.Count==0)content.Children.Add(Text("当前 AI 服务暂不可用。未派发任务。"));
@@ -474,7 +475,7 @@ partial class Workspace {
             try{
                 var selected=pick.Settings;
                 var bound=thread.Unified.CustomerModel;
-                var settings=selected.Endpoint==FreeChat||bound!=null&&bound.Endpoint==FreeChat?
+                var settings=IsFreeEndpoint(selected.Endpoint)||bound!=null&&IsFreeEndpoint(bound.Endpoint)?
                     FreeGoalProfile(bound):ReadCustomerProfile(user,selected.Protocol);
                 if(!Current()||stopped||item.Request!=null||pick.Text!=item.Body){stopped=true;return;}
                 if(settings==null||CustomerDraftBinding(settings)!=CustomerDraftBinding(selected)){

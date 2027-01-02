@@ -47,6 +47,17 @@ partial class Workspace {
  string WalletRechargeNotice(){
   return WalletCopy(session==null?"登录后查看本人余额与流水":"充值服务暂不可用。");
  }
+ string WalletIncomeText(CenterSession.Statement report){
+  var amounts=new List<string>();
+  if(report!=null){
+   if(report.earningsFen>=0&&report.earningsFen<=9007199254740991L)
+    amounts.Add(WalletCopy("人民币")+" "+WalletIncomeYuan(report.earningsFen));
+   var usdt=report.earningsUsdt;
+   if(usdt>=0&&decimal.Round(usdt.Value,6)==usdt.Value)
+    amounts.Add("USDT "+usdt.Value.ToString("0.00####",CultureInfo.InvariantCulture));
+  }
+  return amounts.Count==0?WalletCopy("暂未取得本人明细"):String.Join("  ",amounts);
+ }
  string WithdrawableText(CenterSession.Statement report){
   var amounts=new List<string>();
   if(report!=null){
@@ -97,7 +108,7 @@ partial class Workspace {
   openOrders.FontSize=14;openOrders.RenderTransform=new System.Windows.Media.TranslateTransform(-3,0);
   openOrders.Foreground=Ink("#10243f");openOrders.Padding=new Thickness(0);openOrders.FontWeight=FontWeights.Bold;openOrders.MinHeight=23;
   openOrders.BorderThickness=new Thickness(0);openOrders.ToolTip=WalletCopy("订单账单");records.Children.Add(openOrders);
-  var filters=new WrapPanel();
+  var filters=new WrapPanel{UseLayoutRounding=true,SnapsToDevicePixels=true};
   var start=new DatePicker{Name="WalletStatementFrom",FontSize=14};
   var end=new DatePicker{Name="WalletStatementTo",FontSize=14};
   var results=new StackPanel();var owner=session;
@@ -134,12 +145,14 @@ partial class Workspace {
    var report=verified==null?null:verified.statement;
    if(withdrawable!=null)withdrawable.Text=WithdrawableText(report);
    if(gift!=null)RenderWalletVouchers(verified,totals,tickets);
-   if(income!=null)income.Text=WalletCopy("暂未取得本人流水");
+   if(income!=null){
+    WalletAmountStyle(income);
+    income.Text=WalletIncomeText(report);
+   }
    if(report!=null){
-    if(storedText!=null&&report.storedUsdt>=0&&StoredText().StartsWith("¥"))storedText.Text=WalletCopy("人民币")+" "+StoredText()+"  USDT "+report.storedUsdt.Value.ToString("0.00####",CultureInfo.InvariantCulture);
-    if(income!=null&&report.earningsFen>=0&&report.earningsUsdt>=0){
-     WalletAmountStyle(income);
-     income.Text=WalletCopy("人民币")+" "+WalletIncomeYuan(report.earningsFen)+"  USDT "+report.earningsUsdt.Value.ToString("0.00####",CultureInfo.InvariantCulture);
+    if(storedText!=null&&report.storedUsdt>=0&&decimal.Round(report.storedUsdt.Value,6)==report.storedUsdt.Value){
+     var yuan=StoredText();
+     storedText.Text=(yuan.StartsWith("¥")?WalletCopy("人民币")+" "+yuan+"  ":"")+"USDT "+report.storedUsdt.Value.ToString("0.00####",CultureInfo.InvariantCulture);
     }
    }
    if(start.SelectedDate>end.SelectedDate){results.Children.Add(Text(WalletCopy("结束日期早于开始日期")));return;}
@@ -275,8 +288,12 @@ partial class Workspace {
     calendarBody=null;
    };
    var format=WalletCopy("年 /月/日");
-   var hint=SizedText(format,format.Length>8?11:13,false);hint.TextWrapping=TextWrapping.NoWrap;hint.IsHitTestVisible=false;hint.VerticalAlignment=VerticalAlignment.Center;
-   hint.Margin=new Thickness(12,0,28,0);hint.Background=System.Windows.Media.Brushes.White;hint.Foreground=filterText;
+   var hintLabel=SizedText(format,format.Length>8?11:13,false);
+   hintLabel.TextWrapping=TextWrapping.NoWrap;hintLabel.Margin=new Thickness(0);
+   hintLabel.Foreground=filterText;hintLabel.Background=System.Windows.Media.Brushes.White;
+   var hint=new Viewbox{Child=hintLabel,Stretch=System.Windows.Media.Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,
+    IsHitTestVisible=false,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,
+    Margin=new Thickness(12,0,28,0)};
    if(entry.SelectedDate.HasValue)hint.Visibility=Visibility.Collapsed;
    entry.SelectedDateChanged+=(s,e)=>hint.Visibility=entry.SelectedDate.HasValue?Visibility.Collapsed:Visibility.Visible;
    entry.IsKeyboardFocusWithinChanged+=(s,e)=>hint.Visibility=entry.IsKeyboardFocusWithin||entry.SelectedDate.HasValue?Visibility.Collapsed:Visibility.Visible;
@@ -304,6 +321,20 @@ partial class Workspace {
    statementNotice="正在读取流水…";
    refreshStatement();
    try{
+    // Some deployments expose the first page only in the authenticated
+    // benefits snapshot and require a cursor on every statement_page request.
+    var latest=await Task.Run(()=>owner.Read());
+    if(!currentRead())return;
+    if(latest==null||!latest.verifiedOwner){
+     statementNotice="暂未取得本人流水，请重新查询。";
+     return;
+    }
+    balance=latest;
+    if(latest.statement!=null&&latest.statement.entries!=null){
+     statementNotice=null;
+     return;
+    }
+    // Only a verified snapshot without a page may need the separate reader.
     try{
      var page=await Task.Run(()=>owner.StatementFirst());
      if(!currentRead())return;
@@ -311,16 +342,7 @@ partial class Workspace {
      statementNotice=null;
      return;
     }catch(CenterSession.StatementPageUnsupported){
-     // An older deployment only supports statement_page with a cursor.
-    }
-    {
-     if(!currentRead())return;
-     var latest=await Task.Run(()=>owner.Read());
-     if(!currentRead())return;
-     bool verifiedLatest=latest!=null&&latest.verifiedOwner;
-     statementNotice=verifiedLatest&&latest.statement!=null&&latest.statement.entries!=null
-      ?null:"暂未取得本人流水，请重新查询。";
-     if(verifiedLatest)balance=latest;
+     if(currentRead())statementNotice="暂未取得本人流水，请重新查询。";
     }
    }catch(CenterSession.Expired){
     if(currentRead())ForgetAccount();
@@ -341,7 +363,8 @@ partial class Workspace {
   foreach(var command in new[]{query,reset}){
    command.Template=filterButton;command.FontFamily=NativeTypeface;command.FontSize=NativeBody;
    command.Padding=new Thickness(7,0,7,0);
-   command.MinHeight=0;command.Height=29;command.Foreground=filterText;command.BorderBrush=filterOutline;
+   command.MinHeight=29;command.Height=Double.NaN;command.VerticalAlignment=VerticalAlignment.Center;
+   command.Foreground=filterText;command.BorderBrush=filterOutline;
    filters.Children.Add(command);
   }
   results.Margin=new Thickness(0,6,0,0);records.Children.Add(filters);records.Children.Add(results);
@@ -403,14 +426,28 @@ partial class Workspace {
     (!available.HasValue||report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen==available||
      lowerBound&&report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen>=available);
    long? received=null,spent=null,expired=null;
+   bool receivedMinimum=false,spentMinimum=false,expiredMinimum=false;
    if(tracked){
     received=report.couponReceivedFen.Value;spent=report.couponSpentFen.Value;expired=report.couponExpiredFen.Value;
     available=received-spent-expired;lowerBound=false;
    }else if(hasVoucherRows){
     received=vouchers.Sum(v=>v.faceFen);
-    if(vouchers.All(v=>v.spentFen.HasValue)){
-     spent=vouchers.Sum(v=>v.spentFen.Value);
-     expired=vouchers.Where(v=>v.state!="available").Sum(v=>v.faceFen-v.spentFen.Value);
+    var known=vouchers.Where(v=>v.spentFen.HasValue).ToArray();
+    spent=known.Sum(v=>v.spentFen.Value);
+    expired=known.Where(v=>v.state!="available").Sum(v=>v.faceFen-v.spentFen.Value);
+    if(known.Length!=vouchers.Length){
+     spentMinimum=expiredMinimum=true;
+     if(spent==0)spent=null;
+     if(expired==0)expired=null;
+    }
+   }else if(verified!=null&&verified.rule=="WEB-23"&&(activeNew||activeInvites)){
+    // Active tickets only prove a minimum issuance. Face value is never
+    // used as the remaining balance or as the amount already redeemed.
+    received=(activeNew?100000L:0L)+(activeInvites?invites.faceFen*(long)invites.count:0L);
+    receivedMinimum=true;
+    if(activeNew&&coupon.remainingFen<100000){
+     spent=100000L-coupon.remainingFen;
+     spentMinimum=true;
     }
    }
    if(currentView==labels["wallet"]&&summaryText!=null)summaryText.Visibility=tracked||hasVoucherRows||activeNew||activeInvites?
@@ -424,7 +461,8 @@ partial class Workspace {
      amountLabel.VerticalAlignment=VerticalAlignment.Center;
      amountLabel.Margin=new Thickness(0,0,6,0);
      row.Children.Add(amountLabel);
-     bool minimum=caption=="可用券额"&&lowerBound;
+     bool minimum=caption=="可用券额"?lowerBound:caption=="累计获赠"?receivedMinimum:
+      caption=="已消费"?spentMinimum:expiredMinimum;
      var value=SizedText(fen.HasValue?(minimum?"≥ ¥":"¥")+(fen.Value/100m).ToString("N2"):"—",caption=="可用券额"?18:13,caption=="可用券额");
      value.Foreground=Ink("#123c74");
      value.Margin=new Thickness(0,1,6,1);
@@ -569,8 +607,18 @@ partial class Workspace {
     storedText=(TextBlock)((StackPanel)Card(WalletCopy("储值余额"),StoredText()).Child).Children[1];
     if(session!=null)ShowPersonalWalletStatement();
     break;
-   case WalletPage.Earnings:
-    Card(WalletCopy("收入余额"),unknown);WalletReferralDetails();break;
+   case WalletPage.Earnings:{
+    var detail=(TextBlock)((StackPanel)Card(WalletCopy("收入余额"),unknown).Child).Children[1];
+    if(session!=null){
+     var owner=session;
+     refreshStatement=()=>{
+      if(session==owner&&currentView==labels["wallet"])
+       detail.Text=WalletIncomeText(balance!=null&&balance.verifiedOwner?balance.statement:null);
+     };
+     refreshStatement();
+    }
+    WalletReferralDetails(detail);break;
+   }
    case WalletPage.Recharge:
    case WalletPage.StoredWithdraw:
    case WalletPage.EarningsWithdraw:{
@@ -777,11 +825,11 @@ partial class Workspace {
   }
   else if(target.Children.Count==0)target.Children.Add(Text(WalletCopy("暂无可核对的服务订单。")));
  }
- void WalletReferralDetails(){
+ void WalletReferralDetails(TextBlock income){
   var owner=session;if(owner==null)return;
   var card=(StackPanel)Card(WalletCopy("返佣明细"),"").Child;
   var records=new StackPanel();card.Children.Add(records);
-  clearWalletRecords=()=>records.Children.Clear();
+  clearWalletRecords=()=>{income.Text="";records.Children.Clear();};
   Button refresh=null;
   Func<Task> read=async()=>{
    int epoch=walletViewEpoch;

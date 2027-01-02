@@ -1621,7 +1621,7 @@ partial class Workspace {
 #if UNIFIED
   bool personalSource=chatThread!=null&&session!=null&&UnifiedChatAllowed(chatThread)&&!IsUnifiedEnterprise(chatThread);
   bool platformSelected=personalSource&&chatThread.Unified.CustomerModel==null&&chatThread.Unified.Pro!=null;
-  bool freeSelected=personalSource&&chatThread.Unified.CustomerModel!=null&&chatThread.Unified.CustomerModel.Endpoint==FreeChat;
+  bool freeSelected=personalSource&&chatThread.Unified.CustomerModel!=null&&IsFreeEndpoint(chatThread.Unified.CustomerModel.Endpoint);
   var pro=ChatPill(EnterpriseAccountText("超能力 Pro"),ShowPro);
   pro.Name="ProOpen";
 #else

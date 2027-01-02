@@ -18,13 +18,33 @@ partial class Workspace {
     DateTime nextCenterRenew;
     bool centerRenewing;
 
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int GetCurrentPackageFamilyName(ref uint length,StringBuilder family);
+
     static readonly Lazy<string> centerLoginScope=new Lazy<string>(()=>{
-        // Use the installation directory, never the version or a preview build's working directory.
+        // Keep unpackaged previews and MSI installations isolated by their original directory.
         var location=Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory)
             .TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant();
         string scope;
         using(var sha=SHA256.Create())
             scope=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(location))).Replace("-","");
+        // MSIX directories contain the version. Pin this installation's existing opaque
+        // scope to the OS-reported package family, without enumerating or copying credentials.
+        try{
+            uint length=128;
+            var family=new StringBuilder((int)length);
+            if(GetCurrentPackageFamilyName(ref length,family)!=0||family.Length==0)return scope;
+            using(var key=Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
+                @"Software\Xuanjun\U1\PackageLogin\"+family.ToString())){
+                var saved=key.GetValue("Scope") as string;
+                if(saved!=null&&saved.Length==64&&Array.TrueForAll(saved.ToCharArray(),Uri.IsHexDigit))
+                    return saved.ToUpperInvariant();
+                key.SetValue("Scope",scope,Microsoft.Win32.RegistryValueKind.String);
+            }
+        }catch(EntryPointNotFoundException){}
+        catch(UnauthorizedAccessException){}
+        catch(System.Security.SecurityException){}
+        catch(IOException){}
         return scope;
     });
     static readonly Lazy<CenterSessionStore> centerLoginStore=new Lazy<CenterSessionStore>(()=>{
@@ -197,7 +217,9 @@ partial class Workspace {
         ShowProjectHint();
         DrawChatList();
         StartUnifiedEdition(edition,restored);
-        ShowView(labels["assistant"]);
+        // Install the same navigation handler used by a click before selecting the
+        // landing page. The first personal login has no enterprise rail to do this.
         if(restored==null)ConfigureUnifiedBusinessNavigation(false);
+        ShowView(labels["assistant"]);
     }
 }

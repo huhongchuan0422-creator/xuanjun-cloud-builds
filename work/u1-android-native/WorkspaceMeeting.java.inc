@@ -57,7 +57,7 @@
         }
         void openCall(){
             panel.addView(text(selected.profile.model+" · "+(thread==null?"当前话题":"企业私聊"),16,INK,true));
-            panel.addView(text("语音在本机转写，逐句发送给当前模型，由本人连接计费。沿用本话题问答，不发送草稿或待选附件。"+
+            panel.addView(text("语音在本机转写，逐句发送给当前模型，"+(selected.profile.freeZone()?"使用免费算力。":"由本人连接计费。")+"沿用本话题问答，不发送草稿或待选附件。"+
                 (thread!=null&&thread.employee!=null?"包含当前数字员工的名称、岗位和部门。":""),13,INK,false),lp(-1,-2,6));
             state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             panel.addView(state,lp(-1,-2,10));
@@ -152,8 +152,8 @@
                         String phrase=lines==null||lines.isEmpty()?null:lines.get(0);
                         if(phrase==null||phrase.trim().isEmpty()){listen();return;}
                         String command=phrase.trim().replaceFirst("[。！？.!?]+$","");
-                        if("挂断通话".equals(command)||"结束通话".equals(command)){hangup();return;}
-                        if("暂停通话".equals(command)){pause("已暂停。");return;}
+                        if(command.matches("挂断(通话)?|掛斷(通話)?|结束通话|結束通話|(?i:hang up|end call)")){hangup();return;}
+                        if(command.matches("暂停通话|暫停通話|(?i:pause call)")){pause("已暂停。");return;}
                         ask(phrase);
                     }
                 });
@@ -300,28 +300,35 @@
             card.addView(text("请从消息里的企业共享群聊进入会议。",14,INK,false),lp(-1,-2,10));return;
         }
         card.addView(text(current.roomTitle,14,INK,false),lp(-1,-2,8));
+        if(!current.available()){
+            card.addView(button("返回聊天",false,()->{if(meeting==current&&active("meeting"))back();}),lp(-1,dp(44),10));
+            return;
+        }
+        int revision=current.invitationRevision;
         boolean ready=current.available()&&!current.preparing();
         NativeMeetingSignaling.Snapshot snapshot=current.room;
         boolean canInvite=snapshot==null||current.joined&&snapshot.selfId.equals(snapshot.caller);
         TextView invite=button("邀请通话",false,()->{
-            if(meeting!=current||!current.available())return;
+            if(meeting!=current||!current.available()||revision!=current.invitationRevision)return;
             meetingSelected.clear();meetingExperts=false;
-            meetingInvitationRevision=current.invitationRevision;
+            meetingInvitationRevision=revision;
             show("meeting-invite");current.loadChoices();
         });
         invite.setEnabled(ready&&canInvite);
         card.addView(invite,lp(-1,dp(44),10));
-        TextView start=button(current.canJoin()?"接听通话":"开始通话",true,()->{
-            if(meeting!=current)return;
-            if(current.canJoin()){current.join();return;}
+        TextView start=button(snapshot!=null?"接听通话":"开始通话",true,()->{
+            if(meeting!=current||revision!=current.invitationRevision)return;
+            if(snapshot!=null){if(current.canJoin())current.join(snapshot.call);return;}
             LinearLayout note=col();note.addView(text("将呼叫本对话内全部成员。",15,INK,false));
-            note.addView(button("开始通话",true,()->{overlay.dismiss();if(meeting==current)current.startAll();}),
+            note.addView(button("开始通话",true,()->{overlay.dismiss();if(meeting==current&&active("meeting"))current.startAll(revision);}),
                 lp(-1,dp(44),10));
             dialog("开始通话",note);
         });
         start.setEnabled(ready&&!current.joined);
         card.addView(start,lp(-1,dp(44),10));
-        TextView end=button(current.incoming()?"拒绝":"结束通话",false,current::end);
+        TextView end=button(current.incoming()?"拒绝":"结束通话",false,()->{
+            if(meeting==current&&revision==current.invitationRevision)current.end();
+        });
         end.setEnabled(current.available()&&(current.room!=null||current.preparing()));
         card.addView(end,lp(-1,dp(44),10));
         if(!current.joined)return;
@@ -369,7 +376,7 @@
         main.addView(tabs,lp(-1,dp(44),6));
         main.addView(text(current.status,14,INK,false),lp(-1,-2,10));
         TextView send=button("邀请通话",true,()->{
-            if(meeting==current)current.invite(new LinkedHashSet<>(meetingSelected));
+            if(meeting==current&&active("meeting-invite"))current.invite(new LinkedHashSet<>(meetingSelected),meetingInvitationRevision);
         });
         send.setEnabled(current.available()&&!current.preparing()&&!meetingSelected.isEmpty());
         for(NativeMeetingSignaling.Candidate item:current.candidates){

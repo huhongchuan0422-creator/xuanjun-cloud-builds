@@ -371,7 +371,9 @@ partial class Workspace {
   try{
     if(body!=null){
      r.Method="POST";r.ContentType="application/json";r.Headers["Origin"]=Origin;
-     var bytes=Encoding.UTF8.GetBytes(json.Serialize(body));
+     var payload=json.Serialize(body);
+     if(op=="referral"&&payload=="{\"op\":\"read\"}")r.Headers["X-XJ-Referral-View"]="statement-v1";
+     var bytes=Encoding.UTF8.GetBytes(payload);
     try{
      r.ContentLength=bytes.Length;
      // Keep the existing connection/upload deadline, never a deadline on the supplier's generation.

@@ -260,7 +260,13 @@ def pages():
             top.addView(new View(a),lp(dp(46),dp(46),0));
         }else if("company".equals(page)){
             top.removeAllViews();top.addView(navigationControl(),lp(dp(46),dp(46),0));
-            top.addView(heading,weight(-1));top.addView(circle(0xf130,"重新读取授权",this::refreshCompanyAuthorization),lp(dp(46),dp(46),0));
+            LinearLayout center=line();center.setGravity(Gravity.CENTER);
+            companyLogo=new ImageView(a);companyLogo.setImageResource(R.drawable.xuanjun);
+            companyLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            center.addView(companyLogo,lp(dp(66),dp(42),0));
+            heading.setPadding(dp(8),0,dp(8),0);center.addView(heading,lp(-2,-1,0));
+            top.addView(center,weight(-1));companyShortcut=new FrameLayout(a);
+            top.addView(companyShortcut,lp(dp(46),dp(46),0));companyHeader(null);
         }
         root.addView(top,lp(-1,dp(65),0));''')
     s=replace(s,'head.addView(close,lp(dp(44),dp(44),0));v.addView(head);',

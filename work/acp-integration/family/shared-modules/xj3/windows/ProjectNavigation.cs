@@ -172,6 +172,10 @@ partial class Workspace{
   generation++;active=null;editor=null;identity=null;authorized=null;
   featureButtons.Clear();sections.Clear();positions.Clear();lastFeature.Clear();projectTree.Children.Clear();projectChatLists.Clear();
   draft.Clear();picked.Clear();Array.Clear(requestDraft,0,requestDraft.Length);Array.Clear(offerDraft,0,offerDraft.Length);
+#if UNIFIED
+  // Losing a project grant must not redirect a signed-in user to the workbench.
+  if(session!=null){ShowView(labels["assistant"]);return;}
+#endif
   ShowView("工作台");
  }
  void SetProjects(string tenant,string account,string sessionRef,Feature[] grants,Func<Feature,bool> check){

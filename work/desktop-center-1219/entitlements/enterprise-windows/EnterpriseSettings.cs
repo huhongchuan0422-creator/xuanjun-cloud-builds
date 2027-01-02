@@ -548,10 +548,11 @@ partial class Workspace {
                 string unit=CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}");
                 return String.IsNullOrEmpty(original)?"":String.Format(unit,original)+"\n";
             };
+            Func<string> publishedPrice=()=>String.Format(CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}"),
+                CashierText("已发布价")+" "+Yuan(price)+UnitEstimate(data,selected));
             Func<string> unavailablePrice=()=>{
                 string text=catalogPrice();
-                if(published)text+=String.Format(CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}"),
-                    CashierText("已发布价")+" "+Yuan(price)+UnitEstimate(data,selected))+"\n";
+                if(published)text+=publishedPrice()+"\n";
                 if(text.Length>0&&(selected=="patent"||selected=="trademark"))text+=CashierText("官费另计")+"\n";
                 return text+(data.pricesAvailable==false||data.prices==null?CashierText("暂未取得已发布价，请刷新。"):
                     published?CashierText("仅供查看，暂未开放购买。"):CashierText("暂无可购买的报价。"));
@@ -601,16 +602,14 @@ partial class Workspace {
                 purchase.Children.Add(buy);
                 labels.Add(()=>{
                     buy.Content=CashierText(purchaseLabel);
-                    priceLine.Text=String.Format(CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}"),Yuan(price)+estimate);
+                    priceLine.Text=catalogPrice()+publishedPrice();
                     explanation.Text="";
                     if(enterpriseLanguageIndex==0){
                         explanation.Text=geo?"":selected=="patent"?"可提前增购，付款后计入可用次数，留待后续申请。":
                             "可以提前增购，付款后按实际回执计入可用权益。";
                         if(rights.Length!=0)buy.Content=geo?"续购 GEO 优化":"继续购买次数";
-                        priceLine.Text="¥"+(price/100m).ToString("0.##",CultureInfo.InvariantCulture)+estimate+(geo?" / 30 天":" / 件");
                     }
                     if(selected=="patent"||selected=="trademark")priceLine.Text+=" · "+CashierText("官费另计");
-                    priceLine.Text=catalogPrice()+priceLine.Text;
                     explanation.Visibility=String.IsNullOrEmpty(explanation.Text)?Visibility.Collapsed:Visibility.Visible;
                 });
             }else{
@@ -630,7 +629,7 @@ partial class Workspace {
                 var patentPrice=EnterpriseLabel("",SectionSize,true);
                 Action updatePatentPrice=()=>{
                     if(!priced){patentPrice.Text=unavailablePrice();return;}
-                    string quote="¥"+(price/100m).ToString("0.##",CultureInfo.InvariantCulture)+UnitEstimate(data,selected)+" / 件";
+                    string quote=publishedPrice();
                     string governmentFee=CashierText("官费另计");
                     string text=quote+" · "+governmentFee;
                     string displayed=text;
@@ -663,7 +662,8 @@ partial class Workspace {
                     caption.Margin=new Thickness(4,4,4,1);
                 }
                 if(priced){
-                    var buyMore=EnterprisePrimary(CashierText("购买次数"),()=>ServiceDialogWithEstimate(selected,price,null,UnitEstimate(data,selected)));
+                    var buyMore=EnterprisePrimary("",()=>ServiceDialogWithEstimate(selected,price,null,UnitEstimate(data,selected)));
+                    labels.Add(()=>buyMore.Content=CashierText("购买次数"));
                     buyMore.Template=EnterpriseButtonFace;buyMore.Margin=new Thickness(0,4,0,0);body.Children.Add(buyMore);
                 }else body.Children.Add(actions);
             }
@@ -1188,6 +1188,9 @@ partial class Workspace {
         return quote!=null&&quote.service==service&&quote.subject==subject&&quote.units==units&&
                quote.currency=="CNY"&&quote.price==price&&SelectedBenefitAmountsMatch(quote,price,benefit);
     }
+    static bool ServiceCheckoutAvailable(EnterpriseClient.Item quote){
+        return quote!=null&&quote.checkoutAvailable&&quote.readOnly!=true&&quote.canPurchase!=false;
+    }
     static bool SelectedBenefitAmountsMatch(EnterpriseClient.Item quote,long price,string benefit){
         return quote!=null&&price>0&&quote.benefit==benefit&&
                (quote.availableBenefits??new string[0]).Contains(benefit)&&
@@ -1410,7 +1413,7 @@ partial class Workspace {
             planSeatsLabel.VerticalAlignment=VerticalAlignment.Center;
             priceCaption=baseLabel;
         }
-        var units=new TextBox{Width=90,Text="1",Height=33,MaxLength=6,VerticalContentAlignment=VerticalAlignment.Center,
+        var units=new TextBox{Width=90,Text="1",Height=33,VerticalContentAlignment=VerticalAlignment.Center,
             TextAlignment=TextAlignment.Right,Padding=new Thickness(6,0,6,0),BorderBrush=Ink("#BECFE1"),
             Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='TextBox'>
@@ -1663,7 +1666,7 @@ partial class Workspace {
                 reserveNet|=coupon.IsEnabled;
                 renderQuote(read,count);
 #if UNIFIED
-                confirm.IsEnabled=brand||read.checkoutAvailable;
+                confirm.IsEnabled=brand||ServiceCheckoutAvailable(read);
 #else
                 confirm.IsEnabled=(!planPurchase&&!seats)||read.checkoutAvailable;
 #endif
@@ -1683,7 +1686,7 @@ partial class Workspace {
             string benefit=selectedBenefit(),subjectText=subject.Text.Trim();
             var locked=quote;
 #if UNIFIED
-            if(!brand&&(locked==null||!locked.checkoutAvailable))return;
+            if(!brand&&!ServiceCheckoutAvailable(locked))return;
 #endif
             if(placing||!current()||count==0||!(brand?StyleQuoteMatches(locked,service,styles,benefit):planPurchase?PlanEstimateMatches(locked,count,benefit,plan)&&locked.checkoutAvailable:
                 seats?SelectedSeatQuoteMatches(locked,count,benefit)&&locked.checkoutAvailable:

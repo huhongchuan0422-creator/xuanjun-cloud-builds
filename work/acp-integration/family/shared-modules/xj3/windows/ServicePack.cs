@@ -204,7 +204,7 @@ partial class Workspace {
    bool verified=signedIn&&balance!=null&&balance.verifiedOwner;
    var terms=verified&&!refreshing?OfferTerms():null;
    bool priced=terms!=null;
-   refresh.Content=WalletCopy(refreshing?"正在刷新":verified&&(foreign||!priced)?"核对报价":"刷新额度");
+   refresh.Content=WalletCopy(refreshing?"正在刷新":signedIn&&(foreign||!priced)?"核对报价":"刷新额度");
    headline.Text=priced?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
    if(foreign&&priced){
     var unit=terms.unitFen.Value/100m;

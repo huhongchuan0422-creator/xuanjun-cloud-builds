@@ -1949,8 +1949,12 @@ partial class Workspace {
         };
         var mic=Btn(VoiceCaption(),()=>{});
         ComposerTooltip(mic,MeetingText("语音录入"));
-        var phone=Btn(MeetingText("会议通话"),()=>{});
-        ComposerTooltip(phone,MeetingText("会议通话"));
+        Func<string> phoneCaption=()=>MeetingText("会议通话");
+#if UNIFIED
+        if(!groupChat)phoneCaption=PrivateVoiceCaption;
+#endif
+        var phone=Btn(phoneCaption(),()=>{});
+        ComposerTooltip(phone,phoneCaption());
         foreach(var action in new[]{screen,mention,send,mic,phone}){
             if(action==null)continue;
             action.Padding=new Thickness(12,4,12,4);
@@ -1968,7 +1972,12 @@ partial class Workspace {
             try{
                 stopDictation();
                 if(groupChat)await StartMeeting(target,entry);
-                else await InviteMember(target);
+#if UNIFIED
+                else if(!external&&selected!=null&&selected.own)
+                    ChoosePrivateEnterpriseVoice(null,()=>entry.IsLoaded&&activeChat==target&&routeCurrent());
+#else
+                else ShowAccountNotice("请在合并版私聊中发起 AI 通话。");
+#endif
             }catch(Exception){ShowAccountNotice("请求未确认，请检查连接后刷新核对。");}
         };
         var refreshChat=enterprisePageLocaleRefresh;
@@ -1976,13 +1985,13 @@ partial class Workspace {
             refreshChat();
             optimization.Content=MeetingText("智能优化");
             screen.Content="▣ "+MeetingText("看屏协助");send.Content=MeetingText("发送");
-            phone.Content=MeetingText("会议通话");
+            phone.Content=phoneCaption();
             if(!Equals(mic.Content,"■"))mic.Content=VoiceCaption();
             ComposerTooltip(attach,MeetingText("上传附件"));
             ComposerTooltip(screen,MeetingText("看屏协助"));
             ComposerTooltip(send,MeetingText("发送"));
             ComposerTooltip(mic,MeetingText("语音录入"));
-            ComposerTooltip(phone,MeetingText("会议通话"));
+            ComposerTooltip(phone,phoneCaption());
             if(mention!=null)mention.ToolTip=MeetingText("请 AI 结合本窗口讨论回复");
         };
         activeComposer=entry;

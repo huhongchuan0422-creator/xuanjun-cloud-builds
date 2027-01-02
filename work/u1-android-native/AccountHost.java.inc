@@ -437,7 +437,8 @@
             }
             companyIssue="";
             RequestScope scope=new RequestScope();
-            int attempt=++choice;
+            // A read-only catalogue shares the current identity generation with the home page.
+            int attempt=action.equals("services")?choice:++choice;
             if(action.equals("memberships")||action.equals("select")){companySession=null;companyVisible=false;}
             UnifiedMembership.Session selected=companySession;
             UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
@@ -476,7 +477,7 @@
                         });
                     }else{
                         if(selected==null)throw new IOException();
-                        JSONObject result=action.startsWith("section:")||action.equals("bills")||action.equals("enterprise_plan")
+                        JSONObject result=action.startsWith("section:")||action.equals("bills")||action.equals("enterprise_plan")||action.equals("services")
                             ?selected.openService(action,enterprise,live)
                             :selected.read(action.equals("company_sections")?"chat_list":action,enterprise);
                         runOnUiThread(()->{if(live.getAsBoolean()&&companySession==selected)rows.accept(result);});
@@ -486,7 +487,7 @@
                     runOnUiThread(()->{
                         if(!live.getAsBoolean())return;
                         if(!expired&&companySession==selected&&!(e instanceof com.xuanjun.mobile.CenterApi.AccessDenied)
-                                &&(action.equals("company_sections")||action.startsWith("section:")||
+                                &&(action.equals("company_sections")||action.equals("services")||action.startsWith("section:")||
                                    action.equals("enterprise_plan")||action.equals("bills"))){
                             unavailable.run();return;
                         }

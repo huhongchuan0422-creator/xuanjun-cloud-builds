@@ -116,6 +116,7 @@ public final class CustomerSettings {
             model=selection.profile.model;
             destination=java.net.URI.create(selection.profile.endpoint).getRawAuthority();
         }
+        String draftScope(){return binding;}
         boolean matches(Selection selection){
             return selection!=null&&owner.equals(selection.owner)&&revision.equals(selection.revision)&&
                 binding.equals(selection.binding);

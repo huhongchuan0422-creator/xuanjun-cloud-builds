@@ -302,7 +302,7 @@ partial class Workspace {
    if(step==0)email.Focus();else if(step==1)code.Focus();else if(step==2)password.Focus();else back.Focus();
   };
   Func<bool> validEmail=()=>{
-   if(email.Text.Trim().Contains("@"))return true;
+   if(ValidMemberAddress(email.Text.Trim()))return true;
    showNotice("请输入邮箱地址");email.Focus();return false;
   };
   Func<bool,Task> perform=async completing=>{
@@ -336,8 +336,9 @@ partial class Workspace {
    }finally{root.IsEnabled=true;token=secret=null;}
   };
   send.Click+=async(s,e)=>await perform(false);
-  existing.Click+=(s,e)=>{if(validEmail())move(1,"");};
+  existing.Click+=(s,e)=>{if(step==0&&root.IsEnabled&&validEmail())move(1,"");};
   advance.Click+=(s,e)=>{
+   if(step!=1||!root.IsEnabled)return;
    if(String.IsNullOrWhiteSpace(code.Password)){showNotice("请填写邮件中的重置码。");return;}
    move(2,"");
   };

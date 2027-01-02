@@ -339,10 +339,11 @@ partial class Workspace {
     static CustomerModelSettings ReadSelectedProfile(string owner,string protocol,string source,string model){
         bool free=source!=null&&source.StartsWith(FreeBinding,StringComparison.Ordinal);
         if(free){
-            if(protocol!=CustomerChatCompletions)return null;
+            if(protocol!=CustomerChatCompletions&&protocol!=CustomerResponses)return null;
             source=source.Substring(FreeBinding.Length);
         }
         var profile=ReadCustomerProfile(owner,protocol,free);
+        if(free&&(profile==null||profile.Protocol!=protocol))return null;
         if(source==null)return profile;
         if(profile==null||!ClawCatalogAvailable(profile)||CustomerDraftBinding(profile)!=source||
            String.IsNullOrWhiteSpace(model)||model.Any(Char.IsControl))return null;
@@ -364,7 +365,7 @@ partial class Workspace {
             selection=new CustomerChatSelection(settings.Endpoint,settings.Model,credential,settings.Protocol);
             selection.DraftOwner=owner.Id;
             selection.DraftBinding=CustomerDraftBinding(settings);
-            if(settings.Endpoint==FreeChat)selection.UseStream=true;
+            if(IsFreeEndpoint(settings.Endpoint))selection.UseStream=true;
             else if(settings.Protocol==CustomerGenerateContent)selection.UseStream=ValidateCustomerDestination(settings);
             state.CustomerConnections.Add(key,selection);
         }
@@ -644,7 +645,7 @@ partial class Workspace {
         var selection=thread.Unified.CustomerModel;
         if(selection==null||!CustomerChatActive(session,thread))return;
         thinking=draft.IsReadOnly=thread.Unified.Busy;
-        chatHint.Text=(selection.Endpoint==FreeChat?"免费算力 · ":"")+selection.Model+
+        chatHint.Text=(IsFreeEndpoint(selection.Endpoint)?"免费算力 · ":"")+selection.Model+
             (String.IsNullOrEmpty(selection.Status)?"":" · "+selection.Status);
         var owner=session;
         if(!thread.Unified.Busy){

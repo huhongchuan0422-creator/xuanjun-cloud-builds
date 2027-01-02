@@ -58,11 +58,15 @@ partial class Workspace {
         unifiedMeetingSend=null;sharedScreenOrg=unifiedMeetingOrg=null;
     }
 
+    string PrivateVoiceCaption(){
+        return enterpriseLanguageIndex==0?"与 AI 通话":enterpriseLanguageIndex==1?"與 AI 通話":"AI · "+MeetingText("会议通话");
+    }
     Button UnifiedMeetingButton(bool traditional){
         var item=chatThread;
         var caption=traditional?"會議通話":MeetingText("会议通话");
+        if(!item.GroupChat)caption=PrivateVoiceCaption();
         var button=ChatPill(caption,()=>{});
-        button.Name="ChatMeeting";button.ToolTip=item.GroupChat?caption:(traditional?"與 AI 通話":"与 AI 通话");
+        button.Name="ChatMeeting";button.ToolTip=caption;
         button.IsEnabled=UnifiedChatAllowed(item);
         button.Click+=async(s,e)=>{
             if(!button.IsLoaded||item!=chatThread||!UnifiedChatAllowed(item))return;
@@ -74,6 +78,45 @@ partial class Workspace {
             await StartUnifiedCall(button,item,room);
         };
         return button;
+    }
+    void ChoosePrivateEnterpriseVoice(ChatThread source,Func<bool> visible){
+        var owner=session;
+        var member=account;
+        var employee=source==null?null:source.Unified.Employee;
+        var revision=enterprise.SessionRevision;
+        Func<bool> current=()=>visible()&&owner!=null&&session==owner&&UnifiedBusinessActive()&&
+            SameMember(member,account)&&enterprise.SessionRevision==revision&&account.localContent&&
+            HasUnifiedMember(account)&&unifiedChatIdentity==member.org&&UnifiedGrant(member.org,member.grantRevision)&&
+            !thinking&&!startingMeeting&&meeting==null&&privateVoiceDialog==null&&incomingCallDialog==null&&
+            (source==null||source==chatThread&&UnifiedChatAllowed(source)&&!source.GroupChat&&
+             source.Unified.Org==member.org&&source.Unified.Employee==employee&&
+             source.Unified.CustomerModel==null&&!source.Unified.Busy);
+        if(!current()){
+            if(source!=null)chatHint.Text="请切回此企业并核对当前私聊授权后再通话。";
+            else ShowAccountNotice("请核对当前企业授权后再通话。");
+            return;
+        }
+        CustomerModelSettings settings;
+        try{settings=ChooseCustomerEnterpriseProfile(owner.Id);}
+        catch(Exception){MessageBox.Show(this,"暂时无法读取通话模型，未启用麦克风。","与 AI 通话");return;}
+        if(settings==null||!current())return;
+        string role=employee==null?"":"将随发言发送岗位名称、职责和部门。";
+        if(!ConfirmEnterpriseAction("与 AI 通话",UnifiedOwner(member.org)+" · "+settings.Model+
+            "\n使用本人连接计费，不扣企业余额。新建独立私聊，不带入原记录、草稿或附件。"+role+
+            "打开后点击开始通话才会启用麦克风。","新建私聊")||!current())return;
+        CustomerModelSettings latest;
+        try{latest=ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);}
+        catch(Exception){latest=null;}
+        if(latest==null||CustomerDraftBinding(latest)!=CustomerDraftBinding(settings)){
+            MessageBox.Show(this,"所选模型连接已变化，请重新选择。","与 AI 通话");return;
+        }
+        if(!current())return;
+        var thread=CreateChat(generalChat,"");
+        SelectCustomerConnection(owner,thread,latest);
+        if(employee!=null)thread.Unified.Employee=employee.Bind(source.Unified.RoomRevision);
+        thread.Title=employee==null?"与 AI 通话":employee.Name+" · 与 AI 通话";
+        OpenChat(thread);
+        if(chatThread==thread&&CustomerEnterpriseScope(owner,thread))OpenPrivateVoice(thread);
     }
     void OpenPrivateVoice(ChatThread item){
         if(privateVoiceDialog!=null){privateVoiceDialog.Activate();return;}
@@ -108,7 +151,11 @@ partial class Workspace {
                 state.Pro=null;
                 local=true;
                 ChatView();
-            }else chatHint.Text="请在本企业私聊中选择 AI 模型后发起通话。";
+            }else if(corporate){
+                var startEpoch=chatEpoch;
+                ChoosePrivateEnterpriseVoice(item,()=>chatEpoch==startEpoch&&currentView==labels["assistant"]&&active==null);
+                return;
+            }else chatHint.Text="请回到当前身份的私聊发起 AI 通话。";
             if(!local)return;
         }
         var epoch=chatEpoch;
@@ -122,9 +169,9 @@ partial class Workspace {
         var dialog=new Window{Owner=this,Title="与 AI 通话",Width=460,SizeToContent=SizeToContent.Height,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,Content=panel,
             ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface};
-        panel.Children.Add(Text(local?"本机模型 · Qwen2.5":selected.Model+" · "+(selected.Endpoint==FreeChat?"免费算力":CustomerModelEndpoint(selected.Endpoint).Authority),17,true));
+        panel.Children.Add(Text(local?"本机模型 · Qwen2.5":selected.Model+" · "+(IsFreeEndpoint(selected.Endpoint)?"免费算力":CustomerModelEndpoint(selected.Endpoint).Authority),17,true));
         panel.Children.Add(Text(local?"使用本机语音识别和播报，保留当前话题，不发送草稿和附件。":
-            "开始后，发言在本机转为文字，随本话题历史发送到所选模型。"+(selected.Endpoint==FreeChat?"不扣 Pro 额度。":"由本人连接计费。")+"不会发送未发草稿或附件。"+
+            "开始后，发言在本机转为文字，随本话题历史发送到所选模型。"+(IsFreeEndpoint(selected.Endpoint)?"不扣 Pro 额度。":"由本人连接计费。")+"不会发送未发草稿或附件。"+
             (state.Employee==null?"":"一并发送岗位名称、职责和部门。"),13));
         var status=Text("点击开始通话后才开启麦克风。",14,true);
         panel.Children.Add(status);

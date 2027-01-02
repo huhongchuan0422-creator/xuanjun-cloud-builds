@@ -130,12 +130,14 @@ final class UnifiedMembership {
             return null;
         }
         JSONObject openService(String action,Enterprise api,java.util.function.BooleanSupplier current)throws Exception{
-            if("enterprise_plan".equals(action)||"bills".equals(action)||action.startsWith("section:")){
+            if("enterprise_plan".equals(action)||"services".equals(action)||"bills".equals(action)||action.startsWith("section:")){
                 JSONObject me=api.read(bearer,"me");
                 member.verify(me);
                 if(!current.getAsBoolean())throw new IOException();
                 JSONObject result;
-                if("enterprise_plan".equals(action)){
+                if("services".equals(action)){
+                    result=api.read(bearer,action);
+                }else if("enterprise_plan".equals(action)){
                     if(!"admin".equals(member.role))throw new IOException();
                     result=api.read(bearer,action);
                 }else if("bills".equals(action)){

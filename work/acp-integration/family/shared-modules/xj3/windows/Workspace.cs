@@ -1903,6 +1903,18 @@ partial class Workspace:Window{
  }
  string CustomerFollowupStatus(CenterSession.ProjectList workspace){
   if(session==null)return "请先登录";
+#if UNIFIED
+  if(account!=null){
+   var org=account.org;
+   if(!HasUnifiedMember(account)||!UnifiedGrant(org,account.grantRevision))
+    return EnterpriseAccountText("当前企业或项目授权已变更。");
+   if(unifiedRoomErrors.Contains(org)||unifiedProjectDenied.Contains(org))
+    return EnterpriseAccountText("项目读取失败，请重试");
+   EnterpriseClient.Item[] projects;
+   if(!unifiedProjects.TryGetValue(org,out projects))return EnterpriseAccountText("正在读取项目…");
+   return projects.Length==0?EnterpriseAccountText("当前没有项目"):WalletCopy("项目")+" · "+projects.Length;
+  }
+#endif
   if(!SourceReady(workspace,"projects")||workspace.projects==null)return ProjectOverviewText("暂时无法读取项目清单");
   if(workspace.projects.Length==0)return "暂无获授权的客户跟进项目";
   if(featureButtons.Keys.Any(f=>f.Id=="customer-consulting-followup"&&authorized!=null&&authorized(f)))return null;
@@ -1912,6 +1924,9 @@ partial class Workspace:Window{
   var owner=session;
   var epoch=generation;
   Func<Feature,bool> allowed=feature=>owner!=null&&session==owner&&generation==epoch&&
+#if UNIFIED
+   account==null&&
+#endif
    currentView=="经营助手"&&featureButtons.ContainsKey(feature)&&authorized!=null&&authorized(feature);
   var entries=featureButtons.Keys.Where(feature=>feature.Id=="customer-consulting-followup"&&allowed(feature)).ToArray();
   Action<Feature> enter=feature=>{
@@ -1926,7 +1941,39 @@ partial class Workspace:Window{
   title.Margin=new Thickness(4,8,4,6);panel.Children.Add(title);
   if(entries.Length==0){
    var workspace=owner==null?null:owner.Applications;
-   panel.Children.Add(Text(Translate(CustomerFollowupStatus(workspace))));
+   var status=Text(Translate(CustomerFollowupStatus(workspace)));
+   panel.Children.Add(status);
+#if UNIFIED
+   // Personal feature grants never authorize an enterprise project.
+   if(account!=null){
+    var member=account;
+    var org=member.org;
+    var revision=member.grantRevision;
+    Func<bool> current=()=>session==owner&&currentView=="经营助手"&&panel.Children.Contains(status)&&
+     SameMember(account,member)&&HasUnifiedMember(member)&&UnifiedGrant(org,revision);
+    Action<string> render=changed=>{
+     if(changed!=org||!panel.Children.Contains(status))return;
+     status.Text=current()?Translate(CustomerFollowupStatus(null)):EnterpriseAccountText("当前企业或项目授权已变更。");
+    };
+    status.Loaded+=(s,e)=>{
+     if(!current())return;
+     refreshEnterpriseProjectSettings=render;
+     render(org);
+     if(!unifiedProjects.ContainsKey(org)&&!unifiedRoomErrors.Contains(org)&&!unifiedProjectDenied.Contains(org))
+      RefreshUnifiedCompanyRooms(org);
+    };
+    status.Unloaded+=(s,e)=>{if(refreshEnterpriseProjectSettings==render)refreshEnterpriseProjectSettings=null;};
+    panel.Children.Add(Btn(Translate("刷新客户跟进项目"),()=>{
+     if(!current())return;
+     status.Text=EnterpriseAccountText("正在读取项目…");
+     RefreshUnifiedCompanyRooms(org);
+    }));
+    panel.Children.Add(Btn(WalletCopy("我的应用"),async()=>{
+     if(current())await OpenUnifiedBusiness("我的应用",EnterpriseMyApplications);
+    }));
+    return;
+   }
+#endif
    if(owner!=null){
     Button retry=null;
     retry=Btn(Translate("刷新客户跟进项目"),async()=>{

@@ -108,10 +108,14 @@ final class NativeMeetingController implements AutoCloseable {
         }, "暂时无法读取邀请成员或历史。");
     }
 
-    void invite(Set<String> targets) {
+    void invite(Set<String> targets, int expectedRevision) {
         Set<String> selected = new HashSet<>(targets);
         if (selected.isEmpty()) return;
         run(() -> {
+            if (expectedRevision != invitationRevision || incoming()) {
+                display("通话邀请已变化，请重新核对。");
+                return;
+            }
             if (!selected.equals(requested)) {
                 requested = selected;
                 requestId = java.util.UUID.randomUUID().toString();
@@ -126,14 +130,26 @@ final class NativeMeetingController implements AutoCloseable {
         }, "邀请未确认，请检查会议权限后重试。");
     }
 
-    void startAll() {
+    void startAll(int expectedRevision) {
         run(() -> {
+            if (room != null || expectedRevision != invitationRevision) {
+                display("通话已变化，未发起呼叫。");
+                return;
+            }
             room = signaling.start();
             joinWire();
         }, "未能建立本房间会议。");
     }
 
-    void join() { run(this::joinWire, "会议未能接通。"); }
+    void join(String expectedCall) {
+        run(() -> {
+            if (room == null || !room.call.equals(expectedCall) || joined) {
+                display("通话邀请已变化，请重新核对。");
+                return;
+            }
+            joinWire();
+        }, "会议未能接通。");
+    }
 
     private void joinWire() throws Exception {
         room = signaling.join();
@@ -188,6 +204,7 @@ final class NativeMeetingController implements AutoCloseable {
                     NativeMeetingSignaling.Snapshot before = room;
                     room = next;
                     boolean newInvitation = before == null || !before.call.equals(next.call);
+                    if (newInvitation) invitationRevision++;
                     activity.runOnUiThread(() -> {
                         NativeMeetingSignaling.Snapshot current = room;
                         if (closed.get() || current == null || !next.call.equals(current.call) ||
@@ -198,6 +215,7 @@ final class NativeMeetingController implements AutoCloseable {
                     });
                 } else if (incoming()) {
                     room = null;
+                    invitationRevision++;
                     display("通话邀请已结束。");
                 }
                 return;
