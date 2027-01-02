@@ -986,7 +986,7 @@ internal static class DesktopSkydive {
             Margin=primary?new Thickness(0,0,4,0):new Thickness(4,0,0,0),Padding=new Thickness(6,0,6,0),
             Foreground=Color(primary?"#FFFFFF":"#18324F"),Background=Color(primary?"#1356B5":"#FFFFFF"),
             BorderBrush=Color(primary?"#1356B5":"#B9CCE3"),Cursor=System.Windows.Input.Cursors.Hand};
-        var help=tr("请在 Skydive 中选择共享范围、授权和停止协助。","請在 Skydive 中選擇共享範圍、授權和停止協助。");
+        var help=tr("看屏协助需要支持 Skydive 的 ChatGPT 桌面应用。请在 Skydive 中选择共享范围、授权或停止协助。","看屏協助需要支援 Skydive 的 ChatGPT 桌面應用程式。請在 Skydive 中選擇共享範圍、授權或停止協助。");
         var status=new TextBlock{Text=help,TextWrapping=TextWrapping.Wrap,Foreground=Color("#18324F"),
             Margin=new Thickness(0,0,0,12)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status,System.Windows.Automation.AutomationLiveSetting.Polite);
@@ -1014,7 +1014,7 @@ internal static class DesktopSkydive {
                 var seen=Probe();
                 if(!current())return;
                 if(seen==Availability.Missing||seen==Availability.Update){
-                    status.Text=tr("请在 Microsoft Store 安装或更新 Skydive，然后重新打开。","請在 Microsoft Store 安裝或更新 Skydive，然後重新開啟。");
+                    status.Text=tr("请在 Microsoft Store 安装或更新 ChatGPT 桌面应用，再回来打开 Skydive。","請在 Microsoft Store 安裝或更新 ChatGPT 桌面應用程式，再回來開啟 Skydive。");
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Download){UseShellExecute=true});
                     return;
                 }
