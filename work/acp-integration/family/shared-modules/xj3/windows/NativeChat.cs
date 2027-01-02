@@ -433,6 +433,7 @@ partial class Workspace {
  void InvitePersonalMember(){InvitePersonalMember(chatThread);}
  readonly List<string> personalInvites=new List<string>();
  readonly Dictionary<Guid,List<string>> threadInvites=new Dictionary<Guid,List<string>>();
+ readonly HashSet<Guid> unconfirmedInvites=new HashSet<Guid>();
  static bool ValidMemberAddress(string address){
   if(address.Length>254||address.Any(Char.IsWhiteSpace)||address.Any(Char.IsControl))return false;
   try{
@@ -476,7 +477,7 @@ partial class Workspace {
   resize();shade.SizeChanged+=(s,e)=>resize();shade.Children.Add(box);
   System.Windows.Input.KeyboardNavigation.SetTabNavigation(shade,System.Windows.Input.KeyboardNavigationMode.Cycle);
   var top=new DockPanel{Margin=new Thickness(0,0,0,14)};
-  var close=Btn("×",()=>DismissAccountDialog());close.Name="InviteClose";
+  var close=Btn("×",()=>{if(!sending)DismissAccountDialog();});close.Name="InviteClose";
   close.MinHeight=close.Height=26;close.Width=28;close.Margin=close.Padding=new Thickness(0);
   close.BorderThickness=new Thickness(0);close.FontSize=19;
   System.Windows.Automation.AutomationProperties.SetName(close,tr("关闭","關閉"));
@@ -540,9 +541,12 @@ partial class Workspace {
   Action renderStatus=()=>{
    tracking.Children.Clear();
    var title=Text(tr("本次邀请","本次邀請"),15,true);title.Margin=new Thickness(0,10,0,5);tracking.Children.Add(title);
+   bool uncertain=unconfirmedInvites.Contains(invitationId);
+   if(sending)tracking.Children.Add(Text(tr("正在发送邀请…","正在發送邀請…")));
+   else if(uncertain)tracking.Children.Add(Text(tr("邀请未确认，请重试。","邀請未確認，請重試。")));
    List<string> previous;
    if(!threadInvites.TryGetValue(invitationId,out previous)||previous.Count==0){
-    tracking.Children.Add(Text(tr("本次尚未发送邀请。","本次尚未發送邀請。")));
+    if(!sending&&!uncertain)tracking.Children.Add(Text(tr("本次尚未发送邀请。","本次尚未發送邀請。")));
     return;
    }
    foreach(var address in previous){
@@ -608,7 +612,9 @@ partial class Workspace {
 #else
    var topic=thread.Title;
 #endif
-   sending=true;send.IsEnabled=tabs.IsEnabled=emails.IsEnabled=historyList.IsEnabled=false;
+   sending=true;close.IsEnabled=send.IsEnabled=tabs.IsEnabled=emails.IsEnabled=historyList.IsEnabled=false;
+   unconfirmedInvites.Add(invitationId);
+   renderStatus();
    say(tr("正在发送邀请…","正在發送邀請…"));
    string message=tr("邀请未确认，请重试。","邀請未確認，請重試。");
    try{
@@ -633,7 +639,8 @@ partial class Workspace {
      foreach(var address in list)if(!previous.Contains(address))previous.Add(address);
      var recent=list.Concat(personalInvites).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
      personalInvites.Clear();personalInvites.AddRange(recent);
-     renderHistory();renderStatus();DrawChatList();
+     unconfirmedInvites.Remove(invitationId);
+     renderHistory();DrawChatList();
      message=result.changed?
       tr("已确认 ","已確認 ")+list.Length+tr(" 位邀请对象已获讨论权限。"," 位邀請對象已獲討論權限。"):
       tr("所选对象已获讨论权限，本次没有新增邀请。","所選對象已獲討論權限，本次沒有新增邀請。");
@@ -646,13 +653,13 @@ partial class Workspace {
     }
    }catch(CenterSession.Expired){if(current())ForgetAccount();}
    catch(Exception){/* Preserve the draft on a rejected or unavailable request. */}
-   finally{if(current()){sending=false;tabs.IsEnabled=emails.IsEnabled=historyList.IsEnabled=true;check();say(message);}}
+   finally{if(current()){sending=false;close.IsEnabled=tabs.IsEnabled=emails.IsEnabled=historyList.IsEnabled=true;renderStatus();check();say(message);}}
   };
   closeAccountDialog=()=>{
    layers.Children.Remove(shade);layers.Children[0].IsEnabled=true;closeAccountDialog=null;
    if(session==source&&origin!=null&&origin.IsVisible&&origin.IsEnabled)origin.Focus();
   };
-  shade.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;DismissAccountDialog();}};
+  shade.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;if(!sending)DismissAccountDialog();}};
   layers.Children[0].IsEnabled=false;layers.Children.Add(shade);fields[0].Focus();
  }
  void RenameChat(ChatThread item){
@@ -678,7 +685,7 @@ partial class Workspace {
   ClearUnifiedConversations();
   discussionDrafts.Clear();
 #endif
-  personalInvites.Clear();threadInvites.Clear();
+  personalInvites.Clear();threadInvites.Clear();unconfirmedInvites.Clear();
   chatThreads.Clear();chatThread=null;chatScope=generalChat;chatProject="";ClearChatView();DrawChatList();
  }
  void ClearChatView(){
@@ -1170,6 +1177,10 @@ partial class Workspace {
  }
 
 #if UNIFIED
+ // Keep rounded strokes inside each button's layout slot at fractional display scales.
+ static readonly ControlTemplate ComposerButton=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+  SoftButtonMarkup.Replace("<Border x:Name=", "<Border Margin='1,0' SnapsToDevicePixels='False' x:Name=")
+   .Replace("Value='0.6'","Value='0.87'"));
  void FitChatTools(DockPanel row){
   var keys=new Dictionary<string,string>{
    {"ScreenAssist","屏幕协助（短）"},{"ChatMeeting","会议通话（短）"},
@@ -1479,6 +1490,9 @@ partial class Workspace {
   submit.Width=49;submit.Margin=new Thickness(3,0,0,0);
 #if UNIFIED
   foreach(Button action in compose.Children){
+   action.Template=ComposerButton;
+   action.Padding=new Thickness(6,1,6,1);
+   action.BorderThickness=new Thickness(1);
    var spacing=action.Margin;
    action.Margin=new Thickness(spacing.Left,3,spacing.Right,3);
   }
