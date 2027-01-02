@@ -171,6 +171,14 @@ def readback(helpers, stage):
         unpack_installer(msi, layout, EXTRACT)
         return
     paths = verify_installer_payload(receipt, layout, EXTRACT)
+    # WiX dark uses file IDs (NativeExe, R...) instead of installation names.
+    smoke = EXTRACT / "app"
+    for key, relative in paths.items():
+        target = (smoke / relative).resolve()
+        if not target.is_relative_to(smoke.resolve()):
+            raise ValueError("Invalid installer layout")
+        target.parent.mkdir(exist_ok=True, parents=True)
+        os.link(EXTRACT / "File" / key, target)
     provenance = {
         "sourceRevision": os.environ["GITHUB_SHA"],
         "run": os.environ["GITHUB_RUN_ID"],

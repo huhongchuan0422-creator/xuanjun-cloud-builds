@@ -47,7 +47,7 @@ jobs:
       - name: Launch actual extracted desktop and require a responsive window
         shell: pwsh
         run: |
-          $exe=@(Get-ChildItem -LiteralPath $env:XJ_EXTRACT -Recurse -File -Filter 'Xuanjun-U1-Preview.exe')
+          $exe=@(Get-ChildItem -LiteralPath (Join-Path $env:XJ_EXTRACT app) -Recurse -File -Filter 'Xuanjun-U1-Preview.exe')
           if($exe.Count -ne 1){throw 'Missing or ambiguous QA entry point'}
           $app=Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -PassThru
           try {
