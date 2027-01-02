@@ -44,7 +44,7 @@ def wix_tools():
 
 
 def stage_runtime(inputs, helpers):
-    model = json.loads((NATIVE / "local-model.json").read_bytes())
+    model = load_module("u1_runtime", HOST / "u1_runtime.py").model_digests(NATIVE)
     model_dir = (NATIVE / "candidate/local-ai").resolve()
     destinations = {}
     for name in model:
@@ -55,7 +55,7 @@ def stage_runtime(inputs, helpers):
         if not dest.is_relative_to(model_dir) or dest.relative_to(model_dir).as_posix() != name:
             raise ValueError("Unexpected checked-out model lock path")
         destinations[name] = dest
-    tools = {name for name in model if name.startswith(("context-mode/", "freefall/"))}
+    tools = {name for name in model if name.startswith("context-mode/")}
     acp = {name for name in model if name.startswith("acp/")}
     offline = set(model) - tools - acp
 

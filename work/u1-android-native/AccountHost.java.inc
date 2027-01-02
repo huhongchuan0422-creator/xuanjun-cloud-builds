@@ -294,7 +294,13 @@
         public void enterprise(final String action,UnifiedMembership picked,
                                java.util.function.Consumer<List<UnifiedMembership>> list,
                                java.util.function.Consumer<JSONObject> rows,Runnable unavailable){
-            if(frozen()||!started||proof==null||!pages.active("company"))return;
+            if(frozen()||pages==null||!pages.active("company"))return;
+            if(!started||proof==null){
+                releaseCompany();
+                companyIssue="无法核对当前账号会话，请重新登录后读取企业授权。";
+                unavailable.run();
+                return;
+            }
             companyIssue="";
             RequestScope scope=new RequestScope();
             int attempt=++choice;
@@ -313,13 +319,12 @@
                     if(action.equals("memberships")||action.equals("resume")){
                         List<UnifiedMembership> available=UnifiedMembership.list(center);
                         UnifiedMembership.Session restored=null;
-                        boolean failedRestore=false;
                         if(selected!=null){
                             try{restored=selected.resume(available,enterprise);}
-                            catch(Exception error){failedRestore=true;}
+                            catch(Exception error){restored=null;}
                         }
                         final UnifiedMembership.Session resumed=restored;
-                        final boolean needsManualSelection=failedRestore;
+                        final boolean needsManualSelection=selected!=null&&resumed==null;
                         runOnUiThread(()->{
                             if(!live.getAsBoolean())return;
                             companySession=resumed;companyVisible=resumed!=null;
@@ -348,14 +353,20 @@
                         if(expired)login();else{
                             if(e instanceof EnterpriseIdentityResponse){
                                 int status=((EnterpriseIdentityResponse)e).status;
-                                companyIssue="企业授权服务暂不可用（HTTP "+status+"）。";
+                                if(status==404||status==405)
+                                    companyIssue="企业授权入口暂不可用（HTTP "+status+"）。";
+                                else if(status==409)
+                                    companyIssue="企业授权状态已变化，请重新读取后选择企业（HTTP 409）。";
+                                else companyIssue="企业授权读取失败（HTTP "+status+"）。";
                             }else if(e instanceof java.net.SocketTimeoutException)
                                 companyIssue="读取企业授权超时。";
                             else if(e instanceof java.net.UnknownHostException||e instanceof java.net.ConnectException||
                                     e instanceof javax.net.ssl.SSLException)
                                 companyIssue="暂时无法连接企业授权服务，请检查网络。";
                             else if(e instanceof AccessDenied)
-                                companyIssue="服务未接受本次企业授权读取。";
+                                companyIssue="企业授权请求被拒绝（HTTP "+((AccessDenied)e).status+"）。可重新读取。";
+                            else if(e instanceof com.xuanjun.mobile.CenterApi.AccessDenied)
+                                companyIssue="当前企业身份校验未通过，请重新读取企业授权后选择。";
                             else if(e instanceof org.json.JSONException)
                                 companyIssue="企业授权服务返回的数据无法读取。";
                             unavailable.run();

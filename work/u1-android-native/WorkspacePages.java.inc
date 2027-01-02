@@ -1248,10 +1248,11 @@
         },"U1-load-draft").start();
     }
     private static final class ChatDraftInput extends EditText {
+        private TextView sendAction;
         ChatDraftInput(android.content.Context context){super(context);}
         @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
             android.view.inputmethod.InputConnection connection=super.onCreateInputConnection(info);
-            if(connection!=null){
+            if(connection!=null&&sendAction!=null&&sendAction.isEnabled()){
                 info.imeOptions=(info.imeOptions & ~(android.view.inputmethod.EditorInfo.IME_MASK_ACTION |
                     android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION)) |
                     android.view.inputmethod.EditorInfo.IME_ACTION_SEND;
@@ -1265,8 +1266,10 @@
             android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(value)>=0;
     }
     private void bindChatDraftKeys(EditText field,TextView send,boolean hasConnection){
+        if(!hasConnection)return;
+        if(field instanceof ChatDraftInput)((ChatDraftInput)field).sendAction=send;
         Runnable keyboardSend=()->{
-            if(hasConnection&&!host.frozen()&&field.isAttachedToWindow()&&field.hasFocus()&&
+            if(!host.frozen()&&field.isAttachedToWindow()&&field.hasFocus()&&
                 field.isEnabled()&&send.isEnabled()&&!overlayShowing()&&!composingChatDraft(field))
                 send.performClick();
         };
@@ -1514,32 +1517,14 @@
         if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen())return;
         if(!host.currentChat().getAsBoolean())return;
         LinearLayout body=col();
-        TextView status=text("仅本机预览，当前未连接远端。",14,INK,false);
-        TextView start=button("仅授权看屏",false,()->{});
-        TextView pause=button("暂停协助",false,()->{});
-        TextView stop=button("停止协助",false,()->{});
-        LinearLayout controls=line();
-        pause.setSingleLine(true);
-        stop.setSingleLine(true);
-        start.setSingleLine(true);
-        body.addView(start,lp(-1,dp(44),0));
-        LinearLayout.LayoutParams pauseSlot=weight(dp(44));
-        pauseSlot.setMarginEnd(dp(8));
-        controls.addView(pause,pauseSlot);
-        controls.addView(stop,weight(dp(44)));
-        body.addView(controls,lp(-1,-2,8));
-        body.addView(status,lp(-1,-2,10));
+        body.addView(text("Skydive 看屏协助请在支持的 ChatGPT 桌面端打开。当前安卓端不可用。",14,INK,false));
         dialog("看屏协助",body);
-        Runnable release=host.bindScreen(start,pause,stop,status,body);
-        overlay.setOnDismissListener(ignored->release.run());
     }
     private void unifiedChat(){
         final CompanyThread thread=companyThread;
         LinearLayout actions=line();
         if(thread==null){
             actions.addView(button("超能力 Pro",false,this::showPersonalProState));
-            actions.addView(new View(a),weight(dp(44)));
-            actions.addView(button("新建聊天",false,()->{newChat();open("chat");}));
         }else{
             actions.addView(text(thread.employee==null?"私聊":thread.employee.name,
                 17,INK,true),weight(dp(44)));

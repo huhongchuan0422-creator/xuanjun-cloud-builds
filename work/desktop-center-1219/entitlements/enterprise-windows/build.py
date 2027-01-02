@@ -65,6 +65,12 @@ def _compile_versioned_host(target,test,local_preview,metadata,tool_manifest,uni
     extra=[here/'NativeAccountTest.cs'] if test else []
     entry = 'NativeAccountTest' if test else 'EnterpriseEntry'
     if unified_preview:
+        import u1_runtime
+        model_manifest=metadata.with_name('u1-local-model.json')
+        model_manifest.write_text(json.dumps(u1_runtime.model_digests(native)),encoding='utf8')
+        flags[flags.index('/resource:local-model.json,localmodel')]=f'/resource:{model_manifest},localmodel'
+        tool_manifest=metadata.with_name('u1-local-tools.json')
+        tool_manifest.write_text(json.dumps(u1_runtime.tool_pins(native)),encoding='utf8')
         entry = 'UnifiedDesktopEntry'
         flags.extend(['/define:UNIFIED','/r:'+str(fx/'System.Runtime.dll')])
         extra.extend(native/name for name in ('CenterSessionStore.cs','CenterSessionResume.cs'))

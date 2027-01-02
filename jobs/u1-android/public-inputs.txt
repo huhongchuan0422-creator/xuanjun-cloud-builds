@@ -15,9 +15,6 @@ shared-modules/xj3/windows/pack-art.json
 work/acp-integration/android/AcpClient.java
 work/acp-integration/android/CenterApi.java
 work/acp-integration/android/ClientUpdates.java
-work/acp-integration/android/Freefall-LICENSE.txt
-work/acp-integration/android/FreefallCapture.java
-work/acp-integration/android/FreefallFrames.java
 work/acp-integration/android/InviteFocusRing.java
 work/acp-integration/android/UiLanguage.java
 work/acp-integration/android/UpdatePolicy.java

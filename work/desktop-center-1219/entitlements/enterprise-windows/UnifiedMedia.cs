@@ -11,21 +11,6 @@ partial class Workspace {
     Window incomingCallDialog;
     Func<object,Task<EnterpriseClient.Item>> unifiedMeetingSend;
 
-    static string AssistProgram(string request){
-        switch(request){
-            case "打开记事本":case "開啟記事本":return "notepad.exe";
-            case "打开计算器":case "開啟計算機":return "calc.exe";
-            default:return null;
-        }
-    }
-    static System.Diagnostics.ProcessStartInfo AssistStartInfo(string request){
-        var file=AssistProgram(request);
-        if(file==null)return null;
-        return new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,file)){
-            UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory
-        };
-    }
-
     Func<bool> UnifiedScreenLifetime(ChatThread thread){
         var owner=session;
         var epoch=chatEpoch;

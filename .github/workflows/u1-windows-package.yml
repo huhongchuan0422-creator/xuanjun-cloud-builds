@@ -1,0 +1,50 @@
+name: U1 Windows QA package
+
+on:
+  workflow_call:
+  push:
+    branches: [qa/u1-235-016-candidate]
+    paths:
+      - '.github/workflows/u1-windows-package.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: windows-2022
+    timeout-minutes: 55
+    env:
+      XJ_CLOUD_ONLY: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Create separate build, output and readback directories
+        shell: pwsh
+        run: |
+          foreach ($name in @('WORK','OUT','EXTRACT')) {
+            $directory = Join-Path $env:RUNNER_TEMP "u1-$($name.ToLowerInvariant())"
+            New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
+            "XJ_$name=$directory" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+      - name: Read pinned dependencies and build the native MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B jobs/u1-windows/ci.py build
+      - name: Unpack the MSI on the runner
+        run: python -B jobs/u1-windows/ci.py unpack
+      - name: Verify unpacked files and installer identity
+        run: python -B jobs/u1-windows/ci.py test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: u1-windows-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.XJ_OUT }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+

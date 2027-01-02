@@ -11,6 +11,16 @@ def _sha(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def model_digests(native):
+    model = json.loads((native / 'local-model.json').read_bytes())
+    return {name: digest for name, digest in model.items() if not name.startswith('freefall/')}
+
+
+def tool_pins(native):
+    tools = json.loads((native / 'local-tools.json').read_bytes())
+    return {'context': tools['context']}
+
+
 def _component_digests(here, *, legacy_media):
     # Retain component MSI readback for legacy builds. Only the historical
     # audio-only meeting publish needs its Program.cs match.
@@ -55,14 +65,11 @@ def _ocr_digests(root, receipt):
 def payloads(native, ocr_files):
     """Return install-relative POSIX paths mapped to the original verified files."""
     here = Path(__file__).resolve().parent
-    model = json.loads((native / 'local-model.json').read_bytes())
-    tools = json.loads((native / 'local-tools.json').read_bytes())
+    model = model_digests(native)
+    tools = tool_pins(native)
     locked = {'context-mode/' + name: digest for name, digest in tools['context']['digests'].items()}
-    locked['freefall/freefall-view.exe'] = tools['freefall']['sha256']
-    locked['freefall/LICENSE'] = tools['freefall']['licenseSha256']
-    conflicts = [name for name, digest in locked.items() if model.get(name) != digest]
-    if conflicts:
-        raise ValueError('local-tools.json and local-model.json disagree: ' + ', '.join(conflicts))
+    if locked != {name: digest for name, digest in model.items() if name.startswith('context-mode/')}:
+        raise ValueError('local-tools.json and local-model.json disagree on U1 Context Mode')
 
     media = Path(os.environ.get('XJ_U1_MEDIA',
                  Path(here.anchor) / 'Xuanjun-UI-QA-cache/enterprise-meeting-commercial-mmcss/media-publish'))

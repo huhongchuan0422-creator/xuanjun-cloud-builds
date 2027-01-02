@@ -193,9 +193,9 @@ partial class Workspace {
         Add(root,status,Dock.Bottom);Add(root,group,Dock.Bottom);
         var content=new StackPanel();content.Children.Add(queued);content.Children.Add(files);
         root.Children.Add(new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        var paths=new List<string>(selected??new string[0]);
-        var sends=new Dictionary<string,string>();
-        var versions=new Dictionary<string,string>();
+        var paths=new List<string>();
+        var sends=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var versions=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         CancellationTokenSource transfer=null;
         Action render=null;
         render=()=>{
@@ -276,23 +276,39 @@ partial class Workspace {
             before=null;
             await page(token);
         };
+        Func<string[],Task> queue=async chosen=>{
+            var additions=chosen.Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(path=>!versions.ContainsKey(path)).ToArray();
+            if(additions.Length==0)return;
+            await run(async ct=>{
+                var opened=new List<FileStream>();
+                try{
+                    foreach(var path in additions)opened.Add(File.OpenRead(path));
+                    var digests=await Task.Run(()=>opened.Select(FileTransfer.Hash).ToArray(),ct);
+                    ct.ThrowIfCancellationRequested();
+                    for(int i=0;i<additions.Length;i++)versions.Add(additions[i],digests[i]);
+                    paths.AddRange(additions);
+                    render();
+                    showStatus("",new object[0]);
+                }catch(Exception error) when(error is IOException||error is UnauthorizedAccessException){
+                    ct.ThrowIfCancellationRequested();
+                    showStatus("无法读取所选文件，请重新选择。",new object[0]);
+                }
+                finally{foreach(var stream in opened)stream.Dispose();}
+            });
+        };
         box.AllowDrop=true;
-        box.Drop+=(sender,args)=>{
+        box.Drop+=async(sender,args)=>{
             if(transfer!=null)return;
             var dropped=args.Data.GetData(DataFormats.FileDrop) as string[];
-            if(dropped==null)return;
-            foreach(string path in dropped)if(File.Exists(path)&&!paths.Contains(path))paths.Add(path);
-            render();
+            if(dropped!=null)await queue(dropped);
         };
         render();
-        group.Children.Add(button("选择文件",()=>{
+        group.Children.Add(button("选择文件",async()=>{
             var filter=FileTransfer.Filter.Split('|');
             for(int i=0;i<filter.Length;i+=2)filter[i]=local(filter[i]);
             var picker=new Microsoft.Win32.OpenFileDialog{Filter=String.Join("|",filter),Multiselect=true};
-            if(picker.ShowDialog(box)==true){
-                foreach(var path in picker.FileNames)if(!paths.Contains(path))paths.Add(path);
-                render();
-            }
+            if(picker.ShowDialog(box)==true)await queue(picker.FileNames);
         }));
         var upload=Primary("",async()=>await run(async ct=>{
             if(paths.Count==0){showStatus("请先选择文件。",new object[0]);return;}
@@ -304,11 +320,7 @@ partial class Workspace {
                 if(shared&&!sends.TryGetValue(path,out request))sends[path]=request=Guid.NewGuid().ToString("N");
                 try{
                     await FileTransfer.UploadRequest(path,chat,call,progress,ct,request,sha=>{
-                        if(!shared)return;
-                        string previous;
-                        if(versions.TryGetValue(path,out previous)&&sha!=previous)
-                            throw new FileVersionChanged();
-                        versions[path]=sha;
+                        if(versions[path]!=sha)throw new FileVersionChanged();
                     });
                 }catch(FileVersionChanged){changed.Add(Path.GetFileName(path));continue;}
                 catch(OperationCanceledException){throw;}
@@ -323,7 +335,10 @@ partial class Workspace {
         group.Children.Add(button("刷新",async()=>await run(refresh)));
         group.Children.Add(stop);
         box.Closed+=(s,e)=>{if(transfer!=null)transfer.Cancel();};
-        box.Loaded+=async(s,e)=>await run(refresh);
+        box.Loaded+=async(s,e)=>{
+            if(selected!=null)await queue(selected);
+            if(box.IsVisible)await run(refresh);
+        };
 #if UNIFIED
         var original=shared&&IsUnifiedEnterprise(chatThread)&&chatThread.Unified.Room==chat?history:null;
         RoutedEventHandler leave=(s,e)=>{if(box.IsVisible)box.Close();};
@@ -371,15 +386,15 @@ internal static class DesktopToolPins {
                     string raw=reader.ReadToEnd().TrimStart('\uFEFF');
                     var root=parser.Deserialize<Dictionary<string,object>>(raw);
                     var files=(Dictionary<string,object>)Component(root,"context")["digests"];
-                    var fall=Component(root,"freefall");
-                    var result=new Dictionary<string,string>{{"freefall",Digest(fall["sha256"])}};
+                    var result=new Dictionary<string,string>();
                     foreach(string name in Names)result.Add(name,Digest(files[name]));
+                    if(root.ContainsKey("freefall"))result.Add("freefall",Digest(Component(root,"freefall")["sha256"]));
                     return result;
                 }
             }
         }catch(Exception){return null;}
     }
-    internal static string Freefall {get{return Values==null?null:Values["freefall"].ToUpperInvariant();}}
+    internal static string Freefall {get{string hash;return Values!=null&&Values.TryGetValue("freefall",out hash)?hash.ToUpperInvariant():null;}}
     internal static IDictionary<string,string> Context {
         get{
             var result=new Dictionary<string,string>();
@@ -940,21 +955,9 @@ internal static class DesktopSkydive {
     static System.Windows.Media.Brush Color(string s){
         return (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(s);
     }
-    // Only the external application can stop its task. Never assume a cancelled
-    // handoff ended that task, or launch either provider on window activation.
-    static bool externalStarted;
-    internal static bool RequiresStop(){
-        if(externalStarted)return true;
-        try{
-            using(var self=System.Diagnostics.Process.GetCurrentProcess()){
-                var apps=System.Diagnostics.Process.GetProcessesByName("Skydive");
-                try{return apps.Any(p=>p.SessionId==self.SessionId&&!p.HasExited);}
-                finally{foreach(var process in apps)process.Dispose();}
-            }
-        }catch(Exception){return true;}
-    }
-    internal static void Show(Window owner,Func<bool> authorized,bool traditional,Action fallback){
-        if(!owner.IsVisible)return;
+    // The external application owns screen sharing and its stop control.
+    internal static void Show(Window owner,Func<bool> authorized,bool traditional,Action<Window> track=null){
+        if(!owner.IsVisible||!authorized())return;
         Func<string,string,string> tr=(cn,tw)=>traditional?tw:cn;
         var win=new Window{Owner=owner,Title=tr("看屏协助","看屏協助"),
             WindowStartupLocation=WindowStartupLocation.CenterOwner,
@@ -965,8 +968,6 @@ internal static class DesktopSkydive {
         var title=new TextBlock{Text=win.Title,FontSize=17,FontWeight=FontWeights.Bold,Foreground=Color("#18324F"),
             Margin=new Thickness(0,0,0,16)};
         body.Children.Add(title);
-        var bar=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Rows=1};
-        body.Children.Add(bar);
         var style=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
  <Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='1' CornerRadius='6' Padding='{TemplateBinding Padding}'>
@@ -980,8 +981,15 @@ internal static class DesktopSkydive {
             Margin=primary?new Thickness(0,0,4,0):new Thickness(4,0,0,0),Padding=new Thickness(6,0,6,0),
             Foreground=Color(primary?"#FFFFFF":"#18324F"),Background=Color(primary?"#1356B5":"#FFFFFF"),
             BorderBrush=Color(primary?"#1356B5":"#B9CCE3"),Cursor=System.Windows.Input.Cursors.Hand};
-        var start=btn("",true);var local=btn("",false);
-        bar.Children.Add(start);bar.Children.Add(local);
+        var help=tr("请在 Skydive 中选择共享范围、授权和停止协助。","請在 Skydive 中選擇共享範圍、授權和停止協助。");
+        var status=new TextBlock{Text=help,TextWrapping=TextWrapping.Wrap,Foreground=Color("#18324F"),
+            Margin=new Thickness(0,0,0,12)};
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(status,System.Windows.Automation.AutomationLiveSetting.Polite);
+        body.Children.Add(status);
+        var start=btn(tr("打开 Skydive","開啟 Skydive"),true);
+        start.ToolTip=help;
+        System.Windows.Automation.AutomationProperties.SetHelpText(start,help);
+        body.Children.Add(start);
         var close=btn("×",false);
         close.Width=32;close.Padding=new Thickness(0);close.BorderBrush=System.Windows.Media.Brushes.Transparent;
         close.VerticalAlignment=VerticalAlignment.Top;close.HorizontalAlignment=HorizontalAlignment.Right;
@@ -992,46 +1000,37 @@ internal static class DesktopSkydive {
         var grid=new Grid();grid.Children.Add(body);grid.Children.Add(close);
         win.Content=new Border{Child=grid,Background=Color("#FFFFFF"),BorderBrush=Color("#C6D7E9"),
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10)};
-        bool opening=false,confirm=false,useFreefall=false;
+        bool opening=false;
         Func<bool> current=()=>owner.IsVisible&&win.IsVisible&&authorized();
-        Action choose=()=>{
-            confirm=false;title.Text=win.Title;
-            start.Content=tr("打开 Skydive","開啟 Skydive");
-            local.Content=tr("打开 Freefall","開啟 Freefall");
-            start.IsEnabled=authorized();local.IsEnabled=start.IsEnabled&&fallback!=null;
-        };
-        choose();
-        local.Click+=(s,e)=>{
-            if(opening||!current()||fallback==null)return;
-            if(!confirm&&RequiresStop()){
-                confirm=true;title.Text=tr("Skydive 已停止？","Skydive 已停止？");
-                start.Content=tr("返回","返回");local.Content=tr("确认已停止","確認已停止");
-                start.Focus();return;
-            }
-            externalStarted=false;useFreefall=true;win.Close();
-        };
         start.Click+=(s,e)=>{
             if(opening||!current())return;
-            if(confirm){choose();return;}
             opening=true;
             try{
                 var seen=Probe();
                 if(!current())return;
-                if(seen!=Availability.Ready){
+                if(seen==Availability.Missing||seen==Availability.Update){
+                    status.Text=tr("请在 Microsoft Store 安装或更新 Skydive，然后重新打开。","請在 Microsoft Store 安裝或更新 Skydive，然後重新開啟。");
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Download){UseShellExecute=true});
                     return;
                 }
-                if(Open(seen,current,Probe,Activate)){
-                    externalStarted=true;win.Close();return;
+                if(seen==Availability.Unverified){
+                    status.Text=tr("无法核实已安装的 Skydive。","無法核實已安裝的 Skydive。");
+                    return;
                 }
+                if(Open(seen,current,Probe,Activate)){win.Close();return;}
             }catch(Exception){}
             finally{opening=false;}
-            title.Text=tr("未能打开 Skydive","未能開啟 Skydive");
+            status.Text=tr("未能打开 Skydive。","未能開啟 Skydive。");
         };
         var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
-        timer.Tick+=(s,e)=>{if(win.IsVisible&&!authorized()&&start.IsEnabled)win.Close();};
+        timer.Tick+=(s,e)=>{if(win.IsVisible&&!authorized())win.Close();};
         timer.Start();
-        try{win.ShowDialog();}finally{timer.Stop();}
-        if(useFreefall&&owner.IsVisible&&authorized())fallback();
+        try{
+            if(track!=null)track(win);
+            win.ShowDialog();
+        }finally{
+            timer.Stop();
+            if(track!=null)track(null);
+        }
     }
 }

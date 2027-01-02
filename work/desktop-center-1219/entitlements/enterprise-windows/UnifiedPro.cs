@@ -69,6 +69,12 @@ partial class Workspace {
     }
     sealed partial class CenterSession {
         public NavigationReceipt LastProOrder;
+        sealed class ProPreparation {
+            public readonly string RequestId=Guid.NewGuid().ToString("N");
+            public string Reference;
+        }
+        readonly Dictionary<Tuple<string,string,string>,ProPreparation> proPreparations=
+            new Dictionary<Tuple<string,string,string>,ProPreparation>();
         public ProState ReadPro(string request=null){
             var owner=Id;
             if(String.IsNullOrEmpty(owner))throw new Expired();
@@ -80,19 +86,37 @@ partial class Workspace {
             return data;
         }
         public NavigationReceipt ProOrder(ProOffer offer,NavigationReceipt prior,bool pay){
-            if(pay&&(prior==null||prior.state!="QUOTED"||prior.user_id!=Id||!(prior.storedFen>=offer.dueFen)))
+            var owner=Id;
+            if(String.IsNullOrEmpty(owner))throw new Expired();
+            if(pay&&(prior==null||prior.state!="QUOTED"||prior.user_id!=owner||!(prior.storedFen>=offer.dueFen)))
                 throw new InvalidDataException();
-            object request=prior==null?(object)new{op="pro_prepare",offer=offer.id,offer.version,request_id=Guid.NewGuid().ToString("N")}:
+            var key=Tuple.Create(owner,offer.id,offer.version);
+            ProPreparation preparation=null;
+            if(prior==null)lock(proPreparations){
+                if(!proPreparations.TryGetValue(key,out preparation)){
+                    preparation=new ProPreparation();
+                    proPreparations.Add(key,preparation);
+                }
+            }
+            object request=prior==null?(object)new{op="pro_prepare",offer=offer.id,offer.version,request_id=preparation.RequestId}:
                 pay?(object)new{op="pro_pay",prior.reference,prior.version,expectedFen=offer.dueFen}:
                 new{op="pro_read",prior.reference,prior.version};
             var result=Call<NavigationReceipt>("wallet_order",request);
-            if(result==null||Id==null||result.user_id!=Id||result.offer!=offer.id||result.version!=offer.version||
+            if(Id!=owner)throw new Expired();
+            if(result==null||result.user_id!=owner||result.offer!=offer.id||result.version!=offer.version||
                !ValidWalletKey(result.reference)||result.title!=offer.title||result.currency!="CNY"||
                result.tokens!=offer.tokens||result.dueFen!=offer.dueFen||result.storedFen<0||
                (result.state!="QUOTED"&&result.state!="PAID"&&result.state!="REFUNDED")||
                (prior!=null&&(result.reference!=prior.reference||prior.state=="PAID"&&result.state=="QUOTED"||
                              prior.state=="REFUNDED"&&result.state!="REFUNDED"))||
                (pay&&result.state!="PAID"))throw new InvalidDataException();
+            lock(proPreparations){
+                ProPreparation active;
+                if(proPreparations.TryGetValue(key,out active)){
+                    if(active==preparation)active.Reference=result.reference;
+                    if(result.state!="QUOTED"&&active.Reference==result.reference)proPreparations.Remove(key);
+                }
+            }
             return result;
         }
     }
@@ -157,10 +181,12 @@ partial class Workspace {
             button.Name=name;actions.Children.Add(button);
         };
         Action back=null,load=null,offers=null;
+        Action lastOrder=null;
         ProState state=null;
         string checkedHint=null;
         Action<string> failure=message=>{
             reset();content.Children.Add(Text(message));
+            if(lastOrder!=null)lastOrder();
             action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
             action(tr("重新读取"),"ProRefresh",load,true);
         };
@@ -178,18 +204,22 @@ partial class Workspace {
                         if(owner!=session)throw new CenterSession.Expired();
                         owner.LastProOrder=receipt=next;
                         return next;
-                    },ShowPro);
+                    },()=>{
+                        if(CustomerChatActive(owner,thread)&&chatThread==thread&&currentView==labels["assistant"])ShowPro();
+                    });
             }catch(CenterSession.Expired){if(current())ForgetAccount();}
             catch{if(current())failure(WalletCopy("暂未取得有效报价，请重新核对。"));}
         };
-        offers=()=>{
-            reset();
+        lastOrder=()=>{
             var previous=owner.LastProOrder;
-            if(previous!=null){
+            if(previous!=null&&previous.user_id==ownerId&&previous.dueFen.HasValue){
                 var link=Btn(tr("查询上次订单"),()=>quote(new ProOffer{id=previous.offer,title=previous.title,
                     version=previous.version,tokens=previous.tokens,dueFen=previous.dueFen.Value,currency=previous.currency},previous));
                 link.Name="ProLastOrder";content.Children.Add(link);
             }
+        };
+        offers=()=>{
+            reset();lastOrder();
             if(state.offers.Length==0)content.Children.Add(Text(tr("当前账号暂无可购套餐。")));
             foreach(var offer in state.offers){
                 var line=new DockPanel{Margin=new Thickness(0,6,0,6)};

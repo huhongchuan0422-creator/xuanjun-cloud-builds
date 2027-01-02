@@ -189,7 +189,7 @@ partial class Workspace {
    quantity=units.Text;
    int n;
    var terms=OfferTerms();
-   refresh.Content=WalletCopy(terms==null?"核对报价":"刷新额度");
+   refresh.Content=WalletCopy(foreign||terms==null?"核对报价":"刷新额度");
    refresh.ToolTip=WalletCopy(foreign?"未取得 USDT 报价，暂不能购买。":
     terms==null?"暂未取得有效报价，请重新核对。":"刷新额度");
    headline.Text=!foreign&&terms!=null?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
@@ -213,7 +213,7 @@ partial class Workspace {
    purchase.ToolTip=WalletCopy(foreign?"未取得 USDT 报价，暂不能购买。":
     owner==null?"请登录并刷新额度，取得本人份额后再核价":
     terms==null?"暂未取得有效报价，请重新核对。":"前往钱包核对报价");
-   var summary=refreshing&&!foreign?WalletCopy("正在刷新"):
+   var summary=refreshing?WalletCopy("正在刷新"):
     foreign?WalletCopy("未取得 USDT 报价，暂不能购买。"):
     left==0?WalletCopy(balance.servicePacks.remainingPacks==0?"已达累计购买上限":"活动可购份额暂时不足"):
     !ok?WalletCopy("请输入 1 至 {0} 之间的整数",left??100):

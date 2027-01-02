@@ -158,6 +158,9 @@ def test(out, extract):
     receipt, apk = read_output(out)
     if not all((extract / name).is_file() for name in ("AndroidManifest.xml", "resources.arsc", "classes.dex")):
         raise ValueError("U1 Android APK is missing its compiled native payload")
+    if ((extract / "assets/licenses/Freefall.txt").exists()
+            or b"com/xuanjun/assist/FreefallCapture" in (extract / "classes.dex").read_bytes()):
+        raise ValueError("U1 Android APK contains the removed screen capture implementation")
     has_media = (extract / MEDIA).is_file()
     if has_media != receipt["meetingMediaIncluded"]:
         raise ValueError("U1 Android APK media payload differs from the archived receipt")
@@ -173,6 +176,8 @@ def test(out, extract):
     }
     if "android.permission.RECORD_AUDIO" not in permissions:
         raise ValueError("U1 Android APK is missing the original audio permission")
+    if "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" in permissions:
+        raise ValueError("U1 Android APK retains the removed screen capture permission")
     if ("android.permission.CAMERA" in permissions) != has_media:
         raise ValueError("U1 Android APK camera permission differs from its included meeting support")
     if has_media and not all(

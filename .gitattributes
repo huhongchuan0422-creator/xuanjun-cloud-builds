@@ -5,6 +5,7 @@
 /jobs/u1-android/ci.py -text
 /jobs/u1-android/public-inputs.txt -text
 /jobs/u1-android/reproduce_webrtc_notices.py -text
+/jobs/u1-android/run_webrtc_notices.py -text
 /jobs/u1-android/verify_signed.py -text
 /jobs/u1-windows-media/ci.py -text
 /jobs/u1-windows-preflight/ci.py -text

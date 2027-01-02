@@ -35,15 +35,22 @@ def pack_art_xml():
 
 def activity():
     s=(BASE/NATIVE).read_text('utf8')
+    s=replace(s,'import com.xuanjun.assist.FreefallCapture;\n','')
+    s=replace(s,'    private ScreenDialog screenDialog;\n','')
+    s=section(s,'    private void closeScreen(){','    private int dp(int value)')
+    s=section(s,'        public Runnable bindScreen(','        public WalletViewData walletData()')
+    s=s.replace('closeScreen();','')
+    s=replace(s,'        if(screenDialog!=null&&screenDialog.session!=null)screenDialog.end("已离开前台，看屏已停止。");\n','')
+    s=replace(s,'        if(screenDialog!=null)screenDialog.result(request,result,data);\n','')
     s=section(s,'        if("com.xuanjun.customer.nativeqa"','        login();')
     s=replace(s,'if(getPackageName().equals("com.xuanjun.customer.review"))','if(getPackageName().equals("com.xuanjun.u1.nativeqa"))')
     s=replace(s,'ClientUpdates.attach(this,()->busy||getCurrentFocus() instanceof EditText||',
               'ClientUpdates.attach(this,()->busy||(pages!=null&&pages.blocksUpdate())||getCurrentFocus() instanceof EditText||')
+    s=replace(s,'||\n                (screenDialog!=null&&screenDialog.session!=null));',');')
     s=replace(s,'super.onStart();started=true;}','''super.onStart();started=true;
         boolean fromWorkspacePermission=returningFromWorkspacePermission;
         returningFromWorkspacePermission=false;
         if(pages!=null&&pages.pickerOpen()){pages.finishPicker();return;}
-        if(screenDialog!=null&&screenDialog.awaitingConsent())return;
         if(fromWorkspacePermission)return;
         if(account!=null&&nativeSession==null){restoreNativePage();return;}
         if(recoveryOpen||busy)return;
@@ -55,13 +62,6 @@ def activity():
         else if(pages!=null&&pages.active("chat"))pages.open("chat");
     }''')
     s=replace(s,'        started=false;','        started=false;\n        returningFromWorkspacePermission=workspacePermissionPending;\n        resumingNativeSession=false;\n        if(pages!=null)pages.hideCompany();')
-    s=replace(s,'if(screenDialog!=null&&screenDialog.session!=null)screenDialog.end(',
-              'if(screenDialog!=null&&screenDialog.session!=null&&!screenDialog.awaitingConsent())screenDialog.end(')
-    s=replace(s,'        private boolean sameSession(){', '''        boolean awaitingConsent(){
-            FreefallCapture.Session pending=session;
-            return pending!=null&&pending.awaitingConsent();
-        }
-        private boolean sameSession(){''')
     s=replace(s,'        generation++;','        if(pages!=null)pages.closeMeeting();\n        generation++;')
     s=replace(s,'    @Override protected void onStop(){','    @Override protected void onPause(){if(pages!=null)pages.pauseChatDictation();super.onPause();}\n    @Override protected void onStop(){')
     s=replace(s,'        super.onStop();','        if(pages!=null)pages.stopChatDictation();\n        PersonalDrafts.onStop();\n        super.onStop();')
@@ -124,6 +124,11 @@ def activity():
     s=replace(s,'            if(status!=200)throw new IOException("Unexpected account response");',
               '''            if(status!=200&&action.equals("enterprise_identity"))throw new EnterpriseIdentityResponse(status);
             if(status!=200)throw new IOException("Unexpected account response");''')
+    s=replace(s,'        AccessDenied(String action){this.action=action;}',
+              '''        final int status;
+        AccessDenied(String action,int status){this.action=action;this.status=status;}''')
+    s=replace(s,'if(!catalog && (status==401||status==403))throw new AccessDenied(action);',
+              'if(!catalog && (status==401||status==403))throw new AccessDenied(action,status);')
     s=replace(s,'    private JSONObject http(RequestScope scope,String action,JSONObject input)throws Exception{',
               '''    private static final class EnterpriseIdentityResponse extends IOException {
         final int status;
@@ -134,6 +139,7 @@ def activity():
 
 def pages():
     s=(BASE/PAGES).read_text('utf8')
+    s=section(s,'        default Runnable bindScreen(','        default void personalChat(')
     s=replace(s,'        reward();tileRow("我的项目"','        tileRow("我的项目"')
     s=replace(s,'        group("最近项目");','''        row("新建企业","输入企业名称后直接进入",this::showEnterpriseCreation);
         group("最近项目");''')
@@ -550,6 +556,9 @@ def build():
             extra.append('AndroidNativeMeetingMedia.java')
             b=meeting_build_source(b)
         b=replace(b,"'NativeWorkspaceActivity.java','WalletOrder.java'","'NativeWorkspaceActivity.java',*"+repr(extra)+",android_shared/'CenterApi.java','WalletOrder.java'")
+        b=replace(b,"'FreefallFrames.java','FreefallCapture.java',",'')
+        b=replace(b,"        z.write(android_shared/'Freefall-LICENSE.txt','assets/licenses/Freefall.txt')\n",'')
+        b=replace(b,"assert b'com/xuanjun/assist/FreefallCapture' in dex","assert b'com/xuanjun/assist/FreefallCapture' not in dex")
         b=replace(b,"'Xuanjun-AI-{version}-native-{variant}-unsigned.apk'","'Xuanjun-U1-{version}-native-qa-unsigned.apk'")
         b=replace(b,"(base/f).read_bytes()","Path(f).read_bytes()")
         b=replace(b,"'AndroidManifest.xml','build.py']","'AndroidManifest.xml','build.py',*"+repr(extra)+"]")
