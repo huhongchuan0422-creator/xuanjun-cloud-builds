@@ -180,8 +180,10 @@ try{
   console.log('Assets staged')
   compile()
   console.log('Compiled and aligned')
-  signReview()
-  verify()
+  if(!(process.env.GITHUB_ACTIONS==='true'&&process.argv.includes('--compile-only'))){
+    signReview()
+    verify()
+  }
 }finally{
   if(path.dirname(stage)===resolve(tools)&&/^holdem-qa-[a-zA-Z0-9]{6}$/.test(path.basename(stage)))fs.rmSync(stage,{recursive:true,force:true})
 }

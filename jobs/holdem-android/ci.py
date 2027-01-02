@@ -90,7 +90,10 @@ def main():
     def run(*args):
         subprocess.run(args, env=env, cwd=project, check=True)
 
-    if stage == "build":
+    if stage == "compile":
+        stage_ocr(root)
+        run("node", "android/build.cjs", "--compile-only")
+    elif stage == "build":
         stage_ocr(root)
         output.mkdir(parents=True, exist_ok=True)
         run("node", "android/build.cjs")

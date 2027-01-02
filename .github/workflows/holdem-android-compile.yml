@@ -1,0 +1,25 @@
+name: Holdem Android compile
+on:
+  push:
+    branches: [codex/holdem-68-review-source]
+    paths: ['holdem-coach/android/**', 'jobs/holdem-android/**', '.github/workflows/holdem-android-compile.yml']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compile original Holdem Android sources
+        shell: pwsh
+        run: |
+          $env:XJ_OUT = Join-Path $env:RUNNER_TEMP 'holdem-compile'
+          $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
+          & $sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python jobs/holdem-android/ci.py compile
+          exit $LASTEXITCODE
