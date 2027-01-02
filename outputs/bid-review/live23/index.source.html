@@ -116,18 +116,24 @@ const source23='信财公开招标-2025-99'
   if(message.includes('未生成'))return '正在核对待补条款'
   return '正在核对评分与原件格式'
  }
+ const reading23=new WeakMap()
  async function read23(file){
-  const ref=d
+  const ref=d,token={}
+  if(!file&&reading23.has(ref))return
+  reading23.set(ref,token)
+  const confirm=$('[data-act=again23]');if(confirm)confirm.disabled=true
   try{
    if($('#progress23'))$('#progress23').textContent='正在逐页读取原文'
    const stored=zz(d)?'/real21/source.pdf':'/tender.pdf';let a=await post23('/read',file||await (await fetch(stored)).blob())
+   if(reading23.get(ref)!==token)return
+   reading23.delete(ref)
    if(ref!==d)return
    msg('');const selected=a.packs.length===1?a.packs[0]:a.packs.find(x=>!file&&x.name.replace(/\s/g,'')===String(d.lot).replace(/\s/g,''))
    if(file){keep();accept(fresh());Object.assign(d,{origin:'/file/'+a.id,document:file.name})}
    Object.assign(d,{joint:a.joint,buyer:a.buyer,deadline:a.deadline,projectCode:a.code||'',title:a.name,lot:selected?.name||'待选标包'})
    job.pack=d.lot
    d.analysis=a;d.liveId=a.id;move(3)
-  }catch{if(ref===d){const note=$('#progress23');if(note)note.textContent='';msg('请上传可读取的招标文件')}}
+  }catch{if(reading23.get(ref)!==token)return;reading23.delete(ref);if(ref===d){const note=$('#progress23');if(note)note.textContent='';msg('请上传可读取的招标文件')}}
  }
  const co23=()=>({name:profile.body.name,scope:profile.body.scope,cases:profile.body.cases,records:(profile.body.records||[]).map(({name,grade,date})=>({name,grade,date}))})
  const progressBox=document.createElement('dialog')
@@ -1074,6 +1080,7 @@ loadDoc('coFile','读取营业执照或资质文件')+paste('coText','粘贴企�
   if(cmd==='download20'){
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF'+bundle20()],{type:'text/plain;charset=utf-8'}));link.download=d.lot+'-'+(step===6?'标书草稿':'归档摘要')+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);return
   }
+  if(reading23.has(d)&&['again23','openFee','acceptFee','pack23'].includes(cmd)){msg('正在读取文件');return}
   if(cmd==='openFee'){askCharge();return}if(cmd==='acceptFee'){if(!profile.body.name?.trim()){dialog.close();showPanel('company');return}fees.add(chargeKey());dialog.close();if(live(d))write23();else draw();return}
   if(cmd==='pack23'&&!busy23){let x=d.analysis.packs[n];if(!x||d.lot===x.name)return;d.lot=x.name;job.pack=x.name;delete d.result;delete d.trial;delete d.co;d.part=0;draw();return}if(cmd==='again23'){if(d.analysis?.packs?.length&&!d.analysis.packs.some(x=>x.name===d.lot)){msg('请选择标包');return}if(!d.analysis){msg('正在读取文件');return}if(!busy23&&d.analysis&&askCharge())return;write23();return}
   if(cmd==='tab23'){d.part=n;render23();return}if(cmd==='next'&&live(d)&&step>=3){if(step===9){keep();move(0)}else move(step+1);return}
