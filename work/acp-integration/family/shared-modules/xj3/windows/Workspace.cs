@@ -487,7 +487,11 @@ partial class Workspace:Window{
 #endif
  legalFooter=new Border{Child=LegalLinks(),Padding=new Thickness(0,0,0,3.5),Height=46,Background=loginFooterBackground,Visibility=Visibility.Collapsed};
  Add(root,legalFooter,Dock.Bottom);
- var left=new DockPanel{Background=Ink("#f1f6fc"),Width=202,VerticalAlignment=VerticalAlignment.Top,MaxHeight=672};
+ var left=new DockPanel{Background=Ink("#f1f6fc"),Width=202};
+#if !UNIFIED
+ left.VerticalAlignment=VerticalAlignment.Top;
+ left.MaxHeight=672;
+#endif
  var foot=bottomMenu=new StackPanel{Margin=new Thickness(8,4,8,6),Background=Brushes.Transparent};
  foot.Children.Add(Nav(PersonalizationPage,PersonalizationPage,"M2,4 H18 M2,10 H18 M2,16 H18 M6,2 V6 M14,8 V12 M8,14 V18"));
  foot.Children.Add(Nav(labels["eco"],"共建共享","M3,10 L15,4 M3,10 L15,16 M3,7 A3,3 0 1 0 3.01,7 M15,1 A3,3 0 1 0 15.01,1 M15,13 A3,3 0 1 0 15.01,13"));
@@ -521,7 +525,9 @@ partial class Workspace:Window{
   Background=Brushes.White
 #endif
  };
+#if !UNIFIED
  rail.SizeChanged+=(s,e)=>left.Height=Math.Min(672,rail.ActualHeight);
+#endif
  Add(root,rail,Dock.Left);scroll.Content=panel;scroll.Padding=new Thickness(26,18,26,20);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
  SizeChanged+=(sender,args)=>ScaleSettingsPage();
  var viewport=new Border{Child=scroll};root.Children.Add(viewport);
@@ -1972,10 +1978,14 @@ partial class Workspace:Window{
   var dismiss=Btn((string)cross.ToolTip,DismissAccountDialog);
   dismiss.Name="CloseServiceUsage";dismiss.HorizontalAlignment=HorizontalAlignment.Left;body.Children.Add(dismiss);
   var previous=layers.Children[0];
+  var previousOffset=scroll.VerticalOffset;
   closeAccountDialog=()=>{
    if(choice!=null)body.Children.Remove(choice);
    layers.Children.Remove(shade);previous.IsEnabled=true;closeAccountDialog=null;
-   if(origin.IsVisible&&origin.IsEnabled)origin.Focus();
+   if(origin.IsVisible&&origin.IsEnabled){
+    origin.Focus();
+    scroll.ScrollToVerticalOffset(previousOffset);
+   }
   };
   KeyboardNavigation.SetTabNavigation(shade,KeyboardNavigationMode.Cycle);
   shade.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;DismissAccountDialog();}};
@@ -2117,6 +2127,11 @@ partial class Workspace:Window{
  detail.Children.Add(new Border{Background=Ink("#e5edf8"),Height=1,Margin=new Thickness(4,10,4,12)});
  var notes=ServiceUsageNotes(r);
  if(notes.Length>1)foreach(var note in notes.Take(2))detail.Children.Add(Text(note));
+ if(quoteable.ContainsKey(id)&&!checkoutOffers.Contains(id)){
+  var settlementNote=WalletCopy("该报价暂不支持储值结算。");
+  detail.Children.Add(Text(settlementNote));
+  notes=notes.Concat(new[]{settlementNote}).ToArray();
+ }
  var actions=new Grid();detail.Children.Add(actions);
  actions.ColumnDefinitions.Add(new ColumnDefinition());
  actions.ColumnDefinitions.Add(new ColumnDefinition());

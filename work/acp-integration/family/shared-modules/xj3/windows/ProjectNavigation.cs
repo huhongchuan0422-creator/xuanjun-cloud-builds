@@ -244,6 +244,9 @@ partial class Workspace{
     };
    }
    if(UseUnifiedProjectChatNavigation)DrawChatList();
+#if UNIFIED
+   if(updateUnifiedMessages!=null)updateUnifiedMessages();
+#endif
    if(keepView){
     if(currentView=="我的应用")ShowView(currentView);
     else UpdateAreaSelection();

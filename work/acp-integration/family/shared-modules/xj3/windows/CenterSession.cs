@@ -678,9 +678,14 @@ partial class Workspace {
   var title=(TextBlock)((StackPanel)card.Child).Children[0];
   title.FontSize=14.5;title.Margin=new Thickness(4,4,4,8);
  }
+ static readonly DataTemplate BenefitRefreshLabel=(DataTemplate)System.Windows.Markup.XamlReader.Parse(@"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+ <TextBlock Text='{Binding}' TextWrapping='Wrap' TextAlignment='Center'/>
+</DataTemplate>");
  void BenefitRefreshStyle(Button refresh){
   refresh.Name="BenefitRefresh";
   refresh.Template=FlatLoginButton;
+  refresh.ContentTemplate=BenefitRefreshLabel;
   refresh.Width=double.NaN;
   refresh.MinHeight=38;
   refresh.Padding=new Thickness(14,5,14,5);

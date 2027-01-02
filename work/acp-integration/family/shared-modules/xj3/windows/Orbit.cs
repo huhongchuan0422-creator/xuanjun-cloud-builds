@@ -257,6 +257,9 @@ partial class Workspace{
     }));
    }
   }
+  else if(data.issuedOnly){
+   personalTasks.Children.Add(Text("承接记录暂未取得，当前仅显示我发出的任务。"));
+  }
   foreach(var group in data.tasks.GroupBy(x=>x.side=="issued").OrderByDescending(x=>x.Key)){
    var section=SizedText(group.Key?"我发出的":"我承接的",14,true);section.Margin=new Thickness(6,7,4,2);personalTasks.Children.Add(section);
    foreach(var job in group.OrderBy(x=>x.state=="RUNNING"||x.state=="STARTED"?0:1)){
