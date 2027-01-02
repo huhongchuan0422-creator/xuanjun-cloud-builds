@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
@@ -326,7 +327,7 @@ partial class Workspace{
    ? (confirmed.netFen.Value<0?"−":"")+"¥"+Math.Abs(confirmed.netFen.Value/100m).ToString("F2",System.Globalization.CultureInfo.InvariantCulture):"—";
   ReferralHeading(target,"返佣记录","累计净返佣 "+net+(rows.Count>0?" · "+rows.Count+" 条":""));
   ReferralTable(target,new[]{"入账时间","关联订单","返佣事由","贡献者","返佣变动","入账状态"},new[]{158,109,151,220,84,84},rows,
-   commissionRows!=null&&commissionRows.Length==0?"暂无返佣记录":"未取得返佣记录");
+   confirmed!=null&&confirmed.entries!=null&&confirmed.entries.Length==0?"暂无返佣记录":"未取得返佣记录");
   rows.Clear();
   var ecv=data.ecvDetails;
   Func<long?,string> units=value=>value.HasValue?(value.Value/2m).ToString("0.#",System.Globalization.CultureInfo.InvariantCulture):"—";
@@ -347,6 +348,9 @@ partial class Workspace{
   int seq=marketGeneration;
   var owner=session;
   if(owner==null)return;
+  var previousDetails=details?target.Children.OfType<UIElement>()
+   .Where(child=>!(child is FrameworkElement)||((FrameworkElement)child).Name!="ReferralReadFailure").ToArray():null;
+  bool hasPreviousDetails=previousDetails!=null&&previousDetails.OfType<Grid>().Any();
   target.IsEnabled=false;
   Func<bool> current=()=>session==owner&&seq==marketGeneration&&currentView==labels["eco"];
   try{
@@ -396,8 +400,12 @@ partial class Workspace{
   }catch(CenterSession.Expired){if(current())ForgetAccount();}
   catch{if(current()){
    target.Children.Clear();
-   target.Children.Add(Text("未能核对推荐记录，请检查服务和推荐码。"));
-   target.Children.Add(Btn("重新读取",()=>LoadReferrals(target,new{op="read"},details)));
+   var failure=new StackPanel{Name="ReferralReadFailure"};
+   failure.Children.Add(Text(!details?"未能核对推荐记录，请检查服务和推荐码。":
+    hasPreviousDetails?"刷新失败，以下为上次取得的记录。":"未能读取推荐和权益记录，请重新读取。"));
+   if(!hasPreviousDetails)failure.Children.Add(Btn("重新读取",()=>LoadReferrals(target,new{op="read"},details)));
+   target.Children.Add(failure);
+   if(hasPreviousDetails)foreach(var child in previousDetails)target.Children.Add(child);
   }}finally{if(current())target.IsEnabled=true;}
  }
 }
