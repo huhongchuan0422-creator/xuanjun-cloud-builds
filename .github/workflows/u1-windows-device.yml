@@ -1,0 +1,28 @@
+name: Deliver verified U1 windows QA file to authorized device
+on:
+  push:
+    branches: ['qa/u1-windows-device-53248450040']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '18446380137'
+          run-id: '53248450040'
+          github-token: ${{ github.token }}
+          path: incoming
+          merge-multiple: true
+      - run: |
+          set -eu
+          echo "84339e6f65684b02172f82aadd481f9e8926e8fc1f764e98fbfe72f411fabded  incoming/Xuanjun-U1-Local-QA-0.1.236-x64.msi" | sha256sum -c -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: incoming/Xuanjun-U1-Local-QA-0.1.236-x64.msi
+          archive: false
+          if-no-files-found: error
+          retention-days: 2
+
