@@ -8,7 +8,9 @@ import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 if os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted':
@@ -21,8 +23,35 @@ sources = [source_dir / name for name in (
 )]
 archive = Path(os.environ['XJ_OUT']) / 'bid-live23-source.zip'
 restored = Path(os.environ['XJ_EXTRACT'])
-public_pdf = ('https://luohe.zfcg.henan.gov.cn/cmsweb81e27e/nas/webfile2024/'
-              'luohe/rootfiles/2025/12/30/38ef444f7837454281dc3e20b4a97d77.pdf')
+public_path = ('/cmsweb81e27e/nas/webfile2024/luohe/rootfiles/'
+               '2025/12/30/38ef444f7837454281dc3e20b4a97d77.pdf')
+public_digest = 'a858abc262715e86c119b4a25dcd0fcb03ce8bac29e64614e6e4ac61759a126a'
+
+
+def fetch_tender():
+    for host in ('luohe.zfcg.henan.gov.cn', 'zfcg.henan.gov.cn', 'www.zfcg.henan.gov.cn'):
+        request = Request('https://' + host + public_path, headers={'Accept': 'application/pdf'})
+        try:
+            with urlopen(request, timeout=18) as response:
+                final = urlsplit(response.geturl())
+                if (final.scheme != 'https' or final.path != public_path
+                        or not (final.hostname == 'zfcg.henan.gov.cn'
+                                or (final.hostname or '').endswith('.zfcg.henan.gov.cn'))):
+                    print('PUBLIC_PDF_UNAVAILABLE', host, 'redirect', flush=True)
+                    continue
+                data = response.read(32 * 1024 * 1024 + 1)
+        except HTTPError as error:
+            print('PUBLIC_PDF_UNAVAILABLE', host, 'HTTP', error.code, flush=True)
+            continue
+        except (URLError, OSError) as error:
+            print('PUBLIC_PDF_UNAVAILABLE', host, type(getattr(error, 'reason', error)).__name__, flush=True)
+            continue
+        if hashlib.sha256(data).hexdigest() != public_digest:
+            print('PUBLIC_PDF_UNAVAILABLE', host, 'digest mismatch', flush=True)
+            continue
+        print('PUBLIC_PDF', final.hostname, len(data), public_digest, flush=True)
+        return data
+    return None
 
 
 def extract_summary():
@@ -34,11 +63,13 @@ def extract_summary():
                     '--disable-pip-version-check', '-r', str(src / 'requirements.lock')], check=True)
     sys.path[:0] = [str(src), str(deps)]
     import intake
-    with urlopen(public_pdf, timeout=90) as response:
-        data = response.read(32 * 1024 * 1024 + 1)
-    if not data.startswith(b'%PDF-') or len(data) > 32 * 1024 * 1024:
-        raise SystemExit('Public tender endpoint did not return a supported PDF')
-    print('PUBLIC_PDF', len(data), hashlib.sha256(data).hexdigest(), flush=True)
+    data = fetch_tender()
+    if data is None:
+        notice = 'EXTRACTION_NOT_RUN: exact public PDF unavailable; source archive only'
+        print('::warning::' + notice, flush=True)
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+            print('**' + notice + '**', file=summary)
+        return
     # Keep PDF text, reader warnings, and raw error messages out of public logs.
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         info, pages = intake.read_pdf(data)
