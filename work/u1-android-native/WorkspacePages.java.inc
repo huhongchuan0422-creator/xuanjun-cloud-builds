@@ -1320,8 +1320,12 @@
         final CompanyThread thread=companyThread;
         final ConversationList conversations=thread==null?this.conversations:thread.records;
         final String chatPage=thread==null?"chat":"company-chat";
-        LinearLayout controls=line();
-        TextView attach=icon(0xf64d,21,BLUE);controls.addView(attach,lp(dp(40),dp(44),0));
+        LinearLayout inputRow=line();
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
+        inputRow.setMinimumHeight(dp(56));
+        inputRow.setBackground(bg(WHITE,28,0xffdbe6fa));
+        TextView attach=icon(0xf64d,25,BLUE);
+        inputRow.addView(attach,lp(dp(48),dp(48),0));
         tap(attach,"选择本轮附件",()->{
             if(entry.sending||pendingPicker!=null||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
             pendingPicker=new PendingPicker(entry);
@@ -1330,6 +1334,11 @@
                 pendingPicker=null;entry.receipt="无法打开本机文件选择器。";open(chatPage);
             }
         });
+        compose.removeView(field);
+        compose.setBackground(null);
+        field.setPadding(dp(5),0,dp(8),0);
+        inputRow.addView(field,weight(dp(51)));
+        LinearLayout controls=line();
         final boolean modelReady=thread==null&&selection!=null&&conversations.ordinary(entry)&&conversations.local!=null;
         String connectionStatus=modelReady?"当前模型："+selection.profile.model:
             "AI 对话暂不可用，仍可编写草稿。";
@@ -1340,27 +1349,26 @@
             if(thread==null)showPersonalInvite(entry);
             else status.setText("当前企业私聊暂不支持邀请成员。");
         });
-        invite.setTextSize(13*scale());invite.setMinHeight(0);invite.setPadding(dp(8),0,dp(8),0);
+        invite.setTextSize(13*scale());invite.setMinHeight(dp(44));invite.setPadding(dp(6),dp(4),dp(6),dp(4));
         host.uiLanguage().description(invite,"邀请成员");
-        controls.addView(invite,thread==null?mobileToolSlot():lp(-2,dp(38),0));
+        controls.addView(invite,weight(-2));
         final java.util.function.BooleanSupplier voiceCurrent=host.currentChat();
         TextView dictate=dictationButton("听写",false,()->requestChatDictation(field,()->
             voiceCurrent.getAsBoolean()&&active(chatPage)&&entry==conversations.active&&
             thread==companyThread&&field.isAttachedToWindow()&&field.isEnabled()&&!host.frozen()));
-        dictate.setTextSize(13*scale());dictate.setMinHeight(0);dictate.setPadding(dp(6),0,dp(6),0);
+        dictate.setTextSize(13*scale());dictate.setMinHeight(dp(44));dictate.setPadding(dp(6),dp(4),dp(6),dp(4));
         host.uiLanguage().description(dictate,"语音转文字");
-        controls.addView(dictate,thread==null?mobileToolSlot():lp(-2,dp(38),0));
+        controls.addView(dictate,mobileToolSlot());
         if(thread==null){
             TextView screen=button("看屏协助",false,this::showPersonalScreenAssist);
-            screen.setTextSize(13*scale());screen.setMinHeight(0);screen.setPadding(dp(6),0,dp(6),0);
+            screen.setTextSize(13*scale());screen.setMinHeight(dp(44));screen.setPadding(dp(6),dp(4),dp(6),dp(4));
             controls.addView(screen,mobileToolSlot());
         }
         field.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             public void onViewAttachedToWindow(View view){}
             public void onViewDetachedFromWindow(View view){stopChatDictation();}
         });
-        LinearLayout submission=thread==null?line():controls;
-        submission.addView(new View(a),weight(dp(44)));
+        LinearLayout submission=line();
         TextView models=button("选模型",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
             LinearLayout body=col();
@@ -1370,10 +1378,11 @@
             }else body.addView(text("暂未取得当前账号可用的模型连接，请稍后再试。",14,INK,false));
             dialog("选模型",body);
         });
-        LinearLayout.LayoutParams modelBounds=lp(-2,dp(44),0);
+        LinearLayout.LayoutParams modelBounds=weight(-2);
         modelBounds.setMarginEnd(dp(10));
         submission.addView(models,modelBounds);
-        TextView send=button("发送",true,()->{});submission.addView(send,lp(-2,dp(44),0));
+        TextView send=button("发送",true,()->{});
+        submission.addView(send,weight(-2));
         status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setVisibility(connectionStatus.isEmpty()?View.GONE:View.VISIBLE);
@@ -1419,13 +1428,10 @@
             }
             compose.addView(tray,lp(-1,dp(47),0));
         }
-        if(thread==null){
-            compose.addView(controls,lp(-1,-2,0));
-            compose.addView(status,lp(-1,-2,8));
-            compose.addView(submission,lp(-1,-2,8));
-        }else{
-            compose.addView(status);compose.addView(controls);
-        }
+        compose.addView(inputRow,lp(-1,-2,0));
+        compose.addView(controls,lp(-1,-2,8));
+        compose.addView(submission,lp(-1,-2,8));
+        compose.addView(status,lp(-1,-2,8));
         if(modelReady)bindSavedDirectSend(field,send,status,entry,selection,voiceCurrent);
         else{send.setEnabled(false);send.setAlpha(.5f);}
     }
@@ -1514,7 +1520,7 @@
         paint.run();
     }
     private LinearLayout.LayoutParams mobileToolSlot(){
-        LinearLayout.LayoutParams slot=weight(dp(44));
+        LinearLayout.LayoutParams slot=weight(-2);
         slot.setMarginStart(dp(6));
         return slot;
     }
