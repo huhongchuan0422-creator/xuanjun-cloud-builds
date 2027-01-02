@@ -6,7 +6,32 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from shutil import copyfileobj
+from urllib.request import urlopen
 from zipfile import ZipFile
+
+
+def stage_ocr(root):
+    source = root / "work/enterprise-ocr-check-1223"
+    manifest = json.loads((source / "services/ocr_engine/model_manifest.json").read_bytes())
+    inputs = [(source / "ort.aar",
+               "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.31.0/onnxruntime-android-1.31.0.aar",
+               "72683787a80d0608a3121b967d8e1239aef48286826661c953211626690540a7")]
+    for entry in manifest["model_set"]["files"].values():
+        url = entry["url"]
+        if not url.startswith("https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/"):
+            raise ValueError("Unexpected OCR model source")
+        inputs.append((source / "models" / url.rsplit("/", 1)[-1], url, entry["sha256"]))
+    for path, url, expected in inputs:
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            pending = path.with_suffix(path.suffix + ".part")
+            with urlopen(url, timeout=60) as response, pending.open("wb") as out:
+                copyfileobj(response, out)
+            with pending.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                    raise RuntimeError("OCR dependency digest mismatch: " + path.name)
+            pending.replace(path)
 
 
 def verify_archive():
@@ -65,6 +90,7 @@ def main():
         subprocess.run(args, env=env, cwd=project, check=True)
 
     if stage == "build":
+        stage_ocr(root)
         output.mkdir(parents=True, exist_ok=True)
         run("node", "android/build.cjs")
         with apk.open("rb") as stream:
