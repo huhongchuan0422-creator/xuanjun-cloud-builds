@@ -79,7 +79,7 @@ final class CustomerTurn {
                     return;
                 }
                 synchronized(this){
-                    if(!active())return;
+                    if(!active())throw new IOException("Connection changed before dispatch");
                     dispatched=true;
                 }
                 CustomerTransport.Result result=transport.send(body,null,part->activity.runOnUiThread(()->{

@@ -1051,6 +1051,11 @@
             MessageInbox.Room page;
             boolean groupVerified;
             boolean reading;
+            final LinearLayout questions=col();
+            final List<String> personalHistory=new ArrayList<>();
+            final java.util.Set<String> pendingQuestions=new java.util.HashSet<>();
+            CustomerTurn questionTurn;
+            volatile boolean questionsOpen;
             SharedRoomView(MessageInbox.Link link,MessageInbox.Room room){
                 this.link=link;page=room;revision=room.revision;title=room.title;groupVerified=room.groupChat;
             }
@@ -1065,6 +1070,7 @@
                     openMeeting(link,page);
                 }),lp(-1,dp(44),8));
                 groupActions.addView(button("本人问答（@AI）",false,this::openQuestions),lp(-1,dp(44),8));
+                groupActions.addView(questions);
                 groupActions.setVisibility(groupVerified?View.VISIBLE:View.GONE);
                 roomDetails.addView(groupActions);
                 roomDetails.addView(content);
@@ -1079,6 +1085,7 @@
                 pageRoot.addOnAttachStateChangeListener(lifetime);
                 window.setOnDismissListener(ignored->{
                     pageRoot.removeOnAttachStateChangeListener(lifetime);
+                    clearQuestions();
                     content.removeAllViews();
                 });
             }
@@ -1094,6 +1101,7 @@
                 page=room;next.setVisibility(room.more?View.VISIBLE:View.GONE);
             }
             void close(){
+                clearQuestions();
                 if(window!=null&&window.isShowing())window.dismiss();
                 content.removeAllViews();
             }
@@ -1111,6 +1119,7 @@
                     reading=false;next.setEnabled(true);
                     if(grantFor(link)==null){close();return;}
                     groupVerified=room.groupChat;
+                    if(!groupVerified)clearQuestions();
                     groupActions.setVisibility(groupVerified?View.VISIBLE:View.GONE);
                     if(loadMessages)append(room);
                 },()->{
@@ -1119,9 +1128,109 @@
                 });
             }
 
+            void clearQuestions(){
+                questionsOpen=false;
+                if(questionTurn!=null)questionTurn.cancel();
+                questionTurn=null;
+                personalHistory.clear();
+                pendingQuestions.clear();
+                questions.removeAllViews();
+            }
             void openQuestions(){
                 if(!visible()||!groupVerified||grantFor(link)==null||host.frozen())return;
-                Toast.makeText(a,"本人问答暂不可用，请稍后再试。",Toast.LENGTH_LONG).show();
+                if(questionsOpen){questions.setVisibility(questions.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);return;}
+                questionsOpen=true;
+                questions.setVisibility(View.VISIBLE);
+                TextView note=text("正在核对本人问答权限…",13,INK,false);
+                questions.addView(note,lp(-1,-2,8));
+                java.util.function.BooleanSupplier authority=host.personalGroupAuthority(link,page);
+                new Thread(()->{
+                    boolean approved=authority.getAsBoolean();
+                    CustomerSettings.Selection model=null;
+                    if(approved){
+                        try{model=CustomerSettings.current(a,account);}
+                        catch(Exception unavailable){/* Report missing access without switching models. */}
+                    }
+                    final CustomerSettings.Selection selected=model;
+                    a.runOnUiThread(()->{
+                        if(!visible()||!questionsOpen||note.getParent()!=questions)return;
+                        if(!approved||!groupVerified||grantFor(link)==null||selected==null){
+                            clearQuestions();
+                            Toast.makeText(a,approved&&selected==null?"当前账号没有可用的本人模型。":"未能核对本群的本人问答权限。",Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        showQuestions(note,selected);
+                    });
+                },"U1-personal-group-check").start();
+            }
+            void showQuestions(TextView note,CustomerSettings.Selection selected){
+                note.setText("仅本人可见 · 使用本人模型 "+selected.profile.model+" 计费。只发送本人问题和本次问答历史。");
+                LinearLayout history=col();
+                questions.addView(history);
+                EditText draft=input("输入本人问题",true);
+                draft.setSaveEnabled(false);
+                draft.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+                questions.addView(draft,lp(-1,-2,8));
+                TextView receipt=text("",13,INK,false);
+                TextView ask=button("向 AI 提问",true,()->{});
+                questions.addView(ask,lp(-1,dp(44),8));
+                TextView stop=button("停止接收",false,()->{});
+                questions.addView(stop,lp(-1,dp(44),8));
+                questions.addView(receipt);
+                Runnable paint=()->{
+                    ask.setEnabled(questionTurn==null&&!draft.getText().toString().trim().isEmpty());
+                    ask.setVisibility(questionTurn==null?View.VISIBLE:View.GONE);
+                    stop.setVisibility(questionTurn==null?View.GONE:View.VISIBLE);
+                };
+                draft.addTextChangedListener(watch(value->paint.run()));
+                paint.run();
+                ask.setOnClickListener(view->{
+                    if(!visible()||host.frozen()||questionTurn!=null||!questionsOpen)return;
+                    if(!groupVerified||grantFor(link)==null||!CustomerSettings.isCurrent(a,account,selected)){
+                        clearQuestions();return;
+                    }
+                    String question=draft.getText().toString();
+                    if(question.trim().isEmpty())return;
+                    if(isLocalTaskCommand(question)){receipt.setText("请在本人对话中执行任务命令。");return;}
+                    String digest=DirectReceipt.key(question,Collections.emptyList());
+                    if(!pendingQuestions.add(digest)){receipt.setText("上次提问仍待核对，本次未重复发送。");return;}
+                    CustomerTurn turn=new CustomerTurn(a,account,selected,
+                        ()->questionsOpen&&sessionCurrent.getAsBoolean(),host.personalGroupAuthority(link,page),this::close);
+                    questionTurn=turn;
+                    draft.setEnabled(false);paint.run();
+                    stop.setOnClickListener(ignored->{
+                        if(questionTurn!=turn)return;
+                        turn.cancel();questionTurn=null;
+                        if(!turn.dispatched())pendingQuestions.remove(digest);
+                        receipt.setText(turn.dispatched()?"已停止接收，原请求用量待核。":"已取消，未发送。");
+                        draft.setEnabled(true);paint.run();
+                    });
+                    receipt.setText("正在核对权限并向本人模型提问…");
+                    boolean[] received={false};
+                    boolean stream=selected.profile.protocol!=CustomerTransport.Protocol.GEMINI||selected.profile.geminiStream();
+                    turn.start(new ArrayList<>(personalHistory),question,stream,delta->{
+                        if(!visible()||questionTurn!=turn)return;
+                        if(!received[0]){receipt.setText("");received[0]=true;}
+                        receipt.append(delta);
+                    },result->{
+                        if(!visible()||questionTurn!=turn)return;
+                        questionTurn=null;
+                        receipt.setText(DirectReceipt.describe(result,selected.profile.model));
+                        if(result.usage!=null)pendingQuestions.remove(digest);
+                        if(DirectReceipt.complete(result,selected.profile.model)){
+                            personalHistory.add(question);personalHistory.add(result.text);
+                            history.addView(text(question,14,INK,true),lp(-1,-2,8));
+                            history.addView(text(result.text,14,INK,false),lp(-1,-2,8));
+                            draft.setText("");
+                        }
+                        draft.setEnabled(true);paint.run();
+                    },failure->{
+                        if(!visible()||questionTurn!=turn)return;
+                        questionTurn=null;
+                        if(!turn.dispatched())pendingQuestions.remove(digest);
+                        receipt.setText(failure);draft.setEnabled(true);paint.run();
+                    });
+                });
             }
         }
     }
@@ -1461,9 +1570,11 @@
         final String account=host.personalAccount();
         final View frame=root;
         final ConversationList.Drafts store=conversations.local;
-        final java.util.function.BooleanSupplier current=()->accountCurrent.getAsBoolean()&&root==frame&&
+        final java.util.function.BooleanSupplier samePage=()->accountCurrent.getAsBoolean()&&root==frame&&
             active("chat")&&companyThread==null&&entry==conversations.active&&conversations.ordinary(entry)&&
-            store==conversations.local&&CustomerSettings.isCurrent(a,account,selection);
+            store==conversations.local;
+        final java.util.function.BooleanSupplier current=()->samePage.getAsBoolean()&&
+            CustomerSettings.isCurrent(a,account,selection);
         Runnable paint=()->{
             boolean enabled=current.getAsBoolean()&&!entry.sending&&
                 (!field.getText().toString().trim().isEmpty()||!entry.documents.isEmpty());
@@ -1496,7 +1607,7 @@
             Runnable storageFailed=()->a.runOnUiThread(()->{
                 if(current.getAsBoolean())status.setText("暂未保存本机用量核对记录。");
             });
-            CustomerTurn turn=new CustomerTurn(a,account,selection,current,null,()->{});
+            CustomerTurn turn=new CustomerTurn(a,account,selection,samePage,null,()->{});
             turn.beforeDispatch=()->store.beforeSend(pending);
             turn.cancelledBeforeSend=()->store.resolve(request,!question.isEmpty(),storageFailed);
             running[0]=turn;entry.sending=true;entry.asked.add(digest);
@@ -1531,9 +1642,13 @@
                 if(running[0]!=turn)return;
                 main.removeView(partial);running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
                 if(!turn.dispatched())entry.asked.remove(digest);
-                if(current.getAsBoolean()){
-                    entry.receipt=failure;entry.latestReceipt=failure;
-                    field.setEnabled(true);status.setText(failure);paint.run();
+                if(samePage.getAsBoolean()){
+                    boolean unchanged=current.getAsBoolean();
+                    if(unchanged){entry.receipt=failure;entry.latestReceipt=failure;}
+                    field.setEnabled(true);
+                    status.setText(unchanged?failure:turn.dispatched()?
+                        "连接已变更，原请求用量待核。草稿已保留。":"连接已变更，未发送。草稿已保留。");
+                    paint.run();
                 }
             });
         });
