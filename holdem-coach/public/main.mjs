@@ -289,7 +289,10 @@ function currentSpot(){return recurringSpots(state.hands,activeReviewBatch).find
 function showSpotSamples(){
  const spot=currentSpot()
  if(!spot)return go('recurring-spots')
+ const period=spot.from?(spot.from===spot.to?spot.from:spot.from+' 至 '+spot.to):'无可核对日期'
+ const breakdown=Object.entries(spot.counts).map(([action,count])=>row(esc(moves[action]),count+' / '+spot.total)).join('')
  show(title(esc(spot.label),'recurring-spots')+note(spotContextLabel(spot))+note('共 '+spot.total+' 次可核对机会。点一项查看决策前的牌面和动作。')+
+  box(note(esc(period)+(spot.undated?' · '+spot.undated+' 次未记录日期':''))+breakdown+note(esc(spot.reason)))+
   (native&&!local&&zone==='personal'&&spotDraft(spot)?soft('spot-draft','请玄钧AI新解读这组样本'):'')+
   (spot.list.some(({h,d})=>createExample(h,d))?primary('spot-plan','练习同类转牌跟注门槛'):note('本组暂无匹配专项，可先回查原牌。'))+
   spot.list.map(({h,d},i)=>btn('spot-node','#'+esc(h.id)+' · '+esc(streets[d.street])+' · '+esc(moves[d.action]||d.action),'linebtn',i)).join(''))
