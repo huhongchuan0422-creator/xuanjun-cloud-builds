@@ -481,52 +481,6 @@ partial class Workspace {
         };
         if(choosingDirect){
             Action refreshDirect=null;
-#if LOCAL_TEST
-            Action connectFree=()=>{
-                if(!free||!current())return;
-                reset();personal=null;
-                var input=new PasswordBox{Padding=new Thickness(8),Margin=new Thickness(0,12,0,12)};
-                System.Windows.Automation.AutomationProperties.SetName(input,"免费专区 API 密钥");
-                content.Children.Add(Text(owner.Label+" · 仅当前账号和本机",14,true));
-                content.Children.Add(Text(FreeApi,14));
-                content.Children.Add(input);
-                var note=Text("仅使用免费专区专用密钥。验证模型目录后加密保存在本机。",13);
-                content.Children.Add(note);
-                action(tr("取消"),"FreeCancel",()=>{input.Clear();DismissAccountDialog();},false);
-                var ticket=catalogStop.Token;
-                var save=Primary("验证并保存",async()=>{
-                    if(!current()||!input.IsEnabled||!input.IsLoaded)return;
-                    var key=input.Password;
-                    input.Clear();
-                    if(String.IsNullOrWhiteSpace(key)||key.Any(Char.IsWhiteSpace)||key.Any(Char.IsControl)){
-                        note.Text="请检查免费专区密钥。";return;
-                    }
-                    input.IsEnabled=false;
-                    var profile=new CustomerModelSettings{Protocol=CustomerChatCompletions,Endpoint=FreeChat,Key=key};
-                    note.Text="正在核对免费模型目录…";
-                    try{
-                        var models=await ClawAccountModels(profile,ticket);
-                        if(ticket.IsCancellationRequested||!current())return;
-                        if(models.Length==0){note.Text="没有可用的免费模型，未更改原授权。";return;}
-                        // This is a directory profile only. A topic must explicitly select a returned model.
-                        profile.Model=models[0];
-                        SaveCustomerModel(ownerId,profile,true);
-                        refreshDirect();
-                    }catch(WebException error){
-                        if(error.Response!=null)error.Response.Close();
-                        if(current())note.Text="未能验证免费专区，请检查连接和密钥。原授权未更改。";
-                    }catch(Exception){
-                        if(current())note.Text="未完成免费专区验证或保存，请重试。";
-                    }finally{
-                        profile.Key=null;
-                        if(current())input.IsEnabled=true;
-                    }
-                });
-                actions.Children.Add(save);
-                input.Unloaded+=(s,e)=>input.Clear();
-                input.Focus();
-            };
-#endif
             refreshDirect=()=>{
                 if(!current())return;
                 reset();personal=null;
@@ -540,11 +494,6 @@ partial class Workspace {
                 action(tr("超能力 Pro"),"ProOpen",()=>{DismissAccountDialog();ShowPro();},false);
                 action(tr("重新读取"),"ProRefresh",refreshDirect,true);
             };
-#if LOCAL_TEST
-            if(free&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
-                connectFree();return;
-            }
-#endif
             refreshDirect();
             return;
         }

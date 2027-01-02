@@ -1756,7 +1756,7 @@
                 entry.asked.contains(DirectReceipt.key(entry.draft,Collections.emptyList())));
     }
     private final Map<ConversationList.Entry,CustomerSettings.ModelChoice> topicModels=new java.util.WeakHashMap<>();
-    private void directComposer(EditText field,LinearLayout compose){
+    private void directComposer(EditText field,LinearLayout compose,TextView freeButton){
         final CompanyThread thread=companyThread;
         final ConversationList conversations=thread==null?this.conversations:thread.records;
         final ConversationList.Entry entry=conversations.active;
@@ -1796,6 +1796,17 @@
             final Map<UUID,String> saved=originals;
             a.runOnUiThread(()->{
                 if(!current.getAsBoolean()||thread!=companyThread||conversations.active!=entry||root!=frame)return;
+                if(freeButton!=null){
+                    boolean selected=result!=null&&result.profile.freeZone();
+                    freeButton.setSelected(selected);
+                    freeButton.setTextColor(selected?WHITE:SECONDARY_INK);
+                    freeButton.setBackground(bg(selected?0xff175bbf:WHITE,10,selected?0:0xffb6cfff));
+                    freeButton.setEnabled(true);
+                    freeButton.setOnClickListener(v->{
+                        if(current.getAsBoolean()&&root==frame&&companyThread==null&&conversations.active==entry)
+                            showTopicModels(entry,result,true);
+                    });
+                }
                 if(result!=null&&!CustomerSettings.isCurrent(a,account,result)){open(thread==null?"chat":"company");return;}
                 if(unbound&&!CustomerSettings.isUnbound(account)){open("chat");return;}
                 if(thread!=null&&!thread.belongs(account,host.selectedCompany())){
@@ -1946,18 +1957,7 @@
                 window.dismiss();
                 showTopicModels(entry,selection,!free);
             };
-            if(!free||CustomerSettings.signedQa(a)){
-                TextView zone=button("免费算力",free,free?retry:switchZone);
-                if(CustomerSettings.signedQa(a))zone.setOnLongClickListener(v->{
-                    CustomerSettings.provisionFree(a,account,visible,()->{
-                        if(!visible.getAsBoolean())return;
-                        window.dismiss();
-                        showTopicModels(entry,selection,true);
-                    });
-                    return true;
-                });
-                body.addView(zone,lp(-1,-2,8));
-            }
+            if(!free)body.addView(button("免费算力",false,switchZone),lp(-1,-2,8));
             if(free)body.addView(button("查看其他授权模型",false,switchZone),lp(-1,-2,8));
         }
         new Thread(()->{
@@ -2781,8 +2781,13 @@
     private void unifiedChat(){
         final CompanyThread thread=companyThread;
         LinearLayout actions=line();
+        TextView freeButton=null;
         if(thread==null){
-            actions.addView(button("超能力 Pro",false,this::showPersonalProState));
+            freeButton=button("免费算力",false,()->showTopicModels(conversations.active,null,true));
+            actions.addView(freeButton,weight(dp(46)));
+            LinearLayout.LayoutParams proLayout=weight(dp(46));
+            proLayout.setMarginStart(dp(10));
+            actions.addView(button("超能力 Pro",false,this::showPersonalProState),proLayout);
         }else{
             actions.addView(text(thread.employee==null?"私聊":thread.employee.name,
                 17,INK,true),weight(dp(44)));
@@ -2808,6 +2813,6 @@
             idea.setTextSize(13*scale());idea.setMinHeight(dp(36));idea.setPadding(dp(8),0,dp(8),0);
             LinearLayout.LayoutParams space=lp(-2,dp(36),0);space.setMarginStart(dp(5));ideas.addView(idea,space);
         }
-        directComposer(field,compose);
+        directComposer(field,compose,freeButton);
         LinearLayout.LayoutParams bounds=lp(-1,-2,0);bounds.setMarginStart(dp(10));bounds.setMarginEnd(dp(10));root.addView(compose,bounds);
     }
