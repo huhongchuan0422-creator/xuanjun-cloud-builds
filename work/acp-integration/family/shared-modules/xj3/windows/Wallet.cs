@@ -375,8 +375,11 @@ partial class Workspace {
      if(!currentRead())return;
      firstStatementPage=page;
      statementNotice=null;
+     return;
     }catch(CenterSession.StatementPageUnsupported){
      // An older deployment only supports statement_page with a cursor.
+    }
+    {
      if(!currentRead())return;
      var latest=await Task.Run(()=>owner.Read());
      if(!currentRead())return;

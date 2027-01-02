@@ -102,7 +102,8 @@ partial class Workspace{
   string pending=null;
   CenterSession.GeoTrialSnapshot pendingScope=null;
   bool retryAllowed=false;
-  Func<Task> read=async()=>{
+  Func<Task> read=null;
+  read=async()=>{
    if(!refresh.IsEnabled||!current())return;
    refresh.IsEnabled=false;details.Children.Clear();status.Text="正在读取 GEO 体验项目…";
    CenterSession.GeoTrialSnapshot snapshot=null;
