@@ -415,9 +415,11 @@ partial class Workspace {
         try{grant=await readScope();}
         catch(OperationCanceledException){return;}
         catch(UnauthorizedAccessException){}
-        catch(Exception){
+        catch(Exception error){
             if(current()&&bound()){
-                local.Remove(subject);
+                var connectionError=error as System.Net.WebException;
+                if(connectionError==null||connectionError.Status==System.Net.WebExceptionStatus.ProtocolError)
+                    local.Remove(subject);
                 ShowAccountNotice("未能核对应用授权，本机文件已保留。请重新进入。");
             }
             return;
@@ -485,9 +487,13 @@ partial class Workspace {
             editor.Clear();
             Array.Clear(drafts,0,drafts.Length);Array.Clear(saved,0,saved.Length);
         };
-        Action revoke=()=>{
+        Action<bool> closeScope=retainDraft=>{
+            if(retainDraft){
+                try{draft.Suspend(drafts);}
+                catch(System.Security.Cryptography.CryptographicException){retainDraft=false;}
+            }
             ApplicationDraft cached;
-            if(local.TryGetValue(subject,out cached)&&cached==draft)local.Remove(subject);
+            if(!retainDraft&&local.TryGetValue(subject,out cached)&&cached==draft)local.Remove(subject);
             clear();
             page.Children.Clear();
             page.Children.Add(EnterpriseLabel("无法继续确认本次应用授权。原本机文件已保留，请返回我的应用。"));
@@ -502,7 +508,7 @@ partial class Workspace {
             try{
                 var result=await readScope();
                 if(check!=checkVersion||closed||!visible())return;
-                if(!grant.SameScope(result)){revoke();return;}
+                if(!grant.SameScope(result)){closeScope(false);return;}
                 if(monitor)return;
                 try{
                     var latest=draft.Read();
@@ -516,8 +522,11 @@ partial class Workspace {
                     if(!CustomerDraftStorageError(error))throw;
                     notice.Text="本机文件读写失败，未外发。请保留原稿后重试。";
                 }
+            }catch(System.Net.WebException error){
+                if(check==checkVersion&&!closed&&page==enterprisePageSurface&&page.IsLoaded)
+                    closeScope(bound()&&error.Status!=System.Net.WebExceptionStatus.ProtocolError);
             }catch(Exception){
-                if(check==checkVersion&&!closed&&page.IsLoaded)revoke();
+                if(check==checkVersion&&!closed&&page==enterprisePageSurface&&page.IsLoaded)closeScope(false);
             }finally{
                 if(check==checkVersion)nextCheck=DateTime.UtcNow.AddSeconds(4);
                 if(!monitor&&!closed){busy=false;actions.IsEnabled=tabs.IsEnabled=true;editor.IsReadOnly=false;}

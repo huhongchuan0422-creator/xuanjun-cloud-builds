@@ -479,6 +479,15 @@ partial class Workspace {
    var amount="¥"+(fen/100m).ToString("N2");
    if(fx.HasValue&&report.quoteExpires>Now())amount+=" ≈ "+(fen/100m/fx.Value).ToString("N2")+" USDT";
    content.Children.Add(Text(WalletCopy(invited||items!=null?"每张券额 {0}":"剩余券额 {0}",amount),14,true));
+   var newcomer=snapshot.coupon;
+   if(!invited&&count>0&&newcomer!=null&&newcomer.currency=="CNY"&&newcomer.usable&&
+      newcomer.expires>Now()&&newcomer.remainingFen>0&&newcomer.remainingFen<=100000&&
+      newcomer.remainingUses>0&&newcomer.remainingUses<=5&&
+      (items==null||items.Count(item=>item.state=="available"&&item.expires==newcomer.expires&&
+       item.faceFen-item.spentFen==newcomer.remainingFen)==1)){
+    content.Children.Add(Text(WalletCopy("新人抵扣券 ¥{0} · 剩余抵扣次数 {1} 次",
+     (newcomer.remainingFen/100m).ToString("F2"),newcomer.remainingUses)));
+   }
    if(items!=null){
     foreach(var item in items.OrderByDescending(v=>v.issuedAt)){
      var source=WalletCopy(invited?"邀请券来源":"新人券来源");
