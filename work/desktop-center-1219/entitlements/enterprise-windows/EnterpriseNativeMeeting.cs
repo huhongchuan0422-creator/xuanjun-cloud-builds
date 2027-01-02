@@ -90,7 +90,7 @@ partial class Workspace {
     bool meetingAiFailed,meetingAiUsageUnconfirmed;
     readonly HashSet<string> remoteMeetingAiSpeakers=new HashSet<string>();
     EnterpriseClient.Item[] meetingMembers=new EnterpriseClient.Item[0];
-    string meetingAiPhase;
+    string meetingAiPhase,meetingConsentError;
     DateTime meetingAiConsentUntil;
     long meetingAiConsentEpoch;
     CancellationTokenSource meetingAiRequest;
@@ -199,6 +199,7 @@ partial class Workspace {
             else state=MeetingText("全员已同意。选中本轮文字即可向 AI 提问。");
         }
         if(meetingAiAvailable&&!String.IsNullOrEmpty(meetingAiPhase))state+=" · "+MeetingText(meetingAiPhase);
+        if(!String.IsNullOrEmpty(meetingConsentError))state+=" · "+MeetingText(meetingConsentError);
         nativeAiStatus.Text=state;
         System.Windows.Automation.AutomationProperties.SetName(nativeAiStatus,state);
     }
@@ -558,7 +559,7 @@ partial class Workspace {
         meetingAiMediaPermitted=false;
         meetingAudioEpoch=0;
         aiTranscriptRanges.Clear();
-        meetingMembers=new EnterpriseClient.Item[0];remoteMeetingAiSpeakers.Clear();meetingAiPhase=null;meetingAiFailed=false;
+        meetingMembers=new EnterpriseClient.Item[0];remoteMeetingAiSpeakers.Clear();meetingAiPhase=null;meetingConsentError=null;meetingAiFailed=false;
         meetingAiConsentUntil=DateTime.MinValue;liveTranscriptStart=0;meetingAiUsageUnconfirmed=false;
         speechUnavailableLocale=null;
         var content=new DockPanel{Margin=new Thickness(18)};
@@ -604,6 +605,7 @@ partial class Workspace {
                 MeetingText("同意 AI 选文协助"),meetingWindow);
             if(meeting!=room)return;
             consentRequestPending=true;
+            meetingConsentError=null;
             consentButton.IsEnabled=false;
             consentRevision++;
             localTranscriptionAllowed=false;
@@ -619,7 +621,7 @@ partial class Workspace {
                 nativeConsent.Content=MeetingText(consented?"撤回转写同意":"同意转写");
                 RenderMeetingAiStatus();
             }catch(Exception){
-                if(meeting==room)MeetingAiPhase(allow?"未能确认同意状态，请重试。":"本机已停止，撤回尚未得到服务器确认，请重试或挂断。");
+                if(meeting==room)meetingConsentError=allow?"未能确认同意状态，请重试。":"本机已停止，撤回尚未得到服务器确认，请重试或挂断。";
             }finally{
                 if(meeting==room){consentRequestPending=false;consentButton.IsEnabled=true;RenderMeetingAiStatus();}
             }
