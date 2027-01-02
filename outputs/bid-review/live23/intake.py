@@ -108,7 +108,8 @@ def basics(pages):
     if not duration:
         d=re.search(r'(?:服务期(?:限)?|合同履行期限)[:为]?([一二三四五六七八九十\d]+(?:个)?(?:年|月|日历天|日历日))',front)
         duration=d[1] if d else ''
-    return dict(joint=joint,name=title or '项目名称待核',code=code,buyer=buyer,
+    agency=re.search(r'代理机构(?:内部)?(?:招标)?编号[:：]([A-Za-z0-9][A-Za-z0-9_./-]{2,60})',front)
+    return dict(agencyCode=agency[1] if agency else '',joint=joint,name=title or '项目名称待核',code=code,buyer=buyer,
         budget=_budget(lines),openings=openings,
         deadline=next(iter(unique)) if len(unique)==1 else '',dates=dates,
         duration=duration,
@@ -147,6 +148,10 @@ def read_pdf(b):
     info.update(id=hashlib.sha256(b).hexdigest(),pages=len(pages),outline=outline(pages))
     found=analyze(pages)
     packs=found['packs']
+    if len(packs)==1 and packs[0]['name']=='整份文件' and len(info['code'])>4:
+        codes=set(re.findall(r'(?:包号|标包编号|包编号|标段编号).{0,200}?('+re.escape(normalize(info['code']))+r'[-_/][0-9A-Za-z]{1,8})(?![0-9A-Za-z])',normalize(''.join(pages))))
+        if len(codes)==1:
+            packs[0]['name']=codes.pop()
     names=[g['name'] for g in packs]
     if not packs:raise ValueError('未识别到可选标包')
     for pack in packs:

@@ -481,6 +481,92 @@ def _columns(line):
     return result if 3<=len(result)<=10 else []
 
 
+# Recognise fields, not the text of any individual procurement. Match longest
+# labels first because "项目" and "项目名称" are distinct valid column names.
+_QUOTE_FIELD = re.compile(
+    r'(?P<no>序号|编号|项次)|(?P<label>采购项目名称|项目名称|服务名称|费用名称|'
+    r'分项名称|项目内容|费用项目|品目名称|货物名称|项目|品目|名称)|'
+    r'(?P<detail>服务内容|工作内容|规格型号|明细内容|服务要求|主要内容|技术要求)|'
+    r'(?P<unit>计量单位|单位)|(?P<qty>工程量|工作量|采购数量|数量)|'
+    r'(?P<price>含税单价|综合单价|报价单价|单价)|'
+    r'(?P<amount>含税合价|含税总价|小计|合价|总价|金额)|(?P<remark>备注|说明)')
+_QUOTE_SUFFIX = re.compile(r'[（(][^()（）]{1,16}[)）]')
+_ROW_NUM = re.compile(r'^(\d{1,4})(?:[ \t、]+(.*)|$)')
+_ROW_END = re.compile(r'^(?:合计|小计|总计|报价合计|投标报价|报价大写|大写|注[：:]|说明[：:]|'
+                      r'投标[人方][（(：:]|投标[人方]授权|法定代表人|日期[：:]|[.．…]{2,})')
+
+
+def _quote_layout(lines, first):
+    if not re.match('^(序号|编号|项次)', _flat(lines[first])):
+        return None
+    last=first+1
+    while last<len(lines) and last-first<16:
+        line=lines[last]
+        if _ROW_NUM.fullmatch(line) or _ROW_END.match(line) and not line.startswith('小计'):
+            break
+        if re.search('[：:。；]', line):
+            break
+        last+=1
+    for end in range(last,first,-1):
+        text=_flat(''.join(lines[first:end])).replace('|','').replace('｜','')
+        labels=[]
+        roles={}
+        pos=0
+        while pos<len(text):
+            m=_QUOTE_FIELD.match(text,pos)
+            if not m or m.lastgroup in roles:break
+            suffix=_QUOTE_SUFFIX.match(text,m.end())
+            after=suffix.end() if suffix else m.end()
+            roles[m.lastgroup]=len(labels)
+            labels.append(text[pos:after])
+            pos=after
+        if pos==len(text) and {'no','label','unit','qty','price','amount'}<=roles.keys():
+            return labels,roles,end
+    return None
+
+
+def _quote_rows(lines, i, header, roles):
+    """Anchor each item at its serial number and each quantity at its unit.
+    Values without a source cell stay empty. A wrapped label or remark stays in
+    its own row, even when the serial occupies a line by itself.
+    """
+    rows=[]
+    while i<len(lines):
+        start=_ROW_NUM.fullmatch(lines[i])
+        if not start:break
+        fragments=[start[2] or '']
+        i+=1
+        while i<len(lines) and not _ROW_NUM.fullmatch(lines[i]) and not _ROW_END.match(lines[i]):
+            if lines[i].startswith(('备注：','备注:','附件','附表','格式')):break
+            fragments.append(lines[i]);i+=1
+        item=' '.join(fragments).strip()
+        cells=['']*len(header)
+        cells[roles['no']]=start[1]
+        if item:
+            quantity=re.search(r'(?:^|\s)([^\s，。、（）()]{1,8})\s+(\d+(?:,\d{3})*(?:\.\d+)?)(?=\s|$)',item)
+            name=item[:quantity.start()].strip() if quantity else item
+            if 'detail' in roles and ' ' in name:
+                name,detail=name.split(None,1)
+                cells[roles['detail']]=detail
+            cells[roles['label']]=_flat(name)
+            if quantity:
+                cells[roles['unit']]=quantity[1]
+                cells[roles['qty']]=quantity[2]
+                rest=item[quantity.end():].strip()
+                if rest:
+                    if 'remark' in roles:
+                        cells[roles['remark']]=_flat(rest)
+                    else:
+                        cells[roles['label']]+='\n'+rest
+        rows.append(cells)
+    while i<len(lines) and re.fullmatch(r'[.．…]{2,}',lines[i]):
+        i+=1
+    if i<len(lines) and re.fullmatch('合计|报价合计|总计',lines[i]):
+        rows.append([lines[i]]+['']*(len(header)-1))
+        i+=1
+    return rows or [['']*len(header)],i
+
+
 def _original(doc, text, vals):
     """Recover editable columns from source headers instead of an empty run of labels."""
     # Some PDF writers output one label per line, or layer the label twice.
@@ -500,7 +586,17 @@ def _original(doc, text, vals):
         lines.append(stripped if _COL.fullmatch(stripped) else line.strip())
     i=0
     pending=[]
+    quote_found=False
     while i<len(lines):
+        layout=_quote_layout(lines,i)
+        if layout:
+            _prose(doc,'\n'.join(pending),vals)
+            pending=[]
+            labels,roles,k=layout
+            rows,i=_quote_rows(lines,k,labels,roles)
+            _table(doc,labels,rows)
+            quote_found=True
+            continue
         if re.fullmatch(r'(?:附件|附表|格式)\s*[一二三四五六七八九十\d]+(?:[-－—]\d+)*',lines[i].strip()) and i+1<len(lines):
             _prose(doc,'\n'.join(pending),vals)
             pending=[]
@@ -517,6 +613,8 @@ def _original(doc, text, vals):
             j-=1
         else:
             for j in range(i,min(i+5,len(lines))):
+                if j>i and re.match('^(序号|编号|项次)',lines[j]):break
+                if re.search('[：:]',lines[j]):break
                 merged=' '.join(lines[i:j+1])
                 candidate=_columns(merged)
                 if candidate:
@@ -553,6 +651,7 @@ def _original(doc, text, vals):
             rows.insert(0,['【待核】']*len(head))
         _table(doc,head,rows)
     _prose(doc,'\n'.join(pending),vals)
+    return quote_found
 
 
 def _prose(doc, text, vals):
@@ -571,9 +670,11 @@ def _prose(doc, text, vals):
         for label, val in vals.items():
             mask = r'\s*'.join(re.escape(ch) for ch in label)
             para = re.sub(r'[（(]\s*'+mask+r'\s*[）)]', lambda _:val, para)
-        for label in ('项目名称','项目编号','采购项目编号','投标有效期','合同履行期限','服务质量'):
-            mask = r'\s*'.join(label)
-            para = re.sub(r'('+mask+r'(?:[：:]|为))[ \t_]*(?=[；;）)。，]|招标的有关活动|\n|$)',
+        for label in ('项目名称','采购项目编号','项目编号','采购编号','招标编号','代理机构内部编号',
+                      '投标人名称','投标方名称','供应商名称','包件号（如有）','包件号','包号',
+                      '投标有效期','合同履行期限','服务质量'):
+            mask = r'\s*'.join(map(re.escape,label))
+            para = re.sub(r'('+mask+r'(?:[：:]|为))[ \t_]*(?=[；;）)。，]|招标的有关活动|(?:币种|货币单位|单位)[：:]|\n|$)',
                           lambda m:m[1]+vals[label],para)
         para = re.sub(r'根据贵方为[ \t_]+项目',lambda _:'根据贵方为'+vals['项目名称+包段']+'项目',para)
         if re.match(r'^[(（][一二三四五六七八九十]+[)）]',para):
@@ -663,6 +764,9 @@ def build(out: Path, pages, info, company, answers):
         return _s(info.get(key)) or '【待核'+prompt+'】'
     vals = {'项目名称':project,'项目名称+包段':label,'项目名称及标段':label,
             '项目编号':get('code','项目编号'),'采购项目编号':get('code','项目编号'),
+            '采购编号':get('code','采购编号'),'招标编号':get('code','招标编号'),
+            '投标方名称':name,'代理机构内部编号':get('agencyCode','代理机构内部编号'),
+            '包号':pack,'包件号':pack,'包件号（如有）':pack,
             '采购人名称':get('buyer','采购人名称'),'招标人名称':get('buyer','招标人名称'),
             '招标人':get('buyer','招标人名称'),'投标人名称':name,'供应商名称':name,
             '投标人全称':name,'投标单位全称':name,'企业名称':name,'单位名称':name,'标的名称':label,
@@ -701,12 +805,6 @@ def build(out: Path, pages, info, company, answers):
             _table(doc,['评审事项','对应章节','原件页码'],[
                 (sections[j]['title'],headings[n],str(sections[j].get('page','待核')))
                 for n,ids in enumerate(mapping) for j in ids])
-        if kind in ('letter','price'):
-            _price(doc,name,vals,info)
-        if kind=='price' and re.search('明细|分项|分类|单价',body+title):
-            _table(doc,['项目或费用类别','单位','数量','单价（元）','小计（元）','计价依据'],
-                   [('【按本包清单逐项填报】','【待核】','【待核】','【待核】','【待核】','【据实或包干】'),
-                    ('合计','','','','【与开标一览表核对】','')])
         if kind=='legal':
             _table(doc,['法定代表人','证明材料'],[('姓名、性别、年龄、职务','【据登记文件核实】'),('身份证件正反面','【由本人授权提供】')])
         if kind=='proxy':
@@ -719,7 +817,13 @@ def build(out: Path, pages, info, company, answers):
             _table(doc,['响应事项','履约口径'],[(k,vals[k])for k in ('合同履行期限','服务质量','投标有效期')])
         if kind=='match':
             _table(doc,['原件条款','响应与偏离','证明材料'],[(s['title'],'【逐项核对】','第 '+str(s.get('page','待核'))+' 页') for s in sections])
-        _original(doc,body,vals)
+        has_quote_table=_original(doc,body,vals)
+        if not has_quote_table and kind in ('letter','price'):
+            _price(doc,name,vals,info)
+            if kind=='price' and re.search('明细|分项|分类|单价',body+title):
+                _table(doc,['项目或费用类别','单位','数量','单价（元）','小计（元）','计价依据'],
+                       [('【按本包清单逐项填报】','【待核】','【待核】','【待核】','【待核】','【据实或包干】'),
+                        ('合计','','','','【与开标一览表核对】','')])
         if kind=='other' and '中小企业' in body:
             _proof(doc,'中小企业声明函',company,name,vals)
         for i in mapping[idx]:
