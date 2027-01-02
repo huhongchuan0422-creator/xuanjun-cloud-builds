@@ -1,0 +1,9 @@
+Xuanjun local QA meeting recognition redistributable components
+
+- CPython 3.14.11 Windows x64 embeddable package. PSF license and embedded third-party terms in licenses/Python.txt.
+- NumPy 2.4.4 Windows x64 wheel. Wheel license and bundled library terms in licenses/NumPy.txt and its installed dist-info licenses.
+- Sherpa-ONNX and Sherpa-ONNX Core 2.0.4. Apache-2.0 runtime terms in licenses/Sherpa-ONNX.txt.
+- ONNX Runtime 1.28.2 as bundled by Sherpa-ONNX Core. MIT and component terms in licenses/ONNXRuntime.txt and licenses/ONNXRuntime-ThirdPartyNotices.txt.
+- X-ASR Chinese-English 480ms streaming transducer punctuation INT8 model, 2026-06-05 release. Gilgamesh-J/X-ASR, Apache-2.0, licenses/X-ASR.txt. Model bytes retained unchanged; original Sherpa-ONNX release is identified in the per-file mirror model card.
+- CPython search paths were adapted for this isolated embedding. All third-party model weights and binary libraries were kept unchanged.
+- audioop-lts 0.3.1, PSF-2.0, licenses/Audioop-LTS.txt. CPython 3.13+ Stable ABI Windows x64 wheel.

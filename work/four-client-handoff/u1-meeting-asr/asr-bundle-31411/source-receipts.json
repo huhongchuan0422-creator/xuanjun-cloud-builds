@@ -1,0 +1,42 @@
+[
+  {
+    "name": "python-3.14.11-embed-amd64.zip",
+    "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+    "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+    "bytes": 12663205,
+    "publisherChecksum": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+    "publisherAlgorithm": "sha256"
+  },
+  {
+    "name": "sherpa_onnx-2.0.4-cp314-cp314-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/f1/4c/fe3f65b1b81153c3d986c2216cb30830baa1a1ba23546282e54937b5f57b/sherpa_onnx-2.0.4-cp314-cp314-win_amd64.whl",
+    "sha256": "750c9ebaddfb3de27e27dd78385d8a0dea9f8c333f4678e8aa05f959150983f5",
+    "bytes": 2920803,
+    "publisherChecksum": "750c9ebaddfb3de27e27dd78385d8a0dea9f8c333f4678e8aa05f959150983f5",
+    "publisherAlgorithm": "sha256"
+  },
+  {
+    "name": "sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/17/1c/c257f40d17c228c627961f7d65fbb2aa4397c7393cb6779b99eeb32f9947/sherpa_onnx_core-2.0.4-py3-none-win_amd64.whl",
+    "sha256": "c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574",
+    "bytes": 18346926,
+    "publisherChecksum": "c4ae7a06bedc35b52f1278c2dbddd5d33758ae0573a11357bcf87577c8502574",
+    "publisherAlgorithm": "sha256"
+  },
+  {
+    "name": "numpy-2.4.4-cp314-cp314-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/fa/22/4cc31a62a6c7b74a8730e31a4274c5dc80e005751e277a2ce38e675e4923/numpy-2.4.4-cp314-cp314-win_amd64.whl",
+    "sha256": "715d1c092715954784bc79e1174fc2a90093dc4dc84ea15eb14dad8abdcdeb74",
+    "bytes": 12449181,
+    "publisherChecksum": "715d1c092715954784bc79e1174fc2a90093dc4dc84ea15eb14dad8abdcdeb74",
+    "publisherAlgorithm": "sha256"
+  },
+  {
+    "name": "audioop_lts-0.3.1-cp313-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/97/92/267ba911ae1bb061bbee0893e856493f100cf8380842b6cf00ad0afe7826/audioop_lts-0.3.1-cp313-abi3-win_amd64.whl",
+    "sha256": "138cd050028beb5c88adc541bb6e36997657c31dcd74ac40d5bcec2a208d0140",
+    "bytes": 29755,
+    "publisherChecksum": "138cd050028beb5c88adc541bb6e36997657c31dcd74ac40d5bcec2a208d0140",
+    "publisherAlgorithm": "sha256"
+  }
+]
