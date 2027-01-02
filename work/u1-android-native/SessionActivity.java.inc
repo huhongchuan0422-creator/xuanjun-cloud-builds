@@ -8,6 +8,84 @@
 
     private static long sessionNow(){return System.currentTimeMillis()/1000;}
 
+    private boolean automaticSignIn(){
+        // Pre-option builds already restored a verified session on launch.
+        return getSharedPreferences("u1-login-options",MODE_PRIVATE).getBoolean("auto",true);
+    }
+    private final class LoginOptions {
+        final CheckBox remember=new CheckBox(NativeWorkspaceActivity.this);
+        final CheckBox automatic=new CheckBox(NativeWorkspaceActivity.this);
+        String stored="";
+        boolean useSaved;
+        LoginOptions(LinearLayout card,EditText email,EditText password,android.view.View eye){
+            try{stored=NativeSessionStore.savedAddress(NativeWorkspaceActivity.this);}
+            catch(Exception unreadable){
+                Toast.makeText(NativeWorkspaceActivity.this,"无法读取已保存的账号，请手动登录。",Toast.LENGTH_SHORT).show();
+            }
+            email.setText(stored);
+            remember.setChecked(!stored.isEmpty());
+            automatic.setChecked(automaticSignIn());
+            LinearLayout line=new LinearLayout(NativeWorkspaceActivity.this);
+            for(CheckBox check:new CheckBox[]{remember,automatic}){
+                check.setSaveEnabled(false);check.setTextSize(14*accountScale());check.setTextColor(INK);
+                check.setButtonTintList(android.content.res.ColorStateList.valueOf(BLUE));
+                check.setMinHeight(unit(44));check.setGravity(Gravity.CENTER_VERTICAL);
+                check.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+                ui.text(check,check==remember?"保存密码":"自动登录");
+                line.addView(check,new LinearLayout.LayoutParams(0,-2,1f));
+            }
+            card.addView(line,box(-1,-2,3));
+            Runnable refresh=()->{
+                useSaved=remember.isChecked()&&!stored.isEmpty()&&stored.equals(email.getText().toString().trim())
+                    &&password.length()==0;
+                ui.hint(password,useSaved?"••••••••":"请输入密码，至少 8 位");
+                eye.setVisibility(useSaved?android.view.View.INVISIBLE:android.view.View.VISIBLE);
+            };
+            android.text.TextWatcher watcher=new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+                public void onTextChanged(CharSequence s,int start,int before,int count){}
+                public void afterTextChanged(android.text.Editable s){refresh.run();}
+            };
+            email.addTextChangedListener(watcher);password.addTextChangedListener(watcher);
+            remember.setOnCheckedChangeListener((v,checked)->{
+                if(!checked){
+                    NativeSessionStore.forgetLogin(NativeWorkspaceActivity.this);
+                    stored="";
+                }
+                refresh.run();
+            });
+            automatic.setOnCheckedChangeListener((v,checked)->{
+                getSharedPreferences("u1-login-options",MODE_PRIVATE).edit().putBoolean("auto",checked).apply();
+                if(!checked)NativeSessionStore.clear(NativeWorkspaceActivity.this);
+            });
+            refresh.run();
+        }
+        void signIn(EditText email,EditText password){
+            if(busy)return;
+            String address=email.getText().toString().trim();
+            String entered=password.getText().toString();
+            final boolean saved=useSaved&&stored.equals(address)&&entered.isEmpty();
+            if(address.isEmpty()||entered.isEmpty()&&!saved){
+                ui.text(feedback,"请输入邮箱地址和密码。");
+                focusInvalid(address.isEmpty()?email:password);
+                return;
+            }
+            final boolean requested=remember.isChecked();
+            request(scope->{
+                String value=saved?NativeSessionStore.passwordForLogin(NativeWorkspaceActivity.this,address):entered;
+                return authenticate(scope,address,value);
+            },result->{
+                if(!saved&&requested&&remember.isChecked()&&address.equals(email.getText().toString().trim())){
+                    try{NativeSessionStore.rememberLogin(NativeWorkspaceActivity.this,address,entered);}
+                    catch(Exception unavailable){
+                        Toast.makeText(NativeWorkspaceActivity.this,"已登录，但未能在本机保存密码。",Toast.LENGTH_LONG).show();
+                    }
+                }
+                password.setText("");workspace("项目");
+            });
+        }
+    }
+
     void requestWorkspacePermissions(String[] permissions,int request){
         workspacePermissionRequest=request;
         workspacePermissionPending=true;
@@ -37,6 +115,7 @@
         nativeSession=verified;
         if(verified==null){NativeSessionStore.clear(this);return;}
         lastInteractionRenewal=android.os.SystemClock.elapsedRealtime();
+        if(!automaticSignIn()){NativeSessionStore.clear(this);return;}
         try{NativeSessionStore.write(this,verified,sessionNow());}
         catch(Exception unavailable){
             // AtomicFile can still hold the last verified session after a failed renewal write.
@@ -84,6 +163,10 @@
             boolean rejected=false;
             try{
                 if(scope.current())verified=verifyStoredSession(scope,active);
+            }catch(AccessDenied denied){
+                // Only the already open workspace may confirm its original identity.
+                // A refused renewal neither extends expiry nor authorizes a cold start.
+                rejected=scope.current()&&sessionRejected(scope,denied);
             }catch(SecurityException denied){rejected=true;}
             catch(Exception unavailable){/* The existing validated session retains its original expiry. */}
             final NativeSessionStore.State renewal=verified;
@@ -106,6 +189,7 @@
 
     private void resumeNativeSession(){
         if(resumingNativeSession||signingOut)return;
+        if(account==null&&!automaticSignIn())return;
         resumingNativeSession=true;busy=true;
         final RequestScope scope=new RequestScope();
         final NativeSessionStore.State active=nativeSession;

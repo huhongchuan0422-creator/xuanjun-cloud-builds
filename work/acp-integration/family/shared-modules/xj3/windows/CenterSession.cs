@@ -439,7 +439,18 @@ partial class Workspace {
       if(me==null||me.user_id!=uid||Id!=uid)throw new Expired();if(op=="received_discussions")throw new InvalidOperationException("DISCUSSION_ACCESS");
       throw new WalletRejected();
      }
-     if(resp!=null&&((int)resp.StatusCode==401||(int)resp.StatusCode==403))throw new Expired();
+     if(resp!=null&&((int)resp.StatusCode==401||(int)resp.StatusCode==403)){
+#if UNIFIED
+      // A business route may be disabled independently of the current account.
+      // Never renew or repeat the rejected action as part of the identity check.
+      if(!String.IsNullOrEmpty(Id)&&op!="me"&&op!="session_resume"&&op!="login"&&op!="logout"){
+       resp.Close();
+       Check();
+       throw new UnauthorizedAccessException();
+      }
+#endif
+      throw new Expired();
+     }
 #if UNIFIED
      if(resp!=null&&op=="received_discussions"&&body!=null){
       var textFields=body as IDictionary<string,string>;
@@ -931,7 +942,14 @@ partial class Workspace {
  }
  void ForgetAccount(bool showLogin=true){
 #if UNIFIED
-  if(showLogin&&useStandaloneLogin&&session!=null)StoredCenterSession().Forget();
+  if(showLogin&&useStandaloneLogin&&session!=null){
+   centerResumeAttempted=true;
+   var stored=StoredCenterSession();
+   var previous=stored.Read(DateTime.UtcNow);
+   var lease=session.RememberedLogin;
+   if(previous!=null&&previous.Account==session.Id&&(lease==null||previous.Token==lease.Token))
+    stored.Forget();
+  }
 #endif
   CloseLanguages();DismissAccountDialog();
   ClearWalletRecords();ordersByCart.Clear();picked.Clear();
@@ -1035,7 +1053,27 @@ partial class Workspace {
   var mailBox=new Grid{MaxWidth=300};
   mailBox.Children.Add(email);
   email.ToolTip="邮箱";
-  stack.Children.Add(Text("邮箱"));stack.Children.Add(mailBox);stack.Children.Add(Text("密码"));stack.Children.Add(password);
+  stack.Children.Add(Text("邮箱"));stack.Children.Add(mailBox);stack.Children.Add(Text("密码"));
+#if UNIFIED
+  bool standalone=useStandaloneLogin&&target!=null;
+  var savedAddress=standalone?NativeLoginChoice.Read():null;
+  var savePassword=new CheckBox{Name="SavePassword",Content=Translate("保存密码"),IsChecked=savedAddress!=null,
+   VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(4,4,10,4)};
+  var autoLogin=new CheckBox{Name="AutoLogin",Content=Translate("自动登录"),IsChecked=standalone&&NativeLoginChoice.Auto,
+   VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(4)};
+  var choices=new WrapPanel{MaxWidth=300};
+  var mask=Text("••••••••",14);
+  mask.Margin=new Thickness(13,0,0,0);mask.VerticalAlignment=VerticalAlignment.Center;
+  mask.IsHitTestVisible=false;mask.Visibility=savedAddress==null?Visibility.Collapsed:Visibility.Visible;
+  if(standalone){
+   var field=new Grid{MaxWidth=300};
+   field.Children.Add(password);field.Children.Add(mask);stack.Children.Add(field);
+   choices.Children.Add(savePassword);choices.Children.Add(autoLogin);stack.Children.Add(choices);
+   if(savedAddress!=null)email.Text=savedAddress;
+  }else stack.Children.Add(password);
+#else
+  stack.Children.Add(password);
+#endif
   var note=Text("");var login=Primary("登录",()=>{});stack.Children.Add(note);
   var actions=new WrapPanel{Margin=new Thickness(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Center};login.HorizontalAlignment=HorizontalAlignment.Center;
   login.Width=290;stack.SizeChanged+=(s,e)=>login.Width=Math.Min(290,Math.Max(90,stack.ActualWidth-8));login.Background=Ink("#2056df");
@@ -1044,6 +1082,12 @@ partial class Workspace {
   actions.Children.Add(login);
   bool justRegistered=false;
   Action<bool> open=reset=>{
+#if UNIFIED
+   if(standalone){
+    mask.Visibility=Visibility.Collapsed;
+    if(reset&&savedAddress!=null)savePassword.IsChecked=false;
+   }
+#endif
    password.Clear();login.IsDefault=false;card.Visibility=Visibility.Collapsed;
    Access(reset,email.Text.Trim(),(address,secret,message)=>{
     card.Visibility=Visibility.Visible;login.IsDefault=true;email.Text=address;note.Text=message;
@@ -1091,17 +1135,53 @@ partial class Workspace {
 #endif
   Action clear=()=>{loginGeneration++;password.BorderBrush=normal;note.Text="";note.Foreground=Ink("#49617f");};
   email.TextChanged+=(s,e)=>clear();password.PasswordChanged+=(s,e)=>clear();
+#if UNIFIED
+  if(standalone){
+   bool switching=false;
+   password.PasswordChanged+=(s,e)=>mask.Visibility=Visibility.Collapsed;
+   email.TextChanged+=(s,e)=>{
+    mask.Visibility=Visibility.Collapsed;
+    password.Clear();
+    if(savedAddress!=null&&!String.Equals(email.Text.Trim(),savedAddress,StringComparison.OrdinalIgnoreCase)){
+     // Changing accounts is not permission to remember another user's password.
+     switching=true;savePassword.IsChecked=false;switching=false;
+     savedAddress=null;
+    }
+   };
+   savePassword.Unchecked+=(s,e)=>{
+    mask.Visibility=Visibility.Collapsed;
+    if(switching||savedAddress==null)return;
+    if(NativeLoginChoice.Read(savedAddress,null,true)!=null)note.Text="无法删除已保存的密码，请检查 Windows 凭据管理器。";
+    else savedAddress=null;
+   };
+   autoLogin.Click+=(s,e)=>{
+    clear();
+    if(!NativeLoginChoice.SetAuto(autoLogin.IsChecked==true))note.Text="无法保存自动登录设置。";
+   };
+  }
+#endif
   login.Click+=async(s,e)=>{
    if(!login.IsEnabled)return;
    bool greet=justRegistered;justRegistered=false;
    var address=email.Text.Trim();var secret=password.Password;
-   if(!address.Contains("@")||secret.Length==0){note.Text="请填写邮箱和密码。";return;}
+#if UNIFIED
+   bool fromSaved=standalone&&savePassword.IsChecked==true&&secret.Length==0&&mask.Visibility==Visibility.Visible&&
+    String.Equals(savedAddress,address,StringComparison.OrdinalIgnoreCase);
+   if(fromSaved)secret=NativeLoginChoice.Read(address);
+   if(fromSaved&&String.IsNullOrEmpty(secret)){
+    mask.Visibility=Visibility.Collapsed;note.Text="无法读取已保存的密码，请重新输入。";password.Focus();return;
+   }
+#endif
+   if(!address.Contains("@")||String.IsNullOrEmpty(secret)){note.Text="请填写邮箱和密码。";return;}
+#if UNIFIED
+   choices.IsEnabled=false;
+#endif
    password.Clear();actions.IsEnabled=false;linksRow.IsEnabled=false;login.IsEnabled=false;note.Text="正在验证账号…";
    var candidate=new CenterSession();int seq=++loginGeneration;
    try{
 #if UNIFIED
-    bool remember=useStandaloneLogin;
-    await Task.Run(()=>candidate.Login(address,secret,remember));
+    bool remember=standalone&&autoLogin.IsChecked==true;
+    await Task.Run(()=>candidate.Login(address,secret,useStandaloneLogin));
     var edition=LastEdition(candidate.Id);
     var restored=await RestoreEdition(candidate,edition);
 #else
@@ -1112,7 +1192,15 @@ partial class Workspace {
      return;
     }
 #if UNIFIED
+    bool saveFailed=false,choiceFailed=false;
+    if(standalone){
+     if(savePassword.IsChecked==true&&!fromSaved)
+      saveFailed=!NativeLoginChoice.Save(address,candidate.Id,secret);
+     choiceFailed=!NativeLoginChoice.SetAuto(remember);
+    }
+    secret=null;
     OpenVerifiedUnifiedAccount(candidate,edition,restored,remember);
+    if(saveFailed||choiceFailed)MessageBox.Show(this,saveFailed?"已登录，但未能保存密码。":"已登录，但未能保存自动登录设置。");
 #else
     ForgetAccount(false);session=candidate;ShowProjectHint();DrawChatList();
     ShowView("工作台");
@@ -1120,11 +1208,22 @@ partial class Workspace {
     await RefreshAccount();
     if(greet&&session==candidate&&IsActive)Welcome(candidate);
    }catch(CenterSession.CredentialsRejected){
+#if UNIFIED
+    if(fromSaved)savePassword.IsChecked=false;
+#endif
     note.Text="邮箱或密码错误，请重试。";password.BorderBrush=Ink("#c52e27");password.Focus();
    }catch(CenterSession.Throttled){note.Text="登录尝试过于频繁，请稍后再试。";}
    catch(CenterSession.Expired){note.Text="登录请求未通过验证，请重新登录。";}
    catch{note.Text="无法确认登录结果，请检查网络。";}
-   finally{secret=null;actions.IsEnabled=true;linksRow.IsEnabled=true;login.IsEnabled=true;if(login.IsLoaded)note.Foreground=Ink("#b82222");}
+   finally{
+#if UNIFIED
+    choices.IsEnabled=true;
+    if(fromSaved&&login.IsLoaded&&session==null&&savePassword.IsChecked==true&&
+       String.Equals(savedAddress,email.Text.Trim(),StringComparison.OrdinalIgnoreCase)&&password.SecurePassword.Length==0)
+     mask.Visibility=Visibility.Visible;
+#endif
+    secret=null;actions.IsEnabled=true;linksRow.IsEnabled=true;login.IsEnabled=true;if(login.IsLoaded)note.Foreground=Ink("#b82222");
+   }
   };
  }
 }

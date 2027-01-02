@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Controls;
@@ -17,19 +18,90 @@ partial class Workspace {
     DateTime nextCenterRenew;
     bool centerRenewing;
 
-    static readonly Lazy<CenterSessionStore> centerLoginStore=new Lazy<CenterSessionStore>(()=>{
+    static readonly Lazy<string> centerLoginScope=new Lazy<string>(()=>{
         // Use the installation directory, never the version or a preview build's working directory.
         var location=Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory)
             .TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant();
         string scope;
         using(var sha=SHA256.Create())
             scope=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(location))).Replace("-","");
+        return scope;
+    });
+    static readonly Lazy<CenterSessionStore> centerLoginStore=new Lazy<CenterSessionStore>(()=>{
         return new CenterSessionStore(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Xuanjun","U1","CenterSession",scope+".bin"));
+            "Xuanjun","U1","CenterSession",centerLoginScope.Value+".bin"));
     });
 
     static CenterSessionStore StoredCenterSession(){return centerLoginStore.Value;}
+
+    // One product-specific Generic item. Never enumerate credentials or open Windows domain logins.
+    static class NativeLoginChoice {
+        const uint Generic=1,LocalMachine=2;
+        static string Target{get{return "Xuanjun/U1/CenterLogin/"+centerLoginScope.Value;}}
+        static string Key{get{return @"HKEY_CURRENT_USER\Software\Xuanjun\U1\Login\"+centerLoginScope.Value;}}
+        internal static bool Auto{
+            get{
+                try{return Equals(Microsoft.Win32.Registry.GetValue(Key,"Resume",1)??1,1);}
+                catch(Exception){return false;}
+            }
+        }
+        internal static bool SetAuto(bool enabled){
+            bool cleared=enabled||StoredCenterSession().Forget();
+            try{
+                Microsoft.Win32.Registry.SetValue(Key,"Resume",enabled?1:0,Microsoft.Win32.RegistryValueKind.DWord);
+                return cleared;
+            }catch(Exception){return false;}
+        }
+        [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+        struct Credential {
+            internal uint Flags,Type;
+            internal string TargetName,Comment;
+            internal System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+            internal uint Size;
+            internal IntPtr Blob;
+            internal uint Persist,AttributeCount;
+            internal IntPtr Attributes;
+            internal string Alias,UserName;
+        }
+        [DllImport("advapi32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern bool CredReadW(string target,uint type,uint flags,out IntPtr record);
+        [DllImport("advapi32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern bool CredWriteW(ref Credential item,uint flags);
+        [DllImport("advapi32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern bool CredDeleteW(string target,uint type,uint flags);
+        [DllImport("advapi32.dll",ExactSpelling=true)]
+        static extern void CredFree(IntPtr record);
+        // The login page asks only for the saved address. Convert the password only on a user's login click.
+        internal static string Read(string address=null,string owner=null,bool remove=false){
+            IntPtr record=IntPtr.Zero;
+            try{
+                if(!CredReadW(Target,Generic,0,out record))return null;
+                var item=(Credential)Marshal.PtrToStructure(record,typeof(Credential));
+                if(item.Type!=Generic||item.TargetName!=Target||String.IsNullOrEmpty(item.Comment)||
+                   String.IsNullOrEmpty(item.UserName)||owner!=null&&item.Comment!=owner||
+                   address!=null&&!String.Equals(address,item.UserName,StringComparison.OrdinalIgnoreCase))return null;
+                if(remove)return CredDeleteW(Target,Generic,0)?null:item.UserName;
+                if(item.Blob==IntPtr.Zero||item.Size==0||item.Size>2560||item.Size%2!=0)return null;
+                return address==null?item.UserName:Marshal.PtrToStringUni(item.Blob,(int)item.Size/2);
+            }catch(Exception){return remove?String.Empty:null;}
+            finally{if(record!=IntPtr.Zero)CredFree(record);}
+        }
+        internal static bool Save(string address,string owner,string password){
+            var bytes=Encoding.Unicode.GetBytes(password);
+            var pin=GCHandle.Alloc(bytes,GCHandleType.Pinned);
+            try{
+                var item=new Credential{Type=Generic,TargetName=Target,UserName=address,Comment=owner,
+                    Persist=LocalMachine,Size=(uint)bytes.Length,Blob=pin.AddrOfPinnedObject()};
+                return CredWriteW(ref item,0);
+            }catch(Exception){return false;}
+            finally{Array.Clear(bytes,0,bytes.Length);pin.Free();}
+        }
+    }
+
+    void ForgetSavedCenterPassword(string owner){
+        if(!String.IsNullOrEmpty(owner))NativeLoginChoice.Read(null,owner,true);
+    }
 
     async Task RenewCenterSessionAfterInput(){
         var owner=session;
@@ -54,7 +126,7 @@ partial class Workspace {
             if(!current()||!renewed)return;
             var store=StoredCenterSession();
             var previous=store.Read(DateTime.UtcNow);
-            if(previous==null||previous.Account==saved.Account&&previous.Token==saved.Token&&
+            if(NativeLoginChoice.Auto&&previous!=null&&previous.Account==saved.Account&&previous.Token==saved.Token&&
                previous.ExpiresUtc<owner.RememberedLogin.ExpiresUtc)
                 store.Save(owner.RememberedLogin,DateTime.UtcNow);
         }catch(CenterSession.Expired){
@@ -72,7 +144,7 @@ partial class Workspace {
     }
 
     async Task TryCenterResume(TextBlock note){
-        if(centerResumeReading||session!=null||note!=centerResumeNote||!note.IsLoaded||!IsActive)return;
+        if(centerResumeReading||session!=null||note!=centerResumeNote||!note.IsLoaded||!IsActive||!NativeLoginChoice.Auto)return;
         var store=StoredCenterSession();
         var saved=store.Read(DateTime.UtcNow);
         if(saved==null)return;
@@ -87,11 +159,14 @@ partial class Workspace {
             var edition=LastEdition(candidate.Id);
             var restored=await RestoreEdition(candidate,edition);
             if(!current())return;
+            var prior=store.Read(DateTime.UtcNow,saved.Account);
+            if(!NativeLoginChoice.Auto||prior==null||prior.Token!=saved.Token){note.Text="";return;}
             OpenVerifiedUnifiedAccount(candidate,edition,restored,true);
             await RefreshAccount();
         }catch(CenterSession.Expired){
             if(!current())return;
-            store.Forget();
+            var prior=store.Read(DateTime.UtcNow,saved.Account);
+            if(prior!=null&&prior.Token==saved.Token)store.Forget();
             note.Text="登录已失效，请重新登录。";
         }catch(Exception){
             if(!current())return;

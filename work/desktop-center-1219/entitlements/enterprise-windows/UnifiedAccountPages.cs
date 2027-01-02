@@ -135,6 +135,7 @@ partial class Workspace {
         try{
             await Task.Run(()=>owner.ChangePassword(current,next));
             if(session!=owner)return;
+            ForgetSavedCenterPassword(owner.Id);
             ForgetAccount();
             MessageBox.Show(this,"密码已修改，请使用新密码重新登录。");
             return;

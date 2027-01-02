@@ -100,6 +100,22 @@ def activity():
     s=replace(s,'    private JSONObject authenticate(RequestScope scope,String email,String password) throws Exception{',
               (ROOT/'SessionActivity.java.inc').read_text('utf8')+
               '\n    private JSONObject authenticate(RequestScope scope,String email,String password) throws Exception{')
+    s=replace(s,'        Button forgot=authButton("忘记密码？",',
+              '''        LoginOptions options=new LoginOptions(card,email,password,eye);
+        Button forgot=authButton("忘记密码？",''')
+    s=section(s,'        Button login=authButton("登录",true,()->{','        login.setBackground(rounded(',
+              '''        Button login=authButton("登录",true,()->options.signIn(email,password));
+''')
+    s=replace(s,'                if(!register)return http(scope,"reset",body);',
+              '''                if(!register){
+                    JSONObject reset=http(scope,"reset",body);
+                    NativeSessionStore.clear(this);
+                    try{
+                        if(mail.equalsIgnoreCase(NativeSessionStore.savedAddress(this)))
+                            NativeSessionStore.forgetLogin(this);
+                    }catch(Exception ignored){/* An unavailable keystore must not turn a completed reset into a retry. */}
+                    return reset;
+                }''')
     s=replace(s,'        if(request==2461){','''        if(request==2462){
             if(pages!=null)pages.pickerResult(result==RESULT_OK?data:null);
             return;

@@ -986,14 +986,16 @@ internal static class DesktopSkydive {
             Margin=primary?new Thickness(0,0,4,0):new Thickness(4,0,0,0),Padding=new Thickness(6,0,6,0),
             Foreground=Color(primary?"#FFFFFF":"#18324F"),Background=Color(primary?"#1356B5":"#FFFFFF"),
             BorderBrush=Color(primary?"#1356B5":"#B9CCE3"),Cursor=System.Windows.Input.Cursors.Hand};
-        var help=tr("看屏协助需要支持 Skydive 的 ChatGPT 桌面应用。请在 Skydive 中选择共享范围、授权或停止协助。","看屏協助需要支援 Skydive 的 ChatGPT 桌面應用程式。請在 Skydive 中選擇共享範圍、授權或停止協助。");
+        var externalHelp=tr("仅打开 Skydive 需要支持它的 ChatGPT 桌面应用。","僅開啟 Skydive 需要支援它的 ChatGPT 桌面應用程式。");
+        var help=computerUse==null?externalHelp:
+            tr("内置看屏协助可独立使用。先选择要共享的窗口，再授权操作。","內建看屏協助可獨立使用。先選擇要共享的視窗，再授權操作。")+"\n"+externalHelp;
         var status=new TextBlock{Text=help,TextWrapping=TextWrapping.Wrap,Foreground=Color("#18324F"),
             Margin=new Thickness(0,0,0,12)};
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status,System.Windows.Automation.AutomationLiveSetting.Polite);
         body.Children.Add(status);
         var start=btn(tr("打开 Skydive","開啟 Skydive"),true);
-        start.ToolTip=help;
-        System.Windows.Automation.AutomationProperties.SetHelpText(start,help);
+        start.ToolTip=externalHelp;
+        System.Windows.Automation.AutomationProperties.SetHelpText(start,externalHelp);
         bool useBuiltIn=false;
         if(computerUse==null)body.Children.Add(start);
         else{

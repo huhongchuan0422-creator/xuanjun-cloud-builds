@@ -104,6 +104,63 @@ final class NativeSessionStore {
         file(context).delete();
     }
 
+    // Saving a password and retaining a revocable server session are independent.
+    // The email can be restored without decrypting the password on launch.
+    private static final byte[] LOGIN_NAME="xuanjun:u1:login-name:v1".getBytes(StandardCharsets.UTF_8);
+    private static AtomicFile loginFile(Context context) {
+        return new AtomicFile(new File(context.getNoBackupFilesDir(),"u1-login-v1"));
+    }
+    private static byte[] passwordScope(String email) {
+        return ("xuanjun:u1:login-password:v1:"+email).getBytes(StandardCharsets.UTF_8);
+    }
+    static synchronized void rememberLogin(Context context,String email,String password)
+            throws GeneralSecurityException, IOException {
+        if(email.isEmpty()||password.isEmpty())throw new IOException("Missing sign-in fields");
+        SecretKey key=findOrCreateKey();
+        byte[] name=encrypt(key,email.getBytes(StandardCharsets.UTF_8),LOGIN_NAME);
+        byte[] value=encrypt(key,password.getBytes(StandardCharsets.UTF_8),passwordScope(email));
+        if(name.length>MAX_SEALED||value.length>MAX_SEALED)throw new IOException("Invalid saved sign-in");
+        AtomicFile file=loginFile(context);
+        FileOutputStream raw=file.startWrite();
+        try {
+            DataOutputStream out=new DataOutputStream(raw);
+            out.writeInt(name.length);out.write(name);out.write(value);out.flush();
+            file.finishWrite(raw);
+        } catch(IOException|RuntimeException failure) {
+            file.failWrite(raw);throw failure;
+        }
+    }
+    private static String loginValue(Context context,String email) throws IOException,GeneralSecurityException {
+        byte[] data=loginFile(context).readFully();
+        try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(data))) {
+            int n=in.readInt();
+            if(n<=0||n>MAX_SEALED||n>=in.available())throw new IOException("Invalid login record");
+            byte[] name=new byte[n];in.readFully(name);
+            SecretKey key=existingKey();
+            byte[] plain=decrypt(key,name,LOGIN_NAME);
+            String address;
+            try{address=new String(plain,StandardCharsets.UTF_8);}
+            finally{Arrays.fill(plain,(byte)0);}
+            if(email==null)return address;
+            if(!email.equals(address))throw new IOException("Saved account changed");
+            byte[] value=new byte[in.available()];in.readFully(value);
+            plain=decrypt(key,value,passwordScope(address));
+            try{return new String(plain,StandardCharsets.UTF_8);}
+            finally{Arrays.fill(plain,(byte)0);}
+        }
+    }
+    static synchronized String savedAddress(Context context) throws IOException,GeneralSecurityException {
+        try{return loginValue(context,null);}
+        catch(FileNotFoundException missing){return "";}
+    }
+    static synchronized String passwordForLogin(Context context,String email) throws IOException,GeneralSecurityException {
+        if(email==null||email.isEmpty())throw new IOException("Missing account");
+        return loginValue(context,email);
+    }
+    static synchronized void forgetLogin(Context context) {
+        loginFile(context).delete();
+    }
+
     static final class EnterpriseCreation {
         final String request, name;
         EnterpriseCreation(String request,String name) throws IOException {
