@@ -23,6 +23,37 @@ partial class Workspace{
  }
 #if UNIFIED
  const string GeoTrialView="GEO 系统";
+ sealed partial class CenterSession {
+  public sealed class GeoTrialProject {
+   public string id{get;set;}public string tenant{get;set;}public string customer{get;set;}public string role{get;set;}
+  }
+  sealed class GeoTrialAccount {
+   public string user_id{get;set;}public bool geo_only{get;set;}public bool geo_tab_ready{get;set;}
+   public GeoTrialProject[] projects{get;set;}
+  }
+  public sealed class GeoTrialEntitlement {
+   public bool enabled{get;set;}public string plan{get;set;}public long? quota{get;set;}public long? remaining{get;set;}
+  }
+  public sealed class GeoTrialBrand {public string name{get;set;}public string website{get;set;}}
+  public sealed class GeoTrialSnapshot {
+   public string project_id{get;set;}public string tenant_id{get;set;}public string customer_id{get;set;}
+   public string connection{get;set;}public GeoTrialEntitlement entitlement{get;set;}public GeoTrialBrand brand{get;set;}
+  }
+  public GeoTrialSnapshot ReadGeoTrial(){
+   var owner=Id;
+   if(String.IsNullOrEmpty(owner)||String.IsNullOrEmpty(marketProof))return null;
+   var profile=Call<GeoTrialAccount>("me");
+   if(owner!=Id||profile==null||profile.user_id!=owner||!profile.geo_only||!profile.geo_tab_ready||
+      profile.projects==null||profile.projects.Length!=1)return null;
+   var project=profile.projects[0];
+   if(project==null||project.role!="OWNER"||String.IsNullOrEmpty(project.id)||String.IsNullOrEmpty(project.tenant)||String.IsNullOrEmpty(project.customer))return null;
+   var snapshot=Call<GeoTrialSnapshot>("geo/snapshot",new{project_id=project.id,tenant_id=project.tenant,customer_id=project.customer});
+   if(owner!=Id||snapshot==null||snapshot.project_id!=project.id||snapshot.tenant_id!=project.tenant||
+      snapshot.customer_id!=project.customer||snapshot.connection!="CONNECTED"||
+      snapshot.entitlement==null||!snapshot.entitlement.enabled)return null;
+   return snapshot;
+  }
+ }
  CenterSession.ProductEntry CurrentGeoTrial(){
   var owner=session;
   var view=owner==null?null:owner.Applications;
@@ -40,8 +71,38 @@ partial class Workspace{
   appExpiry=trial.expires;
   var card=Card(GeoTrialView,WalletCopy("体验权限"));
   var body=(StackPanel)card.Child;
-  body.Children.Add(Text("当前账号已取得 GEO 体验权限，桌面业务工作区尚未接通。",14));
+  var owner=session;
+  var status=Text("正在读取 GEO 体验项目…",14);
+  body.Children.Add(status);
+  var details=new StackPanel();body.Children.Add(details);
+  Button refresh=null;
+  Action read=async()=>{
+   if(!refresh.IsEnabled||owner!=session||account!=null||currentView!=GeoTrialView||!HasGeoTrial())return;
+   refresh.IsEnabled=false;details.Children.Clear();status.Text="正在读取 GEO 体验项目…";
+   CenterSession.GeoTrialSnapshot snapshot=null;
+   try{snapshot=await Task.Run(()=>owner.ReadGeoTrial());}catch(Exception){}
+   if(owner!=session||account!=null||currentView!=GeoTrialView||!card.IsLoaded||!HasGeoTrial())return;
+   refresh.IsEnabled=true;
+   status.Text=snapshot==null?"暂未能核实 GEO 体验项目，请重新读取。":"已核实 GEO 体验项目";
+   if(snapshot==null)return;
+   var grant=snapshot.entitlement;
+   if(!String.IsNullOrWhiteSpace(grant.plan))details.Children.Add(Text(grant.plan,14));
+   if(grant.quota.HasValue&&grant.remaining.HasValue&&grant.remaining>=0&&grant.quota>=grant.remaining)
+    details.Children.Add(Text("剩余额度 · "+grant.remaining.Value+" / "+grant.quota.Value,14));
+   if(snapshot.brand!=null){
+    if(!String.IsNullOrWhiteSpace(snapshot.brand.name))details.Children.Add(Text("品牌 · "+snapshot.brand.name,14));
+    if(!String.IsNullOrWhiteSpace(snapshot.brand.website))details.Children.Add(Text("网站 · "+snapshot.brand.website,14));
+   }
+  };
+  refresh=Btn("重新读取",read);
+  body.Children.Add(refresh);
   body.Children.Add(Btn(labels["benefits"],()=>{if(HasGeoTrial())ShowView(labels["benefits"]);}));
+  System.Windows.RoutedEventHandler load=null;
+  load=(s,e)=>{
+   card.Loaded-=load;
+   read();
+  };
+  card.Loaded+=load;
  }
  sealed class PurchaseStatus {
   public TextBlock label;
