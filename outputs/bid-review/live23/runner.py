@@ -38,6 +38,8 @@ def run(out):
     info['issues']=issues
     info['scores']=[[s['title'],s['points'],s['page']] for s in sections]
     info['pack']=req['pack']
+    if info['pack']=='整份文件' and re.fullmatch(r'(?:包|标包|标段)[0-9A-Z一二三四五六七八九十]+|第?[0-9A-Z一二三四五六七八九十]+(?:包|标包|标段)',info.get('packCode') or ''):
+        info['pack']=info['packCode']
     (out/'analysis.json').write_text(json.dumps(info,ensure_ascii=False),encoding='utf8')
     context={k:info.get(k) for k in ['name','pack','scope','code','limit']}
     context.update(terms={k:info.get(k) for k in ['validity','duration','quality','joint','packCode']},outline=[x['title'] for x in info['outline']])

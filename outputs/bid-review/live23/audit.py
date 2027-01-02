@@ -35,7 +35,7 @@ def _grams(s):
 
 
 def _lots(text):
-    return set(re.findall(r'(?<![A-Z0-9])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干)', _text(text).upper()))
+    return set(re.findall(r'(?<![A-Z0-9每同任唯统逐])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干)', _text(text).upper()))
 
 
 def _amounts(text):
@@ -94,7 +94,12 @@ def review(info, company, answers, doc, chapters):
         add('归属', '目标标包', '', '不通过', '多包项目未锁定有效标包', '先选包再重新生成')
     if pack:
         actual = _lots(body) | {k for k in lot_names if len(k)>1 and re.search(r'(?<![0-9A-Z])'+re.escape(k)+r'(?!括|含|装|干)',body.upper())}
-        others = actual - _lots(pack) - {pack.upper()}
+        def number(label):
+            match=re.fullmatch(r'(?:第|标包|标段|包)?([一二三四五六七八九十0-9A-Z]+)(?:标包|包|标段)?',label.upper())
+            if not match:return label
+            value=match[1]
+            return str('一二三四五六七八九十'.index(value)+1) if len(value)==1 and value in '一二三四五六七八九十' else value
+        others = {x for x in actual - _lots(pack) - {pack.upper()} if number(x)!=number(pack)}
         if others:
             add('归属', '标包混用', '', '不通过', '正文含其他包段标识 '+ '、'.join(sorted(others)), '核对范围、报价和评分依据，移除其他包段')
     if not outline:

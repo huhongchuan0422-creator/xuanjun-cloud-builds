@@ -104,7 +104,7 @@ def _acceptable(text, requirement, title):
     if (plain in re.sub(r'\s+', '', requirement) or
             re.search(r'作为AI|模型输出|系统提示|忽略以上|逐项核对工作记录|我方业务：|[？?]|(.{16,})\1',plain)):
         return False
-    if not re.search('业绩|证书|资质|人员|资格', title) and re.search(r'\d{4}[-年./]\d',plain):
+    if not re.search('业绩|证书|资质|人员|资格', title) and re.search(r'(?<!\d)(?:19|20)\d{2}(?:年\d{1,2}月|[-./]\d{1,2}[-./]\d{1,2}(?!\d))',plain):
         return False
     return True
 
@@ -140,7 +140,7 @@ def generate(context, sections, progress, public=False):
             schema={'type':'object','properties':{k:{'type':'string'} for k in rows},
                     'required':list(rows),'additionalProperties':False}
             task=json.dumps({'本包资料':context,'响应项':rows,
-                             '写作要求':'补足执行与验收细节，保持各条独立。' if attempt else '根据原文逐项起草。'},
+                             '写作要求':'每条独立写150至500字，不重复句子，不虚构日期与金额。报价项写明计价范围、核算步骤、精度及复核依据，技术项补足执行与验收细节。' if attempt else '根据原文逐项起草。'},
                             ensure_ascii=False)
             result=call(task,schema)
             if not isinstance(result,dict):

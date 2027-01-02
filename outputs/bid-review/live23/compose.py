@@ -202,9 +202,26 @@ def hydrate(pages, outline):
             body=i
         if anchors and i>cursor and _MARKER.fullmatch(_flat(lines[i-1][1])) and not _key(lines[i-1][1]):
             i-=1
+        # When a caption wraps across lines, restore the whole caption only
+        # from the adjacent printed source, never from an inferred continuation.
+        if body>i:
+            caption=''.join(s for _,s in lines[i:body])
+            printed=_key(caption)
+            if len(printed)>=4 and not re.search('表|书|函|声明|证明|方案|说明|情况|格式|材料|文件|资料|承诺|信息',printed[-2:]):
+                for j in range(body,min(body+2,stop)):
+                    pg,tail=lines[j]
+                    if pg!=lines[body-1][0] or len(_flat(tail))>24 or re.search(r'[：:；。]|^附件|^格式|^第',tail):
+                        break
+                    caption+=tail
+                    if re.search(r'(声明函|承诺书|情况表|汇总表|证明书|明细表|一览表|委托书|资格声明|情况说明|服务方案)(?:格式)?$',_flat(tail)):
+                        suffix=_flat(''.join(s for _,s in lines[body:j+1]))
+                        if not _flat(title).endswith(suffix):
+                            title+=suffix
+                        body=j+1
+                        break
         if body<stop and _key(lines[body][1])==target and body>i:
             body+=1
-        anchors.append((i,body,title,max(first,min(last,len(pages)))))
+        anchors.append((i,body,_normalized_title(title),max(first,min(last,len(pages)))))
         cursor=max(i+1,body)
     result=[]
     for n,(i,body,title,last) in enumerate(anchors):
@@ -316,52 +333,89 @@ def _table(doc, headers, rows):
     return t
 
 
-def _kind(title):
-    if re.search('投标函|报价函|响应函|投标书|竞标函', title):
-        return 'letter'
-    if re.search('身份证明|法定代表人(?:资格)?证明|负责人证明', title):
-        return 'legal'
-    if re.search('委托|授权书', title):
-        return 'proxy'
-    if re.search('承诺|声明|告知函|保证函', title):
-        return 'statement'
-    if re.search('报价|开标|价格清单|明细表|分项价', title):
+def _normalized_title(title):
+    """Keep a single source number; an annex sometimes repeats it in its caption."""
+    value = _s(title)
+    lead = re.match(r'^(附件|格式|附录|附表|表格|样表)\s*([一二三四五六七八九十百0-9A-Z]+(?:[-－—][0-9]+)*)',value)
+    if not lead:
+        return value
+    prefix, number = lead.groups()
+    caption = value[lead.end():].lstrip(' ：:、.．\t')
+    caption = re.sub(r'^(?:'+prefix+r'\s*)?'+re.escape(number)+r'[、.．:：]\s*', '', caption)
+    return prefix+number+('　'+caption if caption else '')
+
+
+def _kind(title, body=''):
+    title=_flat(_normalized_title(title))
+    # Some first sheets are titled only with a project or lot name. A price
+    # column and identifying columns in the opening rows are stronger evidence
+    # than the project's service type, or incidental prose further down.
+    opening=_flat('\n'.join(_s(body).splitlines()[:4]))[:130]
+    if re.search('开标一览表|报价一览表|分项报价表|报价明细表|价格清单',title):
         return 'price'
-    if re.search('业绩|履约情况', title):
-        return 'cases'
-    if re.search('企业实力|综合实力|商务部分|商务响应|商务文件|人员配备|商务标', title):
-        return 'business'
-    if re.search('资格|资质|基本情况|资格性', title):
-        return 'qualification'
-    if re.search('偏离|偏差|响应表', title):
-        return 'match'
-    if re.search('声明|承诺|廉洁|贿赂|保证金|保证函|政策|告知函', title):
+    if re.search(r'投标函|响应函|投标书|竞标函|报价函',title):
+        return 'letter'
+    if re.search('身份证明|法定代表人(?:资格)?证明|负责人证明',title):
+        return 'legal'
+    if re.search('委托|授权书',title):
+        return 'proxy'
+    if re.search('承诺|声明|告知函|保证函|廉洁|贿赂|保证金|政策',title):
         return 'statement'
-    if re.search('方案|技术|服务|实施|组织|培训|团队|保障|交付|设计', title):
+    if re.search('索引表|汇标表|检索表',title):
+        return 'index'
+    if re.search('报价|开标|分项价|费用一览|价格表|费用明细',title):
+        return 'price'
+    if (re.search('报价|总价|单价|含税价',opening)
+            and re.search('项目名称|项目编号|序号|包号|包件|服务期限|服务期|货币单位',opening)):
+        return 'price'
+    if re.search('业绩|履约情况',title):
+        return 'cases'
+    if re.search('偏离|偏差|响应表',title):
+        return 'match'
+    if re.search('方案|技术部分|技术文件|技术标|技术响应|技术说明|实施计划|服务计划|组织设计|技术建议|服务保障|售后服务|服务响应|服务部分|应急预案|施工组织', title):
         return 'solution'
+    if re.search('项目负责人|项目经理|人员配备|班子成员|人员情况|人员汇总|人员简历|团队配备',title):
+        return 'staff'
+    if re.search('企业实力|综合实力|商务部分|商务响应|商务文件|商务标',title):
+        return 'business'
+    if re.search('资格|资质|基本情况|资格性',title):
+        return 'qualification'
     return 'other'
 
 
+def _target(title):
+    if re.search(r'报价|价格分|投标价格|下浮率|价格得分',title):
+        return ('price','letter')
+    if re.search('方案|措施|预案|机制|组织架构|培训|管理制度|质量保障|重难点|难点|分析|建设计划|运维|实施计划',title):
+        return ('solution',)
+    if re.search('负责人|项目经理|项目主管|拟派人员|人员配备|服务人员|职称|人员配置|团队实力|拟投入人员|团队成员',title):
+        return ('staff','business','solution')
+    if re.search('业绩|类似项目|同类合同',title):
+        return ('cases','business')
+    if re.search('企业资质|企业证|供应商实力|获奖|认证|综合实力|企业实力',title):
+        return ('business',)
+    return ('solution',)
+
+
 def _destination(section, chapters):
-    key = _flat(section['title'])
-    if re.search(r'报价|价格分|投标价格|下浮率', key):
-        options = ('price','letter')
-    elif re.search(r'业绩|类似项目|同类合同', key):
-        options = ('cases','business')
-    elif re.search(r'资质|人员配备|项目经理|服务人员|企业证|供应商实力|获奖|职称|人员配置|综合实力|团队实力|拟投入人员', key):
-        options = ('business',)
-    else:
-        options = ('solution',)
-    for tag in options:
-        indices = [i for i,c in enumerate(chapters) if _kind(c['title']) == tag]
-        if indices:
-            return max(indices, key=lambda i: len(set(chapters[i]['title']) & set(key)))
+    title=_flat(section['title'])
+    def fit(index):
+        c=chapters[index]
+        key=_key(c['title'])
+        body=_flat(c.get('text'))[:1200]
+        words=[title[j:j+3] for j in range(len(title)-2)]
+        return (int(title in key), sum(w in key for w in words),
+                int(title in body),sum(w in body for w in words), -index)
+    for tag in _target(title):
+        matches=[i for i,c in enumerate(chapters) if _kind(c['title'],c.get('text'))==tag]
+        if matches:
+            return max(matches,key=fit)
     return None
 
 
 def _chapter_name(c, pages, number):
     """Use the actual source prefix, including repeated form numbers and subforms."""
-    title=_s(c['title'])
+    title=_normalized_title(c['title'])
     if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册'):
         return title
     page=c.get('page')
@@ -409,6 +463,12 @@ def _original(doc, text, vals):
     i=0
     pending=[]
     while i<len(lines):
+        if re.fullmatch(r'(?:附件|附表|格式)\s*[一二三四五六七八九十\d]+(?:[-－—]\d+)*',lines[i].strip()) and i+1<len(lines):
+            _prose(doc,'\n'.join(pending),vals)
+            pending=[]
+            doc.add_heading(_normalized_title(lines[i]+' '+lines[i+1]),3)
+            i+=2
+            continue
         head=[]
         for j in range(i,min(i+5,len(lines))):
             merged=' '.join(lines[i:j+1])
@@ -430,11 +490,13 @@ def _original(doc, text, vals):
             if _columns(item)==head:
                 i+=1
                 continue
-            if not re.match(r'^(?:\d{1,3}(?:\s|$)|合计|小计|总计|…+)',item):
+            if not re.match(r'^(?:\d{1,3}(?:\s|$)|合计|小计|总计|…+|\.{3,}|详见明细|其他费用|利润$|税金$|报价合计)',item):
                 break
             cells=re.split(r'\t+|\s{2,}|[｜|]',item)
             if len(cells)==1:cells=item.split(maxsplit=len(head)-1)
             if len(cells)>len(head):break
+            if head[0]=='序号' and len(cells)<len(head) and not cells[0].isdecimal():
+                cells.insert(0,'')
             rows.append(cells+['']*(len(head)-len(cells)))
             i+=1
         if not rows or rows[0][0] in ('合计','总计'):
@@ -490,8 +552,8 @@ def _proof(doc, title, company, name, vals):
             ('成立日期、经营期限','【待核】'),('人员、资产与营业收入','【待财务和人事核准】')])
     if _kind(title) in ('cases','business'):
         _table(doc,['项目名称与合同范围','合同签订时间','金额','证明文件及页码'],
-               [(company.get('cases') or '【据实填报】','【以原合同为准】','【待核】','【合同及要求的附件】')])
-    if _kind(title) == 'business':
+               [('【仅填经核对符合本包要求的项目】','【以原合同为准】','【待核】','【合同及要求的附件】')])
+    if _kind(title) in ('business','staff'):
         _table(doc,['人员及岗位','拟任职责','证书及有效期','任职、用工及社保证明'],
                [('【姓名及岗位】','【按实际分工核实】','【待核】','【编号或页码】')])
     certs = [('【待提供证照】','【等级或专业】','【有效期】','【附件编号】')]
@@ -533,15 +595,15 @@ def build(out: Path, pages, info, company, answers):
             '投标范围':get('scope','投标范围'),
             '合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
-    chapters=list(chapters)
+    chapters=[dict(c,title=_normalized_title(c['title'])) for c in chapters]
     mapping = [[] for _ in chapters]
     for i,s in enumerate(sections):
         idx=_destination(s,chapters)
         if idx is None:
             key=s['title']
-            if re.search('报价|价格分|投标价格|下浮率',key):
+            if _target(key)[0]=='price':
                 appendix='附册　报价响应表'
-            elif re.search('业绩|同类合同|资质|人员配备|项目经理|企业证|综合实力|拟投入人员',key):
+            elif _target(key)[0] in ('staff','cases','business'):
                 appendix='附册　商务响应'
             else:
                 appendix='附册　技术方案及服务响应'
@@ -555,16 +617,24 @@ def build(out: Path, pages, info, company, answers):
     def write(doc,idx):
         c=chapters[idx]
         title=_s(c['title'])
-        kind=_kind(title)
         body=_s(c.get('text'))
+        kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
+        if kind=='index':
+            _table(doc,['评审事项','对应章节','原件页码'],[
+                (sections[j]['title'],headings[n],str(sections[j].get('page','待核')))
+                for n,ids in enumerate(mapping) for j in ids])
         if kind in ('letter','price'):
             _price(doc,name,vals,info)
+        if kind=='price' and re.search('明细|分项|分类|单价',body+title):
+            _table(doc,['项目或费用类别','单位','数量','单价（元）','小计（元）','计价依据'],
+                   [('【按本包清单逐项填报】','【待核】','【待核】','【待核】','【待核】','【据实或包干】'),
+                    ('合计','','','','【与开标一览表核对】','')])
         if kind=='legal':
             _table(doc,['法定代表人','证明材料'],[('姓名、性别、年龄、职务','【据登记文件核实】'),('身份证件正反面','【由本人授权提供】')])
         if kind=='proxy':
             _table(doc,['委托事项','授权内容'],[('授权人、受托人','【姓名、证件及职务】'),('委托范围、期限','【依法核准并签署】'),('身份证件正反面','【按原件要求附后】')])
-        if kind in ('qualification','business','cases') or '中小企业' in title:
+        if kind in ('qualification','business','cases','staff') or '中小企业' in title:
             _proof(doc,title,company,name,vals)
         if kind=='solution':
             doc.add_heading('项目范围与交付依据',2)
