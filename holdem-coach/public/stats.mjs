@@ -212,6 +212,43 @@ function reviewReason(d){
  return label+' · '+action+' · 行动前底池 '+bb(d.pot)
 }
 
+function reviewDecision(h){
+ const indexes=new Set()
+ let best
+ for(const d of h.decisions){
+  if(!reviewNode(h,d)||indexes.has(d.index))continue
+  indexes.add(d.index)
+  const amountBB=Math.max(d.amount,d.toCall)
+  if(!best||amountBB>best.amountBB||
+     (amountBB===best.amountBB&&(d.pot>best.potBB||d.pot===best.potBB&&d.index<best.d.index))){
+   best={h,d,amountBB,potBB:d.pot}
+  }
+ }
+ return best&&{...best,opportunities:indexes.size}
+}
+
+// Attribute each hand to its primary import batch once. Reimports may also
+// reference the same hand, but must never multiply its count or result.
+export function reviewReport(hands,groupBy='batch'){
+ if(!Array.isArray(hands)||!['batch','position'].includes(groupBy))return []
+ const rows=new Map(),seen=new Set()
+ for(const h of hands){
+  if(h?.completed!==true||h.issues?.length||h.variant!=='NT'||typeof h.key!=='string'||!h.key||seen.has(h.key))continue
+  seen.add(h.key)
+  const batch=typeof h.batch==='string'&&h.batch?h.batch:h.batches?.[0]?.batch
+  const position=typeof h.position==='string'&&h.position?h.position:null
+  const key=(groupBy==='batch'?batch:position)??''
+  const label=groupBy==='batch'?(h.file||h.batches?.[0]?.file||'未标记场次'):(position||'未知位置')
+  if(!rows.has(key))rows.set(key,{key,label,n:0,net:null,netN:0,list:[]})
+  const row=rows.get(key)
+  row.n++
+  if(Number.isFinite(h.net)){row.net=(row.net??0)+h.net;row.netN++}
+  const best=Array.isArray(h.frames)&&Array.isArray(h.decisions)?reviewDecision(h):null
+  row.list.push({h,d:best?.d??null})
+ }
+ return [...rows.values()]
+}
+
 // One candidate per hand. Compare the chips in this decision (including a
 // declined call), then the pot immediately before acting, then source order.
 // These amounts order review work; none represents loss, equity or strategy EV.
@@ -223,20 +260,10 @@ export function reviewQueue(hands,batch){
      typeof h.key!=='string'||!h.key||seen.has(h.key)||!Number.isSafeInteger(h.heroSeat)||
      !Array.isArray(h.frames)||!Array.isArray(h.decisions)||
      !(h.batch===batch||Array.isArray(h.batches)&&h.batches.some(b=>b?.batch===batch)))continue
-  const indexes=new Set()
-  let best
-  for(const d of h.decisions){
-   if(!reviewNode(h,d)||indexes.has(d.index))continue
-   indexes.add(d.index)
-   const amountBB=Math.max(d.amount,d.toCall)
-   if(!best||amountBB>best.amountBB||
-      (amountBB===best.amountBB&&(d.pot>best.potBB||d.pot===best.potBB&&d.index<best.d.index))){
-    best={h,d,amountBB,potBB:d.pot}
-   }
-  }
+  const best=reviewDecision(h)
   if(!best)continue
   seen.add(h.key)
-  queue.push({...best,opportunities:indexes.size,status:'待核查',reason:reviewReason(best.d)})
+  queue.push({...best,status:'待核查',reason:reviewReason(best.d)})
  }
  return queue.sort((a,b)=>b.amountBB-a.amountBB||b.potBB-a.potBB)
 }

@@ -3,7 +3,7 @@ import {eco} from './eco.mjs'
 import {mountHost} from './host.mjs'
 import {mountTraining,trainingSummary,createExample} from './training.mjs'
 import {esc,card,cards,btn,title,row,badge,box,note,field,select,board,actionText,table} from './ui.mjs'
-import {decisionDraft,spotDraft,reviewQueue,recurringSpots,sameTurnCalls,streets,moves,pct,amount as n,candidates,measure,compare,filterHands} from './stats.mjs'
+import {decisionDraft,spotDraft,reviewQueue,reviewReport,recurringSpots,sameTurnCalls,streets,moves,pct,amount as n,candidates,measure,compare,filterHands} from './stats.mjs'
 
 const root=document.querySelector('#app'),toast=document.querySelector('#toast')
 const controller=new AbortController()
@@ -293,11 +293,36 @@ function showSpotSamples(){
   (spot.list.some(({h,d})=>createExample(h,d))?primary('spot-plan','练习同类转牌跟注门槛'):note('本组暂无匹配专项，可先回查原牌。'))+
   spot.list.map(({h,d},i)=>btn('spot-node','#'+esc(h.id)+' · '+esc(streets[d.street])+' · '+esc(moves[d.action]||d.action),'linebtn',i)).join(''))
 }
+let reportBy='batch',reportKey='',reportLimit=40,reportScroll=0
+function currentReport(){return reviewReport(state.hands,reportBy).find(item=>item.key===reportKey)}
+function showReports(){
+ const groups=reviewReport(state.hands,reportBy)
+ if(!groups.length)return show(title('复盘统计','library')+note('导入已结束的牌谱后，可按场次或位置回查决策。')+primary('file','导入我的牌谱'))
+ const tabs=[['batch','按场次'],['position','按位置']].map(([key,label])=>
+  `<button type="button" data-do="report-group" data-arg="${key}" aria-pressed="${reportBy===key}" class="${reportBy===key?'chosen':''}">${label}</button>`).join('')
+ show(title('复盘统计','library')+'<div class="tabs">'+tabs+'</div>'+
+  note(reportBy==='batch'?'存在重复引用时，每手牌只归入最近一次导入的场次。':'按本人位置统计已导入的手牌。')+
+  groups.map(item=>box(
+   row('<b>'+esc(item.label)+'</b>',item.n+' 手')+
+   (item.net===null?note('没有可核对的结算净额。'):note(item.netN+' 手可核对净额 · '+(item.net>0?'+':'')+n(item.net)+' BB'))+
+   soft('report-select','回查手牌和决策',item.key))).join(''))
+}
+function showReportHands(){
+ const item=currentReport()
+ if(!item)return go('reports')
+ show(title(item.label,'reports')+note('共 '+item.n+' 手。点一手可回到原牌的决策位置。')+
+  item.list.slice(0,reportLimit).map(({h,d},i)=>btn('report-node',
+   '#'+esc(h.id)+(d?' · '+esc(streets[d.street])+' · '+esc(moves[d.action]||d.action):' · 回放原牌'),'linebtn',i)).join('')+
+  (item.list.length>reportLimit?soft('report-more','继续加载'):''),reportScroll)
+}
 function go(page){
  if(dead)return
  if(td){const old=td;td=null;if(typeof old==='function')old();else old.dispose?.()}
  if(['home','library','dashboard','progress'].includes(page))sourceContext=null
- route=page;host?.setFeature?.((['recurring-spots','spot-samples'].includes(page)||['replay','decision','timeline','basis','note'].includes(page)&&['review-queue','spot-samples'].includes(previous))?'review-queue':page);view.scrollTop=0;editing=false
+ const inHand=['replay','decision','timeline','basis','note'].includes(page)
+ const feature=page==='report-hands'||(inHand&&previous==='report-hands')?'reports':
+  ['recurring-spots','spot-samples'].includes(page)||(inHand&&['review-queue','spot-samples'].includes(previous))?'review-queue':page
+ route=page;host?.setFeature?.(feature);view.scrollTop=0;editing=false
  if(['library','file','home','check'].includes(page))host?.setTab?.('library')
  switch(page){
  case 'dashboard':return dashboard()
@@ -310,6 +335,8 @@ function go(page){
  case 'check':return check()
  case 'library':return library(scroll)
  case 'filter':return filters()
+ case 'reports':return showReports()
+ case 'report-hands':return showReportHands()
  case 'replay':return replay()
  case 'decision':return decision()
  case 'weak':case 'after':if(sourceContext)restoreContext();else only='';return evidence(page==='after')
@@ -323,6 +350,7 @@ function go(page){
 }
 async function switchZone(z){
  zone=z;activeReviewBatch='';reviewScroll=0;state=null;q={};list=[];scopeList=null;di=null;selected=null;preview=null;scroll=0
+ reportBy='batch';reportKey='';reportLimit=40;reportScroll=0
  await reload()
 }
 async function begin(body){
@@ -367,6 +395,25 @@ async function run(key,arg,form){
   return open(entry.h,entry.d)
  }
  case 'review-batch':return showReviewQueue(data.batch)
+ case 'report-group':
+  if(arg==='batch'||arg==='position')reportBy=arg
+  return go('reports')
+ case 'report-select':
+  reportKey=arg;reportLimit=40;reportScroll=0
+  return go('report-hands')
+ case 'report-more':
+  reportLimit+=40;reportScroll=view.scrollTop
+  return go('report-hands')
+ case 'report-node':{
+  const entries=currentReport()?.list
+  const entry=entries?.[Number(arg)]
+  if(!entry)return
+  reportScroll=view.scrollTop
+  scopeList=entries;list=entries.map(item=>item.h);previous='report-hands'
+  if(!entry.d)return open(entry.h)
+  selected=entry.h;di=entry.d;step=di.index
+  return go('decision')
+ }
  case 'review-node':{
   const entries=reviewQueue(state.hands,activeReviewBatch)
   const entry=entries[Number(arg)]
@@ -422,7 +469,7 @@ async function run(key,arg,form){
  case 'key':step=pick(selected).index;return replay()
  case 'prevHand':case 'nextHand':{
   const idx=list.findIndex(h=>h.key===selected.key)+(key==='prevHand'?-1:1)
-  return list[idx]?open(list[idx]):report('已到当前列表边界')
+  return list[idx]?open(list[idx],previous==='report-hands'?scopeList?.[idx]?.d||undefined:undefined):report('已到当前列表边界')
  }
  case 'decision':di=selected.decisions.find(d=>d.index===step)||di;return go('decision')
  case 'only':only=arg;return evidence(route==='after')
@@ -582,6 +629,7 @@ function library(restore=0){
  const sources=batchOptions()
  const size=q.batch?state.hands.filter(inBatch).length:state.hands.length
  show(indexBar('牌局库')+
+ soft('reports','复盘统计')+
  (q.batch&&Object.hasOwn(sources,q.batch)&&zone==='personal'?soft('review-queue','复盘本场',q.batch):'')+
  `<form id="search"><div class="searchbar"><label>${sym('search')}<input name="search" value="${esc(q.search)}" placeholder="手牌编号、备注或标记" aria-label="搜索手牌"><button>搜索</button></label>${btn('filter',sym('tune')+'筛选')}</div></form>
  <div class="quick">${['按钮位','对大盲','转牌','收藏'].map((v,i)=>btn('chip',(i===3?sym('pin',14):'')+v,(q[['position','vs','street','fav'][i]]?'chosen':''),i)).join('')}</div>`+

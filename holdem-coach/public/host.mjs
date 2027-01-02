@@ -165,7 +165,7 @@ export function mountHost(root,{session,labels,api,mount,settings,onExit,native,
   })
   let currentFeature='dashboard'
   const menuItems=new Map()
-  for(const [key,title] of [['dashboard','主页'],['review-queue','本次复盘'],['filter','按局面筛选'],['plan','专项训练'],['progress','复测记录']]){
+  for(const [key,title] of [['dashboard','主页'],['review-queue','本次复盘'],['filter','按局面筛选'],['reports','复盘统计'],['plan','专项训练'],['progress','复测记录']]){
     menuItems.set(key,button(drawerNav,title,()=>{menu.close();featureRoute?.(key)}))
   }
   const setFeature=key=>{

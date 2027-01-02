@@ -351,7 +351,8 @@
         final java.util.ArrayList<CoachThread> threads=coachThreads;
         final CoachThread[] thread=coachCurrent;
         final CoachThread[] answeredReview={null};
-        final android.webkit.WebView reviewView=analysis!=null&&analysis.startsWith("赛后重复局面 · NLH\n")?coachView:null;
+        final boolean singleReview=analysis!=null&&analysis.startsWith("赛后复盘 · NLH\n");
+        final android.webkit.WebView reviewView=singleReview||analysis!=null&&analysis.startsWith("赛后重复局面 · NLH\n")?coachView:null;
         final String ownerSession=sessionRef;
         final EditText draft=coachDraft=page.field;
         draft.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
@@ -379,7 +380,7 @@
             messages.removeAllViews();
             if(thread[0].lines.isEmpty())common.coachGreeting(messages);
             for(int i=0;i<thread[0].lines.size();i++)common.coachMessage(messages,thread[0].lines.get(i),i%2==0);
-            if(reviewView!=null&&answeredReview[0]==thread[0])messages.addView(coachSmall("返回样本与训练",()->{
+            if(reviewView!=null&&answeredReview[0]==thread[0])messages.addView(coachSmall(singleReview?"返回原牌决策":"返回样本与训练",()->{
                 if(!coachCanUseDraft(draft)||coachChatSending||reviewView!=coachView||
                     !owner.equals(account)||!ownerSession.equals(sessionRef)||answeredReview[0]!=thread[0])return;
                 coachOpen();
