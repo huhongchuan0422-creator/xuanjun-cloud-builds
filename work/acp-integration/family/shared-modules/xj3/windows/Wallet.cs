@@ -132,8 +132,8 @@ partial class Workspace {
    if(owner==null||session!=owner||currentView!=labels["wallet"])return;
    var verified=balance!=null&&balance.verifiedOwner?balance:null;
    var report=verified==null?null:verified.statement;
+   if(withdrawable!=null)withdrawable.Text=WithdrawableText(report);
    if(gift!=null){
-   withdrawable.Text=WithdrawableText(report);
    var invites=verified==null?null:verified.invitationCoupons;
    var coupon=verified==null?null:verified.coupon;
    bool activeNew=coupon!=null&&coupon.currency=="CNY"&&coupon.usable&&coupon.expires>Now()&&coupon.expires<253401000000L&&coupon.remainingFen>0&&coupon.remainingFen<=100000&&coupon.remainingUses>0&&coupon.remainingUses<=5;
@@ -562,10 +562,27 @@ partial class Workspace {
    case WalletPage.Earnings:
     Card(WalletCopy("收入余额"),unknown);WalletReferralDetails();break;
    case WalletPage.Recharge:
-    Card(WalletCopy("充值"),WalletRechargeNotice());break;
    case WalletPage.StoredWithdraw:
-   case WalletPage.EarningsWithdraw:
-    Card(page==WalletPage.StoredWithdraw?WalletCopy("储值余额提现"):WalletCopy("收入余额提现"),session==null?unknown:WalletCopy("提现服务暂不可用。"));break;
+   case WalletPage.EarningsWithdraw:{
+    bool recharge=page==WalletPage.Recharge;
+    bool earnings=page==WalletPage.EarningsWithdraw;
+    var heading=WalletCopy(recharge?"充值":earnings?"收入余额提现":"储值余额提现");
+    var notice=recharge?WalletRechargeNotice():session==null?unknown:WalletCopy("提现服务暂不可用。");
+    var body=(StackPanel)Card(heading,notice).Child;
+    if(session!=null){
+     if(earnings){
+      var available=Text(WithdrawableText(null));
+      body.Children.Add(available);
+      ShowPersonalWalletStatement(null,null,available);
+     }else{
+      body.Children.Add(Text(WalletCopy("储值余额")));
+      storedText=Text(StoredText());
+      body.Children.Add(storedText);
+      ShowPersonalWalletStatement();
+     }
+    }
+    break;
+   }
    case WalletPage.Orders:
     panel.Children.Add(Text(WalletCopy("订单账单"),23,true));
     if(session==null){Card(WalletCopy("订单与流水"),unknown);return;}
