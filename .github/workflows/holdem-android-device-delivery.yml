@@ -1,6 +1,7 @@
 name: Holdem review device delivery
 on:
-  workflow_call:
+  push:
+    tags: [holdem-review-69-device]
 permissions:
   actions: read
   contents: write
@@ -11,13 +12,16 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SIGN_RUN: ${{ github.run_id }}
+      SIGN_RUN: '53306795434'
+      SIGN_COMMIT: 40a95e62f086ff6cfa206eb7c4ed8e51749f713e
       DRAFT_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: holdem-review-69
           path: ${{ runner.temp }}/signed-review
+          github-token: ${{ github.token }}
+          run-id: '53306795434'
       - name: Recheck signed artifact before staging
         shell: bash
         working-directory: ${{ runner.temp }}/signed-review
@@ -35,6 +39,7 @@ jobs:
           assert apk.name == 'HoldemCoach-review.apk' and apk == Path(apk.name)
           assert receipt['versionCode'] == 69 and receipt['version'] == '0.1.68'
           assert receipt['repository'] == os.environ['GH_REPO']
+          assert receipt['commit'] == os.environ['SIGN_COMMIT']
           assert receipt['run'].endswith('/' + os.environ['SIGN_RUN'])
           assert apk.stat().st_size == receipt['bytes']
           with apk.open('rb') as data:
