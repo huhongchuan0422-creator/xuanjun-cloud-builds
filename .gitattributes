@@ -1,0 +1,13 @@
+/jobs/enterprise-windows-ocr/ci.py -text
+/jobs/enterprise-windows-ocr/public-inputs.txt -text
+/jobs/enterprise-windows-ocr/requirements-cloud.txt -text
+/work/enterprise-ocr-check-1223/XuanjunOcr.spec -text
+/work/enterprise-ocr-check-1223/enterprise_local.py -text
+/work/enterprise-ocr-check-1223/local_worker.py -text
+/work/enterprise-ocr-check-1223/notices/LICENSE -text
+/work/enterprise-ocr-check-1223/notices/ThirdPartyNotices.txt -text
+/work/enterprise-ocr-check-1223/services/ocr_engine/model_distribution/LICENSE-2.0.txt -text
+/work/enterprise-ocr-check-1223/services/ocr_engine/model_distribution/NOTICE.md -text
+/work/enterprise-ocr-check-1223/services/ocr_engine/model_manifest.json -text
+/work/enterprise-ocr-check-1223/services/ocr_engine/ocr_core.py -text
+/work/enterprise-ocr-check-1223/services/ocr_engine/requirements.txt -text
