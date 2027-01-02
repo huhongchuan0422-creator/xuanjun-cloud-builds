@@ -8,7 +8,8 @@ using System.Collections.Generic;
 
 partial class Workspace {
  readonly ComboBox languages=new ComboBox{Width=126,Height=34,Margin=new Thickness(12,0,16,0),VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(8,3,8,3),FlowDirection=FlowDirection.LeftToRight};
- readonly string[][] localeRows=Read("languages").Replace("\r","").Split('\n').Select(x=>x.Split('|')).ToArray();
+ readonly string[][] localeRows=Read("languages").Replace("\r","").Split('\n')
+  .Where(line=>!String.IsNullOrWhiteSpace(line)).Select(line=>line.Split('|')).ToArray();
  string[] words;
  string[][] products;
  TextBlock projectCaption;

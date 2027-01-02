@@ -44,6 +44,26 @@ jobs:
         run: python -B jobs/u1-windows/ci.py unpack
       - name: Verify unpacked files and installer identity
         run: python -B jobs/u1-windows/ci.py test
+      - name: Launch actual extracted desktop and require a responsive window
+        shell: pwsh
+        run: |
+          $exe=@(Get-ChildItem -LiteralPath $env:XJ_EXTRACT -Recurse -File -Filter 'Xuanjun-U1-Preview.exe')
+          if($exe.Count -ne 1){throw 'Missing or ambiguous QA entry point'}
+          $app=Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -PassThru
+          try {
+            $deadline=(Get-Date).AddSeconds(35)
+            do {
+              Start-Sleep -Milliseconds 300
+              $app.Refresh()
+              if($app.HasExited){throw "Application exited during startup $($app.ExitCode)"}
+            } until ($app.MainWindowHandle -ne 0 -or (Get-Date) -gt $deadline)
+            Start-Sleep -Seconds 3
+            $app.Refresh()
+            if($app.HasExited -or $app.MainWindowHandle -eq 0 -or !$app.Responding){throw 'Desktop window not ready'}
+            Write-Host 'U1 login window responsive'
+          } finally {
+            if(!$app.HasExited){[void]$app.CloseMainWindow();if(!$app.WaitForExit(5000)){$app.Kill()}}
+          }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: u1-windows-${{ github.sha }}-${{ github.run_attempt }}
