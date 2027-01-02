@@ -178,7 +178,19 @@ export function spotDraft(spot){
 }
 
 export function filterHands(hands,q){
- return hands.filter(h=>(!q.batch||h.batch===q.batch||h.batches?.some(b=>b.batch===q.batch))&&(!q.position||h.position===q.position)&&(!q.date||h.date===q.date)&&(!q.mode||q.mode===h.mode)&&(!q.depth||h.startEffective>=+q.depth)&&(!q.fav||h.favorite)&&(!q.search||[h.id,h.file,h.note,h.tags,h.table,h.cards.join('')].join(' ').toLowerCase().includes(q.search.toLowerCase()))&&(!(q.street||q.action||q.vs)||h.decisions.some(d=>(!q.street||q.street===d.street)&&(!q.action||d.action===q.action)&&(!q.vs||h.players.some(p=>p.seat===d.opponent&&p.position===q.vs)))))
+ const matchesDate=date=>{
+  if(q.date&&date!==q.date)return false
+  if(!q.dateFrom&&!q.dateTo)return true
+  return /^\d{4}-\d{2}-\d{2}$/.test(date)&&(!q.dateFrom||date>=q.dateFrom)&&(!q.dateTo||date<=q.dateTo)
+ }
+ return hands.filter(h=>
+  (!q.batch||h.batch===q.batch||h.batches?.some(b=>b.batch===q.batch))&&
+  (!q.position||h.position===q.position)&&matchesDate(h.date)&&(!q.mode||q.mode===h.mode)&&
+  (!q.depth||h.startEffective>=+q.depth)&&(!q.fav||h.favorite)&&
+  (!q.search||[h.id,h.file,h.note,h.tags,h.table,h.cards.join('')].join(' ').toLowerCase().includes(q.search.toLowerCase()))&&
+  (!(q.street||q.action||q.vs)||h.decisions.some(d=>
+   (!q.street||q.street===d.street)&&(!q.action||d.action===q.action)&&
+   (!q.vs||h.players.some(p=>p.seat===d.opponent&&p.position===q.vs)))))
 }
 
 // Post-session review only. The returned h/d references are for LOCAL navigation;

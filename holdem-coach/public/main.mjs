@@ -143,7 +143,8 @@ let limit=40
 function filters(){
  if(!state.hands.length)return show(title('按局面筛选','dashboard')+note('牌局库还没有可筛选的手牌。导入你在其他平台已结束的牌谱后，即可按位置、街次和行动筛选。')+note(importFormats)+primary('file','导入我的牌谱'))
  const opts=key=>Object.fromEntries(state.hands.filter(h=>h[key]).map(h=>[h[key],h[key]]))
- show(title('筛选牌局')+`<form id="filters">${box(select('场次','batch',batchOptions(),q.batch)+field('对局日期','date',q.date,'','date')+select('局型','mode',{cash:'现金桌',tournament:'锦标赛'},q.mode)+select('我的位置','position',opts('position'),q.position)+select('街次','street',streets,q.street)+select('行动','action',moves,q.action)+field('最低有效深度 BB','depth',q.depth,'','number'))}<button class="primary">应用筛选</button>${btn('clear','清空筛选')}</form>`)
+ const opponents=Object.fromEntries(state.hands.flatMap(h=>h.players.filter(p=>p.seat!==h.heroSeat&&p.position).map(p=>[p.position,p.position])))
+ show(title('筛选牌局')+`<form id="filters">${box(select('场次','batch',batchOptions(),q.batch)+select('局型','mode',{cash:'现金桌',tournament:'锦标赛'},q.mode)+field('开始日期','dateFrom',q.dateFrom||q.date,'','date')+field('结束日期','dateTo',q.dateTo||q.date,'','date'))}${box(select('我的位置','position',opts('position'),q.position)+select('对手位置','vs',opponents,q.vs)+select('街次','street',streets,q.street)+select('行动','action',moves,q.action)+field('最低有效深度 BB','depth',q.depth,'','number'))}<button class="primary">应用筛选</button>${btn('clear','清空筛选')}</form>`)
 }
 
 function open(h,d=pick(h)){
@@ -454,7 +455,11 @@ async function run(key,arg,form){
  case 'discard':await write('discard',{draftId:preview.draftId});await reload();return go('home')
  case 'chip':{const k=['position','vs','street','fav'][arg];q[k]=q[k]?'':['BTN','BB','turn','yes'][arg];scroll=0;return go('library')}
  case 'clear':q={};scroll=0;return go('library')
- case 'filters':case 'search':q={...q,...data};scroll=0;return go('library')
+ case 'filters':
+  if(data.dateFrom&&data.dateTo&&data.dateFrom>data.dateTo)return report('结束日期不能早于开始日期。')
+  delete q.date
+  q={...q,...data};scroll=0;return go('library')
+ case 'search':q={...q,...data};scroll=0;return go('library')
  case 'more':limit+=40;scroll=view.scrollTop;return go('library')
  case 'open':case 'first':{
   if(route==='weak'||route==='after')sourceContext={key:selected.key,index:di?.index,from:previous,filter:only}
