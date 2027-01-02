@@ -1459,13 +1459,14 @@ partial class Workspace {
   submit.Name="ChatSend";
   if(!traditional)submit.Content=MeetingText("发送");
   if(personalSource&&PrivateProChat(chatThread)){
-   var selected=platformSelected?chatThread.Unified.Pro.Model.title:null;
+   var direct=chatThread.Unified.CustomerModel;
+   var selected=direct!=null?direct.Model:platformSelected?chatThread.Unified.Pro.Model.title:null;
    var caption=traditional?"選模型":"选模型";
    var chooseModel=ChatPill(caption,ShowPro);
    chooseModel.Name="ChatSelectCloudModel";
    if(!String.IsNullOrEmpty(selected)){
     chooseModel.Content=new TextBlock{Text=selected,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=100};
-    chooseModel.ToolTip=caption+" · "+selected+" · 服务待接通";
+    chooseModel.ToolTip=caption+" · "+selected+(platformSelected?" · 服务待接通":"");
    }
    System.Windows.Automation.AutomationProperties.SetName(chooseModel,
        String.IsNullOrEmpty(selected)?caption:caption+" · "+selected);
