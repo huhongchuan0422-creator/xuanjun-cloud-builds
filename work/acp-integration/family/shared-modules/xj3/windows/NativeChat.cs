@@ -958,6 +958,42 @@ partial class Workspace {
   b.Template=PillButton;
   return b;
  }
+#if UNIFIED
+ static readonly ControlTemplate ChatSubmenuTemplate=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
+<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+ xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='MenuItem'>
+ <Grid>
+  <Border x:Name='Face' Background='Transparent' CornerRadius='6' Padding='{TemplateBinding Padding}'>
+   <DockPanel LastChildFill='True'>
+    <Path DockPanel.Dock='Right' Margin='10,0,0,0' VerticalAlignment='Center' Width='5' Height='8'
+     Stretch='Uniform' Stroke='{TemplateBinding Foreground}' StrokeThickness='1.3' Data='M 0,0 L 3,4 L 0,8'/>
+    <ContentPresenter ContentSource='Header' RecognizesAccessKey='True' VerticalAlignment='Center'/>
+   </DockPanel>
+  </Border>
+  <Popup x:Name='PART_Popup' Placement='Right' PlacementTarget='{Binding RelativeSource={RelativeSource TemplatedParent}}'
+   IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}' AllowsTransparency='True' Focusable='False'>
+   <Border Background='White' BorderBrush='#d9e3ef' BorderThickness='1' CornerRadius='8' Padding='4'>
+    <ScrollViewer CanContentScroll='True' HorizontalScrollBarVisibility='Disabled' VerticalScrollBarVisibility='Auto'>
+     <ItemsPresenter KeyboardNavigation.DirectionalNavigation='Cycle'/>
+    </ScrollViewer>
+   </Border>
+  </Popup>
+ </Grid>
+ <ControlTemplate.Triggers>
+  <Trigger Property='IsHighlighted' Value='True'>
+   <Setter TargetName='Face' Property='Background' Value='#e7f0ff'/>
+  </Trigger>
+  <Trigger Property='IsSubmenuOpen' Value='True'>
+   <Setter TargetName='Face' Property='Background' Value='#e7f0ff'/>
+  </Trigger>
+ </ControlTemplate.Triggers>
+</ControlTemplate>");
+
+ static void StyleChatMenuItem(MenuItem item,bool submenu=false){
+  item.Template=submenu?ChatSubmenuTemplate:UnifiedAccountMenuItem;
+  item.Padding=new Thickness(10,6,10,6);
+ }
+#endif
  static readonly ControlTemplate ChatInputTemplate=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
  <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                   xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='TextBox'>
@@ -1333,6 +1369,11 @@ partial class Workspace {
   attachmentsMenu.Items.Add(uploadItem);
   attachmentsMenu.Items.Add(textItem);
 #if UNIFIED
+  attachmentsMenu.Template=UnifiedAccountMenu;
+  attachmentsMenu.BorderThickness=new Thickness(1);
+  attachmentsMenu.FlowDirection=FlowDirection;
+  StyleChatMenuItem(uploadItem);
+  StyleChatMenuItem(textItem);
   if(!traditional){
    uploadItem.Header=EnterpriseAccountText("添加附件");
    textItem.Header=EnterpriseAccountText("添加本机文本");
@@ -1341,10 +1382,12 @@ partial class Workspace {
     attachmentsMenu.Items.Remove(textItem);
     if(customerSelection.UsedFiles.Count!=0){
      var attachOptions=new MenuItem{Header=uploadItem.Header};
+     StyleChatMenuItem(attachOptions,true);
      attachmentsMenu.Items.Remove(uploadItem);
      uploadItem.Header=traditional?"選擇新附件":"选择新附件";
      attachOptions.Items.Add(uploadItem);
      var usedItem=new MenuItem{Header="重新选择已用附件"};
+     StyleChatMenuItem(usedItem);
      usedItem.Click+=(s,e)=>PickUsedCustomerChatFiles(chatThread);
      attachOptions.Items.Add(usedItem);
      attachmentsMenu.Items.Insert(0,attachOptions);
@@ -1353,7 +1396,9 @@ partial class Workspace {
    else{
     attachmentsMenu.Items.Remove(textItem);
     var attachOptions=new MenuItem{Header=uploadItem.Header};
+    StyleChatMenuItem(attachOptions,true);
     var shareItem=new MenuItem{Header=traditional?"會話附件":"会话附件"};
+    StyleChatMenuItem(shareItem);
     shareItem.Click+=(s,e)=>showAttachments();
     attachOptions.Items.Add(textItem);
     attachOptions.Items.Add(shareItem);
@@ -1452,12 +1497,14 @@ partial class Workspace {
 #if UNIFIED
   // Discover the actions registered by this conversation, then invoke their original handlers.
   var availableActions=new MenuItem{Header=traditional?"本頁可用操作":"本页可用操作"};
-  attachmentsMenu.Items.Add(new Separator());
+  StyleChatMenuItem(availableActions,true);
+  attachmentsMenu.Items.Add(new Separator{Template=UnifiedAccountMenuSeparator,Background=Ink("#d9e3ef")});
   attachmentsMenu.Items.Add(availableActions);
   attachmentsMenu.Opened+=(s,e)=>{
    availableActions.Items.Clear();
    if(CustomerChatActive(session,chatThread)){
     var goals=new MenuItem{Header=traditional?"本人目標與蜂群  /goal  /swarm":"本人目标与蜂群  /goal  /swarm",Name="ChatGoals"};
+    StyleChatMenuItem(goals);
     goals.Click+=(sender,args)=>HandleGoalShortcut("/");
     availableActions.Items.Add(goals);
    }
@@ -1472,6 +1519,7 @@ partial class Workspace {
     if(String.IsNullOrWhiteSpace(caption))caption=target.Content as string;
     if(String.IsNullOrWhiteSpace(caption)||!captions.Add(caption))continue;
     var choice=new MenuItem{Header=caption};
+    StyleChatMenuItem(choice);
     choice.Click+=(sender,args)=>{
      if(target.IsLoaded&&target.IsVisible&&target.IsEnabled&&!thinking)
       target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,target));
