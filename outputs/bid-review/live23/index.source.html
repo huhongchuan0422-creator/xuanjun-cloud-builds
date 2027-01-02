@@ -126,7 +126,28 @@ const source23='信财公开招标-2025-99'
  async function post23(url,body){
   let r=await fetch(url,{method:'POST',headers:{'X-Bid':'23'},body})
   if(!r.ok)throw Error('文件读取失败')
-  let info=await r.json();if(info.error)throw Error(info.error);return info
+  let info=await r.json();if(info.error)throw Error('请核对文件内容和所选标包后重试');return info
+ }
+ async function sourceDate23(file,info){
+  if(info.xy)return notices.find(x=>x.projectCode===source23)?.deadline||''
+  if(info.pages===76){
+   try{
+    const original=notices.find(zz),res=await fetch(original.origin)
+    if(res.ok){
+     const digest=await crypto.subtle.digest('SHA-256',await res.arrayBuffer())
+     if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===info.id)return original.deadline
+    }
+   }catch{}
+  }
+  try{return readTender(await readLocal(file)).deadline||''}catch{return ''}
+ }
+ function progressText23(message){
+  const part=/^起草 (\d+\/\d+)/.exec(message)
+  if(part)return '正在起草 '+part[1]+' · '+(d.analysis?.sections?.filter(r=>!d.analysis.packs?.length||d.analysis.packs.some(p=>p.name===d.lot&&r.page>=p.start&&r.page<=p.end))[Number(part[1].split('/')[0])-1]?.title||'响应条款')
+  if(message==='已生成')return '已生成'
+  if(message.includes('编排'))return '正在整理分册与核算表'
+  if(message.includes('未生成'))return '正在核对待补条款'
+  return '正在准备投标文件'
  }
  async function read23(file){
   const ref=d
@@ -134,7 +155,7 @@ const source23='信财公开招标-2025-99'
    if($('#progress23'))$('#progress23').textContent='正在逐页读取原文'
    let a=await post23('/read',file||await (await fetch('/tender.pdf')).blob())
    if(ref!==d)return
-   if(file){keep();accept(fresh());Object.assign(d,{projectCode:a.xy?source23:'PDF-'+a.id.slice(0,10),title:a.name,document:file.name,origin:'/file/'+a.id,lot:a.xy?'保洁服务':'整份文件',liveId:a.id});job.pack=d.lot}
+   if(file){const deadline=await sourceDate23(file,a);if(ref!==d)return;keep();accept(fresh());Object.assign(d,{deadline,projectCode:a.xy?source23:'PDF-'+a.id.slice(0,10),title:a.name,document:file.name,origin:'/file/'+a.id,lot:a.xy?'保洁服务':'整份文件',liveId:a.id});job.pack=d.lot}
    d.analysis=a;d.liveId=a.id;move(3)
   }catch(e){msg(e.message)}
  }
@@ -162,8 +183,8 @@ const source23='信财公开招标-2025-99'
    let r=await post23('/generate',JSON.stringify({id:d.liveId,company:co23(),pack:d.lot}))
    while(true){
     let job=await (await fetch('/status/'+r.key)).json()
-    if(job.error)throw Error(job.error);stage23=job.message;let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
-    if(ref===d&&$('#progress23'))$('#progress23').textContent=job.message
+    if(job.error)throw Error('文件未生成，请核对原文后重试');stage23=progressText23(job.message);let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
+    if(ref===d&&$('#progress23'))$('#progress23').textContent=stage23
     if(job.done){ref.result=job;ref.co=co;ref.part=job.views.length===8?4:job.views.length?6:0;if(ref===d&&step===3&&co===JSON.stringify(co23())){render23();$('main').scrollTop=0};break}
     await new Promise(ok=>setTimeout(ok,1200))
    }
@@ -183,7 +204,7 @@ const source23='信财公开招标-2025-99'
    if(a?.packs?.length)h+=panel('选择标包',a.packs.map((x,j)=>panelBtn('pack23:'+j,x.name+' · 第 '+x.start+'–'+x.end+' 页',d.lot===x.name)).join(''));if(a&&fees.has(chargeKey()))h+=panel('研读与评分',a.xy?'<p>价格 20 分　技术 35 分　综合 45 分</p><p>3 年，一年一签。投标有效期 60 天，不接受联合体。'+page(6)+'　'+page(11)+'</p><p>工资预算风险　107 人 × 2,100 元 × 12 月＝2,696,400 元。距年预算仅余 321,000 元，须另计保险、耗材、税费等。'+page(31)+'　'+page(35)+'</p>':'<p>按当前原件提取，评分与格式须对照原文。</p>')+panel('评分条款',a.scores.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x[2]>=p.start&&x[2]<=p.end)).map(x=>'<p class="fact"><b>'+esc(x[0])+'</b><span>'+x[1]+' 分　'+page(x[2])+'</span></p>').join('')||'未确认分值')+panel('响应依据',a.sections.filter(x=>!a.packs?.length||a.packs.some(p=>p.name===d.lot&&x.page>=p.start&&x.page<=p.end)).map(x=>'<p><b>'+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.requirement)+'</p>').join(''))
   }else if(!z)h+=panel('待生成','请在研读文件中根据当前企业资料生成标书。')
   else if(step===4){
-   h+=panel('投标文件 · '+esc(z.model),links()+'<p>公司证明、实际报价与签章待核。生成任务 '+esc(z.key.slice(0,10))+'</p>')
+   h+=panel('投标文件',links()+'<p>公司证明、实际报价与签章待核。</p>')
    h+=wide('<div class="zz"><div class="tabs">'+(z.views.length===8?['投标函','法人身份证明','授权委托书','资格文件','技术方案','商务文件','廉洁承诺','其他材料']:z.views.length?tabs:a.sections.map(x=>x.title)).map((x,j)=>panelBtn('tab23:'+j,x,i===j)).join('')+'</div></div>')
    h+=wide('<div class="zz"><div class="op">'+(z.views.length?file(z.names[i],'下载本分册')+z.views[i]:esc(z.answers[i]))+'</div></div>')
   }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+(a.xy?'<p>年预算 3,017,400 元。工资按当年法定标准调整，文件底线为每人每月 2,100 元。</p><label>核算月工资<input type="number" id="w23" value="'+esc(d.wage||2100)+'"></label><p id="calc23"></p>':'<p>具体报价口径以新文件为准，未自动套用其他项目的金额。</p>'))
@@ -868,7 +889,7 @@ hits=notices.slice();if(job.state==='draft')d.proof=proofs();  delete d.eligibil
   if(!nav.children.length)nav.innerHTML=steps.map((t,i)=>'<button data-act="step:'+i+'"><i>'+(i+1)+'</i>'+t+'</button>').join('')
   Array.from(nav.children).forEach((b,i)=>b.className=i===step?'active':'')
   let activeNav=nav.children[step];if(activeNav.offsetTop-nav.offsetTop<nav.scrollTop||activeNav.offsetTop-nav.offsetTop+activeNav.offsetHeight>nav.scrollTop+nav.clientHeight)activeNav.scrollIntoView({block:'nearest'})
-  $('header').innerHTML='<strong>'+esc(d.title||'智能投标')+'</strong><small>'+esc(profile.body.name||'企业待核')+' · '+esc(job.pack||'整体项目')+' · 第 '+job.edition+' 版 · '+(job.state==='frozen'?'回执已登记':job.state==='pending'?'等待回查':expired()?'已截止':dirty?'未保存':job.rev?'已保存':'新草稿')+'</small>'
+  $('header').innerHTML='<strong>'+esc(d.title||'智能投标')+'</strong><small>'+esc(profile.body.name||'企业待核')+' · '+esc(job.pack||'整体项目')+' · 第 '+job.edition+' 版 · '+(job.state==='frozen'?'回执已登记':job.state==='pending'?'等待回查':expired()?'已截止':live(d)&&!dateReady()?'截止时间待核':dirty?'未保存':job.rev?'已保存':'新草稿')+'</small>'
   $('h1').textContent=(step+1)+' / '+steps.length+'　'+steps[step]
   let html='',next=step<9?steps[step+1]:'查看归档记录',act='next'
   if(!step||!d.title){grid.innerHTML=opportunityFeed();$('footer').innerHTML='';$('header').innerHTML='<strong>智能投标</strong><small>公开商机</small>';if(step)$('h1').textContent='选择项目';msg('');return}

@@ -1,0 +1,16 @@
+name: Bid page source archive
+on:
+  push:
+    branches: [feature/bid-live23-source]
+    paths:
+      - outputs/bid-review/live23/index.source.html
+      - jobs/bid-page-review/ci.py
+      - .github/workflows/bid-page-review.yml
+permissions:
+  contents: read
+jobs:
+  archive:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: bid-page-review
+      platform: ubuntu-24.04
