@@ -235,7 +235,7 @@ def hydrate(pages, outline):
         parts=_title_parts(title)
         for part in parts[:-1]:
             result.append(dict(title=part,page=lines[i][0],text=''))
-        result.append(dict(title=parts[-1],page=lines[i][0],text=_clean_page_text(values)))
+        result.append(dict(title=parts[-1],page=lines[i][0],end=lines[max(i,end-1)][0],text=_clean_page_text(values)))
     return result
 
 
@@ -733,6 +733,7 @@ def _prose(doc, text, vals):
         # The unit named after “参加” is the purchaser, not the bidding company.
         para = re.sub(r'(参加\s*)[（(]\s*单位名称\s*[)）]', lambda m:m[1]+vals['采购人名称'], para)
         para=re.sub(r'((?:投标人|投标方|供应商)名称[（(][^）)\n]{1,12}[）)][：:])[ _＿]*(?=\n|$)',lambda m:m[1]+vals['投标人名称'],para)
+        para=re.sub(r'(采购包编号\s*[：:]\s*)【如有】',lambda m:m[1]+vals['包号'],para)
         para=re.sub(r'((?:所投)?包(?:件)?号\s*(?:【如有】|（如有）)?[：:])\s*【如有】',lambda m:m[1]+vals['包号'],para)
         para=re.sub(r'((?:所投)?包(?:件)?号)\s*【如有】([：:])',r'\1\2',para)
         para=re.sub(r'([：:])[ \t_＿]*(?=(?:项目名称|采购编号|招标编号|项目编号|(?:所投)?包(?:件)?号(?:（如有）)?)[：:])',r'\1\n',para)
