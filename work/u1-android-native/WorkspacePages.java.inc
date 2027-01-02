@@ -670,7 +670,12 @@
         area.setSingleLine(true);area.setEllipsize(android.text.TextUtils.TruncateAt.END);
         area.setContentDescription(area.getText());
         top.addView(area,lp(dp(57),dp(36),0));
-        top.addView(new View(a),weight(1));
+        HorizontalScrollView shortcuts=new HorizontalScrollView(a);
+        shortcuts.setFillViewport(true);
+        LinearLayout actions=line();
+        actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        shortcuts.addView(actions);
+        top.addView(shortcuts,weight(dp(46)));
         String[] choices={"服务包","钱包","我的权益"},routes={"packages","wallet","benefits"};
         for(int i=0;i<routes.length;i++){
             String route=routes[i];
@@ -685,16 +690,27 @@
                 gift.addView(art,lp(dp(24),dp(24),0));
                 TextView caption=text(choices[i],14,0xff164e93,true);
                 host.uiLanguage().text(caption,choices[i]);
+                caption.setSingleLine(true);
                 caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 gift.addView(caption,lp(-2,-1,0));
                 tap(gift,choices[i],()->show(route));
                 host.uiLanguage().description(gift,choices[i]);
-                top.addView(gift,lp(-2,dp(44),0));
+                actions.addView(gift,lp(-2,dp(44),0));
+                shortcuts.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{
+                    int needed=gift.getPaddingLeft()+gift.getPaddingRight()+art.getMeasuredWidth();
+                    needed+=(int)Math.ceil(android.text.Layout.getDesiredWidth(caption.getText(),caption.getPaint()));
+                    for(int k=1;k<actions.getChildCount();k++)needed+=actions.getChildAt(k).getMeasuredWidth();
+                    caption.setVisibility(needed>r-l?View.GONE:View.VISIBLE);
+                });
                 continue;
             }
             TextView link=text(choices[i],14,BLUE,false);
             link.setPadding(dp(7),0,dp(7),0);
-            tap(link,choices[i],()->show(route));top.addView(link,lp(-2,dp(42),0));
+            link.setSingleLine(true);
+            tap(link,choices[i],()->show(route));
+            host.uiLanguage().text(link,choices[i]);
+            host.uiLanguage().description(link,choices[i]);
+            actions.addView(link,lp(-2,dp(42),0));
         }
     }
     private void unifiedMessages(){
