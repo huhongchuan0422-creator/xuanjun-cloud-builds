@@ -49,7 +49,7 @@ def verify_archive():
             "84a2534f31a7e43258823d79254ba8e7cf1cc78dfa70c8d7c5b9c3e72f541e94") not in signing:
         raise RuntimeError("Original review signer does not match")
     identity = subprocess.check_output(
-        [os.environ["COACH_AAPT"], "dump", "badging", str(apk)], text=True
+        [os.environ["COACH_AAPT"], "dump", "badging", str(apk)], encoding="utf-8"
     )
     if "package: name='com.xuanjun.holdem.review' versionCode='68' versionName='0.1.67'" not in identity:
         raise RuntimeError("Unexpected review package identity")
@@ -102,7 +102,7 @@ def main():
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         identity = subprocess.check_output(
             [str(Path(env["COACH_ANDROID_BUILD_TOOLS"]) / "aapt2.exe"),
-             "dump", "badging", str(apk)], text=True
+             "dump", "badging", str(apk)], encoding="utf-8"
         )
         package = re.search(
             r"^package: name='com\.xuanjun\.holdem\.review' versionCode='(\d+)' versionName='([^']+)'",

@@ -1,7 +1,7 @@
 name: Holdem Android signed review
 on:
   push:
-    tags: [holdem-review-69]
+    tags: [holdem-review-69-r2]
 permissions:
   contents: read
 jobs:

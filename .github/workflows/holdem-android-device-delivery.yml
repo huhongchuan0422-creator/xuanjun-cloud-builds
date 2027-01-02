@@ -1,7 +1,6 @@
 name: Holdem review device delivery
 on:
-  push:
-    tags: [holdem-review-69-device]
+  workflow_call:
 permissions:
   actions: read
   contents: write
@@ -12,15 +11,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SIGN_RUN: '53306548562'
-      DRAFT_TAG: holdem-review-69-device
+      SIGN_RUN: ${{ github.run_id }}
+      DRAFT_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: holdem-review-69
           path: ${{ runner.temp }}/signed-review
-          github-token: ${{ github.token }}
-          run-id: '53306548562'
       - name: Recheck signed artifact before staging
         shell: bash
         working-directory: ${{ runner.temp }}/signed-review
