@@ -1,7 +1,7 @@
 name: Deliver verified U1 windows QA file to authorized device
 on:
   push:
-    branches: ['qa/u1-windows-device-53248450040']
+    branches: ['qa/u1-windows-device-53248450040-transfer']
 permissions:
   actions: read
   contents: read
