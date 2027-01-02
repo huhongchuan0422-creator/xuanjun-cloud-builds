@@ -1994,7 +1994,7 @@ partial class Workspace:Window{
    e.Handled=true;
    DismissAccountDialog();
   };
-  previous.IsEnabled=false;layers.Children.Add(shade);dismiss.Focus();
+  previous.IsEnabled=false;layers.Children.Add(shade);cross.Focus();
  }
  void Shop(Func<Task<Catalog>> readCatalog){
  var offers=new Dictionary<string,string>();var productRows=products;
