@@ -27,11 +27,15 @@ partial class Workspace {
  const string PersonalOrderPayer="通用版 · 个人订单 · 付款方为本人";
 #endif
 
+ // Keep the rounded stroke inside the clickable bounds at fractional desktop scaling.
+ static readonly ControlTemplate WalletActionFace=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
+  SoftButtonMarkup.Replace("<Grid>","<Grid Background='Transparent' SnapsToDevicePixels='False'>")
+   .Replace("<Border x:Name=","<Border Margin='1' x:Name="));
  Button WalletLink(string title,string name,Action click){
   var link=Btn(Translate(title),click);link.Name=name;
   if(name=="WalletRecharge"||name=="WalletStoredWithdraw"||name=="WalletEarningsWithdraw"){
    link.BorderThickness=new Thickness(1);
-   link.SnapsToDevicePixels=true;
+   link.Template=WalletActionFace;
   }
   if(name=="WalletRecharge"){
    var notice=WalletRechargeNotice();
@@ -78,7 +82,9 @@ partial class Workspace {
   foreach(var tile in new[]{stored,earnings,packages}){
    foreach(var area in ((StackPanel)tile.Child).Children.OfType<WrapPanel>())
     foreach(var item in area.Children.OfType<Button>()){
-     item.MinHeight=31;item.Padding=new Thickness(9,4,9,4);item.Margin=new Thickness(4,2,2,2);
+     item.MinHeight=31;
+     item.Padding=item.Template==WalletActionFace?new Thickness(8,3,8,3):new Thickness(9,4,9,4);
+     item.Margin=new Thickness(4,2,2,2);
     }
   }
   ShowPersonalWalletStatement(gift,earnings,withdrawable);
