@@ -613,7 +613,10 @@ def _vertical_quote(doc, lines, vals):
             continue
         label,_,note=field.partition('（注：')
         value=vals['投标人名称'] if not rows else vals['合同履行期限'] if field=='服务期' else ''
-        rows.append([label.strip(),('（注：'+note) if note else value])
+        if label.strip() in ('付款方式','支付方式','结算方式'): value=vals['付款方式']
+        elif label.strip()=='项目内容': value=vals['投标范围']
+        elif re.search('金额|报价|总价|费用',label):value='【待企业核价】'
+        rows.append([label.strip(),value+('（注：'+note if note else '')])
     _prose(doc,'\n'.join(lines[:first]),vals)
     _table(doc,['项目','投标响应'],rows)
     _prose(doc,'\n'.join(lines[end:]),vals)
@@ -722,6 +725,7 @@ def _prose(doc, text, vals):
         # reconstruct a separate editable response grid instead of guessing its totals.
         # The unit named after “参加” is the purchaser, not the bidding company.
         para = re.sub(r'(参加\s*)[（(]\s*单位名称\s*[)）]', lambda m:m[1]+vals['采购人名称'], para)
+        para=re.sub(r'((?:投标人|投标方|供应商)名称[（(][^）)\\n]{1,12}[）)][：:])[ _＿]+',lambda m:m[1]+vals['投标人名称'],para)
         for label, val in vals.items():
             mask = r'\s*'.join(re.escape(ch) for ch in label)
             para = re.sub(r'[（(]\s*'+mask+r'\s*[）)]', lambda _:val, para)
@@ -827,7 +831,7 @@ def build(out: Path, pages, info, company, answers):
             '招标人':get('buyer','招标人名称'),'投标人名称':name,'供应商名称':name,
             '投标人全称':name,'投标单位全称':name,'企业名称':name,'单位名称':name,'标的名称':label,
             '投标范围':get('scope','投标范围'),
-            '合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
+            '付款方式':get('payment','付款方式'),'合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
     normalized=[]
     for c in chapters:

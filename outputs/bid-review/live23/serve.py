@@ -69,7 +69,7 @@ def book(out,info,rows):
 
 def make(out,info,co,state):
     assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
-    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
+    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')
