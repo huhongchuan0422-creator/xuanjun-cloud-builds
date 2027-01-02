@@ -165,6 +165,7 @@ partial class Workspace{
   bool firstCenterProjects=centerOwner&&identity==null;
   bool keepView=active==null&&centerOwner&&(sameOwner||firstCenterProjects)&&
    (currentView=="项目"||currentView=="我的应用"||currentView==labels["wallet"]||currentView==labels["assistant"]&&chatScope.Equals(generalChat));
+  var expandedProject=keepView&&sameOwner?sections.FirstOrDefault(x=>x.Value.IsExpanded).Key:null;
   if(!sameOwner&&!firstCenterProjects)ClearAccount();else LeaveFeature();
   try{
    if(new[]{tenant,account,sessionRef}.Any(String.IsNullOrWhiteSpace)||check==null)throw new InvalidDataException();
@@ -184,6 +185,8 @@ partial class Workspace{
     if(project.Select(x=>x.Title).Distinct().Count()!=1||project.Select(x=>x.Revision).Distinct().Count()!=1)throw new InvalidDataException();
     var areas=new StackPanel();
     var section=new Expander{Header=new TextBlock{Text=project.First().Title,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=132,HorizontalAlignment=HorizontalAlignment.Left,FontWeight=FontWeights.Normal,Foreground=Ink("#10243f"),ToolTip=project.First().Title},Content=areas,Margin=new Thickness(1,0,3,2)};
+    // Restore the sidebar only. Do not run the user-initiated expansion handler during refresh.
+    section.IsExpanded=project.Key==expandedProject;
     sections.Add(project.Key,section);projectTree.Children.Add(section);
 #if UNIFIED
     var projectLabel=(TextBlock)section.Header;

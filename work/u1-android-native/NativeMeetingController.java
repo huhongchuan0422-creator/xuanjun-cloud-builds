@@ -22,6 +22,7 @@ import org.json.JSONArray;
 
 /** One UI visit to one verified enterprise meeting room. */
 final class NativeMeetingController implements AutoCloseable {
+    private static final String INCOMING_STATUS = "收到本会话的通话邀请";
     interface Media extends AutoCloseable {
         CompletableFuture<Void> start(NativeMeetingSignaling.Snapshot room);
         CompletableFuture<Void> accept(NativeMeetingSignaling.Poll batch);
@@ -184,8 +185,17 @@ final class NativeMeetingController implements AutoCloseable {
                 if (checks++ % 6 != 0) return;
                 NativeMeetingSignaling.Snapshot next = signaling.checkIncoming();
                 if (next != null) {
+                    NativeMeetingSignaling.Snapshot before = room;
                     room = next;
-                    display("收到本会话的通话邀请");
+                    boolean newInvitation = before == null || !before.call.equals(next.call);
+                    activity.runOnUiThread(() -> {
+                        NativeMeetingSignaling.Snapshot current = room;
+                        if (closed.get() || current == null || !next.call.equals(current.call) ||
+                            !"ringing".equals(current.self().state)) return;
+                        if (!newInvitation && INCOMING_STATUS.equals(status)) return;
+                        status = INCOMING_STATUS;
+                        changed.run();
+                    });
                 } else if (incoming()) {
                     room = null;
                     display("通话邀请已结束。");
