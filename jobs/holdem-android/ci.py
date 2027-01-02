@@ -85,6 +85,7 @@ def main():
     env["COACH_ANDROID_BUILD_TOOLS"] = str(sdk / "build-tools/35.0.0")
     env["COACH_ANDROID_JAR"] = str(sdk / "platforms/android-35/android.jar")
     env["COACH_AAPT"] = str(Path(env["COACH_ANDROID_BUILD_TOOLS"]) / "aapt.exe")
+    env["COACH_SHARED_STAGE"] = str(root / "jobs/holdem-android/frozen-host-68")
 
     def run(*args):
         subprocess.run(args, env=env, cwd=project, check=True)
