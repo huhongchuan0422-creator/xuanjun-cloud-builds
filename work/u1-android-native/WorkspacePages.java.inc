@@ -1387,12 +1387,14 @@
         conversations.keepText(entry,!entry.asked.isEmpty()&&
                 entry.asked.contains(DirectReceipt.key(entry.draft,Collections.emptyList())));
     }
+    private final Map<ConversationList.Entry,CustomerSettings.ModelChoice> topicModels=new java.util.WeakHashMap<>();
     private void directComposer(EditText field,LinearLayout compose){
         final CompanyThread thread=companyThread;
         final ConversationList conversations=thread==null?this.conversations:thread.records;
         final ConversationList.Entry entry=conversations.active;
         final View frame=root;
         final boolean personal=thread==null&&conversations.ordinary(entry);
+        final CustomerSettings.ModelChoice choice=personal?topicModels.get(entry):null;
         field.setSaveEnabled(false);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         final String account=host.personalAccount();
@@ -1403,11 +1405,11 @@
             if(!current.getAsBoolean())return;
             CustomerSettings.Selection selection=null;
             if(personal){
-                try{selection=CustomerSettings.current(a,account);}
+                try{selection=CustomerSettings.forChat(a,account,choice);}
                 catch(Exception unavailable){/* Keep existing drafts untouched. */}
             }
             final CustomerSettings.Selection result=selection;
-            final boolean unbound=personal&&result==null&&CustomerSettings.isUnbound(account);
+            final boolean unbound=personal&&choice==null&&result==null&&CustomerSettings.isUnbound(account);
             PersonalDrafts restored=null;
             Map<UUID,String> originals=Collections.emptyMap();
             if(personal&&(result!=null||unbound)&&current.getAsBoolean()){
@@ -1514,6 +1516,71 @@
             }
         });
     }
+    private void showTopicModels(ConversationList.Entry entry,CustomerSettings.Selection selection){
+        if(entry.sending||pendingPicker!=null||host.frozen()||overlayShowing())return;
+        String account=host.personalAccount();
+        View frame=root;
+        java.util.function.BooleanSupplier signedIn=host.currentChat();
+        if(!signedIn.getAsBoolean())return;
+        LinearLayout body=col();
+        TextView note=text("正在读取已保存的模型…",14,INK,false);
+        body.addView(note);
+        dialog("选模型",body);
+        Dialog window=overlay;
+        java.util.function.BooleanSupplier visible=()->overlay==window&&window.isShowing()&&root==frame&&
+            signedIn.getAsBoolean()&&active("chat")&&companyThread==null&&entry==conversations.active&&
+            conversations.ordinary(entry)&&!entry.sending&&pendingPicker==null&&!host.frozen();
+        new Thread(()->{
+            try{
+                List<CustomerSettings.ModelChoice> choices=CustomerSettings.choices(a,account);
+                a.runOnUiThread(()->{
+                    if(!visible.getAsBoolean())return;
+                    if(choices.isEmpty()){
+                        note.setText("暂未取得当前账号可用的模型连接，请稍后再试。");return;
+                    }
+                    note.setText("仅切换本话题。各模型的草稿、附件和历史分别保留。");
+                    for(CustomerSettings.ModelChoice choice:choices){
+                        boolean selected=choice.matches(selection)&&CustomerSettings.isCurrent(a,account,selection);
+                        String label=choice.model+" · "+choice.destination;
+                        if(choices.stream().anyMatch(other->other!=choice&&choice.model.equals(other.model)&&
+                                choice.destination.equals(other.destination)))
+                            label+=" · 连接 "+(choices.indexOf(choice)+1);
+                        TextView option=button((selected?"当前已选 · ":"")+label,selected,()->{
+                            if(!visible.getAsBoolean())return;
+                            if(selected){window.dismiss();return;}
+                            for(int i=1;i<body.getChildCount();i++)body.getChildAt(i).setEnabled(false);
+                            note.setText("正在核对所选模型…");
+                            new Thread(()->{
+                                try{
+                                    CustomerSettings.Selection checked=CustomerSettings.forChat(a,account,choice);
+                                    a.runOnUiThread(()->{
+                                        if(!visible.getAsBoolean())return;
+                                        if(!CustomerSettings.isCurrent(a,account,checked)){
+                                            note.setText("模型连接已变化，请关闭后重新选择。");return;
+                                        }
+                                        topicModels.put(entry,choice);
+                                        window.dismiss();
+                                        open("chat");
+                                    });
+                                }catch(Exception failure){
+                                    a.runOnUiThread(()->{
+                                        if(visible.getAsBoolean())note.setText("无法核对该模型，请关闭后重新选择。");
+                                    });
+                                }
+                            },"U1-select-model").start();
+                        });
+                        option.setSingleLine(false);
+                        option.setMinHeight(dp(44));
+                        body.addView(option,lp(-1,-2,8));
+                    }
+                });
+            }catch(Exception unavailable){
+                a.runOnUiThread(()->{
+                    if(visible.getAsBoolean())note.setText("暂时无法读取已保存的模型。请关闭后重试。");
+                });
+            }
+        },"U1-model-choices").start();
+    }
     private void directControls(EditText field,LinearLayout compose,ConversationList.Entry entry,
             CustomerSettings.Selection selection,Map<UUID,String> originals){
         final CompanyThread thread=companyThread;
@@ -1570,11 +1637,11 @@
         LinearLayout submission=line();
         TextView models=button("选模型",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
+            if(thread==null&&conversations.ordinary(entry)){
+                showTopicModels(entry,selection);return;
+            }
             LinearLayout body=col();
-            if(modelReady&&CustomerSettings.isCurrent(a,host.personalAccount(),selection)){
-                body.addView(text("当前已选 · "+selection.profile.model,14,INK,true));
-                body.addView(text("使用此账号原已保存的直连模型。",13,INK,false),lp(-1,-2,8));
-            }else body.addView(text("暂未取得当前账号可用的模型连接，请稍后再试。",14,INK,false));
+            body.addView(text("暂未取得当前账号可用的模型连接，请稍后再试。",14,INK,false));
             dialog("选模型",body);
         });
         LinearLayout.LayoutParams modelBounds=weight(-2);
@@ -1644,6 +1711,16 @@
             store==conversations.local;
         final java.util.function.BooleanSupplier current=()->samePage.getAsBoolean()&&
             CustomerSettings.isCurrent(a,account,selection);
+        status.setOnClickListener(view->{
+            if(!current.getAsBoolean()||host.frozen()||overlayShowing()||entry.sending||
+               entry.latestReceipt.isEmpty())return;
+            LinearLayout details=col();
+            TextView original=text("",14,INK,false);
+            host.uiLanguage().rawText(original,entry.latestReceipt);
+            original.setTextIsSelectable(true);
+            details.addView(original);
+            dialog("请求与用量",details);
+        });
         Runnable paint=()->{
             boolean enabled=current.getAsBoolean()&&!entry.sending&&
                 (!field.getText().toString().trim().isEmpty()||!entry.documents.isEmpty());

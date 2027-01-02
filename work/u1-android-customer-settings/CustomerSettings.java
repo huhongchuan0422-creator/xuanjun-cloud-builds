@@ -102,6 +102,57 @@ public final class CustomerSettings {
         return new Panel(context,owner(accountId),onSaved);
     }
 
+    // Topic choices retain metadata and the opaque binding, never the saved credential.
+    static final class ModelChoice {
+        final String model,destination;
+        private final Protocol protocol;
+        private final String owner,revision,binding;
+        private ModelChoice(Selection selection){
+            owner=selection.owner;revision=selection.revision;binding=selection.binding;
+            protocol=selection.profile.protocol;
+            model=selection.profile.model;
+            destination=java.net.URI.create(selection.profile.endpoint).getRawAuthority();
+        }
+        boolean matches(Selection selection){
+            return selection!=null&&owner.equals(selection.owner)&&revision.equals(selection.revision)&&
+                binding.equals(selection.binding);
+        }
+    }
+
+    static synchronized java.util.List<ModelChoice> choices(Context context,String accountId)
+            throws IOException,GeneralSecurityException {
+        String owner=owner(accountId);
+        Store store=new Store(context,owner);
+        Slots slots=store.read();
+        java.util.List<ModelChoice> result=new java.util.ArrayList<>();
+        for(Protocol protocol:slots.sealed.keySet()){
+            try{
+                Slot slot=slots.open(owner,protocol,store.keys);
+                result.add(new ModelChoice(new Selection(owner,slot,slots.version())));
+            }catch(IOException|GeneralSecurityException|IllegalArgumentException unreadable){
+                // One unavailable slot must not suppress other valid choices.
+            }
+        }
+        if(result.isEmpty()&&!slots.sealed.isEmpty())throw new IOException();
+        return result;
+    }
+
+    static synchronized Selection forChat(Context context,String accountId,ModelChoice choice)
+            throws IOException,GeneralSecurityException {
+        if(choice==null)return current(context,accountId);
+        String owner=owner(accountId);
+        if(!choice.owner.equals(owner))throw new IOException();
+        Store store=new Store(context,owner);
+        Slots slots=store.read();
+        if(!slots.version().equals(choice.revision))throw new IOException();
+        Slot slot=slots.open(owner,choice.protocol,store.keys);
+        if(slot==null)throw new IOException();
+        Selection selection=new Selection(owner,slot,slots.version());
+        if(!choice.matches(selection))throw new IOException();
+        live.put(owner,selection.revision);
+        return selection;
+    }
+
     /** Read on the caller's worker thread. Absent or unreadable never selects another protocol. */
     public static synchronized Selection current(Context context,String accountId) {
         if(accountId==null||accountId.trim().isEmpty())return null;
