@@ -301,7 +301,7 @@ function showReports(){
  const tabs=[['batch','按场次'],['position','按位置']].map(([key,label])=>
   `<button type="button" data-do="report-group" data-arg="${key}" aria-pressed="${reportBy===key}" class="${reportBy===key?'chosen':''}">${label}</button>`).join('')
  show(title('复盘统计','library')+'<div class="tabs">'+tabs+'</div>'+
-  note(reportBy==='batch'?'存在重复引用时，每手牌只归入最近一次导入的场次。':'按本人位置统计已导入的手牌。')+
+  note(reportBy==='batch'?'同一手牌在场次统计中只计一次，归入当前保留的主场次。':'按本人位置统计已导入的手牌。')+
   groups.map(item=>box(
    row('<b>'+esc(item.label)+'</b>',item.n+' 手')+
    (item.net===null?note('没有可核对的结算净额。'):note(item.netN+' 手可核对净额 · '+(item.net>0?'+':'')+n(item.net)+' BB'))+

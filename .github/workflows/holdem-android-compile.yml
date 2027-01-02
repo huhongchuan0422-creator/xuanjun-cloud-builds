@@ -2,7 +2,7 @@ name: Holdem Android compile
 on:
   push:
     branches: [codex/holdem-68-review-source]
-    paths: ['holdem-coach/android/**', 'jobs/holdem-android/**', '.github/workflows/holdem-android-compile.yml']
+    paths: ['holdem-coach/android/**', 'holdem-coach/public/**', 'jobs/holdem-android/**', '.github/workflows/holdem-android-compile.yml']
 permissions:
   contents: read
 jobs:
