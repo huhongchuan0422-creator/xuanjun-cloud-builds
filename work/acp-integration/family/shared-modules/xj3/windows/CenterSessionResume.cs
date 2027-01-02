@@ -110,7 +110,14 @@ partial class Workspace {
         session=candidate;
         if(remember){
             var store=StoredCenterSession();
-            if(candidate.RememberedLogin==null||!store.Save(candidate.RememberedLogin,DateTime.UtcNow))store.Forget();
+            var verified=candidate.RememberedLogin;
+            if(verified==null)store.Forget();
+            else if(!store.Save(verified,DateTime.UtcNow)){
+                // A failed refresh write can leave a still-valid copy of this same verified login.
+                var previous=store.Read(DateTime.UtcNow,verified.Account);
+                if(previous==null||previous.Token!=verified.Token||previous.Csrf!=verified.Csrf)
+                    store.Forget();
+            }
         }
         ShowProjectHint();
         DrawChatList();
