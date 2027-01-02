@@ -54,8 +54,12 @@ def main():
     output = Path(os.environ["XJ_OUT"]).resolve()
     apk = output / "HoldemCoach-review.apk"
     env = dict(os.environ, COACH_APK=str(apk), PYTHON=sys.executable)
-    tools = Path(env["COACH_ANDROID_TOOLS"]).resolve(strict=True)
-    env["COACH_AAPT"] = str(tools / "build-tools_r35_windows/android-15/aapt.exe")
+    sdk = Path(env["ANDROID_HOME"]).resolve(strict=True)
+    env["COACH_ANDROID_TOOLS"] = env["RUNNER_TEMP"]
+    env["COACH_JAVA_HOME"] = env["JAVA_HOME_17_X64"]
+    env["COACH_ANDROID_BUILD_TOOLS"] = str(sdk / "build-tools/35.0.0")
+    env["COACH_ANDROID_JAR"] = str(sdk / "platforms/android-35/android.jar")
+    env["COACH_AAPT"] = str(Path(env["COACH_ANDROID_BUILD_TOOLS"]) / "aapt.exe")
 
     def run(*args):
         subprocess.run(args, env=env, cwd=project, check=True)

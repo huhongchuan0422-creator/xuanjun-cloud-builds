@@ -10,9 +10,9 @@ const base=resolve(__dirname,'..'), repo=resolve(base,'..')
 const tools=resolve(process.env.COACH_ANDROID_TOOLS||join(os.tmpdir(),'novel-factory-android-tools'))
 const usb=process.argv.includes('--usb-test')?require('./usb-test.cjs').profile({base,tools}):null
 const shell=usb?.shell||(process.env.COACH_SHARED_STAGE?resolve(process.env.COACH_SHARED_STAGE):join(repo,'work/mobile-shell-1219-next')), shared=join(repo,'work/acp-integration/android')
-const jdk=join(tools,'jdk',fs.readdirSync(join(tools,'jdk')).find(x=>x.startsWith('jdk-17')))
-const bin=join(tools,'build-tools_r35_windows/android-15')
-const jar=join(tools,'platform-35_r02/android-35/android.jar')
+const jdk=process.env.COACH_JAVA_HOME||join(tools,'jdk',fs.readdirSync(join(tools,'jdk')).find(x=>x.startsWith('jdk-17')))
+const bin=process.env.COACH_ANDROID_BUILD_TOOLS||join(tools,'build-tools_r35_windows/android-15')
+const jar=process.env.COACH_ANDROID_JAR||join(tools,'platform-35_r02/android-35/android.jar')
 const out=usb?.out||resolve(process.env.COACH_APK||join(base,'dist/HoldemCoach-review.apk'))
 const env={...process.env,JAVA_HOME:jdk,PATH:join(jdk,'bin')+path.delimiter+process.env.PATH,PYTHONDONTWRITEBYTECODE:'1'}
 const appId=usb?.appId||'com.xuanjun.holdem.review', native='com.xuanjun.customer.review'
