@@ -238,7 +238,7 @@ def analyze(pages: list[str]) -> dict:
             if len(amounts)!=1:
                 warnings.append('最高限价未识别，须核对原文。' if not amounts else '最高限价有冲突，须核对更正公告。')
             name=key+'包' if key else '整份文件'
-            record=dict(name=name,start=start,end=end,total=full,sections=[r.copy() for r in rows],
+            record=dict(name=name,start=start,end=max((r["page"] for r in rows),default=end),total=full,sections=[r.copy() for r in rows],
                         scores=[[r['title'],r['points'],r['page']] for r in rows],
                         limit=next(iter(amounts)) if len(amounts)==1 else None,issues=warnings)
             if key in packs and packs[key]['sections']:

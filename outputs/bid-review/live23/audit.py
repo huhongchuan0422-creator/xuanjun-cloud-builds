@@ -54,7 +54,7 @@ def _amounts(text):
 
 _MISSING = re.compile(r'【[^】]*】|_{3,}|未通过原文核对|待补充|待企业|待提供|尚未提供|待签署')
 _PRICE = re.compile(r'报价|价格分|价格评分|评标价|投标价|折扣率|下浮率|投标费率')
-_EVIDENCE = re.compile(r'业绩|同类合同|类似合同|证书|资质|职称|学历|资格证|资格证明|从业经历|任职经验|财务状况|软件著作权|专利|获奖|荣誉|社保证明|复印件|扫描件|原件备查')
+_EVIDENCE = re.compile(r'业绩|同类合同|类似合同|证书|资质|职称|学历|资格证|资格证明|从业经历|任职经验|财务状况|软件著作权|专利|获奖|荣誉|社保证明|复印件|扫描件|原件备查|照片|证明材料|加盖.*?公章|合同附件')
 
 
 def review(info, company, answers, doc, chapters):
@@ -172,16 +172,16 @@ def review(info, company, answers, doc, chapters):
         used.add(idx)
         req = _text(sections[idx].get('requirement'))
         ans = _text(answers[idx]) if idx<len(answers) else ''
-        if not ans or _MISSING.search(ans) or ans not in full:
+        if not ans or ans not in full:
             if _PRICE.search(key) or _EVIDENCE.search(key+req):
-                mark('待企业补件','未见完整企业依据','按原文补齐企业证明或授权报价后复核')
+                mark('不通过','缺少本项响应正文','补充正文并区分企业证明与文字响应')
             else:
                 mark('不通过','缺逐项正文或未写入合册','补写本项并核对合册')
             continue
         if _PRICE.search(key):
             mark('待复核' if amounts else '待企业补件','无有效评审基准不能给出价格得分','核准本企业报价和本包计分公式')
             continue
-        if _EVIDENCE.search(key+req):
+        if _EVIDENCE.search(key+req) or _MISSING.search(ans):
             mark('待企业补件','资料记录或文字承诺不能证明得分','按本条核实证件、数量、适用时间及证明附件')
             continue
         if len(ans)<36 or re.search(r'我方业务[:：]|工作主题[:：]|原文要点[:：]|谁来|(.{10,}).*?\1|[，、；：,:]$|(?:进行|根据|以及|如下|针对)[。.]?$',ans):

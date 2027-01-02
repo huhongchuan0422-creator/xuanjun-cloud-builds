@@ -37,7 +37,8 @@ def basics(pages):
     unique=set(t for _,t in dates)
     def pick(label):
         return first(front,label+r'[:：]?',r'[;。\n]|(?:\d+[.、])+(?=[^\d])|(?:投标保证金|服务质量|服务地点|服务期限|验收标准|本项目|是否接受|投标承诺函|是否允许)',68)
-    return dict(name=title or '项目名称待核',code=code,buyer=buyer,
+    joint='不接受' if re.search('不(?:接受|允许)联合体|是否接受联合体投标:否',front) else '接受' if re.search('接受联合体投标:是|允许联合体投标',front) else '待核实'
+    return dict(joint=joint,name=title or '项目名称待核',code=code,buyer=buyer,
         deadline=next(iter(unique)) if len(unique)==1 else '',dates=dates,
         duration=pick(r'(?:合同履行期限|服务期限|服务期|合同期限):'),
         quality=pick('(?:服务质量|质量要求):'),

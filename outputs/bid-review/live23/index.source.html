@@ -145,7 +145,7 @@ const source23='信财公开招标-2025-99'
    if(ref!==d)return
    const selected=a.packs.length===1?a.packs[0]:a.packs.find(x=>!file&&x.name.replace(/\s/g,'')===String(d.lot).replace(/\s/g,''))
    if(file){keep();accept(fresh());Object.assign(d,{origin:'/file/'+a.id,document:file.name})}
-   Object.assign(d,{deadline:a.deadline,projectCode:a.code||'',title:a.name,lot:selected?.name||'待选标包'})
+   Object.assign(d,{joint:a.joint,buyer:a.buyer,deadline:a.deadline,projectCode:a.code||'',title:a.name,lot:selected?.name||'待选标包'})
    job.pack=d.lot
    d.analysis=a;d.liveId=a.id;move(3)
   }catch(e){msg(e.message)}
@@ -174,12 +174,12 @@ const source23='信财公开招标-2025-99'
    let r=await post23('/generate',JSON.stringify({id:d.liveId,company:co23(),pack:d.lot,confirmTrial:fees.has(chargeKey())}))
    while(true){
     let job=await (await fetch('/status/'+r.key)).json()
-    if(job.error)throw Error('文件未生成，请核对原文及模型服务');stage23=progressText23(job.message);let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=ref.analysis.sections.length+2;busy23=false;progressBox.close()}
+    if(job.error)throw Error('文件未生成，请核对原文及模型服务');stage23=progressText23(job.message);let m=job.message.match(/起草 (\d+)\//);if(m)count23=Number(m[1]);if(job.done){count23=todoCount(ref)+2;busy23=false;progressBox.close()}
     if(ref===d&&$('#progress23'))$('#progress23').textContent=stage23
     if(job.done){ref.result=job;ref.co=co;ref.part=Math.max(0,job.chapters.findIndex(x=>/服务方案|技术部分|技术方案|技术响应/.test(x)));if(ref===d&&step===3&&co===JSON.stringify(co23())){render23();$('main').scrollTop=0};break}
     await new Promise(ok=>setTimeout(ok,1200))
    }
-  }catch(e){msg(e.message)}finally{clearInterval(timer);busy23=false;progressBox.close();if(ref===d&&step===3&&!ref.result&&$('#progress23'))$('#progress23').textContent='请核对生成状态或重试'}
+  }catch(e){if(ref===d)msg('未完成生成，请检查文件及连接')}finally{clearInterval(timer);busy23=false;progressBox.close();if(ref===d&&step===3&&!ref.result){render23();$('#progress23').textContent='请核对生成状态或重试'}}
  }
  function render23(){
   const a=d.analysis,z=d.co===JSON.stringify(co23())?d.result:null,i=d.part||0,chosen=a?.packs.find(x=>x.name===d.lot)
@@ -287,7 +287,7 @@ const source23='信财公开招标-2025-99'
   let summary=wide('<div class="guide"><b>投标条件</b><p>'+esc(d.qual||'审查方式待核')+' · '+(needs().length?'符合 '+(needs().length-missing.length)+' / '+needs().length+' 项':'资格要求待核')+'</p>'+
     missing.map(([name,rule])=>'<p><b class="due">'+esc(name)+'</b>　'+esc(rule)+'</p>').join('')+
     (official()&&missing.length===0?'<p>现有资质匹配，可独立投标。</p>':joint()==='不接受'?'<p>本标包不接受联合体，请核实本企业证明。</p>':'')+'</div>')
-  if(!official())summary+=opt(d,'joint','是否接受联合体','待核实|接受|不接受')
+  if(!official()&&!d.analysis)summary+=opt(d,'joint','是否接受联合体','待核实|接受|不接受')
   if(!missing.length||joint()!=='接受')return summary
   summary+=wide('<div class="opts">'+panelBtn('self','自己找联合体',d.route==='self')+panelBtn('platform','平台找联合体',d.route==='platform')+'</div>')
   if(d.partner)summary+=wide('<b>已确认合作　'+esc(d.partner)+'</b>'+btn('clearTeam','取消合作选择'))
@@ -308,7 +308,7 @@ const source23='信财公开招标-2025-99'
   const chosen=d.partner&&needsTeam
   const p=chosen&&pool().find(([id])=>id===d.firmId)?.[1]
   const contact=p?esc(infoFor(d.firmId,p)[0])+'　'+phoneLink(d.firmId,p):esc(d.localContact||'')
-  const mode=live(d)?'独立投标 · 资格待核':zz(d)?'独立投标 · 不接受联合体':needsTeam?(d.route==='self'?'自行联系联合体':'平台匹配联合体'):(gaps().length?'本企业补证':'独立投标')
+  const mode=live(d)?(joint()==='不接受'?'独立投标 · 资格待核':'资格待核'):zz(d)?'独立投标 · 不接受联合体':needsTeam?(d.route==='self'?'自行联系联合体':'平台匹配联合体'):(gaps().length?'本企业补证':'独立投标')
   let h=wide('<div class="guide"><b>'+esc(job.profile?.name||profile.body.name)+'</b>　'+mode+
     (chosen?'<p>合作企业　'+esc(d.partner)+'</p><p>'+contact+'</p>'+(p?'<p>合作资质　'+p.records.filter(r=>r.share&&gaps().some(([k])=>good(r,k))).map(r=>esc(r.name+' · '+r.grade)).join('、')+'</p>':''):needsTeam?'<p>合作方待定，可先研读文件、编制标书和核价。谈妥后回第 2 步确认。</p>':'')+'</div>')
   h+=wide('<div class="op"><b>招标文件</b>'+(a?'<p>取件截止　'+displayTime(a.obtain)+(Date.parse(a.obtain)<Date.now()?' · 取件已截止':'')+'</p>'+original(a):'')+
@@ -875,7 +875,7 @@ hits=notices.slice();if(job.state==='draft')d.proof=proofs();  delete d.eligibil
  }
  function projectView(){
   let a=notices.find(x=>x.projectCode===d.projectCode&&x.lot===d.lot)
-  const info=[['项目编号',d.liveId&&d.projectCode?.startsWith('PDF-')?d.analysis?.businessNumber||'待核对':d.projectCode],['标包',d.lot],['采购单位',a?.buyer],[zz(a)?'更正限价':'预计金额',a&&a.price+' 万元'],['取件截止',a&&displayTime(a.obtain)],['递交截止',d.deadline&&displayTime(d.deadline)],['投标企业',profile.body.name],['联合体',d.route==='self'?'自己找联合体':d.route==='platform'?'平台找联合体':d.joint],['来源',!a&&(d.liveId?d.document:d.origin)]]
+  const info=[['项目编号',d.liveId&&d.projectCode?.startsWith('PDF-')?d.analysis?.businessNumber||'待核对':d.projectCode],['标包',d.lot],['采购单位',a?.buyer||d.buyer],[d.analysis?'包段限价':zz(a)?'更正限价':'预计金额',d.analysis?(d.analysis.packs.find(x=>x.name===d.lot)?.limit?.toLocaleString('zh-CN')||'待核')+' 元':a&&a.price+' 万元'],['取件截止',a&&displayTime(a.obtain)],['递交截止',d.deadline&&displayTime(d.deadline)],['投标企业',profile.body.name],['联合体',d.route==='self'?'自己找联合体':d.route==='platform'?'平台找联合体':d.joint],['来源',!a&&(d.liveId?d.document:d.origin)]]
   return wide('<div class="op"><b>项目情况</b><h3>'+esc(d.title)+'</h3><div class="projectFacts">'+info.filter(x=>x[1]).map(([k,v])=>'<p class="fact"><b>'+k+'</b><span>'+esc(v)+'</span></p>').join('')+'</div>'+(a?original(a):'')+'</div>')
  }
 
