@@ -91,6 +91,8 @@ partial class Workspace {
         readonly TextBlock status=Text(""),estimate=Text("");
         readonly Button review,submit;
         PostingProvider[] providers=new PostingProvider[0];
+        string directoryNotice="";
+        bool readyToPublish;
         PostingProvider provider;
         PostingAccount account;
         long? balance;
@@ -126,7 +128,9 @@ partial class Workspace {
         }
 
         void Busy(bool busy) {
-            form.IsEnabled=review.IsEnabled=submit.IsEnabled=!busy;
+            form.IsEnabled=!busy;
+            review.IsEnabled=!busy&&providers.Length>0;
+            submit.IsEnabled=!busy&&readyToPublish;
         }
 
         internal async void Load() {
@@ -134,10 +138,13 @@ partial class Workspace {
             status.Text="正在读取授权模型与额度…";
             var options=await host.MarketCall<PublicationOptions>(new{op="publish_options"},status,seq);
             if(seq!=host.marketGeneration)return;
-            providers=options==null||options.providers==null?new PostingProvider[0]:options.providers;
+            bool received=options!=null&&options.providers!=null;
+            providers=received?options.providers:new PostingProvider[0];
+            directoryNotice=!received?"未取得已授权模型目录，请刷新后重试。":
+                providers.Length==0?"当前没有可用的授权模型，请刷新后重试。":"";
             balance=options==null?null:options.balanceFen;
             Render();
-            status.Text=providers.Length==0?"未取得已授权模型目录，请刷新后重试。":"公开后全平台已验证客户可见，请勿填写密钥。草稿仅保留在本次会话。";
+            if(providers.Length>0)status.Text="公开后全平台已验证客户可见，请勿填写密钥。草稿仅保留在本次会话。";
             Busy(false);
         }
 
@@ -288,14 +295,15 @@ partial class Workspace {
         }
 
         void Changed() {
-            status.Text="";
-            if(!supply)return;
+            status.Text=directoryNotice;
             string ignored;
-            Prepare(out ignored);
+            readyToPublish=Prepare(out ignored)!=null;
+            submit.IsEnabled=form.IsEnabled&&readyToPublish;
         }
 
         Dictionary<string,object> Prepare(out string message) {
             estimate.Text="";estimate.Visibility=Visibility.Collapsed;
+            if(providers.Length==0){message=directoryNotice;return null;}
             message="请选择已登记的模型厂商。";
             if(provider==null||!Visible(provider))return null;
             var payload=new Dictionary<string,object> {

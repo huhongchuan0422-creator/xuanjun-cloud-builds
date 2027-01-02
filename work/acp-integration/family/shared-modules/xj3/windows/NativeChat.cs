@@ -855,13 +855,14 @@ partial class Workspace {
    var intro=new StackPanel();
 #if UNIFIED
    var greeting=EnterpriseAccountText("今天想做什么？");
-   var prompt=EnterpriseAccountText("说说你的目标，或者发一段文字，一起整理需求。");
 #else
    var greeting=words[0]=="zh-hant"?"今天想做什麼？":"今天想做什么？";
    var prompt=words[0]=="zh-hant"?"說說你的目標，或者發一段文字，一起整理需求。":"说说你的目标，或者发一段文字，一起整理需求。";
 #endif
    var greet=Text(greeting,28,true);greet.FontSize=18.3;greet.Margin=new Thickness(4,6,4,7);intro.Children.Add(greet);
+#if !UNIFIED
    intro.Children.Add(Text(prompt));
+#endif
    header.Children.Add(intro);
   }
  }

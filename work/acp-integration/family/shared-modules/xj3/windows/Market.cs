@@ -292,7 +292,7 @@ partial class Workspace{
   });
  }
 #endif
- async void MarketList(TextBox search,Func<Task<MarketResponse>> browse){
+ async void MarketList(TextBox search,WrapPanel searchRow,Func<Task<MarketResponse>> browse){
   int seq=++marketGeneration;var side=findTasks?"B":"A";
   var status=Text("正在读取报价…",14);var rows=new StackPanel();
   var controls=new WrapPanel();panel.Children.Add(rows);panel.Children.Add(status);
@@ -301,7 +301,6 @@ partial class Workspace{
   var emptyStatus=new Trigger{Property=TextBlock.TextProperty,Value=""};
   emptyStatus.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Collapsed));
   var statusStyle=new Style(typeof(TextBlock));statusStyle.Triggers.Add(emptyStatus);status.Style=statusStyle;
-  panel.Children.Add(new Expander{Header=historyTitle,Content=controls,Margin=new Thickness(3,9,4,0)});
   int request=0;
   Button inbox=null;
 #if UNIFIED
@@ -421,7 +420,11 @@ partial class Workspace{
     if(fresh!=null&&fresh.source==id&&serial==request)RoomView(fresh);
    }));
   }
-  controls.Children.Add(Primary("查找",async()=>await load()));
+  var find=Primary("查找",async()=>await load());
+  find.Name="MarketFind";
+  find.MinHeight=search.MinHeight;
+  find.Margin=search.Margin;
+  searchRow.Children.Add(find);
   if(!ShowCollaborationTab){
    inbox=Btn("我的沟通",async()=>{
     int serial=++request;
@@ -429,7 +432,9 @@ partial class Workspace{
    });
    controls.Children.Add(inbox);
   }
-  search.KeyDown+=async(s,e)=>{if(e.Key==Key.Enter)await load();};
+  if(controls.Children.Count>0)
+   panel.Children.Add(new Expander{Header=historyTitle,Content=controls,Margin=new Thickness(3,9,4,0)});
+  search.KeyDown+=async(s,e)=>{if(e.Key==Key.Enter){e.Handled=true;await load();}};
   await load();
  }
  async void RenderCollaborationHistory(Button inbox){

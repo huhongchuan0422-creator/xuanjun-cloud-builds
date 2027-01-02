@@ -12,11 +12,12 @@ partial class Workspace {
  StackPanel LegalLinks(){
   var linksRow=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(.8,0,1.2,0)};
   foreach(var doc in Notices){
-   var open=Btn(doc[0],()=>OpenNotice(doc));
+   var caption=SettingsCopy(doc[0]);
+   var open=Btn(caption,()=>OpenNotice(doc));
    open.Background=System.Windows.Media.Brushes.Transparent;open.BorderThickness=new Thickness(0);
    open.Margin=new Thickness(4,0,4,0);open.Padding=new Thickness(5,2,5,2);
-   open.Content=new TextBlock{Text=doc[0],TextDecorations=TextDecorations.Underline,Foreground=Ink("#1452A5")};
-   System.Windows.Automation.AutomationProperties.SetName(open,doc[0]);linksRow.Children.Add(open);
+   open.Content=new TextBlock{Text=caption,TextDecorations=TextDecorations.Underline,Foreground=Ink("#1452A5")};
+   System.Windows.Automation.AutomationProperties.SetName(open,caption);linksRow.Children.Add(open);
   }
   return linksRow;
  }
@@ -40,12 +41,12 @@ partial class Workspace {
    <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>
     <Border Background='{TemplateBinding Background}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
    </ControlTemplate>")};
-  System.Windows.Automation.AutomationProperties.SetName(close,"关闭");
+  System.Windows.Automation.AutomationProperties.SetName(close,SettingsCopy("关闭"));
   close.Click+=(s,e)=>dismiss();
   shade.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;dismiss();}};
   System.Windows.Input.KeyboardNavigation.SetTabNavigation(shade,System.Windows.Input.KeyboardNavigationMode.Cycle);
   var head=new DockPanel{Margin=new Thickness(18,8,18,8)};
-  var title=SizedText(doc[0],18,false);title.Foreground=Ink("#12345c");title.Margin=new Thickness(0);title.VerticalAlignment=VerticalAlignment.Center;
+  var title=SizedText(SettingsCopy(doc[0]),18,false);title.Foreground=Ink("#12345c");title.Margin=new Thickness(0);title.VerticalAlignment=VerticalAlignment.Center;
   Add(head,close,Dock.Right);head.Children.Add(title);Add(dock,head,Dock.Top);
   var body=new StackPanel{Margin=new Thickness(18,0,18,23)};
   for(int i=1;i<doc.Length;i++){
@@ -79,8 +80,9 @@ partial class Workspace {
   var frame=new Border{Child=content,Width=402,Background=Ink("#ffffff"),BorderThickness=new Thickness(1),
     BorderBrush=Ink("#cadef6"),CornerRadius=new CornerRadius(12),Padding=new Thickness(20),VerticalAlignment=VerticalAlignment.Center};
   layer.Child=frame;
-  var heading=Text(title,16,true);heading.Foreground=Ink("#18324f");heading.Margin=new Thickness(0,0,0,changing?0:resetting?5:6);content.Children.Add(heading);
+  var heading=Text(SettingsCopy(title),16,true);heading.Foreground=Ink("#18324f");heading.Margin=new Thickness(0,0,0,changing?0:resetting?5:6);content.Children.Add(heading);
   Action<string,Control> addInput=(caption,field)=>{
+   caption=SettingsCopy(caption);
    var label=Text(caption);label.Foreground=Ink("#18324f");label.Margin=new Thickness(0,changing?10:6,0,4);
    content.Children.Add(label);
    System.Windows.Automation.AutomationProperties.SetName(field,caption);
@@ -105,15 +107,15 @@ partial class Workspace {
   }else if(resetting){
    addInput("账号邮箱",email);
   }else{
-   var question=Text("确认退出当前账号？");question.Margin=new Thickness(0,6,0,4);question.Foreground=Ink("#18324f");
+   var question=Text(SettingsCopy("确认退出当前账号？"));question.Margin=new Thickness(0,6,0,4);question.Foreground=Ink("#18324f");
    content.Children.Add(question);
   }
   var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
   bool savingNickname=false;
   Action cancelEdit=()=>{if(!savingNickname)DismissAccountDialog();};
-  var cancel=Btn("取消",cancelEdit);
+  var cancel=Btn(SettingsCopy("取消"),cancelEdit);
   Action saveName=null;
-  var accept=Primary(renaming?"保存":changing?"确认修改":resetting?"发送重置邮件":"确认退出",async()=>{
+  var accept=Primary(SettingsCopy(renaming?"保存":changing?"确认修改":resetting?"发送重置邮件":"确认退出"),async()=>{
    if(renaming){if(saveName!=null)saveName();return;}
 #if UNIFIED
    if(changing){

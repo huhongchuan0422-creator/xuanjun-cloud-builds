@@ -182,7 +182,7 @@ partial class Workspace:Window{
  var card=new Border{Background=Brushes.White,BorderBrush=Ink("#d9e3ef"),BorderThickness=new Thickness(1),Padding=new Thickness(14,10,14,10),Margin=new Thickness(5,6,5,6),CornerRadius=new CornerRadius(16),Child=inner};
  (parent??panel).Children.Add(card);return card;}
  void AddAccountSettingsCard(Panel target,string accountName,Func<string,Button> createAction,bool passwordOnly=false,bool editNickname=false){
-  var card=Card(labels["account"],accountName,target);
+  var card=Card(SettingsCopy(labels["account"]),accountName,target);
   card.Margin=new Thickness(5,10,5,4.5);
   var accountBody=(StackPanel)card.Child;
   card.Child=null;card.MinHeight=92;card.BorderThickness=new Thickness(0);
@@ -197,6 +197,7 @@ partial class Workspace:Window{
   foreach(var title in passwordOnly?new[]{"修改密码"}:editNickname?new[]{"账号昵称","修改密码","忘记密码","退出登录"}:new[]{"修改密码","忘记密码","退出登录"}){
    var button=createAction(title);
 #if UNIFIED
+   button.Content=SettingsCopy(title);
    if(title=="账号昵称"){
     var owner=session;
     Action display=()=>{
@@ -566,6 +567,10 @@ partial class Workspace:Window{
  }
  const string PersonalizationPage="个性化服务";
  const string PersonalizationFee="¥9.90 / 次";
+ // Display only. Settlement still requires a quote tied to the actual order.
+ internal static string ReferenceUsdt(decimal yuan){
+  return Decimal.Round(yuan/6.75m,2,MidpointRounding.AwayFromZero).ToString("0.00",CultureInfo.InvariantCulture);
+ }
  static readonly string[] OptionalPersonalNavigation={
   "工作台","任务调度中心","任务协作","经营助手","功能超市","我的应用"
  };
@@ -1142,10 +1147,10 @@ partial class Workspace:Window{
    icon.Freeze();return icon;
   }finally{DestroyIcon(handle);}
  }
- static Border AppearanceSample(bool mobile){
+ Border AppearanceSample(bool mobile){
   var layout=new DockPanel();
   Func<string,bool,TextBlock> text=(caption,bold)=>{
-   var item=SizedText(caption,11,bold);item.Margin=new Thickness(7,5,7,5);item.Foreground=Ink("#10243f");return item;
+   var item=SizedText(SettingsCopy(caption=="SaaS超市"?"功能超市":caption),11,bold);item.Margin=new Thickness(7,5,7,5);item.Foreground=Ink("#10243f");return item;
   };
   var top=new DockPanel{Height=30,Background=Brushes.White};
   Add(top,text("钱包",false),Dock.Right);top.Children.Add(text("玄钧AI新",true));Add(layout,top,Dock.Top);
@@ -1168,16 +1173,16 @@ partial class Workspace:Window{
   main.Children.Add(states);layout.Children.Add(main);
   var sample=new Border{Child=layout,MaxWidth=mobile?205:720,Height=mobile?365:450,HorizontalAlignment=HorizontalAlignment.Stretch,
    BorderBrush=Ink("#d5e4fa"),BorderThickness=new Thickness(1),Background=Ink("#f1f6fc"),CornerRadius=new CornerRadius(8)};
-  System.Windows.Automation.AutomationProperties.SetName(sample,(mobile?"App":"电脑版")+"完整配色预览");
+  System.Windows.Automation.AutomationProperties.SetName(sample,SettingsCopy((mobile?"App":"电脑版")+"完整配色预览"));
   return sample;
  }
- static void AppearanceHistory(StackPanel body,Action reset,bool desktopPalette=false){
+ void AppearanceHistory(StackPanel body,Action reset,bool desktopPalette=false){
   body.Children.Add(new Border{Background=Ink("#dbe8ff"),Height=1,Margin=new Thickness(4,8,4,3)});
-  body.Children.Add(Text("更换记录",14,true));
+  body.Children.Add(Text(SettingsCopy("更换记录"),14,true));
   var row=new DockPanel();
   if(desktopPalette)row.Margin=new Thickness(0,0,-19,0);
-  var restore=Btn("恢复原版（免费）",reset);restore.Padding=new Thickness(11,5,11,5);
-  Add(row,restore,Dock.Right);var original=Text("原版");original.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(original);body.Children.Add(row);
+  var restore=Btn(SettingsCopy("恢复原版（免费）"),reset);restore.Padding=new Thickness(11,5,11,5);
+  Add(row,restore,Dock.Right);var original=Text(SettingsCopy("原版"));original.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(original);body.Children.Add(row);
  }
  sealed class NavigationPreview{
   public readonly HashSet<string> Selected=new HashSet<string>();
@@ -1213,34 +1218,34 @@ partial class Workspace:Window{
   Action<StackPanel,bool> methods=(box,perItem)=>{
 
    var row=new WrapPanel{Margin=new Thickness(4,2,4,1)};
-   var yuan=new RadioButton{Content="人民币 ¥9.90 / 次",IsChecked=true,Margin=new Thickness(4)};
+   var yuan=new RadioButton{Content=SettingsCopy("人民币 ¥9.90 / 次"),IsChecked=true,Margin=new Thickness(4)};
    var usdt=new RadioButton{Content="USDT",Margin=new Thickness(4)};
    yuan.Template=usdt.Template=CurrencyOption;currencyRows.Add(new[]{yuan,usdt});
    yuan.Foreground=usdt.Foreground=Ink("#18324f");
    usdt.Margin=new Thickness(perItem?10:12,4,4,4);
    yuan.Checked+=(s,e)=>chooseCurrency(false);usdt.Checked+=(s,e)=>chooseCurrency(true);
    yuan.VerticalAlignment=usdt.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(yuan);row.Children.Add(usdt);
-   var buy=Primary("购买",()=>{});
+   var buy=Primary(SettingsCopy("购买"),()=>{});
    buy.Background=Ink("#155bbc");
    buy.Margin=perItem?new Thickness(7,5,4,1):new Thickness(6,4,4,5);
    buy.MinHeight=perItem?34.4:28.5;
    buy.Padding=new Thickness(perItem?12:10,3,perItem?12:10,3);
-   buy.ToolTip="先核对报价";buyButtons.Add(buy);row.Children.Add(buy);
+   buy.ToolTip=SettingsCopy("核对报价");buyButtons.Add(buy);row.Children.Add(buy);
    if(perItem){
     buy.Name="NavigationPurchase";
     buy.RenderTransform=new ScaleTransform(1,1.025);
     updateNavigation=()=>{
      decimal total=navigationCount*9.90m;
-     yuan.Content="人民币 ¥"+total.ToString("0.00");
+     yuan.Content=WalletCopy("人民币 ¥{0}",total.ToString("0.00"));
      buy.IsEnabled=navigationCount>0;
      // The shared button template already applies 60% opacity while disabled.
      buy.Opacity=buy.IsEnabled?1:.55/.6;
      buy.Cursor=buy.IsEnabled?Cursors.Hand:Cursors.Arrow;
-     buy.ToolTip=buy.IsEnabled?"先核对报价":"请选择要隐藏的项目";
+     buy.ToolTip=buy.IsEnabled?SettingsCopy("核对报价"):SettingsCopy("请选择要隐藏的项目后核价。");
     };
     updateNavigation();
    }
-   var prompt=Text("付款币种（二选一）");prompt.Margin=new Thickness(4,10,4,0);box.Children.Add(prompt);
+   var prompt=Text(SettingsCopy("付款币种（二选一）"));prompt.Margin=new Thickness(4,10,4,0);box.Children.Add(prompt);
    if(perItem){
     var paymentGroup=new GroupBox{Content=row,Focusable=false,
      Template=new ControlTemplate(typeof(GroupBox)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))}};
@@ -1260,7 +1265,7 @@ partial class Workspace:Window{
   };
   var original=InstalledIcon();
   {
-   var iconFrame=Card("更换电脑版图标",PersonalizationFee,choices);
+   var iconFrame=Card(SettingsCopy("更换电脑版图标"),PersonalizationFee,choices);
    iconFrame.Margin=new Thickness(5,3,5,6);
    iconFrame.Padding=new Thickness(12,13,12,16);
    iconFrame.CornerRadius=new CornerRadius(10);
@@ -1271,20 +1276,20 @@ partial class Workspace:Window{
    var iconComparison=new WrapPanel();
    var originalFigure=new StackPanel();
    originalFigure.Children.Add(image);
-   var defaultLabel=Text("原图标");defaultLabel.Margin=new Thickness(4,0,4,4);originalFigure.Children.Add(defaultLabel);
+   var defaultLabel=Text(SettingsCopy("原图标"));defaultLabel.Margin=new Thickness(4,0,4,4);originalFigure.Children.Add(defaultLabel);
    iconComparison.Children.Add(originalFigure);
    var previewFigure=new StackPanel{Visibility=Visibility.Collapsed,Margin=new Thickness(16,0,0,0)};
    var previewImage=new Image{Width=48,Height=48,HorizontalAlignment=HorizontalAlignment.Left,
     Stretch=Stretch.Uniform,Margin=image.Margin};
    previewFigure.Children.Add(previewImage);
-   var previewLabel=Text("新图标预览");previewLabel.Margin=defaultLabel.Margin;previewFigure.Children.Add(previewLabel);
+   var previewLabel=Text(SettingsCopy("新图标预览"));previewLabel.Margin=defaultLabel.Margin;previewFigure.Children.Add(previewLabel);
    iconComparison.Children.Add(previewFigure);
    iconCard.Children.Add(iconComparison);
 
-   var status=Text("请先点击“选择本地图标”。");
-   var iconConfirm=Btn("确认图标预览",()=>{
+   var status=Text(SettingsCopy("请先点击“选择本地图标”。"));
+   var iconConfirm=Btn(SettingsCopy("确认图标预览"),()=>{
     iconConfirmed=true;
-    showRestoredPreview(status,"已确认电脑版图标，可以核价购买。");
+    showRestoredPreview(status,SettingsCopy("已确认电脑版图标，可以核价购买。"));
    });
    iconConfirm.IsEnabled=false;
    Action clearIconPreview=()=>{
@@ -1292,7 +1297,7 @@ partial class Workspace:Window{
     previewImage.Source=null;previewFigure.Visibility=Visibility.Collapsed;
    };
    string iconKind="desktop-icon";
-   var uploadIcon=Btn("选择本地图标",()=>{
+   var uploadIcon=Btn(SettingsCopy("选择本地图标"),()=>{
     var owner=session;
     var picker=new Microsoft.Win32.OpenFileDialog{Filter="图标和图片|*.ico;*.png"};
     if(picker.ShowDialog(this)!=true||session!=owner)return;
@@ -1303,7 +1308,7 @@ partial class Workspace:Window{
      var selected=PickStyleIcon(picker.FileName,iconKind);
      iconChoices[iconKind]=selected;
      previewImage.Source=selected.preview;previewFigure.Visibility=Visibility.Visible;
-     status.Text="已选择本地图标，请确认预览。";iconConfirm.IsEnabled=true;
+     status.Text=SettingsCopy("已选择本地图标，请确认预览。");iconConfirm.IsEnabled=true;
     }catch(InvalidDataException){status.Text="请选择 128 KB 以内、不超过 256 × 256 的有效图标。";}
     catch(FileFormatException){status.Text="无法读取图标，请选择有效的图像文件。";}
     catch(IOException){status.Text="请选择 128 KB 以内、不超过 256 × 256 的有效图标。";}
@@ -1325,12 +1330,12 @@ partial class Workspace:Window{
    }
    iconCard.Children.Add(iconActions);iconCard.Children.Add(status);
    methods(iconCard,false);
-   var iconSelected=new CheckBox{Content="计入图标报价",Margin=new Thickness(4)};
+   var iconSelected=new CheckBox{Content=SettingsCopy("计入图标报价"),Margin=new Thickness(4)};
    AppearanceHistory(iconCard,async()=>{
     iconSelected.IsChecked=false;iconChoices.Remove(iconKind);clearIconPreview();
     var active=StyleAsset(styleState,iconKind);
     if(active!=null&&active.activeReference!=null){await RestoreStyle(iconKind,null,status);return;}
-    image.Source=original;showRestoredPreview(status,"已恢复原图标预览");
+    image.Source=original;showRestoredPreview(status,SettingsCopy("已恢复原图标预览"));
    });
    var iconHistory=new StackPanel();iconCard.Children.Add(iconHistory);
    string previousIcon=null;
@@ -1341,38 +1346,38 @@ partial class Workspace:Window{
      previousIcon=asset.activeReference;
      iconChoices.Remove(iconKind);
      clearIconPreview();
-     image.Source=previousIcon==null?original:ReadStyleImage(asset);status.Text="请先点击“选择本地图标”。";
+     image.Source=previousIcon==null?original:ReadStyleImage(asset);status.Text=SettingsCopy("请先点击“选择本地图标”。");
     }
     iconHistory.Children.Clear();
     int entryNumber=0;
     foreach(var saved in asset.history){
      var line=new DockPanel();
      bool active=saved.reference==asset.activeReference;
-     var label="已购电脑版图标 "+(++entryNumber)+(active?" · 当前图标":"");
-     var recover=Btn("免费恢复",async()=>await RestoreStyle(iconKind,saved.reference,status));
+     var label=SettingsCopy("已购电脑版图标")+" "+(++entryNumber)+(active?" · "+SettingsCopy("当前图标"):"");
+     var recover=Btn(SettingsCopy("免费恢复"),async()=>await RestoreStyle(iconKind,saved.reference,status));
      recover.Name="RestorePurchasedDesktopIcon";recover.IsEnabled=!active;
-     System.Windows.Automation.AutomationProperties.SetName(recover,"免费恢复 · "+label);
+     System.Windows.Automation.AutomationProperties.SetName(recover,SettingsCopy("免费恢复")+" · "+label);
      var record=Text(label);
      Add(line,record,Dock.Left);line.Children.Add(recover);iconHistory.Children.Add(line);
     }
    };
    selections.Add(iconKind,iconSelected);purchases[buyButtons.Last()]=iconSelected;
-   var colorCard=(StackPanel)Card("更换电脑版颜色",PersonalizationFee,choices).Child;
+   var colorCard=(StackPanel)Card(SettingsCopy("更换电脑版颜色"),PersonalizationFee,choices).Child;
    colorCard.Children.RemoveAt(1);methods(colorCard,false);
 
    var sample=AppearanceSample(false);
-   var restored=Text("已恢复原版预览");restored.Margin=new Thickness(4,1,4,4);restored.Visibility=Visibility.Collapsed;
-   var colors=new ComboBox{Name="DesktopPalette",Width=76,Height=20,FontSize=12,VerticalContentAlignment=VerticalAlignment.Center,
-    ItemsSource=new[]{"默认浅蓝","浅灰","浅绿","浅紫"},Template=WhiteChoice};
+   var restored=Text(SettingsCopy("已恢复原版预览"));restored.Margin=new Thickness(4,1,4,4);restored.Visibility=Visibility.Collapsed;
+   var colors=new ComboBox{Name="DesktopPalette",MinWidth=76,Height=20,FontSize=12,VerticalContentAlignment=VerticalAlignment.Center,
+    ItemsSource=PaletteNames.Select(SettingsCopy).ToArray(),Template=WhiteChoice};
    string[] palette=PaletteColors;
    desktopPicker=colors;
    colors.SelectionChanged+=(sender,args)=>{restored.Visibility=Visibility.Collapsed;if(colors.SelectedIndex>=0)sample.Background=Ink(palette[colors.SelectedIndex]);};
    colors.SelectedIndex=Array.IndexOf(PaletteKeys,currentDesktopPalette);
-   var pickerRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(-3,-6,0,0)};pickerRow.Children.Add(Text("版面颜色"));pickerRow.Children.Add(colors);colorCard.Children.Add(pickerRow);
+   var pickerRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(-3,-6,0,0)};pickerRow.Children.Add(Text(SettingsCopy("版面颜色")));pickerRow.Children.Add(colors);colorCard.Children.Add(pickerRow);
    var holder=new Grid{Margin=new Thickness(1,3,4,2),HorizontalAlignment=HorizontalAlignment.Left};
    holder.SetBinding(WidthProperty,new System.Windows.Data.Binding("ActualWidth"){Source=colorCard});
    holder.MaxWidth=720;holder.Children.Add(sample);colorCard.Children.Add(holder);
-   var colorSelected=new CheckBox{Content="计入配色报价",Margin=new Thickness(4)};
+   var colorSelected=new CheckBox{Content=SettingsCopy("计入配色报价"),Margin=new Thickness(4)};
    AppearanceHistory(colorCard,()=>{
     colorSelected.IsChecked=false;
     RestoreDesktopPalette(null,restored);
@@ -1389,9 +1394,9 @@ partial class Workspace:Window{
      if(desktopAppearance==null)return;
      foreach(var saved in desktopAppearance.history){
       var line=new DockPanel();
-      var recover=Btn("免费恢复",()=>RestoreDesktopPalette(saved.reference,restored));
+      var recover=Btn(SettingsCopy("免费恢复"),()=>RestoreDesktopPalette(saved.reference,restored));
       recover.Name="RestorePurchasedDesktopPalette";recover.IsEnabled=saved.color!=currentDesktopPalette;
-      Add(line,recover,Dock.Right);line.Children.Add(Text(PaletteNames[Array.IndexOf(PaletteKeys,saved.color)]));history.Children.Add(line);
+      Add(line,recover,Dock.Right);line.Children.Add(Text(SettingsCopy(PaletteNames[Array.IndexOf(PaletteKeys,saved.color)])));history.Children.Add(line);
      }
     };
     refreshColorHistory();
@@ -1402,9 +1407,9 @@ partial class Workspace:Window{
   var navigation=new Grid{Margin=new Thickness(0,-3,0,0)};
   foreach(var width in new[]{46,53})navigation.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(width,GridUnitType.Star)});
   choices.Children.Add(navigation);
-  var hide=(StackPanel)Card("隐藏左侧导航","人民币 ¥9.90 / 项",navigation).Child;
+  var hide=(StackPanel)Card(SettingsCopy("隐藏左侧导航"),SettingsCopy("人民币 ¥9.90 / 项"),navigation).Child;
   var options=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};
-  var preview=(StackPanel)Card("隐藏效果预览","玄钧AI新",navigation).Child;
+  var preview=(StackPanel)Card(SettingsCopy("隐藏效果预览"),"玄钧AI新",navigation).Child;
   var first=(Border)navigation.Children[0];var second=(Border)navigation.Children[1];Grid.SetColumn(second,1);
   first.VerticalAlignment=second.VerticalAlignment=VerticalAlignment.Top;
   first.CornerRadius=second.CornerRadius=new CornerRadius(10);first.Padding=second.Padding=new Thickness(13,14,13,14);
@@ -1441,10 +1446,10 @@ partial class Workspace:Window{
   previewRail.Children.Add(previewMenu);
   previewMenu.Children.Add(Text(Translate(labels["assistant"])));
   workspace.Children.Add(new Border{Child=previewRail,BorderBrush=Ink("#d4e4fb"),BorderThickness=new Thickness(0,0,1,0)});
-  var workspaceName=Text("工作区");workspaceName.Foreground=Ink("#49617f");workspaceName.Margin=new Thickness(10);Grid.SetColumn(workspaceName,1);workspace.Children.Add(workspaceName);
+  var workspaceName=Text(SettingsCopy("工作区"));workspaceName.Foreground=Ink("#49617f");workspaceName.Margin=new Thickness(10);Grid.SetColumn(workspaceName,1);workspace.Children.Add(workspaceName);
   layoutPreview.Children.Add(workspace);
   preview.Children.Add(new Border{BorderBrush=Ink("#dbe8f7"),BorderThickness=new Thickness(1),Child=layoutPreview,CornerRadius=new CornerRadius(8),Margin=new Thickness(3,12,3,3)});
-  var quote=Text("已选 0 项");quote.Foreground=Ink("#49617f");quote.Margin=new Thickness(4,10,4,4);
+  var quote=Text(WalletCopy("已选 {0} 项",0));quote.Foreground=Ink("#49617f");quote.Margin=new Thickness(4,10,4,4);
   var optionFrame=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
 <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='CheckBox'>
   <Border CornerRadius='6' Padding='7,6' BorderBrush='#dbe8f7' BorderThickness='1' Background='White' MinHeight='47'>
@@ -1470,7 +1475,7 @@ partial class Workspace:Window{
     previewMenu.Children.Add(label);
    }
    navigationCount=options.Children.OfType<CheckBox>().Count(item=>item.IsChecked==true);
-   quote.Text="已选 "+navigationCount+" 项";
+   quote.Text=WalletCopy("已选 {0} 项",navigationCount);
    updateNavigation();refreshUsdt();
   };
   for(int i=0;i<OptionalPersonalNavigation.Length;i++){
@@ -1507,8 +1512,8 @@ partial class Workspace:Window{
   syncNavigationPreview();
   foreach(string name in new[]{PersonalizationPage,labels["eco"],labels["settings"]})previewBottom.Children.Add(Text(Translate(name)));
   foreach(var item in previewMenu.Children.OfType<TextBlock>().Concat(previewBottom.Children.OfType<TextBlock>())){item.Margin=new Thickness(4,6.5,4,6.5);item.Foreground=Ink("#18324f");}
-  var titles=new[]{"更换电脑版图标","更换电脑版颜色","隐藏左侧导航"};
-  var customEntry=Btn("其他功能定制",()=>ShowView(labels["assistant"]));
+  var titles=new[]{SettingsCopy("更换电脑版图标"),SettingsCopy("更换电脑版颜色"),SettingsCopy("隐藏左侧导航")};
+  var customEntry=Btn(SettingsCopy("其他功能定制"),()=>ShowView(labels["assistant"]));
   customEntry.Margin=new Thickness(4,8,4,4);customEntry.Padding=new Thickness(12,5,12,5);
   customEntry.Foreground=Ink("#155bbc");customEntry.BorderBrush=Ink("#cadef6");
   Action<int> select=index=>{
@@ -1531,88 +1536,47 @@ partial class Workspace:Window{
   var messageStyle=new Style(typeof(TextBlock));
   var blank=new Trigger{Property=TextBlock.TextProperty,Value=""};blank.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed));
   messageStyle.Triggers.Add(blank);pricing.Style=messageStyle;
-  var confirm=Btn("核对报价",()=>{});
+  var confirm=Btn(SettingsCopy("核对报价"),()=>{});
   panel.Children.Add(pricing);
-  var retryUsdt=Btn("重新核价",()=>refreshUsdt());
+  var retryUsdt=Btn(SettingsCopy("重新核价"),()=>refreshUsdt());
   panel.Children.Add(retryUsdt);
   int quoteVersion=0;
-  var priceOwner=session;
-  bool quoted=false;
-  decimal? displayedRate=null;
-  string quoteNotice="";
-  // Wallet rates are expiring display references only. The order still needs its own quote.
-  Action<bool> paintReference=force=>{
-   if(quoted||session!=priceOwner||!panel.Children.Contains(pricing))return;
-   var rate=priceOwner!=null&&balance!=null&&balance.verifiedOwner?WalletReferenceRate(balance.statement):null;
-   if(!force&&displayedRate==rate)return;
-   displayedRate=rate;
-   int activeTab=previewState.Tab;
-   var option=currencyRows[activeTab][1];
-   option.Content=foreign?"USDT · 暂无报价":"USDT";
-   unitPrice.Text="人民币 ¥9.90 / 项";
-   if(foreign)pricing.Text=quoteNotice;
-   if(!rate.HasValue)return;
-   int count=activeTab==2?navigationCount:1;
-   decimal unit=Decimal.Round(9.90m/rate.Value,2,MidpointRounding.AwayFromZero);
-   decimal total=Decimal.Round(9.90m*count/rate.Value,2,MidpointRounding.AwayFromZero);
-   if(unit<=0)return;
-   string per="≈ "+unit.ToString("0.00",CultureInfo.InvariantCulture)+" USDT / "+(activeTab==2?"项":"次");
-   option.Content=activeTab==2&&count>0?"≈ "+total.ToString("0.00",CultureInfo.InvariantCulture)+" USDT":per;
-   if(activeTab==2)unitPrice.Text+="    "+per;
-   if(foreign)pricing.Text="按钱包有效汇率折算，仅供参考。"+quoteNotice;
-  };
-  EventHandler refreshRate=(s,e)=>paintReference(false);
-  pricing.Loaded+=(s,e)=>{expireBenefit.Tick+=refreshRate;paintReference(true);};
-  pricing.Unloaded+=(s,e)=>expireBenefit.Tick-=refreshRate;
   refreshUsdt=async()=>{
    int version=++quoteVersion;
    int tab=previewState.Tab;
-   var usdt=currencyRows[tab][1];
-   foreach(var pair in currencyRows)pair[1].Content="USDT";
-   foreach(var button in buyButtons)button.Content=foreign?"查看报价":"购买";
+
+   var unit=ReferenceUsdt(9.90m);
+   for(int i=0;i<currencyRows.Count;i++){
+    var c=currencyRows[i][1];
+    c.Content=i==2?ReferenceUsdt(navigationCount*9.90m)+" USDT":unit+" USDT / "+SettingsCopy("每次");
+    c.ToolTip="1 USDT = ¥6.75";
+   }
+   unitPrice.Text=SettingsCopy("人民币 ¥9.90 / 项")+"    ≈ "+unit+" USDT / "+SettingsCopy("每项");
+   foreach(var button in buyButtons)button.Content=foreign?SettingsCopy("查看报价"):SettingsCopy("购买");
    retryUsdt.Visibility=foreign?Visibility.Visible:Visibility.Collapsed;
-   quoted=false;
-   quoteNotice="";
    pricing.Text="";
-   paintReference(true);
    if(!foreign)return;
+   int count=tab==2?navigationCount:1;
+   var reference=SettingsCopy("参考价")+" "+ReferenceUsdt(9.90m*count)+" USDT · 1 USDT = ¥6.75。";
+   pricing.Text=reference;
    var source=session;
    if(source==null){pricing.Text="请登录后核对 USDT 报价。";return;}
    var changes=tab==2?options.Children.OfType<CheckBox>().Where(item=>item.IsChecked==true)
     .Select(item=>new Dictionary<string,string>{{"kind","hide-navigation"},{"target",(string)item.Tag}}).ToArray():
     new[]{new Dictionary<string,string>{{"kind",tab==0?"desktop-icon":"desktop-color"}}};
-   if(changes.Length==0){quoteNotice="请选择要隐藏的项目后核价。";paintReference(true);return;}
-   quoteNotice="正在核对 USDT 报价…";
-   paintReference(true);
-   if(!displayedRate.HasValue)usdt.Content="USDT · 核价中";
+   if(changes.Length==0){pricing.Text=SettingsCopy("请选择要隐藏的项目后核价。");return;}
+   pricing.Text=reference+SettingsCopy("正在核对收银报价…");
    try{
     var result=await Task.Run(()=>source.QuotePersonalization(changes));
     if(version!=quoteVersion||session!=source||!panel.Children.Contains(pricing))return;
     VerifyPersonalizationQuote(result,changes);
-    if(String.IsNullOrEmpty(result.usdtQuote)){
-     quoteNotice="本次只取得人民币报价。USDT 报价暂不可用，请重新核价。";
-     paintReference(true);
-     return;
-    }
-    if(!ValidPersonalizationUsdt(result.usdtQuote))throw new InvalidDataException();
-    var unit=changes.Length==1?result.usdtQuote:result.usdtUnitQuote;
-    bool hasUnit=ValidPersonalizationUsdt(unit);
-    quoted=true;
-    usdt.Content="≈ "+result.usdtQuote+" USDT"+(tab==2?"":" / 次");
-    unitPrice.Text="人民币 ¥9.90 / 项"+(tab==2&&hasUnit?"    ≈ "+unit+" USDT / 项":"");
-    pricing.Text="参考价 · "+(hasUnit?unit+" USDT / "+(tab==2?"项":"次")+" · ":"单价暂未取得 · ")+
-     (tab==2?"已选 "+changes.Length+" 项 · ":"")+
-     "合计 "+result.usdtQuote+" USDT。当前仅可核价，USDT 支付暂不可用。";
+    pricing.Text=reference+(ValidPersonalizationUsdt(result.usdtQuote)?
+     WalletCopy("收银参考金额 {0} USDT，支付以订单锁价为准。",result.usdtQuote):SettingsCopy("尚未取得收银报价。"));
    }catch(CenterSession.Expired){
     if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))ForgetAccount();
-   }catch(InvalidDataException){
-    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing)){
-     quoteNotice="报价与当前选择不符或金额无效，请重新核价。";paintReference(true);
-    }
    }catch(Exception){
-    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing)){
-     quoteNotice="暂未取得 USDT 报价，请重新核价。";paintReference(true);
-    }
+    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))
+     pricing.Text=reference+SettingsCopy("暂未取得有效收银报价，请重新核价。");
    }
   };
   refreshUsdt();
@@ -1634,15 +1598,15 @@ partial class Workspace:Window{
     changes.Add(new Dictionary<string,string>{{"kind",entry.Key}});
    if(changes.Count==0)foreach(var entry in options.Children.OfType<CheckBox>().Where(item=>item.IsChecked==true))
     changes.Add(new Dictionary<string,string>{{"kind","hide-navigation"},{"target",(string)entry.Tag}});
-   if(changes.Count==0){pricing.Text="请选择要更换或隐藏的项目。";return;}
+   if(changes.Count==0){pricing.Text=SettingsCopy("请选择要更换或隐藏的项目。");return;}
    StyleChoice selectedStyle=null;
    if(changes.Count==1&&changes[0]["kind"]=="desktop-icon"){
     if(!iconChoices.TryGetValue("desktop-icon",out selectedStyle)){
-     pricing.Text="请先点击“选择本地图标”。";return;
+     pricing.Text=SettingsCopy("请先点击“选择本地图标”。");return;
     }
-    if(!iconConfirmed){pricing.Text="请先确认图标预览。";return;}
+    if(!iconConfirmed){pricing.Text=SettingsCopy("请先确认图标预览。");return;}
    }
-   if(source==null){pricing.Text="请登录后核对报价。";return;}
+   if(source==null){pricing.Text=SettingsCopy("请登录后核对报价。");return;}
    int selectedColor=desktopPicker.SelectedIndex;
    int currentTab=previewState.Tab;
    var all=selections.Values.Concat(options.Children.OfType<CheckBox>()).ToArray();
@@ -1664,7 +1628,7 @@ partial class Workspace:Window{
      return;
     }
     if(!foreign&&changes.Count==1&&changes[0]["kind"]=="desktop-color"){
-     if(selectedColor<=0){pricing.Text="恢复原版免费。";return;}
+     if(selectedColor<=0){pricing.Text=SettingsCopy("恢复原版免费。");return;}
      var color=PaletteKeys[selectedColor];
      var paletteState=await Task.Run(()=>source.NavigationOrder(new{op="appearance_state"},true));
      if(session!=source||!panel.Children.Contains(pricing)||previewState.Tab!=currentTab||
@@ -1885,43 +1849,30 @@ partial class Workspace:Window{
  else if(n=="桌面工具"){Dates();}
  else if(n=="任务调度中心"){DispatchTabs(showMyTasks);}
  else if(n=="经营助手"){
- var actions=new Grid{Margin=new Thickness(3,4,19,0)};
- actions.ColumnDefinitions.Add(new ColumnDefinition());
- actions.ColumnDefinitions.Add(new ColumnDefinition());
- actions.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
- actions.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+ var actions=new StackPanel{Margin=new Thickness(3,4,19,0)};
  panel.Children.Add(actions);
- Action<string,string,string,Action> addAction=(title,hint,caption,click)=>{
+ Action<string,string,Action> addAction=(title,status,click)=>{
   var body=new StackPanel();
-  var captionText=SizedText(title,14,true);captionText.Margin=new Thickness(4,4,4,6);
-  var detail=Text(hint);detail.Margin=new Thickness(4,5,4,2);
-  body.Children.Add(captionText);body.Children.Add(detail);
+  var captionText=SizedText(Translate(title),NativeSection,true);
+  body.Children.Add(captionText);
+  if(!String.IsNullOrEmpty(status))body.Children.Add(Text(Translate(status)));
   var entry=Btn("",click);entry.Template=OperationsCardButton;
   entry.Content=body;entry.HorizontalAlignment=HorizontalAlignment.Stretch;
-  entry.HorizontalContentAlignment=HorizontalAlignment.Left;entry.Padding=new Thickness(13,16,14,18.5);
-  entry.BorderThickness=new Thickness(0);entry.ToolTip=caption;
-  System.Windows.Automation.AutomationProperties.SetName(entry,captionText.Text+" · "+Translate(caption));
+  entry.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+  entry.Padding=new Thickness(15,14,15,14);entry.MinHeight=90;
+  entry.Margin=new Thickness(0,actions.Children.Count==0?0:10,0,0);
+  entry.BorderThickness=new Thickness(0);
+  System.Windows.Automation.AutomationProperties.SetName(entry,captionText.Text);
+  if(!String.IsNullOrEmpty(status))System.Windows.Automation.AutomationProperties.SetHelpText(entry,Translate(status));
   actions.Children.Add(entry);
  };
- addAction("客户跟进","在获授权的项目中查看客户档案与跟进。","打开客户跟进",ShowCustomerFollowup);
-#if UNIFIED
- addAction("订单任务","查看我的任务","查看我的任务",OpenMyDispatchTasks);
-#else
- addAction("订单任务","未连接正式调度服务。","查看我的任务",OpenMyDispatchTasks);
-#endif
- Action arrange=()=>{
-  bool wide=actions.ActualWidth>=640;
-  var first=actions.Children[0] as Button;
-  var second=actions.Children[1] as Button;
-  Grid.SetColumnSpan(first,wide?1:2);
-  first.Margin=wide?new Thickness(0,0,5,0):new Thickness(0,0,0,8);
-  Grid.SetColumn(second,wide?1:0);
-  Grid.SetColumnSpan(second,wide?1:2);
-  Grid.SetRow(second,wide?0:1);
-  second.Margin=wide?new Thickness(5,0,0,0):new Thickness(0);
- };
- arrange();
- actions.SizeChanged+=(s,e)=>{if(e.WidthChanged)arrange();};
+ var workspace=session==null?null:session.Applications;
+ var dispatch=workspace==null?null:workspace.dispatch;
+ addAction("客户跟进",session==null?"请先登录":!SourceReady(workspace,"projects")?"暂未取得项目授权":
+  featureButtons.Keys.Any(f=>f.Id=="customer-consulting-followup"&&authorized!=null&&authorized(f))?
+   null:"暂无获授权的客户跟进项目",ShowCustomerFollowup);
+ addAction("订单任务",session==null?"请先登录":dispatch==null||dispatch.isExample||dispatch.expires<=Now()||
+  dispatch.tasks==null||dispatch.agents==null?"暂未取得调度记录":null,OpenMyDispatchTasks);
  }
  else if(n==labels["assistant"]){panel.Children.Clear();ChatView();}
  }
@@ -1937,19 +1888,19 @@ partial class Workspace:Window{
   Action<Feature> enter=feature=>{
    if(!allowed(feature))return;
    OpenFeature(feature);
-   if(active==feature)panel.Children.Insert(0,Btn("返回经营助手",()=>ShowView("经营助手")));
+   if(active==feature)panel.Children.Insert(0,Btn(Translate("返回经营助手"),()=>ShowView("经营助手")));
   };
   if(entries.Length==1){enter(entries[0]);return;}
   panel.Children.Clear();scroll.ScrollToTop();
-  panel.Children.Add(Btn("返回经营助手",()=>ShowView("经营助手")));
-  var title=Text("客户跟进",21,true);
+  panel.Children.Add(Btn(Translate("返回经营助手"),()=>ShowView("经营助手")));
+  var title=Text(Translate("客户跟进"),21,true);
   title.Margin=new Thickness(4,8,4,6);panel.Children.Add(title);
   if(entries.Length==0){
-   if(owner==null)panel.Children.Add(Text("登录后可查看获授权的客户跟进项目。"));
+   if(owner==null)panel.Children.Add(Text(Translate("请先登录")));
    else if(!SourceReady(owner.Applications,"projects")){
-    panel.Children.Add(Text("暂未取得项目授权，请刷新后重试。"));
+    panel.Children.Add(Text(Translate("暂未取得项目授权")));
     Button retry=null;
-    retry=Btn("刷新客户跟进项目",async()=>{
+    retry=Btn(Translate("刷新客户跟进项目"),async()=>{
      if(session!=owner||generation!=epoch||currentView!="经营助手"||!panel.Children.Contains(retry))return;
      retry.IsEnabled=false;
      try{await RefreshAccount();}
@@ -1958,7 +1909,7 @@ partial class Workspace:Window{
      }
     });
     panel.Children.Add(retry);
-   }else panel.Children.Add(Text("当前账号暂无获授权的客户跟进项目。"));
+   }else panel.Children.Add(Text(Translate("暂无获授权的客户跟进项目")));
    return;
   }
   foreach(var feature in entries)panel.Children.Add(Btn(feature.Title,()=>enter(feature)));
@@ -2327,7 +2278,10 @@ partial class Workspace:Window{
   System.Windows.Automation.AutomationProperties.SetLabeledBy(search,queryLabel);
   System.Windows.Automation.AutomationProperties.SetName(search,queryLabel.Text);
   queryLabel.MouseLeftButtonDown+=(s,e)=>{if(search.IsEnabled)search.Focus();};
-  queryLabel.Margin=new Thickness(4,4,4,2.5);panel.Children.Add(queryLabel);panel.Children.Add(search);
+  queryLabel.Margin=new Thickness(4,4,4,2.5);panel.Children.Add(queryLabel);
+  var searchRow=new WrapPanel();
+  searchRow.Children.Add(search);
+  panel.Children.Add(searchRow);
   var grid=new Grid{Margin=new Thickness(4,10.5,4,0),Background=Brushes.White};
   grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
   grid.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1)});
@@ -2346,7 +2300,7 @@ partial class Workspace:Window{
    search.IsEnabled=false;
    var sign=Card("登录后查看报价","已验证客户可查看全平台公开报价。成交前双方都需要有效会员资格。");
    ((StackPanel)sign.Child).Children.Add(Primary("登录",()=>ShowView(labels["settings"])));
-  }else MarketList(search,browse);
+  }else MarketList(search,searchRow,browse);
  }
  static void SelectCollaborationTab(DockPanel bar,Button selected){
   foreach(var tab in bar.Children.OfType<Button>()){

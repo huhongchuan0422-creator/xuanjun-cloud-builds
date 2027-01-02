@@ -145,13 +145,13 @@ partial class Workspace {
   if(connections==null)return;
   connections.Children.Clear();
   var titles=grants.GroupBy(x=>x.Project).ToDictionary(g=>g.Key,g=>g.First().Title);
-  var refresh=Btn("刷新设置",async()=>await RefreshAccount());
+  var refresh=Btn(SettingsCopy("刷新设置"),async()=>await RefreshAccount());
   if(titles.Count==0&&session!=null&&SourceReady(session.Applications,"projects")){
-   connections.Children.Add(Text("当前没有已授权项目。",14));
+   connections.Children.Add(Text(SettingsCopy("当前没有已授权项目。"),14));
   }else if(items==null||items.Any(x=>x.uses.Any(u=>!titles.ContainsKey(u.project)))){
-   connections.Children.Add(Text("暂未取得项目设置，请刷新重试。",14));
+   connections.Children.Add(Text(SettingsCopy("暂未取得项目设置，请刷新重试。"),14));
   }else if(items.Length==0){
-   connections.Children.Add(Text("当前项目无需额外配置。",14));
+   connections.Children.Add(Text(SettingsCopy("当前项目无需额外配置。"),14));
   }else{
    foreach(var group in new[]{"account","models","backup"}){
     var subset=items.Where(x=>x.group==group).ToArray();

@@ -4,6 +4,37 @@
         public String companyAccessIssue(){return companyIssue;}
         private volatile int choice;
         public String personalAccount(){return account;}
+        public void appearanceQuote(String kind,List<String> targets,java.util.function.Consumer<Boolean> complete){
+            final RequestScope scope=new RequestScope();
+            final WorkspacePages view=pages;
+            if(!started||view==null||scope.member==null||scope.csrf==null){complete.accept(false);return;}
+            // Quote identifiers only. Never upload a local image or place an order from a preview.
+            final List<String> chosen=new java.util.ArrayList<>(targets);
+            network.submit(()->{
+                if(!scope.current()||!started)return;
+                boolean ok=false;
+                try{
+                    boolean nav="hide-navigation".equals(kind);
+                    if(nav?chosen.isEmpty():!chosen.isEmpty()||!("app-color".equals(kind)||"app-icon".equals(kind)))
+                        throw new IOException();
+                    org.json.JSONArray changes=new org.json.JSONArray();
+                    if(nav)for(String target:chosen)changes.put(new JSONObject().put("kind",kind).put("target",target));
+                    else changes.put(new JSONObject().put("kind",kind));
+                    JSONObject quote=http(scope,"personalization_quote",new JSONObject().put("changes",changes));
+                    org.json.JSONArray lines=quote.getJSONArray("lines");
+                    if(!"CNY".equals(quote.opt("currency"))||lines.length()!=changes.length()||
+                       !Integer.toString(990*changes.length()).equals(quote.getString("totalFen")))throw new IOException();
+                    for(int i=0;i<lines.length();i++){
+                        JSONObject line=lines.getJSONObject(i);
+                        if(!kind.equals(line.opt("kind"))||!"990".equals(line.getString("amountFen"))||
+                           (nav?!chosen.get(i).equals(line.opt("target")):line.has("target")))throw new IOException();
+                    }
+                    ok=true;
+                }catch(Exception unavailable){/* No verified quote. Leave the selection untouched. */}
+                final boolean verified=ok;
+                runOnUiThread(()->{if(started&&scope.live()&&pages==view)complete.accept(verified);});
+            });
+        }
         public void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable){
             RequestScope scope=new RequestScope();
             WorkspacePages view=pages;
@@ -248,6 +279,17 @@
                     });
                 }
             });
+        }
+        public void personalBenefits(java.util.function.Consumer<JSONObject> loaded){
+            if(frozen())return;
+            WorkspaceState owner=display;
+            request(scope->{
+                JSONObject result=http(scope,"benefits",null);
+                if(scope.member==null||!scope.member.equals(result.opt("user_id")))throw new SecurityException();
+                return result.getJSONObject("benefits");
+            },data->{
+                if(display==owner&&pages!=null&&pages.active("my-benefits"))loaded.accept(data);
+            },"暂时无法读取权益。");
         }
         public void messageMemberships(java.util.function.Consumer<List<UnifiedMembership>> loaded,Runnable unavailable){
             if(frozen()||!started||proof==null||!pages.active("messages"))return;

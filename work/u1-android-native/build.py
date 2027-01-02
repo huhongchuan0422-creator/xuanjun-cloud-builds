@@ -116,7 +116,11 @@ def activity():
                     }catch(Exception ignored){/* An unavailable keystore must not turn a completed reset into a retry. */}
                     return reset;
                 }''')
-    s=replace(s,'        if(request==2461){','''        if(request==2462){
+    s=replace(s,'        if(request==2461){','''        if(request==2463){
+            if(pages!=null)pages.iconPickerResult(result==RESULT_OK?data:null);
+            return;
+        }
+        if(request==2462){
             if(pages!=null)pages.pickerResult(result==RESULT_OK?data:null);
             return;
         }
@@ -177,7 +181,8 @@ def pages():
         main.addView(version,lp(-1,-2,6));''')
     s=section(s,'        default Runnable bindScreen(','        default void personalChat(')
     s=replace(s,'        reward();tileRow("我的项目"','        tileRow("我的项目"')
-    s=replace(s,'        group("最近项目");','''        row("新建企业","输入企业名称后直接进入",this::showEnterpriseCreation);
+    s=replace(s,'"我的项目","管理聊天记录","任务调度中心"','"我的项目","查看聊天记录","任务调度中心"')
+    s=replace(s,'        group("最近项目");','''        enterpriseCreationEntry();
         group("最近项目");''')
     s=section(s,'        default void personalChat(','\n    }','''        UnifiedMembership selectedCompany();
         void releaseCompany();
@@ -192,6 +197,7 @@ def pages():
             java.util.function.Consumer<org.json.JSONObject> rows,Runnable unavailable);
         void openApplication(UnifiedMembership member,String subject,
             java.util.function.Consumer<ApplicationWorkspace> loaded,Runnable unavailable);
+        void personalBenefits(java.util.function.Consumer<org.json.JSONObject> loaded);
         void messageMemberships(java.util.function.Consumer<List<UnifiedMembership>> loaded,Runnable unavailable);
         void selectMessageCompany(UnifiedMembership selected,Runnable loaded,Runnable unavailable);
         void messageInbox(org.json.JSONArray cursor,java.util.function.Consumer<MessageInbox.Page> loaded,Runnable unavailable);
@@ -203,6 +209,7 @@ def pages():
         void rememberCompany(String org);
         String personalAccount();
         void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable);
+        void appearanceQuote(String kind,List<String> targets,java.util.function.Consumer<Boolean> complete);
         com.xuanjun.mobile.UiLanguage uiLanguage();
         void personalProState(java.util.function.Consumer<org.json.JSONObject> loaded,Runnable unavailable);
         void inviteCompanyDiscussion(UnifiedMembership member,String request,String email,
@@ -250,8 +257,8 @@ def pages():
     s=replace(s,'        for(int i=0;i<route.length;i++){\n            String key=route[i],label=copy[i];','''        boolean enterprise=enterpriseDrawer();
         if(enterprise){
             route=new String[]{"projects","company-chat-entry","company","my_applications","chat_list","employee_directory","company-select"};
-            copy=new String[]{"项目","玄钧AI新","企业服务","我的应用","聊天历史","数字员工","选择企业"};
-            glyph=new int[]{0xf3d9,0xf252,0xf425,0xf3fc,0xf292,0xf3fb,0xf1dd};
+            copy=new String[]{"项目","玄钧AI新","企业服务","全部应用","聊天历史","数字员工","选择企业"};
+            glyph=new int[]{0xf3d9,0xf252,0xf3fc,0xf3fc,0xf292,0xf3fb,0xf1dd};
         }
         for(int i=0;i<route.length;i++){
             String key=route[i],label=copy[i];''')
@@ -284,6 +291,7 @@ def pages():
     s=replace(s,'        case "chat":chat();break;','''        case "chat":unifiedChat();break;
         case "company":companyHome();break;
         case "company-chat":unifiedChat();break;
+        case "my-benefits":personalBenefits();break;
         case "messages":unifiedMessages();break;''')
     s=section(s,'        case "appearance":','        case "backup":',
               '''        case "appearance":personalAppearance();break;
@@ -298,6 +306,7 @@ def pages():
               (ROOT/'DeliveryBackupPages.java.inc').read_text('utf8')+'\n    private View attachment(boolean restore){')
     s=replace(s,'        link("查看无业务状态","empty-home");\n','')
     s=replace(s,'    private static final String[][] pages={','''    private static final String[][] pages={
+        {"my-benefits","我的权益","chat"},
         {"company","企业",null},{"company-chat","企业私聊","company"},{"messages","消息",null},''')
     s=replace(s,'        if(!"completed-order".equals(id)','''        leaveCustomerChat();
         if(active("chat")&&!"chat".equals(id))conversations.rememberDraft();
@@ -313,7 +322,7 @@ def pages():
         if("home".equals(id)||"chat".equals(id)){host.rememberCompany(null);host.releaseCompany();}
         if("company".equals(id)&&!restoreCompany())host.rememberCompany("");
         if(!"completed-order".equals(id)''')
-    s=replace(s,'    void clear(){','    void clear(){\n        clearEnterpriseCreation();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
+    s=replace(s,'    void clear(){','    void clear(){\n        clearEnterpriseCreation();clearIconPicker();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
     s=replace(s,'    private void newChat(){','    private void newChat(){\n        conversations.rememberDraft();')
     s=replace(s,'        String target=visits.previous(parent);','''        if(active("meeting"))meetingBackToRoom();
         String target=visits.previous(parent);''')

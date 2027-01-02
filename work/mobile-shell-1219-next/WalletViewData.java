@@ -8,5 +8,90 @@ final class WalletViewData {
     WalletPresentation.Order completedOrder;
     String available="—",granted="—",used="—",expired="—",rate="",example="",hundredTotal="—";
     String freeCoupon,invitedCoupons;
+    final java.util.List<String[]> voucherCards=new java.util.ArrayList<>();
+    private static String cny(long fen){
+        return String.format(java.util.Locale.US,"¥%,.2f",java.math.BigDecimal.valueOf(fen,2));
+    }
+    private void availableAmount(long fen){
+        available=cny(fen);
+        rate="≈ "+java.math.BigDecimal.valueOf(fen).divide(java.math.BigDecimal.valueOf(675),2,java.math.RoundingMode.HALF_UP).toPlainString()+" USDT";
+    }
+    void readVouchers(org.json.JSONObject data){
+        voucherCards.clear();
+        available=granted=used=expired="—";rate="";
+        org.json.JSONArray rows=data.optJSONArray("walletVouchers");
+        long now=System.currentTimeMillis()/1000;
+        long left=-1;
+        if(rows==null){
+            org.json.JSONObject first=data.optJSONObject("coupon"),invite=data.optJSONObject("invitationCoupons");
+            boolean firstKnown=data.has("coupon")&&data.isNull("coupon");
+            boolean inviteKnown=invite!=null&&Integer.valueOf(0).equals(invite.opt("count"));
+            if(first!=null&&"CNY".equals(first.optString("currency"))&&Boolean.TRUE.equals(first.opt("usable"))
+                &&first.optLong("expires")>now&&first.optInt("remainingUses")>0&&first.optInt("remainingUses")<=5){
+                long value=first.optLong("remainingFen",-1);
+                if(value>0&&value<=100000){
+                    left=value;firstKnown=true;
+                    voucherCards.add(new String[]{cny(100000).replace(".00",""),"1","1","0","0"});
+                }
+            }
+            if(invite!=null&&invite.optLong("nextExpiry")>now&&invite.optLong("faceFen")==10000){
+                int count=invite.optInt("count",-1);
+                if(count>0&&count<=50){
+                    left=Math.max(left,0)+10000L*count;inviteKnown=true;
+                    voucherCards.add(new String[]{cny(10000).replace(".00",""),"—",String.valueOf(count),"—","—"});
+                }
+            }
+            if(left>=0&&firstKnown&&inviteKnown)availableAmount(left);
+            else left=-1;
+        }
+        if(rows!=null)try{
+            java.util.Map<Long,int[]> groups=new java.util.TreeMap<>(java.util.Collections.reverseOrder());
+            long total=0,spent=0,remaining=0;
+            boolean known=true;
+            for(int i=0;i<rows.length();i++){
+                org.json.JSONObject row=rows.optJSONObject(i);
+                if(row==null)return;
+                long face=WalletOrder.amount(row.opt("faceFen"));
+                long expiry=WalletOrder.amount(row.opt("expires")),issued=WalletOrder.amount(row.opt("issuedAt"));
+                String state=row.optString("state"),kind=row.optString("kind");
+                int index="available".equals(state)?0:"used".equals(state)?1:"expired".equals(state)?2:-1;
+                if(index<0||issued<=0||issued>now||expiry<=issued||(index==0&&expiry<=now)
+                    ||!("newcomer".equals(kind)||"invitation".equals(kind))||face<=0||face>100000)return;
+                if(index==1&&row.isNull("spentFen"))known=false;
+                else{
+                    long debit=WalletOrder.amount(row.opt("spentFen"));
+                    if(debit>face||(index==0&&debit==face))return;
+                    spent+=debit;
+                    if(index==0)remaining+=face-debit;
+                }
+                total+=face;
+                int[] counts=groups.get(face);
+                if(counts==null){counts=new int[3];groups.put(face,counts);}
+                counts[index]++;
+            }
+            for(java.util.Map.Entry<Long,int[]> item:groups.entrySet()){
+                int[] n=item.getValue();
+                voucherCards.add(new String[]{cny(item.getKey()).replace(".00",""),String.valueOf(n[0]+n[1]+n[2]),String.valueOf(n[0]),String.valueOf(n[1]),String.valueOf(n[2])});
+            }
+            left=remaining;availableAmount(left);granted=cny(total);
+            if(known){used=cny(spent);expired=cny(total-spent-left);}
+        }catch(IllegalArgumentException invalid){return;}
+        org.json.JSONObject report=data.optJSONObject("statement");
+        if(report!=null)try{
+            long total=WalletOrder.amount(report.opt("couponReceivedFen"));
+            long debit=WalletOrder.amount(report.opt("couponSpentFen"));
+            long lost=WalletOrder.amount(report.opt("couponExpiredFen"));
+            if(debit>total||lost>total-debit||(left>=0&&left!=total-debit-lost))return;
+            availableAmount(total-debit-lost);granted=cny(total);used=cny(debit);expired=cny(lost);
+        }catch(IllegalArgumentException unavailable){/* Retain verified rows. */}
+    }
     String unitPrice="—",unitCredit="—",limit="—",selection="—";
+    long packUnitFen;
+    int availablePacks;
+    String packCount="1";
+    void clearPackQuote(){
+        unitPrice=unitCredit=limit="—";
+        packUnitFen=0;
+        availablePacks=0;
+    }
 }

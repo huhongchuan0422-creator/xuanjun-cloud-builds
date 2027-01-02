@@ -1796,21 +1796,53 @@ partial class Workspace {
     static readonly string[][] enterpriseCashierRows=Read("enterprise.cashier.locales").Replace("\r","")
         .Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries).Select(row=>row.Split('|')).ToArray();
     string CashierText(string key){return EnterpriseLocaleText(enterpriseCashierRows,key);}
+    static bool NativeWechatCode(string value){
+        return value!=null&&System.Text.RegularExpressions.Regex.IsMatch(value,@"\Aweixin://wxpay/bizpayurl\?[!-~]{1,512}\z")&&
+            value.IndexOfAny(new[]{'<','>','\\','#'})<0;
+    }
     Button NativeServiceCheckout(Panel body, string reference, long amount, Func<bool> active,
-                                 Action<Action> translate, out StackPanel payment){
+                                 Action<Action> translate, out StackPanel payment,Func<Button> queryButton){
         var details=new StackPanel();
         payment=details;
         body.Children.Add(details);
         var note=EnterpriseLabel("",BodySize);
         string status=null;
         translate(()=>note.Text=status==null?"":WalletText(status));
+#if UNIFIED
+        EventHandler returned=null;
+        Action detach=()=>{if(returned!=null){Activated-=returned;returned=null;}};
+        details.Unloaded+=(sender,args)=>detach();
+#endif
         var pay=CommandButton("",async()=>{
+            if(!active()||amount<=0||String.IsNullOrWhiteSpace(reference))return;
+#if UNIFIED
+            detach();
+#endif
+            details.Children.Clear();
             var checkout=await enterprise.Send(new{action="service_checkout",reference});
             if(!active())return;
-            details.Children.Clear();
-            if(String.IsNullOrWhiteSpace(reference)||checkout.reference!=reference||amount<=0||
-                checkout.amount!=amount||checkout.codeUrl==null||
-                !System.Text.RegularExpressions.Regex.IsMatch(checkout.codeUrl,@"\Aweixin://wxpay/bizpayurl\?[^\s#]{1,512}\z")){
+            bool matches=checkout!=null&&checkout.reference==reference&&checkout.amount==amount;
+#if UNIFIED
+            var destination=matches&&checkout.codeUrl==null?CenterSession.CollaborationCheckoutUri(checkout.path):null;
+            if(destination!=null){
+                var verify=queryButton();
+                if(verify!=null&&verify.IsLoaded){
+                    returned=(sender,args)=>{
+                        detach();
+                        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>{
+                            if(active()&&verify.IsLoaded&&verify.IsEnabled)
+                                verify.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        }));
+                    };
+                    Activated+=returned;
+                }
+                try{
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(destination.AbsoluteUri){UseShellExecute=true});
+                }catch{detach();throw;}
+                return;
+            }
+#endif
+            if(!matches||!NativeWechatCode(checkout.codeUrl)){
                 status="未取得二维码，请先查询原单。";
                 note.Text=WalletText(status);
                 details.Children.Add(note);
@@ -1828,7 +1860,7 @@ partial class Workspace {
             status="请用微信扫一扫，核对收款方和金额后付款。";
             note.Text=WalletText(status);
             details.Children.Add(note);
-        },true);
+        },true,active);
         translate(()=>pay.Content=CashierText("去付款"));
         return pay;
     }
@@ -1967,18 +1999,19 @@ partial class Workspace {
             track(()=>refresh.Content=CashierText("刷新余额"));
             buttons.Children.Add(refresh);
         }
+        Button query=null;
         if(CanPayFromWallet(payments,order)){
             buttons.Children.Add(PayFromWallet(body,order,session,track));
         }else if(!storedRecheck&&payments.checkoutAvailable&&order.service!="enterprise_plan"){
             buttons.Children.Add(NativeServiceCheckout(body,order.reference,(quote.netFee>0?quote.netFee:quote.price)-order.paid,
-                active,track,out payment));
+                active,track,out payment,()=>query));
         }else if(!storedRecheck){
             var pending=EnterpriseLabel("",BodySize);
             body.Children.Add(pending);
             track(()=>pending.Text=SettingText("收银暂不可用，订单已保留。"));
         }
         if(payments.paymentStatusAvailable){
-            var query=CommandButton("",async()=>{
+            query=CommandButton("",async()=>{
                 var receipt=await ReadServicePayment(order,order.reference);
                 if(!active())return;
                 if(receipt.reference!=order.reference||(receipt.ServiceSpecified&&receipt.service!=order.service)||
@@ -1990,8 +2023,13 @@ partial class Workspace {
                     (!seats||receipt.seatOrderState=="active")&&
                     BusinessPaymentStateMatches(order.service,receipt.StateSpecified,receipt.state)&&
                     (order.service!="enterprise_plan"||StoredPaymentMatches(receipt,order))){await FinishWalletPayment(order.service,active);return;}
+                if(receipt.paid!=order.paid||receipt.refunded!=order.refunded){
+                    var today=BeijingToday();
+                    await EnterpriseBills(today,today);
+                    return;
+                }
                 ShowLocalizedNotice(()=>CashierText("尚未确认足额付款。"));
-            });
+            },false,active);
             track(()=>query.Content=CashierText("查询到账"));
             buttons.Children.Add(query);
         }
@@ -4356,6 +4394,10 @@ partial class Workspace {
     }
     Task EnterpriseWalletRecharge(long limit,DateTime start,DateTime end){
         var body=AccountPage("微信扫码充值");
+        int session=enterprise.SessionRevision;
+        Func<bool> current=()=>body.IsLoaded&&session==enterprise.SessionRevision;
+        var expiry=new System.Windows.Threading.DispatcherTimer();
+        body.Unloaded+=(sender,args)=>expiry.Stop();
         var amount=new TextBox{Margin=new Thickness(0,8,0,8),MaxLength=12};
         var notice=EnterpriseLabel("",BodySize);
         var checkout=new StackPanel();
@@ -4387,6 +4429,7 @@ partial class Workspace {
         body.Children.Add(amountLabel);
         body.Children.Add(amount);
         var submit=CommandButton("",async()=>{
+            if(!current())return;
             decimal yuan;
             var culture=CultureInfo.GetCultureInfo(Language.IetfLanguageTag);
             if((!Decimal.TryParse(amount.Text,NumberStyles.AllowDecimalPoint,culture,out yuan)&&
@@ -4400,9 +4443,11 @@ partial class Workspace {
             if(request==null){request=Guid.NewGuid().ToString("N");previous=fen;amount.IsReadOnly=true;}
             if(fen!=previous)return;
             var order=await enterprise.Send(new{action="wallet_topup_create",request_id=request,amount=fen});
+            if(!current())return;
+            expiry.Stop();
             checkout.Children.Clear();
             checkoutLabels.Clear();
-            if(String.IsNullOrWhiteSpace(order.reference)){
+            if(order==null||String.IsNullOrWhiteSpace(order.reference)){
                 setNotice("未收到充值订单号，请在本页重试。",new object[0]);
                 return;
             }
@@ -4413,8 +4458,9 @@ partial class Workspace {
             checkout.Children.Add(referenceLabel);
             checkout.Children.Add(totalLabel);
             Image qr=null;
-            if(order.checkoutState=="READY"&&order.providerState=="NOTPAY"&&order.amount==fen&&order.codeUrl!=null&&
-                order.codeUrl.StartsWith("weixin://wxpay/bizpayurl?",StringComparison.Ordinal)){
+            long remaining=order.expires.GetValueOrDefault()-DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if(order.checkoutState=="READY"&&order.providerState=="NOTPAY"&&order.amount==fen&&
+                remaining>0&&remaining<=7200&&NativeWechatCode(order.codeUrl)){
                 using(var stream=new MemoryStream(InviteQr(order.codeUrl))){
                     var image=new System.Windows.Media.Imaging.BitmapImage();
                     image.BeginInit();
@@ -4425,19 +4471,30 @@ partial class Workspace {
                     checkout.Children.Add(qr);
                 }
                 setNotice("请用微信扫一扫，核对收款方和金额后付款。",new object[0]);
+                expiry=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(remaining)};
+                expiry.Tick+=(sender,args)=>{
+                    expiry.Stop();
+                    if(!current()||qr.Visibility!=Visibility.Visible)return;
+                    qr.Visibility=Visibility.Collapsed;
+                    setNotice("未取得二维码，请先查询原单。",new object[0]);
+                };
+                expiry.Start();
             }else setNotice("未取得二维码，请先查询原单。",new object[0]);
             var query=CommandButton("",async()=>{
+                if(!current())return;
                 var result=await enterprise.Send(new{action="wallet_topup_status",reference=order.reference});
-                if(result.reference!=order.reference)throw new InvalidDataException("充值订单不一致。");
-                if(qr!=null&&result.providerState!="NOTPAY")qr.Visibility=Visibility.Collapsed;
+                if(!current())return;
+                if(result==null||result.reference!=order.reference)throw new InvalidDataException("充值订单不一致。");
+                if(qr!=null&&result.providerState!="NOTPAY"){expiry.Stop();qr.Visibility=Visibility.Collapsed;}
                 if(result.providerState=="SUCCESS"&&result.wallet!=null&&result.wallet.availableBalance.HasValue){
                     await EnterpriseBills(start,end);
+                    if(session!=enterprise.SessionRevision)return;
                     ShowLocalizedNotice(()=>String.Format(WalletText("充值已入账，可用余额 {0}。"),Yuan(result.wallet.availableBalance.Value)));
-                }else setNotice(result.providerState=="NOTPAY"?"待付款":"该笔充值尚未确认到账。",new object[0]);
-            });
+                }else setNotice(result.providerState=="NOTPAY"&&qr!=null&&qr.Visibility==Visibility.Visible?"待付款":"该笔充值尚未确认到账。",new object[0]);
+            },false,current);
             track(checkoutLabels,()=>query.Content=WalletText("查询充值结果"));
             checkout.Children.Add(query);
-        },true);
+        },true,current);
         track(fixedLabels,()=>submit.Content=WalletText("生成微信二维码"));
         body.Children.Add(submit);
         body.Children.Add(notice);
@@ -5089,8 +5146,8 @@ partial class Workspace {
                     body.Children.Add(PayFromWallet(body,order,session,translate));
                 }else if(data.checkoutAvailable&&order.service!="enterprise_plan"&&(!seats||order.seatOrderState=="pending")){
                     StackPanel payment;
-                    var checkoutButton=NativeServiceCheckout(body,order.reference,net-order.paid,()=>body.IsLoaded,
-                        translate,out payment);
+                    var checkoutButton=NativeServiceCheckout(body,order.reference,net-order.paid,()=>body.IsLoaded&&session==enterprise.SessionRevision,
+                        translate,out payment,()=>verify);
                     body.Children.Add(checkoutButton);
                 }
                 if(data.paymentStatusAvailable)body.Children.Add(verify);

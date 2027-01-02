@@ -136,6 +136,19 @@ partial class Workspace {
 #endif
   return values.Length==0?text:String.Format(System.Globalization.CultureInfo.InvariantCulture,text,values);
  }
+ string SettingsCopy(string key){
+#if UNIFIED
+  if(words==null)return key;
+  int index=Math.Max(0,languages.SelectedIndex);
+  if(Array.IndexOf(enterpriseAccountRows[0],key)>0)return EnterpriseLocaleText(enterpriseAccountRows,key,index);
+  if(Array.IndexOf(enterpriseNavigationRows[0],key)>0)return EnterpriseLocaleText(enterpriseNavigationRows,key,index);
+  if(Array.IndexOf(enterpriseSettingsRows[0],key)>0)return EnterpriseLocaleText(enterpriseSettingsRows,key,index);
+  if(Array.IndexOf(enterpriseCashierRows[0],key)>0)return EnterpriseLocaleText(enterpriseCashierRows,key,index);
+  return Translate(key);
+#else
+  return key;
+#endif
+ }
  string Translate(string key){
 #if UNIFIED
  string translation;

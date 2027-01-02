@@ -694,7 +694,7 @@ public final class NativeWorkspaceActivity extends Activity {
                 if(pages!=owner||!owner.active("catalog"))return;
                 try{
                     Map<String,Long> prices=WalletOrder.offers(data.optJSONArray("items"));
-                    JSONArray cards=catalogCards(prices);
+                    JSONArray cards=catalogCards(prices,data.getJSONArray("items"));
                     selectedOffers.clear();offerPrices=prices;catalog=cards;
                     owner.open("catalog");
                     if(prices.isEmpty())ui.text(feedback,"暂无可购买的服务");
@@ -735,20 +735,37 @@ public final class NativeWorkspaceActivity extends Activity {
             frame.addView(feedback);
         }
         public void beforeBody(String route){
+            if("packages".equals(route)&&!renderingPackQuote)display.wallet.clearPackQuote();
             if("wallet".equals(route)&&pending!=null&&pending.current()==null)orderCard();
         }
         public void afterBody(String route){
+            if("packages".equals(route)){
+                if(account!=null&&pendingPayments().contains(account))
+                    content.addView(workspaceActionCopy("查询原单付款结果",false,()->form("read-pack-payment")));
+                if(!renderingPackQuote)loadPackQuote();
+            }
+            if(("wallet".equals(route)||"orders".equals(route))&&account!=null)restoreUnverifiedPack();
             if(("wallet".equals(route)||"orders".equals(route))&&pending!=null&&pending.current()!=null){
                 WalletOrder target=pending;
                 WalletOrder.Quote quote=target.current();
-                pages.addOrderRow(quote.reference,yuan(quote.due),()->showWalletSheet(target));
+                pages.addOrderRow(quote.reference,yuan(quote.due),paymentState(target),()->showWalletSheet(target));
             }
             if("package-balance".equals(route)&&servicePackData!=null)servicePacks(servicePackData);
         }
         public void form(String action){
             if(frozen())return;
+            if(action.startsWith("service-pack:")){
+                int count=WalletPresentation.quantity(action.substring("service-pack:".length()));
+                if(pages.active("packages")&&display.wallet.packUnitFen>0&&count>0&&count<=display.wallet.availablePacks)
+                    prepare(WalletOrder.pack(account,count));
+                return;
+            }
             switch(action){
-                case "service-pack":prepare(WalletOrder.pack(account));break;
+                case "refresh-pack-offer":if(pages.active("packages"))pages.open("packages");break;
+                case "read-pack-payment":
+                    if(restoreUnverifiedPack()&&pending!=null&&pending.needsRead())reviewPack(pending,false);
+                    else ui.text(feedback,"当前未找到待核付款。");
+                    break;
 
                 case "catalog":loadOffers();break;
                 case "quote-selection":
@@ -828,6 +845,26 @@ public final class NativeWorkspaceActivity extends Activity {
             });
         }
     }
+    private boolean renderingPackQuote;
+    private void loadPackQuote(){
+        WorkspaceState owner=display;
+        WalletViewData wallet=owner.wallet;
+        request(scope->{
+            JSONObject result=http(scope,"benefits",null);
+            if(scope.member==null||!scope.member.equals(result.opt("user_id")))throw new IOException();
+            return result;
+        },result->{
+            if(display!=owner||owner.wallet!=wallet||pages==null||!pages.active("packages"))return;
+            JSONObject benefits=result.optJSONObject("benefits");
+            if(benefits!=null)presentBenefits(benefits,owner);
+            if(wallet.packUnitFen==0){
+                ui.text(feedback,"未取得有效服务包报价和可购份数，请重新读取。");
+                return;
+            }
+            renderingPackQuote=true;
+            try{pages.open("packages");}finally{renderingPackQuote=false;}
+        },"服务包报价读取失败，请重新读取。");
+    }
     private void presentBenefits(JSONObject data,WorkspaceState owner){
         WalletViewData view=owner.wallet;
         JSONObject stored=data.optJSONObject("storedWallet");
@@ -847,7 +884,24 @@ public final class NativeWorkspaceActivity extends Activity {
                     available+=WalletOrder.amount(lot.opt("availableFen"));
                 view.pack[0]=yuan(available);
             }catch(IllegalArgumentException invalid){servicePackData=null;}
+            JSONObject offer=servicePackData==null?null:servicePackData.optJSONObject("offer");
+            if(offer!=null&&"platform".equals(offer.opt("scope"))){
+                try{
+                    long price=WalletOrder.amount(offer.opt("unitFen")),face=WalletOrder.amount(offer.opt("faceFen"));
+                    long left=WalletOrder.amount(servicePackData.opt("remainingPacks")),stock=WalletOrder.amount(offer.opt("availablePacks"));
+                    if(price==2000&&face==10000&&stock<=left&&left<=100&&WalletOrder.amount(offer.opt("maxPacks"))==100
+                            &&WalletOrder.amount(offer.opt("ecvPerPack"))==1){
+                        view.unitPrice=yuan(price)+" ≈ "+java.math.BigDecimal.valueOf(price,2)
+                            .divide(new java.math.BigDecimal("6.75"),2,java.math.RoundingMode.HALF_UP).toPlainString()+" USDT";
+                        view.unitCredit=yuan(face);
+                        view.limit="100 份 · 当前可购 "+stock+" 份";
+                        view.packUnitFen=price;
+                        view.availablePacks=(int)stock;
+                    }
+                }catch(IllegalArgumentException invalid){/* Keep a valid balance separate from missing offer details. */}
+            }
         }
+        view.readVouchers(data);
         JSONObject coupon=data.optJSONObject("coupon");
         if(coupon!=null&&!coupon.isNull("remainingFen")){
             try{
@@ -876,7 +930,29 @@ public final class NativeWorkspaceActivity extends Activity {
         }
 
     }
-    JSONArray catalogCards(Map<String,Long> prices) throws IOException,JSONException {
+    private String catalogPrice(long fen,JSONObject row){
+        String unit=row.optString("billingUnit","");
+        String mode=row.optString("billingMode","");
+        String suffix="";
+        if("case".equals(unit))suffix=" / "+ui.copy("件");
+        else if("brand_month".equals(unit))suffix=" / "+ui.copy("品牌每月");
+        else if(!unit.isEmpty())suffix=" / "+unit;
+        else if("monthly".equals(mode))suffix=" / "+ui.copy("月");
+        else if("yearly".equals(mode))suffix=" / "+ui.copy("年");
+        else if("usage".equals(mode))suffix=" / "+ui.copy("次");
+        String price=yuan(fen)+suffix;
+        JSONObject currencies=row.optJSONObject("prices");
+        if(!currencies.isNull("USDT")){
+            String usdt=currencies.optString("USDT");
+            if(usdt.matches("[0-9]+(?:[.][0-9]{1,6})?")&&new java.math.BigDecimal(usdt).signum()>0)
+                return price+"\n"+usdt+" USDT"+suffix;
+            return price;
+        }
+        String reference=java.math.BigDecimal.valueOf(fen,2)
+            .divide(new java.math.BigDecimal("6.75"),2,java.math.RoundingMode.HALF_UP).toPlainString();
+        return price+"\n"+ui.copy("参考")+" ≈ "+reference+" USDT"+suffix;
+    }
+    JSONArray catalogCards(Map<String,Long> prices,JSONArray items) throws IOException,JSONException {
         JSONObject labels;
         try(InputStream input=getAssets().open("catalog-display.json");
             ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
@@ -884,18 +960,31 @@ public final class NativeWorkspaceActivity extends Activity {
             while((n=input.read(part))!=-1)bytes.write(part,0,n);
             labels=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
         }
+        Map<String,String> display=new java.util.HashMap<>();
+        for(int i=0;i<items.length();i++){
+            JSONObject row=items.optJSONObject(i);
+            if(row==null||!Boolean.TRUE.equals(row.opt("listed")))continue;
+            String key=row.optString("key");
+            Long fen=prices.get(key);
+            if(fen==null)continue;
+            JSONObject currencies=row.optJSONObject("prices");
+            Object raw=currencies==null?null:currencies.opt("CNY");
+            if(raw instanceof String&&((String)raw).matches("(?:0|[1-9][0-9]{0,11})(?:[.][0-9]{1,2})?")
+                    &&new java.math.BigDecimal((String)raw).movePointRight(2).longValueExact()==fen)
+                display.put(key,catalogPrice(fen,row));
+        }
         JSONArray cards=new JSONArray();
         for(java.util.Iterator<String> keys=labels.keys();keys.hasNext();){
             String key=keys.next();
             if(!prices.containsKey(key))continue;
             JSONObject row=labels.getJSONObject(key);
-            cards.put(row.put("key",key).put("price",yuan(prices.get(key))));
+            cards.put(row.put("key",key).put("price",display.get(key)));
         }
         for(Map.Entry<String,Long> pair:prices.entrySet()){
             String key=pair.getKey();
             if(labels.has(key))continue;
             cards.put(new JSONObject().put("key",key).put("name",productName(key))
-                .put("price",yuan(pair.getValue())).put("details",new JSONArray().put(yuan(pair.getValue()))));
+                .put("price",display.get(key)).put("details",new JSONArray()));
         }
         return cards;
     }
@@ -912,7 +1001,12 @@ public final class NativeWorkspaceActivity extends Activity {
         }
     }
     private void prepare(WalletOrder created){
+        if(created.basket.containsKey(WalletOrder.PACK)&&restoreUnverifiedPack()){
+            if(pending!=null&&pending.needsRead())reviewPack(pending,false);
+            return;
+        }
         WalletOrder existing=orders.get(created.basket);
+        if(existing!=null&&existing.receipt()!=null&&existing.receipt().settled())existing=null;
         pending=existing==null?created:existing;
         orders.put(pending.basket,pending);
         WalletOrder.Quote quote=pending.current();
@@ -923,6 +1017,7 @@ public final class NativeWorkspaceActivity extends Activity {
     }
     private void submitChoice(String choice,boolean refresh){
         WalletOrder order=pending;
+        if(order.current()!=null&&order.basket.containsKey(WalletOrder.PACK)){reviewPack(order,false);return;}
         request(scope->{
             if(!order.account.equals(account))throw new SecurityException();
             JSONObject response=http(scope,"wallet_order",refresh?order.prepare():order.request(choice));
@@ -944,20 +1039,81 @@ public final class NativeWorkspaceActivity extends Activity {
             default:return "不使用优惠";
         }
     }
+    private android.content.SharedPreferences pendingPayments(){
+        return getSharedPreferences("unverified_pack_orders",MODE_PRIVATE);
+    }
+    private boolean restoreUnverifiedPack(){
+        String raw=pendingPayments().getString(account,null);
+        if(raw==null)return false;
+        try{
+            if(pending==null||!raw.equals(pending.packSource())||!account.equals(pending.account)){
+                pending=WalletOrder.resumePack(account,raw);
+                orders.put(pending.basket,pending);
+            }
+        }catch(Exception invalid){
+            ui.text(feedback,"原订单无法读取，请核对钱包流水后再付款。");
+        }
+        return true;
+    }
+    private String paymentState(WalletOrder order){
+        if(order.needsRead())return "付款结果待核";
+        WalletOrder.PackReceipt receipt=order.receipt();
+        if(receipt==null||!receipt.settled())return "待支付";
+        return "PAID".equals(receipt.state)?"已支付":"已退款";
+    }
+    private void reviewPack(WalletOrder order,boolean pay){
+        WalletOrder.Quote quote=order.current();
+        if(quote==null||busy||pages==null||pending!=order||!order.account.equals(account)||pay&&!order.mayPay())return;
+        request(scope->{
+            if(!scope.current()||pending!=order||order.current()!=quote||!order.account.equals(account))throw new IOException();
+            android.content.SharedPreferences ledger=pendingPayments();
+            if(pay){
+                synchronized(ledger){
+                    if(ledger.contains(order.account)||!ledger.edit().putString(order.account,order.packSource()).commit())
+                        throw new IOException();
+                }
+            }
+            JSONObject data=http(scope,"wallet_order",order.packRequest(pay));
+            if(!scope.current())throw new IOException();
+            if(pay){
+                if(!"PAID".equals(order.validate(data).state))throw new IOException();
+                data=http(scope,"wallet_order",order.packRequest(false));
+            }
+            if(!scope.current()||pay&&!order.validate(data).settled())throw new IOException();
+            order.validate(data);
+            synchronized(ledger){
+                if(order.packSource().equals(ledger.getString(order.account,null))&&
+                        !ledger.edit().remove(order.account).commit())throw new IOException();
+            }
+            return data;
+        },data->{
+            if(pending!=order||order.current()!=quote||!order.account.equals(account)||pages==null)return;
+            WalletOrder.PackReceipt receipt=order.validate(data);
+            order.record(receipt);
+            boolean canPay=order.mayPay();
+            String notice="订单 "+quote.reference+" · "+paymentState(order)+"\n服务包面额 "+yuan(receipt.credit)
+                    +"\n储值余额 "+(receipt.stored==null?"暂未取得":yuan(receipt.stored));
+            if(!receipt.settled())notice+=canPay?"\n确认支付即同意服务包规则，仅限平台自营服务，不可提现，不抵第三方费用或任务协作保证金。":
+                    receipt.stored==null?"\n请重新查询余额。":"\n储值余额不足。";
+            WalletPresentation.Sheet sheet=new WalletPresentation.Sheet("服务包 · "+order.units+" 份",yuan(quote.due),notice);
+            pages.presentPayment(sheet,null,canPay?()->reviewPack(order,true):null,()->reviewPack(order,false));
+        },pay?"付款结果待核，请重新打开原订单查询，勿重复付款。":"暂未取得原订单结果，请重新查询。");
+    }
     private void showWalletSheet(WalletOrder order){
         WalletOrder.Quote quote=order.current();
         if(quote==null||account==null||order!=pending||!account.equals(order.account))return;
         boolean pack=order.basket.containsKey(WalletOrder.PACK);
+        if(pack){reviewPack(order,false);return;}
         StringBuilder names=new StringBuilder();
         for(String key:order.basket.keySet()){
             if(names.length()>0)names.append("、");
             names.append(productName(key));
         }
-        String title=pack?"购买服务包 · 1 份":names.toString();
+        String title=names.toString();
         WalletPresentation.Sheet sheet=new WalletPresentation.Sheet(title,yuan(quote.due),
                 ui.format("原价 {0} · 优惠 {1} · 应付 {2}",yuan(quote.gross),yuan(quote.discount),yuan(quote.due)));
         for(String option:WalletOrder.CHOICES){
-            if(!quote.choices.contains(option)||pack&&"service_pack".equals(option))continue;
+            if(!quote.choices.contains(option))continue;
             sheet.options.put(option,choiceName(option));
         }
         sheet.select(quote.benefit);

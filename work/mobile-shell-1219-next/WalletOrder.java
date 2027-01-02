@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import org.json.*;
 
-/** A single pending order. No charge, receipt or local balance mutation. */
+/** An account-bound quote and its original order receipt. No local balance mutation. */
 final class WalletOrder {
     static final String PACK="service-pack", NONE="none";
     static final List<String> CHOICES=Collections.unmodifiableList(Arrays.asList(NONE,"newcomer","invitation","service_pack"));
@@ -12,7 +12,11 @@ final class WalletOrder {
     final String account, requestId;
     final SortedMap<String,Long> basket;
     final long expected;
+    final int units;
     private Quote quote;
+    private PackReceipt receipt;
+    private volatile boolean awaitingRead;
+    private String packSource;
 
     private static void check(boolean ok){
         if(!ok)throw new IllegalArgumentException("Invalid wallet data");
@@ -48,8 +52,13 @@ final class WalletOrder {
         return prices;
     }
     WalletOrder(String user,Map<String,Long> selected){
+        this(user,selected,1,UUID.randomUUID().toString().replace("-",""));
+    }
+    private WalletOrder(String user,Map<String,Long> selected,int count,String original){
         account=id(user);
-        requestId=UUID.randomUUID().toString().replace("-","");
+        requestId=id(original);
+        check(count>0&&count<=100&&(count==1||selected.containsKey(PACK)));
+        units=count;
         check(!selected.isEmpty() && selected.size()<=100);
         long total=0;
         for(Map.Entry<String,Long> entry:selected.entrySet()){
@@ -63,8 +72,11 @@ final class WalletOrder {
         basket=Collections.unmodifiableSortedMap(new TreeMap<>(selected));
     }
     static WalletOrder pack(String user){
-        // The server supplies the current price for one pack.
-        return new WalletOrder(user,Collections.singletonMap(PACK,0L));
+        return pack(user,1);
+    }
+    static WalletOrder pack(String user,int count){
+        return new WalletOrder(user,Collections.singletonMap(PACK,count*2000L),count,
+            UUID.randomUUID().toString().replace("-",""));
     }
     static final class Quote {
         final String reference, version, benefit;
@@ -91,7 +103,7 @@ final class WalletOrder {
     Quote current(){return quote;}
     private JSONArray items() throws JSONException {
         JSONArray items=new JSONArray();
-        for(String key:basket.keySet())items.put(new JSONObject().put("key",key).put("units",1));
+        for(String key:basket.keySet())items.put(new JSONObject().put("key",key).put("units",units));
         return items;
     }
     JSONObject prepare() throws JSONException {
@@ -119,17 +131,72 @@ final class WalletOrder {
         int index=0;
         for(String key:basket.keySet()){
             JSONObject row=items.optJSONObject(index++);
-            check(row!=null && row.length()==2 && key.equals(row.opt("key")) && amount(row.opt("units"))==1);
+            check(row!=null && row.length()==2 && key.equals(row.opt("key")) && amount(row.opt("units"))==units);
         }
         Quote next=new Quote(data);
         check(next.benefit.equals(choice) && (expected==0 || next.gross==expected));
-        check(!basket.containsKey(PACK) || next.eligible==0);
+        check(!basket.containsKey(PACK) || (next.eligible==0 && next.due==2000L*units));
         if(quote==null)check(NONE.equals(choice));
         else check(quote.reference.equals(next.reference) && quote.gross==next.gross &&
             quote.eligible==next.eligible && quote.choices.contains(choice));
         // Only the scalar benefit and discountFen belong to this contract.
         check(data.length()==13);
+        if(basket.containsKey(PACK))packSource=data.toString();
         quote=next;
+    }
+    // Only the original, account-bound quote. Never persist payment consent or credentials.
+    String packSource(){return packSource;}
+    static WalletOrder resumePack(String owner,String raw)throws JSONException{
+        JSONObject data=new JSONObject(raw);
+        int count=data.getJSONArray("items").getJSONObject(0).getInt("units");
+        WalletOrder order=new WalletOrder(owner,Collections.singletonMap(PACK,count*2000L),count,id(data.opt("request_id")));
+        order.accept(data,NONE);
+        order.awaitingRead=true;
+        return order;
+    }
+
+    static final class PackReceipt {
+        final String state;
+        final Long stored;
+        final long credit;
+        PackReceipt(JSONObject data,Quote original,int units){
+            check(data!=null&&original.reference.equals(data.opt("reference"))&&original.version.equals(data.opt("version")));
+            check(amount(data.opt("units"))==units&&amount(data.opt("dueFen"))==original.due);
+            credit=amount(data.opt("faceFen"));
+            check(credit==units*10000L);
+            state=id(data.opt("state"));
+            check("QUOTED".equals(state)||"PAID".equals(state)||"REFUNDED".equals(state));
+            stored=data.isNull("storedFen")?null:amount(data.opt("storedFen"));
+            check(stored!=null||"QUOTED".equals(state));
+        }
+        boolean settled(){return !"QUOTED".equals(state);}
+    }
+    PackReceipt receipt(){return receipt;}
+    boolean needsRead(){return awaitingRead;}
+    boolean mayPay(){
+        return !awaitingRead&&quote!=null&&basket.containsKey(PACK)&&receipt!=null&&!receipt.settled()
+            &&receipt.stored!=null&&receipt.stored>=quote.due;
+    }
+    JSONObject packRequest(boolean pay)throws JSONException{
+        check(basket.containsKey(PACK)&&quote!=null&&(!pay||mayPay()));
+        String op=pay?"pack_pay":awaitingRead||receipt!=null?"pack_read":"pack_preview";
+        JSONObject body=new JSONObject().put("op",op).put("reference",quote.reference).put("version",quote.version);
+        if(pay){
+            body.put("expectedFen",quote.due).put("termsAccepted",true);
+            awaitingRead=true;
+        }
+        return body;
+    }
+    PackReceipt validate(JSONObject data){
+        check(quote!=null&&basket.containsKey(PACK));
+        PackReceipt next=new PackReceipt(data,quote,units);
+        if(receipt!=null&&receipt.settled())check(next.settled()&&
+            (!"REFUNDED".equals(receipt.state)||"REFUNDED".equals(next.state)));
+        return next;
+    }
+    void record(PackReceipt value){
+        receipt=value;
+        awaitingRead=false;
     }
 
     static List<JSONObject> activePacks(JSONObject packs,long now){

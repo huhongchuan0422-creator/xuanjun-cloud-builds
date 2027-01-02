@@ -204,7 +204,12 @@ partial class Workspace {
    refresh.Content=WalletCopy(foreign||terms==null?"核对报价":"刷新额度");
    refresh.ToolTip=WalletCopy(foreign?"未取得 USDT 报价，暂不能购买。":
     terms==null?"暂未取得有效报价，请重新核对。":"刷新额度");
-   headline.Text=!foreign&&terms!=null?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
+   bool priced=terms!=null&&owner!=null&&session==owner;
+   headline.Text=priced?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
+   if(foreign&&priced){
+    var unit=terms.unitFen.Value/100m;
+    headline.Text+="\n¥"+unit.ToString("0.##")+" ≈ "+ReferenceUsdt(unit)+" USDT / "+suffix.Text;
+   }
    headline.Visibility=headline.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
    int? left=terms==null?null:terms.availablePacks;
    reward.Text=WalletCopy(left==0?"当前暂无可购份额":"每份合格实付赠 1 点生态权益值（ECV）");
@@ -226,18 +231,15 @@ partial class Workspace {
     owner==null?"请登录并刷新额度，取得本人份额后再核价":
     terms==null?"暂未取得有效报价，请重新核对。":"前往钱包核对报价");
    var summary=refreshing?WalletCopy("正在刷新"):
-    foreign?WalletCopy("未取得 USDT 报价，暂不能购买。"):
     left==0?WalletCopy(balance.servicePacks.remainingPacks==0?"已达累计购买上限":"活动可购份额暂时不足"):
     !ok?WalletCopy("请输入 1 至 {0} 之间的整数",left??100):
+    foreign?WalletCopy("未取得 USDT 报价，暂不能购买。"):
     terms==null?WalletCopy(session==null?"请登录并刷新额度，取得本人份额后再核价":"暂未取得有效报价，请重新核对。"):
     WalletCopy("实付 ¥{0} · 到账 ¥{1} 服务余额",(terms.unitFen.GetValueOrDefault()*n/100m).ToString("0.##"),(terms.faceFen.GetValueOrDefault()*n/100m).ToString("0.##"));
-   if(foreign&&!refreshing&&ok&&terms!=null&&owner!=null&&session==owner){
-    var fx=WalletReferenceRate(balance.statement);
-    if(fx.HasValue){
-     var total=terms.unitFen.Value*n/100m;
-     var equivalent=Decimal.Round(total/fx.Value,2,MidpointRounding.AwayFromZero);
-     if(equivalent>0)summary="¥"+total.ToString("0.##")+" ≈ "+equivalent.ToString("N2")+" USDT · "+summary;
-    }
+   if(foreign&&!refreshing&&ok&&priced){
+    // Convert the entire order once. A display equivalent never becomes a settlement quote.
+    var total=terms.unitFen.Value*n/100m;
+    summary="¥"+total.ToString("0.##")+" ≈ "+ReferenceUsdt(total)+" USDT · "+summary;
    }
    if(due.Text!=summary){
     due.Text=summary;

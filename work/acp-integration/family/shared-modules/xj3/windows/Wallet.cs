@@ -112,9 +112,9 @@ partial class Workspace {
   start.SelectedDateChanged+=(s,e)=>{if(owner==session)dates.Start=start.SelectedDate;};
   end.SelectedDateChanged+=(s,e)=>{if(owner==session)dates.End=end.SelectedDate;};
   var income=earnings==null?null:(TextBlock)((StackPanel)earnings.Child).Children[1];
-  // Leave space for the four balances and two coupon rows while the statement loads.
-  var totals=new StackPanel{MinHeight=98};
-  var tickets=new WrapPanel{Margin=new Thickness(0,2,0,0),MinHeight=112};
+  // Reserve the compact summary and one ticket row. Further denominations wrap naturally.
+  var totals=new StackPanel{MinHeight=116};
+  var tickets=new WrapPanel{Margin=new Thickness(0,2,0,0),MinHeight=66};
   if(gift!=null){var giftBody=(StackPanel)gift.Child;giftBody.Children.Insert(2,totals);giftBody.Children.Insert(3,tickets);}
   int statementVersion=0;
   ScrollChangedEventHandler onLedgerScroll=null;
@@ -140,64 +140,78 @@ partial class Workspace {
    bool activeInvites=invites!=null&&invites.nextExpiry>Now()&&invites.nextExpiry<253401000000L&&invites.faceFen==10000&&invites.count>0&&invites.count<=50;
    if(activeNew&&(nextExpiry==0||coupon.expires<nextExpiry))nextExpiry=coupon.expires;
    if(activeInvites&&(nextExpiry==0||invites.nextExpiry.Value<nextExpiry))nextExpiry=invites.nextExpiry.Value;
-   long available=(activeNew?coupon.remainingFen:0)+(activeInvites?invites.faceFen*invites.count:0);
-   decimal? fx=WalletReferenceRate(report);
+   // The authenticated summary reports the newcomer residual and the number of
+   // unused, single-use invitation tickets independently of the optional history.
+   long? available=null;
+   if(activeNew||activeInvites)
+    available=(activeNew?coupon.remainingFen:0L)+(activeInvites?invites.faceFen*(long)invites.count:0L);
+   else if(verified!=null&&verified.empty&&coupon==null&&invites!=null&&invites.count==0)
+    available=0;
    var vouchers=verified==null?null:verified.walletVouchers;
    var now=Now();
-   bool hasVoucherRows=vouchers!=null&&vouchers.Length<=51&&vouchers.All(v=>v!=null&&v.issuedAt>0&&v.expires>v.issuedAt&&v.expires<253401000000L&&
+   bool hasVoucherRows=vouchers!=null&&vouchers.All(v=>v!=null&&v.issuedAt>0&&v.issuedAt<=now&&v.expires>v.issuedAt&&v.expires<253401000000L&&
     (v.kind=="newcomer"||v.kind=="invitation")&&v.faceFen>0&&v.faceFen<=100000&&
     (v.state=="used"||v.state=="expired"||v.state=="available"&&v.expires>now)&&
-    (v.spentFen>=0&&v.spentFen<=v.faceFen||v.state=="used"&&!v.spentFen.HasValue))&&
-    vouchers.Where(v=>v.state=="available").Sum(v=>v.faceFen-v.spentFen.Value)==available;
+    (v.spentFen>=0&&v.spentFen<=v.faceFen||v.state=="used"&&!v.spentFen.HasValue)&&
+    (v.state!="available"||v.spentFen<v.faceFen));
+   if(hasVoucherRows){
+    var remaining=vouchers.Where(v=>v.state=="available").Sum(v=>v.faceFen-v.spentFen.Value);
+    if(available.HasValue&&remaining!=available.Value)hasVoucherRows=false;
+    else available=remaining;
+   }
    if(hasVoucherRows){
     foreach(var group in vouchers.GroupBy(v=>new{v.kind,v.faceFen}).OrderByDescending(g=>g.Key.faceFen)){
      var items=group.ToArray();
      var expiry=items.Where(v=>v.state=="available").Select(v=>v.expires).DefaultIfEmpty(0).Min();
-     tickets.Children.Add(Ticket(group.Key.faceFen,items.Count(v=>v.state=="available"),fx,report,group.Key.kind=="invitation",expiry,items));
+     if(expiry>0&&(nextExpiry==0||expiry<nextExpiry))nextExpiry=expiry;
+     tickets.Children.Add(Ticket(group.Key.faceFen,items.Count(v=>v.state=="available"),group.Key.kind=="invitation",expiry,items));
     }
     if(vouchers.Length==0)tickets.Children.Add(Text(WalletCopy("暂无发放记录")));
    }else{
-    if(activeNew)tickets.Children.Add(Ticket(coupon.remainingFen,1,fx,report,false,coupon.expires));
-    if(activeInvites)tickets.Children.Add(Ticket(invites.faceFen,invites.count,fx,report,true,invites.nextExpiry.Value));
+    if(activeNew)tickets.Children.Add(Ticket(coupon.remainingFen,1,false,coupon.expires));
+    if(activeInvites)tickets.Children.Add(Ticket(invites.faceFen,invites.count,true,invites.nextExpiry.Value));
    }
    bool tracked=report!=null&&report.couponReceivedFen>=0&&report.couponReceivedFen<=9007199254740991L&&report.couponSpentFen>=0&&report.couponExpiredFen>=0&&
-    report.couponSpentFen<=report.couponReceivedFen&&report.couponExpiredFen<=report.couponReceivedFen&&report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen==available;
+    report.couponSpentFen<=report.couponReceivedFen&&report.couponExpiredFen<=report.couponReceivedFen-report.couponSpentFen&&
+    (!available.HasValue||report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen==available);
    long? received=null,spent=null,expired=null;
    if(tracked){
     received=report.couponReceivedFen.Value;spent=report.couponSpentFen.Value;expired=report.couponExpiredFen.Value;
+    available=received-spent-expired;
    }else if(hasVoucherRows){
     received=vouchers.Sum(v=>v.faceFen);
-    if(vouchers.All(v=>v.spentFen.HasValue))spent=vouchers.Sum(v=>v.spentFen.Value);
-    expired=vouchers.Where(v=>v.state=="expired").Sum(v=>v.faceFen-v.spentFen.Value);
+    if(vouchers.All(v=>v.spentFen.HasValue)){
+     spent=vouchers.Sum(v=>v.spentFen.Value);
+     expired=vouchers.Where(v=>v.state!="available").Sum(v=>v.faceFen-v.spentFen.Value);
+    }
    }
    if(summaryText!=null)summaryText.Visibility=tracked||hasVoucherRows||activeNew||activeInvites?
-    Visibility.Hidden:Visibility.Visible;
+    Visibility.Collapsed:Visibility.Visible;
    {
     Action<string,long?> amount=(caption,fen)=>{
-     var row=new WrapPanel{Margin=new Thickness(0,-2,0,-2.5)};
+     var row=new WrapPanel{Margin=new Thickness(4,1,0,1)};
      var amountLabel=Text(WalletCopy(caption));
      amountLabel.Foreground=Ink(caption=="可用券额"?"#536c89":"#18324f");
-     amountLabel.MinWidth=52;
-     amountLabel.Margin=caption=="可用券额"?new Thickness(4,6.4,2,1.6):new Thickness(4,4,2,4);
+     amountLabel.MinWidth=56;
+     amountLabel.VerticalAlignment=VerticalAlignment.Center;
+     amountLabel.Margin=new Thickness(0,0,6,0);
      row.Children.Add(amountLabel);
      var value=SizedText(fen.HasValue?"¥"+(fen.Value/100m).ToString("N2"):"—",caption=="可用券额"?18:13,caption=="可用券额");
      value.Foreground=Ink("#123c74");
-     if(caption=="可用券额"){
-      var inset=new System.Windows.Media.TranslateTransform(0,-2);
-      value.RenderTransform=inset;
-      row.SizeChanged+=(s,e)=>inset.X=layers.ActualWidth>=1260?0.8:0;
-     }
+     value.Margin=new Thickness(0,1,6,1);
+     value.VerticalAlignment=VerticalAlignment.Center;
      row.Children.Add(value);
-     if(fx.HasValue&&fen.HasValue){
-      var equivalent=Text("≈ "+(fen.Value/100m/fx.Value).ToString("N2")+" USDT");
-      if(caption=="可用券额")equivalent.RenderTransform=new System.Windows.Media.TranslateTransform(0,3);
+     if(fen.HasValue){
+      var equivalent=Text("≈ "+ReferenceUsdt(fen.Value/100m)+" USDT",12);
+      equivalent.Margin=new Thickness(0);equivalent.VerticalAlignment=VerticalAlignment.Center;
+      equivalent.Foreground=Ink("#536c89");
       row.Children.Add(equivalent);
      }
      totals.Children.Add(row);
     };
-    amount("可用券额",tracked||hasVoucherRows?(long?)available:null);amount("累计获赠",received);
+    amount("可用券额",available);amount("累计获赠",received);
     amount("已消费",spent);amount("已失效",expired);
-    if(fx.HasValue&&(tracked||hasVoucherRows))totals.Children.Add(Text(WalletCopy("同一券额按 1 USDT = ¥{0} 折算，不重复累计。",fx.Value.ToString("0.######"))));
+    if(available.HasValue)totals.Children.Add(Text(WalletCopy("同一券额按 1 USDT = ¥{0} 折算，不重复累计。","6.75"),12));
    }
    }
    if(income!=null)income.Text=WalletCopy("暂未取得本人流水");
@@ -417,26 +431,21 @@ partial class Workspace {
   onReady=(s,e)=>{results.Loaded-=onReady;readStatement();};
   results.Loaded+=onReady;
  }
- decimal? WalletReferenceRate(CenterSession.Statement report){
-  if(report==null||!(report.cnyPerUsdt>=.000001m&&report.cnyPerUsdt<1000000m&&
-     report.quoteExpires>Now()&&report.quoteExpires<253401000000L))return null;
-  if(nextExpiry==0||nextExpiry>report.quoteExpires.Value)nextExpiry=report.quoteExpires.Value;
-  return report.cnyPerUsdt;
- }
- Button Ticket(long fen,int count,decimal? fx,CenterSession.Statement report,bool invited,long expiry,CenterSession.WalletVoucher[] items=null){
+ Button Ticket(long fen,int count,bool invited,long expiry,CenterSession.WalletVoucher[] items=null){
   var body=new StackPanel();var row=new WrapPanel();
   var value=SizedText("¥"+(fen/100m).ToString(fen%100==0?"N0":"N2",CultureInfo.InvariantCulture),16,true);value.Foreground=Ink("#7b4213");row.Children.Add(value);
-  TextBlock equivalent=null;
-  if(fx.HasValue){
-   equivalent=SizedText("≈ "+(fen/100m/fx.Value).ToString("N2")+" USDT",11,false);equivalent.Foreground=Ink("#8b4507");row.Children.Add(equivalent);
-  }
+  value.Margin=new Thickness(0,0,5,0);
+  var equivalent=SizedText("≈ "+ReferenceUsdt(fen/100m)+" USDT",11,false);
+  equivalent.VerticalAlignment=VerticalAlignment.Center;equivalent.Margin=new Thickness(0);
+  equivalent.Foreground=Ink("#8b4507");row.Children.Add(equivalent);
   var strip=new DockPanel();
   var badge=SizedText((items==null?count:items.Length).ToString(),10,true);badge.TextWrapping=TextWrapping.NoWrap;
-  badge.Foreground=System.Windows.Media.Brushes.White;badge.Margin=new Thickness(3,0,3,0);badge.TextAlignment=TextAlignment.Center;
-  Add(strip,new Border{Child=badge,MinWidth=15,MinHeight=15,CornerRadius=new CornerRadius(8),VerticalAlignment=VerticalAlignment.Top,
-   Background=Ink("#a85816"),Margin=new Thickness(0)},Dock.Right);
+  badge.Foreground=System.Windows.Media.Brushes.White;badge.Margin=new Thickness(0);badge.TextAlignment=TextAlignment.Center;
+  badge.VerticalAlignment=VerticalAlignment.Center;
+  Add(strip,new Border{Child=badge,MinWidth=18,MinHeight=18,Padding=new Thickness(4,1,4,1),CornerRadius=new CornerRadius(9),VerticalAlignment=VerticalAlignment.Top,
+   Background=Ink("#a85816"),Margin=new Thickness(5,0,0,0)},Dock.Right);
   strip.Children.Add(row);body.Children.Add(strip);
-  var perforation=new Grid{Height=1,Margin=new Thickness(0,1,0,2)};
+  var perforation=new Grid{Height=1,Margin=new Thickness(0,4,0,4)};
   perforation.Children.Add(new System.Windows.Shapes.Line{X2=1,Height=1,Stretch=System.Windows.Media.Stretch.Fill,
    Stroke=Ink("#deb679"),StrokeDashArray=new System.Windows.Media.DoubleCollection{3,2},Margin=new Thickness(2,0,2,0)});
   var notches=new Canvas{IsHitTestVisible=false};
@@ -450,33 +459,15 @@ partial class Workspace {
   string expired=items==null?"—":items.Count(v=>v.state=="expired").ToString();
   var stats=new WrapPanel();
   foreach(var part in new[]{WalletCopy("可用 {0}",count),WalletCopy("已用 {0}",spent),WalletCopy("已过期 {0}",expired)}){
-   var label=SizedText(part,10,false);label.TextWrapping=TextWrapping.NoWrap;
+   var label=SizedText(part,11,false);label.Margin=new Thickness(0);label.TextWrapping=TextWrapping.Wrap;
    if(stats.Children.Count<2)label.Margin=new Thickness(0,0,5,0);
    stats.Children.Add(label);
   }
   body.Children.Add(stats);
-  var ticket=new Border{Child=body,Margin=new Thickness(4),Padding=new Thickness(6,2,6,2),CornerRadius=new CornerRadius(6),
+  var ticket=new Border{Child=body,Margin=new Thickness(4),Padding=new Thickness(8,5,8,5),CornerRadius=new CornerRadius(7),
    Background=new System.Windows.Media.LinearGradientBrush(System.Windows.Media.Color.FromRgb(255,248,233),System.Windows.Media.Color.FromRgb(255,237,204),45),BorderThickness=new Thickness(1),BorderBrush=Ink("#e6c38a")};
-  var amountPosition=new System.Windows.Media.TranslateTransform();
-  var equivalentPosition=new System.Windows.Media.TranslateTransform();
-  var perforationPosition=new System.Windows.Media.TranslateTransform();
-  var statsScale=new System.Windows.Media.ScaleTransform();
-  var statsPosition=new System.Windows.Media.TranslateTransform();
-  var statsAppearance=new System.Windows.Media.TransformGroup();
-  statsAppearance.Children.Add(statsScale);statsAppearance.Children.Add(statsPosition);
-  value.RenderTransform=amountPosition;
-  if(equivalent!=null)equivalent.RenderTransform=equivalentPosition;
-  perforation.RenderTransform=perforationPosition;stats.RenderTransform=statsAppearance;
-  SizeChangedEventHandler alignTicket=(s,e)=>{
-   // Keep wrapping tickets on their natural layout and preserve the ticket's hit area.
-   bool full=ticket.ActualWidth>=180&&row.ActualHeight<=32&&stats.ActualHeight<=25;
-   amountPosition.Y=full?2:0;equivalentPosition.Y=full?7:0;perforationPosition.Y=full?5:0;
-   statsScale.ScaleX=full?.88:1;statsScale.ScaleY=full?.75:1;
-   statsPosition.X=full?2.5:0;statsPosition.Y=full?7:0;
-  };
-  ticket.SizeChanged+=alignTicket;row.SizeChanged+=alignTicket;stats.SizeChanged+=alignTicket;
   var owner=session;var snapshot=balance;
-  var link=new Button{Content=ticket,MaxWidth=184,Margin=new Thickness(0),Padding=new Thickness(0),BorderThickness=new Thickness(0),
+  var link=new Button{Content=ticket,MaxWidth=200,Margin=new Thickness(0),Padding=new Thickness(0),BorderThickness=new Thickness(0),
    HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch,
    Cursor=System.Windows.Input.Cursors.Hand,Name=invited?"InviteCouponSource":"NewCouponSource"};
   link.Template=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};
@@ -492,8 +483,7 @@ partial class Workspace {
    System.Windows.Automation.AutomationProperties.SetName(close,WalletCopy("关闭"));Add(head,close,Dock.Right);
    head.Children.Add(Text(WalletCopy(invited?"邀请券来源":"新人券来源"),17,true));content.Children.Add(head);
    content.Children.Add(Text(WalletCopy("可用 {0} 张",count)));
-   var amount="¥"+(fen/100m).ToString("N2");
-   if(fx.HasValue&&report.quoteExpires>Now())amount+=" ≈ "+(fen/100m/fx.Value).ToString("N2")+" USDT";
+   var amount="¥"+(fen/100m).ToString("N2")+" ≈ "+ReferenceUsdt(fen/100m)+" USDT";
    content.Children.Add(Text(WalletCopy(invited||items!=null?"每张券额 {0}":"剩余券额 {0}",amount),14,true));
    var newcomer=snapshot.coupon;
    if(!invited&&count>0&&newcomer!=null&&newcomer.currency=="CNY"&&newcomer.usable&&
@@ -589,24 +579,62 @@ partial class Workspace {
    case WalletPage.Orders:
     panel.Children.Add(Text(WalletCopy("订单账单"),23,true));
     if(session==null){Card(WalletCopy("订单与流水"),unknown);return;}
-    var pending=new StackPanel();panel.Children.Add(pending);
-    clearWalletRecords=()=>pending.Children.Clear();
-    foreach(var draft in ordersByCart.Values){
-     var current=draft;
-     var id=current.checkout!=null?current.checkout.orderId:current.pack!=null?current.quote.reference:null;
-     var suffix=String.IsNullOrEmpty(id)?"":" · "+id.Substring(Math.Max(0,id.Length-6));
-     pending.Children.Add(Btn(WalletCopy("核对订单 · {0}",WalletTitle(current.items)+suffix),async()=>await OpenWalletDraft(current)));
-    }
-    var account=session;
-    int generation=walletViewEpoch;
-    RoutedEventHandler onReady=null;
-    onReady=async(s,e)=>{
-     pending.Loaded-=onReady;
-     await RecoverCartOrders(pending,account,generation);
-    };
-    pending.Loaded+=onReady;
+    ShowWalletOrderHistory(session);
     break;
   }
+ }
+ sealed partial class CenterSession {
+  internal void VerifyOrderViewer(string expected){
+   if(String.IsNullOrEmpty(expected)||Id!=expected)throw new Expired();
+   var viewer=Call<Person>("me");
+   if(viewer==null||String.IsNullOrEmpty(viewer.user_id))throw new InvalidDataException();
+   if(Id!=expected||viewer.user_id!=expected)throw new Expired();
+  }
+ }
+ void ShowWalletOrderHistory(CenterSession owner){
+  var id=owner.Id;
+  var status=Text(WalletCopy("重新核对"));
+  var pending=new StackPanel();
+  panel.Children.Add(status);panel.Children.Add(pending);
+  bool suspended=true;
+  Func<bool> attached=()=>session==owner&&owner.Id==id&&currentView==labels["wallet"]&&
+   pending.IsLoaded&&panel.Children.Contains(pending);
+  clearWalletRecords=()=>{
+   suspended=true;
+   pending.Children.Clear();
+   status.Text=WalletCopy("重新核对");
+   status.Visibility=Visibility.Visible;
+  };
+  Func<Task> resume=async()=>{
+   if(!suspended||!IsActive||!attached())return;
+   suspended=false;
+   int epoch=walletViewEpoch;
+   Func<bool> current=()=>epoch==walletViewEpoch&&IsActive&&attached();
+   status.Text=WalletCopy("正在核对本人订单…");
+   status.Visibility=Visibility.Visible;
+   try{
+    await Task.Run(()=>owner.VerifyOrderViewer(id));
+    if(!current())return;
+    foreach(var draft in ordersByCart.Values){
+     var item=draft;
+     var number=item.checkout!=null?item.checkout.orderId:item.pack!=null?item.quote.reference:null;
+     var suffix=String.IsNullOrEmpty(number)?"":" · "+number.Substring(Math.Max(0,number.Length-6));
+     pending.Children.Add(Btn(WalletCopy("核对订单 · {0}",WalletTitle(item.items)+suffix),async()=>{
+      if(current())await OpenWalletDraft(item);
+     }));
+    }
+    await RecoverCartOrders(pending,owner,epoch);
+   }catch(CenterSession.Expired){if(current())ForgetAccount();return;}
+   catch{if(current())pending.Children.Clear();}
+   if(!current())return;
+   if(pending.Children.Count==0){
+    status.Text=WalletCopy("暂未取得有效的本人订单，请重新核对。未发起付款。");
+    pending.Children.Add(Btn(WalletCopy("重新核对"),()=>{if(current())ShowWalletPage(WalletPage.Orders);}));
+   }else status.Visibility=Visibility.Collapsed;
+  };
+  EventHandler activate=async(s,e)=>await resume();
+  pending.Loaded+=async(s,e)=>{Activated-=activate;Activated+=activate;await resume();};
+  pending.Unloaded+=(s,e)=>Activated-=activate;
  }
  sealed class CartRecord {
   public WalletQuote quote{get;set;}
@@ -655,7 +683,7 @@ partial class Workspace {
  async Task RecoverCartOrders(StackPanel target,CenterSession owner,int epoch){
   Func<bool> current=()=>session==owner&&walletViewEpoch==epoch&&currentView==labels["wallet"]&&target.IsLoaded;
   if(!current())return;
-  var projects=owner.Applications==null?null:owner.Applications.projects;
+  var projects=SourceReady(owner.Applications,"projects")?owner.Applications.projects:null;
   var seen=new HashSet<string>(ordersByCart.Values.Where(x=>x.quote!=null).Select(x=>x.quote.reference));
   bool missing=projects==null;
   foreach(var p in projects??new CenterSession.Row[0]){
@@ -667,7 +695,10 @@ partial class Workspace {
    try{
     while(allowed()){
      var page=await Task.Run(()=>owner.WalletSaas<CartHistory>(p.saasWorkspace,single?"stored_history":"cart_history",new{offset}));
-     if(!allowed())return;
+     if(!allowed()){
+      if(current())target.Children.Clear();
+      return;
+     }
      if(page==null||page.user_id!=owner.Id||page.workspace!=p.saasWorkspace||page.project!=p.id||
         page.offset!=offset||!page.more.HasValue||page.orders==null||page.orders.Length>20||
         page.more.Value&&page.orders.Length!=20)throw new InvalidDataException();
@@ -722,7 +753,11 @@ partial class Workspace {
   catch(CenterSession.Expired){if(current())ForgetAccount();return;}
   catch{missing=true;}
   if(!current())return;
-  if(missing)target.Children.Add(Btn(WalletCopy("重新核对"),()=>ShowWalletPage(WalletPage.Orders)));
+  // A style-history failure is reported inline. Keep its message and offer the same read-only retry.
+  if(missing||target.Children.OfType<TextBlock>().Any()){
+   if(target.Children.Count==0)target.Children.Add(Text(WalletCopy("暂未取得有效的本人订单，请重新核对。未发起付款。")));
+   target.Children.Add(Btn(WalletCopy("重新核对"),()=>{if(current())ShowWalletPage(WalletPage.Orders);}));
+  }
   else if(target.Children.Count==0)target.Children.Add(Text(WalletCopy("暂无可核对的服务订单。")));
  }
  void WalletReferralDetails(){

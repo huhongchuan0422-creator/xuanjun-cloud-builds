@@ -88,24 +88,24 @@ partial class Workspace{
  }
  void FeedbackPanel(){
   var owner=session;
-  var feedbackCard=Card("意见直达","");feedbackCard.Margin=new Thickness(5,8,5,6);feedbackCard.Padding=new Thickness(13,15,14,13);
+  var feedbackCard=Card(SettingsCopy("意见直达"),"");feedbackCard.Margin=new Thickness(5,8,5,6);feedbackCard.Padding=new Thickness(13,15,14,13);
   feedbackCard.BorderBrush=System.Windows.Media.Brushes.Transparent;
   var container=(StackPanel)feedbackCard.Child;container.Children.RemoveAt(1);var feedbackTitle=(TextBlock)container.Children[0];feedbackTitle.FontSize=15.8;
   feedbackTitle.RenderTransform=new System.Windows.Media.TranslateTransform(0,-2);
   var details=new StackPanel();
   var input=new TextBox{AcceptsReturn=true,MaxLength=4000,TextWrapping=TextWrapping.Wrap,MinHeight=84,
    MaxHeight=170,MaxWidth=540,Padding=new Thickness(10),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-  var info=Text("请描述问题，不要填写密码或验证码。");
+  var info=Text(SettingsCopy("请描述问题，不要填写密码或验证码。"));
   var coupon=Text("50 元奖励抵扣券 · "+FeedbackCouponTerms);
   coupon.TextWrapping=TextWrapping.Wrap;
   details.Children.Add(coupon);
   var actions=new WrapPanel();
   var records=new StackPanel();
-  var inputLabel=Text(Translate("意见反馈"));
+  var inputLabel=Text(SettingsCopy("意见反馈"));
   System.Windows.Automation.AutomationProperties.SetLabeledBy(input,inputLabel);
   System.Windows.Automation.AutomationProperties.SetName(input,inputLabel.Text);
   details.Children.Add(info);details.Children.Add(inputLabel);details.Children.Add(input);details.Children.Add(actions);details.Children.Add(records);
-  var feedbackLabel=Text("提交反馈与查看进度",13);
+  var feedbackLabel=Text(SettingsCopy("提交反馈与查看进度"),13);
   feedbackLabel.RenderTransform=new System.Windows.Media.TranslateTransform(-3,-3);
   var pane=feedbackPane=new Expander{Header=feedbackLabel,Content=details,Margin=new Thickness(0,6,0,0)};
   container.Children.Add(pane);
@@ -115,7 +115,7 @@ partial class Workspace{
   Func<bool,Task> request=async submit=>{
    if(sending||!current())return;
    string value=input.Text.Trim();
-   if(submit&&value.Length==0){info.Text="请填写问题描述。";return;}
+   if(submit&&value.Length==0){info.Text=SettingsCopy("请填写问题描述。");return;}
    if(submit&&value!=last){last=value;key=Guid.NewGuid().ToString("N");}
    sending=true;actions.IsEnabled=false;
    bool saved=false;
@@ -130,7 +130,7 @@ partial class Workspace{
     if(!current())return;
     var data=await Task.Run(()=>owner.Feedback(new{action="feedback_list"}));
     if(!current())return;
-    info.Text=saved?"已提交，可在这里查看进度。":"请描述问题，不要填写密码或验证码。";
+    info.Text=saved?SettingsCopy("已提交，可在这里查看进度。"):SettingsCopy("请描述问题，不要填写密码或验证码。");
     records.Children.Clear();
     foreach(var item in data.items){
      var state=item.status=="resolved"?"已解决":item.status=="working"?"处理中":"待处理";
@@ -139,14 +139,14 @@ partial class Workspace{
      records.Children.Add(Text(item.message));
      if(!String.IsNullOrEmpty(item.reply))records.Children.Add(Text("客服回复　"+item.reply));
     }
-    if(data.items.Length==0)records.Children.Add(Text("暂无反馈记录"));
+    if(data.items.Length==0)records.Children.Add(Text(SettingsCopy("暂无反馈记录")));
    }catch(CenterSession.Expired){if(current())ForgetAccount();}
-   catch{if(current())info.Text=saved?"已提交，进度暂时无法刷新。":submit?"提交未确认，请重试。":"暂时无法刷新，请重试。";}
+   catch{if(current())info.Text=saved?"已提交，进度暂时无法刷新。":submit?"提交未确认，请重试。":SettingsCopy("暂时无法刷新，请重试。");}
    finally{sending=false;actions.IsEnabled=true;}
   };
   pane.Expanded+=async (s,e)=>await request(false);
-  actions.Children.Add(Primary("提交反馈",async()=>await request(true)));
-  actions.Children.Add(Btn("刷新进度",async()=>await request(false)));
+  actions.Children.Add(Primary(SettingsCopy("提交反馈"),async()=>await request(true)));
+  actions.Children.Add(Btn(SettingsCopy("刷新进度"),async()=>await request(false)));
  }
  public sealed class DirectRecord{public string masked{get;set;}public long created{get;set;}}
  public sealed class CommissionRow{

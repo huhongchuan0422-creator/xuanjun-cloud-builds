@@ -197,8 +197,11 @@ partial class Workspace {
         var sends=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         var versions=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         CancellationTokenSource transfer=null;
+        Button upload=null;
+        Action updateUpload=()=>upload.IsEnabled=transfer==null&&paths.Count>0;
         Action render=null;
         render=()=>{
+            updateUpload();
             queued.Children.Clear();
             foreach(string path in paths){
                 string key=path;
@@ -218,7 +221,8 @@ partial class Workspace {
             catch(Exception){showStatus("传输未确认，请核对账号权限、文件大小和网络后重试。",new object[0]);}
             finally{
                 transfer.Dispose();transfer=null;content.IsEnabled=true;
-                foreach(UIElement child in group.Children)child.IsEnabled=child!=stop;
+                foreach(UIElement child in group.Children)if(child!=upload)child.IsEnabled=child!=stop;
+                updateUpload();
             }
         };
         Action<int> progress=value=>showStatus("传输进度 {0}%",new object[]{value});
@@ -308,14 +312,13 @@ partial class Workspace {
             var dropped=args.Data.GetData(DataFormats.FileDrop) as string[];
             if(dropped!=null)await queue(dropped);
         };
-        render();
         group.Children.Add(button("选择文件",async()=>{
             var filter=FileTransfer.Filter.Split('|');
             for(int i=0;i<filter.Length;i+=2)filter[i]=local(filter[i]);
             var picker=new Microsoft.Win32.OpenFileDialog{Filter=String.Join("|",filter),Multiselect=true};
             if(picker.ShowDialog(box)==true)await queue(picker.FileNames);
         }));
-        var upload=Primary("",async()=>await run(async ct=>{
+        upload=Primary("",async()=>await run(async ct=>{
             if(paths.Count==0){showStatus("请先选择文件。",new object[0]);return;}
             var failed=new List<string>();
             var changed=new List<string>();
@@ -336,6 +339,7 @@ partial class Workspace {
             if(changed.Count>0)showStatus("文件已变更，请核对原单后移除并重新选择：{0}",new object[]{String.Join("、",changed)});
             else if(failed.Count>0)showStatus("未上传，保留待重试：{0}",new object[]{String.Join("、",failed)});
         }));
+        updateUpload();
         group.Children.Add(BindDesktopCopy(upload,ContentControl.ContentProperty,()=>local("上传")));
         group.Children.Add(button("刷新",async()=>await run(refresh)));
         group.Children.Add(stop);

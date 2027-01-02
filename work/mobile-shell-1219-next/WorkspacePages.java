@@ -1366,9 +1366,35 @@ final class WorkspacePages {
         LinearLayout v=compact?compactCard("抵扣券"):card("抵扣券");
         if(!compact){v.setPadding(dp(17),dp(17),dp(17),dp(22));v.addView(new View(a),lp(-1,dp(11),0));}
         if(d.coupons.length==0){
-            if(d.freeCoupon!=null)paragraph(v,d.freeCoupon,14,4);
-            if(d.invitedCoupons!=null)paragraph(v,d.invitedCoupons,14,4);
-            if(d.freeCoupon==null&&d.invitedCoupons==null)paragraph(v,"暂无记录",14,4);
+            couponLine(v,"人民币券可用面额",d.available,true);
+            couponLine(v,"USDT",d.rate.isEmpty()?"—":d.rate,false);
+            LinearLayout metrics=line();
+            String[] names={"累计获赠","已消费","已失效"},amounts={d.granted,d.used,d.expired};
+            for(int i=0;i<3;i++){
+                LinearLayout cell=col();
+                cell.addView(text(names[i],12,INK,false),lp(-1,-2,0));
+                cell.addView(text(amounts[i],12,INK,true),lp(-1,-2,4));
+                metrics.addView(cell,new LinearLayout.LayoutParams(0,-2,i==0?1.3f:1f));
+            }
+            v.addView(metrics,lp(-1,-2,5));
+            for(String[] c:d.voucherCards){
+                LinearLayout item=col(),title=line(),counts=line();
+                item.setBackground(bg(0xfff3f7fd,12,0));
+                item.setPadding(dp(6),dp(5),dp(6),dp(5));
+                title.addView(text(c[0]+" 抵扣券",13,SECONDARY_INK,true),weight(-2));
+                title.addView(text("共 "+c[1]+" 张",13,SECONDARY_INK,false));
+                item.addView(title,lp(-1,-2,0));
+                for(int i=0;i<3;i++){
+                    TextView value=text(new String[]{"可用 ","已用 ","已过期 "}[i]+c[i+2],13,0xff435c79,false);
+                    value.setGravity(Gravity.CENTER_VERTICAL|(i==0?Gravity.START:i==1?Gravity.CENTER_HORIZONTAL:Gravity.END));
+                    counts.addView(value,weight(-2));
+                }
+                item.addView(counts,lp(-1,-2,5));v.addView(item,lp(-1,-2,5));
+            }
+            if(d.voucherCards.isEmpty()&&d.granted.equals("—")){
+                if(d.freeCoupon!=null)paragraph(v,d.freeCoupon,14,4);
+                if(d.invitedCoupons!=null)paragraph(v,d.invitedCoupons,14,4);
+            }
             if(compact)actions(v,true,"抵扣券明细","coupon-list");
             return;
         }
@@ -1495,8 +1521,11 @@ final class WorkspacePages {
     private Runnable refreshLedger;
     private View currentQuote;
     void addOrderRow(String reference,String amount,Runnable details){
+        addOrderRow(reference,amount,"待支付",details);
+    }
+    void addOrderRow(String reference,String amount,String stateLabel,Runnable details){
         if(orderRows==null||refreshLedger==null)return;
-        LinearLayout item=line();item.addView(text(reference+" · 待支付",16,INK,false),weight(-2));
+        LinearLayout item=line();item.addView(text(reference+" · "+stateLabel,16,INK,false),weight(-2));
         item.addView(text(amount,13,0xff536986,false));item.setMinimumHeight(dp(52));
         tap(item,reference,details);currentQuote=item;refreshLedger.run();
     }
@@ -1582,6 +1611,9 @@ final class WorkspacePages {
         dialog.show();win.setLayout(Math.min(dp(width),a.getResources().getDisplayMetrics().widthPixels-dp(36)),-2);
     }
     void presentPayment(WalletPresentation.Sheet sheet,java.util.function.Consumer<String> requestQuote){
+        presentPayment(sheet,requestQuote,null,null);
+    }
+    void presentPayment(WalletPresentation.Sheet sheet,java.util.function.Consumer<String> requestQuote,Runnable confirm,Runnable read){
         if(overlay!=null)overlay.dismiss();
         Dialog d=overlay=new Dialog(a);d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout body=col();body.setPadding(dp(17),dp(17),dp(17),dp(17));body.setBackground(bg(WHITE,16,0xffdce7f3));
@@ -1620,29 +1652,43 @@ final class WorkspacePages {
             tap(choice,entry.getValue(),select);radio.setOnClickListener(v->select.run());
             options.addView(choice,lp(-1,dp(55),0));
         }
-        body.addView(grid,lp(-1,-2,14));
+        if(!sheet.options.isEmpty())body.addView(grid,lp(-1,-2,14));
         TextView status=paragraphView(body,sheet.notice,14,2);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        TextView pay=button("确认支付",false,()->{});pay.setEnabled(false);pay.setTextSize(14*scale());pay.setMinHeight(0);
+        if(read!=null){
+            body.addView(button("查询付款结果",false,()->{
+                if(overlay==d&&d.isShowing()&&!host.frozen()){d.dismiss();read.run();}
+            }),lp(-1,dp(43),10));
+            if(confirm==null){centeredPanel(d,body,336);return;}
+        }
+        TextView pay=button(confirm==null?"确认支付":"确认储值支付 "+sheet.amount,confirm!=null,()->{
+            if(confirm!=null&&overlay==d&&d.isShowing()&&!host.frozen()){d.dismiss();confirm.run();}
+        });pay.setEnabled(confirm!=null);pay.setTextSize(14*scale());pay.setMinHeight(0);
         body.addView(pay,lp(-2,dp(43),13));centeredPanel(d,body,336);
     }
     private void packForm(WalletViewData data){
         LinearLayout info=card("服务包");
         ledger(info,"每份实付",data.unitPrice,"每份到账",data.unitCredit,"累计限购",data.limit);
         LinearLayout form=card(null);
-        EditText amount=input("",false);amount.setInputType(InputType.TYPE_CLASS_NUMBER);amount.setText("1");
+        EditText amount=input("",false);amount.setInputType(InputType.TYPE_CLASS_NUMBER);amount.setText(state.examples==null?data.packCount:"1");
         fieldView(form,"购买份数",amount);
         WalletPresentation.Examples sample=state.examples;
         TextView total=text("",16,INK,false);
-        TextView currency=selector("币种",false,new String[]{"人民币","USDT"},v->{
+        TextView currency=sample==null?text("人民币（储值余额）",16,INK,false):selector("币种",false,new String[]{"人民币","USDT"},v->{
             int count=WalletPresentation.quantity(amount.getText().toString());
             if(sample!=null)total.setText(count==0?"":packageTotal(sample,count,"USDT".equals(v)));
         });
         fieldView(form,"币种",currency);form.addView(total,lp(-1,dp(24),12));
-        amount.setEnabled(sample!=null);currency.setEnabled(sample!=null);
-        TextView submit=button("去付款",true,()->{
-            if(sample==null){host.form("service-pack");return;}
+        if(sample==null){
+            if(data.packUnitFen==0)paragraph(info,"尚未取得有效报价，暂不能付款。",14,8);
+            info.addView(button("重新读取报价",false,()->host.form("refresh-pack-offer")),lp(-2,dp(43),8));
+        }
+        TextView submit=button("核对订单",true,()->{
             int count=WalletPresentation.quantity(amount.getText().toString());
             if(count==0){amount.requestFocus();return;}
+            if(sample==null){
+                if(data.packUnitFen>0&&count<=data.availablePacks)host.form("service-pack:"+count);
+                return;
+            }
             WalletPresentation.Sheet dialog=new WalletPresentation.Sheet("购买服务包 · "+count+" 份",sample.price(count,"USDT".contentEquals(currency.getText())),"暂未取得钱包核价及可用余额。");
             dialog.options.put("none","不使用优惠");dialog.options.put("coupon","抵扣券");
             presentPayment(dialog,null);
@@ -1651,8 +1697,14 @@ final class WorkspacePages {
         form.addView(submit,lp(-2,dp(45),12));
         Runnable update=()->{
             int count=WalletPresentation.quantity(amount.getText().toString());
-            total.setText(sample==null?data.selection:count==0?"":packageTotal(sample,count,"USDT".contentEquals(currency.getText())));
-            submit.setEnabled(count>0);
+            if(sample==null)data.packCount=amount.getText().toString();
+            if(sample!=null)total.setText(count==0?"":packageTotal(sample,count,"USDT".contentEquals(currency.getText())));
+            else if(count==0)total.setText("请输入 1 至 100 份");
+            else if(data.packUnitFen==0)total.setText("应付金额待核");
+            else if(data.availablePacks==0)total.setText("当前暂无可购份数");
+            else if(count>data.availablePacks)total.setText("最多可购 "+data.availablePacks+" 份");
+            else total.setText("应付 ¥"+java.math.BigDecimal.valueOf(data.packUnitFen*count,2).toPlainString());
+            submit.setEnabled(count>0&&(sample!=null||data.packUnitFen>0&&count<=data.availablePacks));
         };
         amount.addTextChangedListener(watch(v->update.run()));update.run();
     }
@@ -1680,7 +1732,7 @@ final class WorkspacePages {
         LinearLayout form=card(null),network=col(),bank=col();
         EditText amount=input("",false);
         amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        TextView chain=selector("选择链",false,new String[]{"BSC","TRON"},v->{});
+        TextView chain=selector("选择链",false,sample==null?new String[]{"BSC（BEP20）","TRON（TRC20）"}:new String[]{"BSC","TRON"},v->{});
         EditText address=input("",false);address.setSaveEnabled(false);
         String label=deposit?"支付方式":"币种";
         TextView method=selector(label,false,new String[]{deposit?"微信支付（人民币）":"人民币","USDT"},v->{});
@@ -1728,6 +1780,7 @@ final class WorkspacePages {
         });
         walletPrimaryStyle(submit);
         form.addView(submit,lp(-2,dp(45),deposit?11:14));
+        if(sample==null&&deposit)paragraph(form,"暂未取得微信或 USDT 收款订单，请勿转账。",14,12);
         Runnable sync=()->{
             boolean token="USDT".contentEquals(method.getText());
             network.setVisibility(token?View.VISIBLE:View.GONE);
@@ -1813,8 +1866,9 @@ final class WorkspacePages {
             main.setClipToPadding(false);
             balanceCard("储值余额",d.stored,"充值","deposit","提现","withdraw","储值明细","balance");
             balanceCard("收入余额",d.income,"提现","withdraw-income","收入明细","income-detail");
+            couponSummary(true);
             balanceCard("服务包余额",d.pack,"选购服务包","packages","服务包明细","package-balance");
-            couponSummary(true);group("订单与流水");rowsFor("全部");break;
+            group("订单与流水");rowsFor("全部");break;
         case "coupon-list":couponSummary(false);break;
         case "coupon":case "coupon-hundred":couponInfo("coupon".equals(id));break;
         case "orders":rowsFor("全部");break;
@@ -1960,17 +2014,10 @@ final class WorkspacePages {
         if(detail){
             if(item>=items.length()){empty("暂无符合条件的记录。");return;}
             org.json.JSONObject entry=items.optJSONObject(item);LinearLayout v=card(entry.optString("name"));
+            catalogLine(v,entry.optString("price"),9);
             org.json.JSONArray details=entry.optJSONArray("details");
             for(int j=0;j<details.length();j++){
-                String detailCopy=details.optString(j);
-                catalogLine(v,detailCopy,j==0?9:12);
-                if(detailCopy.startsWith("仅指定账号可获赠。")){
-                    TextView terms=(TextView)v.getChildAt(v.getChildCount()-1);
-                    terms.setLetterSpacing(.014f);
-                    terms.setText(detailCopy.replace("本人权益。","本人权\n益。").replace("另行确认费用。","另行确认费\n用。"));
-                    terms.setGravity(Gravity.TOP);
-                    terms.setMinHeight(dp(75));
-                }
+                catalogLine(v,details.optString(j),12);
             }
             v.setPadding(dp(17),dp(17),dp(17),dp(28));return;
         }
@@ -1991,7 +2038,6 @@ final class WorkspacePages {
                 if(!category.equals("全部分类")&&!category.equals(obj.optString("category")))continue;
                 if(!(obj.optString("name")+" "+obj.optString("description")).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))continue;
                 LinearLayout v=card(obj.optString("name"));
-                if(!obj.optString("description").isEmpty())catalogLine(v,obj.optString("description"),9);
                 String sku=obj.optString("key");
                 if(sku.isEmpty())catalogLine(v,obj.optString("price"),12);
                 else{

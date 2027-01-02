@@ -98,14 +98,10 @@ partial class Workspace {
             Background=Brushes.White,Width=Math.Min(500,SystemParameters.WorkArea.Width),
             SizeToContent=SizeToContent.Height,Content=form};
         Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==owner&&account==origin;
-        form.Children.Add(Text(title,SectionSize,true));
-        var instructions=Text(WalletCopy("输入企业名称，即可用当前账号创建并进入企业版。"));
-        instructions.TextWrapping=TextWrapping.Wrap;
-        form.Children.Add(instructions);
-        var label=Text(WalletCopy("企业名称"));
+        var label=Text(WalletCopy("企业名称"),BodySize,true);
         form.Children.Add(label);
         var input=new TextBox{Text=draft.Text,MaxLength=80,Template=RoundedInput,MinHeight=34,
-            Padding=new Thickness(8),Margin=new Thickness(0,5,0,8)};
+            Padding=new Thickness(8),Margin=new Thickness(4,5,4,8)};
         System.Windows.Automation.AutomationProperties.SetLabeledBy(input,label);
         form.Children.Add(input);
         var actions=new WrapPanel();
@@ -113,12 +109,15 @@ partial class Workspace {
         actions.Children.Add(create);
         actions.Children.Add(Btn(WalletCopy("关闭"),()=>dialog.Close()));
         form.Children.Add(actions);
+        if(draft.RequestId!=null&&String.IsNullOrEmpty(draft.Status))draft.Status=CreationStatus(draft);
         var status=Text(draft.Status??"");status.TextWrapping=TextWrapping.Wrap;
         form.Children.Add(status);
         Action refresh=()=>{
-            create.Content=WalletCopy(draft.RequestId==null?"创建并进入企业版":"核对企业列表");
+            create.Content=WalletCopy(draft.RequestId==null?"创建并进入企业版":
+                draft.Organization==null?"核对创建结果":"核对企业列表");
             create.IsEnabled=!draft.Sending&&!String.IsNullOrWhiteSpace(input.Text);
             input.IsReadOnly=draft.Sending||draft.RequestId!=null;
+            status.Visibility=String.IsNullOrEmpty(status.Text)?Visibility.Collapsed:Visibility.Visible;
         };
         // A reopened form shares this request, but has different controls.
         draft.RefreshOpenForm=()=>{
@@ -136,13 +135,15 @@ partial class Workspace {
                 var request=Guid.NewGuid().ToString("N");
                 try{SaveEnterpriseCreation(owner.Id,request,name);}
                 catch(Exception){
-                    status.Text=WalletCopy("无法保存本机创建记录，本次未提交。");
+                    status.Text=WalletCopy("无法保存本机创建记录，本次未提交。");refresh();
                     return;
                 }
                 draft.RequestId=request;
             }
-            draft.Sending=true;refresh();
-            status.Text=draft.Status=WalletCopy(submit?"正在创建企业…":"正在核对企业列表…");
+            draft.Sending=true;
+            status.Text=draft.Status=WalletCopy(submit?"正在创建企业…":
+                draft.Organization==null?"正在核对创建结果…":"正在核对企业列表…");
+            refresh();
             try{
                 if(submit){
                     var request=draft.RequestId;
@@ -156,14 +157,14 @@ partial class Workspace {
                         action="enterprise_create_self_status",request_id=request}));
                     if(result!=null&&result.state=="created"&&!String.IsNullOrWhiteSpace(result.org))
                         draft.Organization=result.org;
+                    else if(result!=null&&result.state=="not_confirmed"){
+                        draft.Status=WalletCopy("尚未查到创建记录。请稍后核对原申请。");
+                        return;
+                    }else throw new InvalidDataException();
                 }
                 if(!current())return;
                 await RefreshUnifiedIdentities(owner);
                 if(!current())return;
-                if(draft.Organization==null){
-                    status.Text=draft.Status=CreationStatus(draft);
-                    return;
-                }
                 EnterpriseClient.Item member;
                 if(membershipStatus==MembershipReadFailed||!memberships.TryGetValue(draft.Organization,out member)||member.role!="admin")
                     throw new UnauthorizedAccessException();
@@ -180,12 +181,15 @@ partial class Workspace {
                 }
             }catch(CenterSession.Expired){
                 if(current()){dialog.Close();ForgetAccount();}
+            }catch(UnauthorizedAccessException){
+                draft.Status=draft.Organization!=null?CreationStatus(draft):WalletCopy(submit?
+                    "创建申请未获确认，请核对原申请。":"核对请求被拒绝，请稍后重试。");
             }catch(Exception){
                 draft.Status=CreationStatus(draft);
                 if(current())status.Text=draft.Status;
             }finally{
                 draft.Sending=false;
-                if(!current()&&draft.RequestId!=null)draft.Status=CreationStatus(draft);
+                if(!current()&&draft.RequestId!=null&&draft.Organization!=null)draft.Status=CreationStatus(draft);
                 if(draft.RefreshOpenForm!=null)draft.RefreshOpenForm();
             }
         };
@@ -196,7 +200,7 @@ partial class Workspace {
 
     string CreationStatus(EnterpriseCreationDraft draft){
         return draft.Organization!=null?WalletCopy("企业已创建，暂未进入。请核对企业列表。"):
-            WalletCopy("未能确认创建结果。请核对企业列表。")+" "+draft.RequestId;
+            WalletCopy("未能确认创建结果。请核对原申请。");
     }
 
     bool ShowMembershipWindow(Window dialog){
@@ -240,9 +244,11 @@ partial class Workspace {
             MaxHeight=Math.Min(550,SystemParameters.WorkArea.Height*.85),SizeToContent=SizeToContent.Height};
         Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==center&&
             (!managing||revision==enterprise.SessionRevision&&SameMember(account,owner));
-        var heading=EnterpriseLabel(managing?owner.company:title,SectionSize,true);
-        heading.TextWrapping=TextWrapping.Wrap;
-        Add(pane,heading,Dock.Top);
+        if(managing){
+            var heading=EnterpriseLabel(owner.company,SectionSize,true);
+            heading.TextWrapping=TextWrapping.Wrap;
+            Add(pane,heading,Dock.Top);
+        }
         var notice=EnterpriseLabel("");
         notice.TextWrapping=TextWrapping.Wrap;
         var bar=new WrapPanel{Margin=new Thickness(0,10,0,0),HorizontalAlignment=HorizontalAlignment.Right};
@@ -327,7 +333,8 @@ partial class Workspace {
             }catch(UnauthorizedAccessException){
                 if(!current())return;
                 rows.Children.Clear();
-                notice.Text="邀请或权限已变更，请刷新。";
+                notice.Text=outcome!=""?outcome+"请刷新其余邀请。":
+                    selected==null?"邀请读取请求被拒绝，请刷新。":"邀请或权限已变更，请刷新。";
                 if(managing)HandleUnifiedDenial();
             }catch(Exception){
                 if(!current())return;
