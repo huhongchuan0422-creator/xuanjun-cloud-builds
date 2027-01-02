@@ -1,0 +1,46 @@
+name: U1 Windows QA portable readback
+
+on:
+  workflow_call:
+  push:
+    branches: [qa/u1-235-016-candidate]
+    paths:
+      - '.github/workflows/u1-windows-portable.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  portable:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      XJ_CLOUD_ONLY: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Prepare isolated readback directories
+        shell: pwsh
+        run: |
+          foreach ($name in @('WORK','OUT','EXTRACT')) {
+            $directory = Join-Path $env:RUNNER_TEMP "u1-portable-$($name.ToLowerInvariant())"
+            New-Item -ItemType Directory -Path $directory -ErrorAction Stop | Out-Null
+            "XJ_$name=$directory" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
+      - name: Verify the original MSI and export approved files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B jobs/u1-windows/portable.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: u1-windows-portable-0.1.235-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.XJ_OUT }}/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+

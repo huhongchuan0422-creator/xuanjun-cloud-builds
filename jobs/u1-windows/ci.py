@@ -144,16 +144,12 @@ def build_candidate(helpers):
                     "--output", str(OUTPUT)], check=True, env=env)
 
 
-def readback(helpers, stage):
-    receipt = json.loads((OUTPUT / "u1-qa-verified.json").read_bytes())
-    msi = OUTPUT / receipt["msi"]
-    if msi.stat().st_size != receipt["msiBytes"] or helpers.sha(msi) != receipt["msiSha256"]:
-        raise ValueError("U1 MSI changed after build")
-    layout = WORK / "u1-readback.wxs"
-    if stage == "unpack":
-        subprocess.run([str(wix_tools() / "dark.exe"), "-nologo", "-x", str(EXTRACT), str(msi),
-                        "-o", str(layout)], check=True)
-        return
+def unpack_installer(msi, layout, extract):
+    subprocess.run([str(wix_tools() / "dark.exe"), "-nologo", "-x", str(extract), str(msi),
+                    "-o", str(layout)], check=True)
+
+
+def verify_installer_payload(receipt, layout, extract):
     product = ElementTree.parse(layout).find(".//{*}Product")
     install = product.find(".//{*}Directory[@Id='INSTALLFOLDER']")
     paths = {"NativeExe": receipt["candidate"]}
@@ -161,7 +157,20 @@ def readback(helpers, stage):
     for name in receipt["files"]:
         if name != receipt["candidate"]:
             paths["R" + uuid.uuid5(uuid.UUID(receipt["upgradeCode"]), name).hex] = name
-    runtime.verify_files(install, EXTRACT / "File", paths, receipt["files"])
+    runtime.verify_files(install, extract / "File", paths, receipt["files"])
+    return paths
+
+
+def readback(helpers, stage):
+    receipt = json.loads((OUTPUT / "u1-qa-verified.json").read_bytes())
+    msi = OUTPUT / receipt["msi"]
+    if msi.stat().st_size != receipt["msiBytes"] or helpers.sha(msi) != receipt["msiSha256"]:
+        raise ValueError("U1 MSI changed after build")
+    layout = WORK / "u1-readback.wxs"
+    if stage == "unpack":
+        unpack_installer(msi, layout, EXTRACT)
+        return
+    paths = verify_installer_payload(receipt, layout, EXTRACT)
     provenance = {
         "sourceRevision": os.environ["GITHUB_SHA"],
         "run": os.environ["GITHUB_RUN_ID"],
