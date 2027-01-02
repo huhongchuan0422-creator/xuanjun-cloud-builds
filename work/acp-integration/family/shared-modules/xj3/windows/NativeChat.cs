@@ -1172,11 +1172,309 @@ partial class Workspace {
   Func<bool> scope=UnifiedScreenLifetime(thread);
   Func<bool> active=authorized;
   authorized=()=>active()&&scope();
-#endif
+  DesktopSkydive.Show(this,authorized,traditional,window=>screenDialog=window,()=>OpenVisionPanel(authorized));
+#else
   DesktopSkydive.Show(this,authorized,traditional,window=>screenDialog=window);
+#endif
  }
 
 #if UNIFIED
+ void OpenVisionPanel(Func<bool> authorized){
+  if(!authorized()||screenDialog!=null)return;
+  StopChatDictation();
+  var scope=VisionScope();
+  if(scope!=null&&!scope())return;
+  var panel=new VisionPanel(this,()=>authorized()&&(scope==null||scope()),scope==null?null:VisionDestination());
+  screenDialog=panel.Dialog;
+  try{panel.Dialog.ShowDialog();}
+  finally{
+   panel.Dispose();
+   if(screenDialog==panel.Dialog)screenDialog=null;
+  }
+ }
+
+ sealed class VisionPanel:IDisposable {
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  static extern bool SetForegroundWindow(IntPtr window);
+  [System.Runtime.InteropServices.DllImport("user32.dll")]
+  static extern IntPtr GetForegroundWindow();
+  internal readonly Window Dialog;
+  readonly Workspace owner;
+  readonly Func<bool> authorized;
+  readonly bool modelAvailable;
+  readonly TextBlock status=Text("先选择一个窗口。仅在提问时将该窗口的画面和问题发送到所选模型。");
+  readonly TextBlock selected=Text("未选择窗口",14,true);
+  readonly TextBlock suggestion=Text("");
+  readonly TextBlock usage=Text("",13);
+  readonly TextBox input=new TextBox{MinHeight=54,MaxHeight=120,AcceptsReturn=true,
+   TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(8)};
+  readonly Image preview=new Image{MaxHeight=210,Stretch=Stretch.Uniform};
+  readonly CheckBox localScroll=new CheckBox{Content="允许语音直接滚动所选窗口",Margin=new Thickness(4,6,4,6)};
+  readonly CheckBox voiceQuestions=new CheckBox{Content="允许连续语音提问并逐句发送所选窗口画面",Margin=new Thickness(4,6,4,6)};
+  readonly Button pick,ask,listen,pause,cancel,confirm;
+  readonly System.Windows.Threading.DispatcherTimer watch=new System.Windows.Threading.DispatcherTimer{
+   Interval=TimeSpan.FromMilliseconds(300)};
+  VisionWindowCapture.Target target;
+  VisionVoice voice;
+  System.Threading.CancellationTokenSource request;
+  VisionReply proposal;
+  byte[] digest;
+  bool paused,disposed,acting;
+
+  internal VisionPanel(Workspace owner,Func<bool> authorized,string destination){
+   this.owner=owner;this.authorized=authorized;
+   modelAvailable=!String.IsNullOrWhiteSpace(destination);
+   Dialog=new Window{Owner=owner,Title="内置看屏协助",Width=460,Height=Math.Min(720,SystemParameters.WorkArea.Height*.9),
+    MinWidth=350,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,
+    Background=Brushes.White,Language=owner.Language,FlowDirection=owner.FlowDirection};
+   var frame=new DockPanel{Margin=new Thickness(15)};
+   var controls=new WrapPanel();
+   listen=Btn("开启语音",ToggleVoice);
+   pause=Btn("暂停",()=>Pause(!paused));
+   cancel=Btn("取消本次",()=>Interrupt("已取消本次操作。"));
+   controls.Children.Add(listen);controls.Children.Add(pause);controls.Children.Add(cancel);
+   controls.Children.Add(Btn("停止协助",Dialog.Close));
+   Add(frame,controls,Dock.Bottom);
+   var body=new StackPanel();
+   frame.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+    HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+   body.Children.Add(Text(modelAvailable?destination:"本机语音滚动",15,true));
+   body.Children.Add(selected);
+   pick=Btn("选择窗口",Pick);
+   body.Children.Add(pick);
+   body.Children.Add(localScroll);
+   localScroll.Unchecked+=(s,e)=>{
+    if(voiceQuestions.IsChecked!=true)StopVoice();
+    Interrupt("已关闭直接滚动。");
+   };
+   localScroll.Checked+=(s,e)=>Paint();
+   if(modelAvailable){
+    body.Children.Add(voiceQuestions);
+    voiceQuestions.Checked+=(s,e)=>{
+     StopVoice();
+     Interrupt("请核对所选窗口和模型，再开启语音。");
+    };
+    voiceQuestions.Unchecked+=(s,e)=>{
+     StopVoice();
+     Interrupt("语音已关闭，不再发送画面。");
+    };
+   }
+   body.Children.Add(Text("说“向上滚动”或“向下滚动”仅在本机操作。可说暂停协助、继续协助、取消或停止协助。",13));
+   body.Children.Add(Text(modelAvailable?
+    "每次提问会发送所选窗口的一帧画面，按所选模型计量。仅勾选直接滚动时，语音只在本机处理。点击及输入需手动确认。":
+    "如需分析画面或操作其他控件，请先在对话中选择支持图片的模型。",13));
+   if(modelAvailable)body.Children.Add(input);
+   ask=owner.Primary("发送画面并提问",()=>Ask(input.Text));
+   if(modelAvailable)body.Children.Add(ask);
+   body.Children.Add(status);body.Children.Add(usage);body.Children.Add(preview);
+   body.Children.Add(suggestion);
+   confirm=owner.Primary("确认执行本次操作",Execute);
+   body.Children.Add(confirm);
+   System.Windows.Automation.AutomationProperties.SetName(input,"本次看屏问题");
+   System.Windows.Automation.AutomationProperties.SetName(preview,"所选窗口画面");
+   System.Windows.Automation.AutomationProperties.SetLiveSetting(status,System.Windows.Automation.AutomationLiveSetting.Polite);
+   Dialog.Content=frame;
+   Dialog.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Dialog.Close();}};
+   Dialog.Closed+=(s,e)=>Dispose();
+   input.TextChanged+=(s,e)=>{if(proposal!=null)ClearProposal();Paint();};
+   watch.Tick+=(s,e)=>{
+    if(!authorized()){Dialog.Close();return;}
+    if(target!=null&&!VisionWindowCapture.IsCurrent(target)){
+     StopVoice();target=null;paused=false;
+     localScroll.IsChecked=false;voiceQuestions.IsChecked=false;
+     selected.Text="请重新选择窗口";
+     Interrupt("窗口已关闭或身份已变化，协助已中止。");
+    }
+   };
+   Dialog.Loaded+=(s,e)=>watch.Start();
+   Paint();
+  }
+  bool Current(){return !disposed&&Dialog.IsVisible&&authorized()&&target!=null&&VisionWindowCapture.IsCurrent(target);}
+  void Paint(){
+   bool ready=target!=null&&!paused&&request==null;
+   pick.IsEnabled=request==null&&!paused;
+   input.IsReadOnly=request!=null;
+   ask.IsEnabled=ready&&!String.IsNullOrWhiteSpace(input.Text);
+   confirm.Visibility=proposal==null?Visibility.Collapsed:Visibility.Visible;
+   confirm.IsEnabled=ready&&proposal!=null;
+   cancel.IsEnabled=request!=null||proposal!=null;
+   pause.IsEnabled=target!=null;
+   pause.Content=paused?"继续":"暂停";
+   localScroll.IsEnabled=target!=null&&!paused&&request==null;
+   voiceQuestions.IsEnabled=target!=null&&!paused;
+   listen.IsEnabled=voice!=null||(ready&&(voiceQuestions.IsChecked==true||localScroll.IsChecked==true));
+   listen.Content=voice==null?"开启语音":"关闭语音";
+  }
+  void Pick(){
+   if(request!=null||!authorized())return;
+   StopVoice();Interrupt("请选择窗口。");
+   target=null;localScroll.IsChecked=false;voiceQuestions.IsChecked=false;
+   selected.Text="未选择窗口";Paint();
+   try{
+    var picked=VisionWindowCapture.Pick(Dialog);
+    if(picked==null||disposed||!authorized())return;
+    target=picked;selected.Text=picked.Title;
+    status.Text=modelAvailable?"已选定窗口。可手动提问或开启语音。":"已选定窗口。请先勾选允许语音滚动，再开启语音。";
+   }catch(Exception){status.Text="无法选择窗口，请重试。";}
+   Paint();
+  }
+  void StopVoice(){
+   var old=voice;voice=null;
+   if(old!=null)old.Dispose();
+  }
+  void ToggleVoice(){
+   if(voice!=null){StopVoice();Interrupt("语音已关闭。");return;}
+   if(!Current()||paused||request!=null)return;
+   VisionVoice channel=null;
+   channel=new VisionVoice(
+    line=>Dialog.Dispatcher.BeginInvoke(new Action(()=>{if(voice==channel&&Current())Hear(line);})),
+    failure=>Dialog.Dispatcher.BeginInvoke(new Action(()=>{
+     if(voice==channel){StopVoice();Interrupt(failure);}
+    })));
+   voice=channel;
+   status.Text="正在听取语音指令。说“停止协助”关闭。";
+   channel.Start(Dialog.Language.IetfLanguageTag);
+   Paint();
+  }
+  void Hear(string line){
+   if(line=="停止协助"){Dialog.Close();return;}
+   if(line=="暂停协助"){Pause(true);return;}
+   if(line=="继续协助"){if(paused)Pause(false);return;}
+   if(paused)return;
+   if(line=="取消"){Interrupt("已取消本次操作。");return;}
+   if(request!=null)return;
+   string command=line.Trim().TrimEnd('。','！','.','!').Trim().ToLowerInvariant();
+   bool up=command=="向上滚动"||command=="向上滾動"||command=="scroll up";
+   bool down=command=="向下滚动"||command=="向下滾動"||command=="scroll down";
+   if(up||down){
+    if(localScroll.IsChecked==true)RunAction(new VisionReply{Type=up?"scroll_up":"scroll_down"},true);
+    else status.Text="请先勾选允许语音直接滚动。";
+    return;
+   }
+   if(!modelAvailable||voiceQuestions.IsChecked!=true)return;
+   if(proposal!=null){
+    if((proposal.Type=="scroll_up"&&line=="确认向上滚动")||
+       (proposal.Type=="scroll_down"&&line=="确认向下滚动"))Execute();
+    return;
+   }
+   Ask(line);
+  }
+  void Pause(bool value){
+   paused=value;
+   Interrupt(value?(voice==null?"已暂停。":"已暂停，仅监听继续和停止指令。"):"已继续，请重新提问。");
+  }
+  void ClearProposal(){
+   proposal=null;digest=null;suggestion.Text="";preview.Source=null;
+  }
+  void Interrupt(string notice){
+   if(request!=null){
+    request.Cancel();
+    notice+=acting?" 请核对原窗口是否已执行。":" 已发出的请求可能产生用量。";
+   }
+   ClearProposal();status.Text=notice;Paint();
+  }
+  void Preview(byte[] frame){
+   using(var source=new MemoryStream(frame,false)){
+    var image=new System.Windows.Media.Imaging.BitmapImage();
+    image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+    image.StreamSource=source;image.EndInit();image.Freeze();preview.Source=image;
+   }
+  }
+  static byte[] Hash(byte[] frame){using(var hash=SHA256.Create())return hash.ComputeHash(frame);}
+  async void Ask(string question){
+   if(!modelAvailable||!Current()||paused||request!=null||String.IsNullOrWhiteSpace(question))return;
+   ClearProposal();usage.Text="";
+   var subject=target;
+   var source=request=new System.Threading.CancellationTokenSource();
+   var token=source.Token;
+   byte[] frame=null;
+   bool submitted=false;
+   status.Text="正在读取所选窗口…";Paint();
+   try{
+    frame=await Task.Run(()=>VisionWindowCapture.Capture(subject),token);
+    if(token.IsCancellationRequested||!Current())return;
+    Preview(frame);
+    status.Text="正在向所选模型提问…";
+    submitted=true;
+    var result=await owner.AskVisionAsync(frame,question,token);
+    if(token.IsCancellationRequested||!Current())return;
+    usage.Text=result.Usage;
+    status.Text=result.Text;
+    if(result.Type=="answer")return;
+    if(result.X<0||result.Y<0||result.X>=subject.Width||result.Y>=subject.Height){
+     status.Text="目标位置超出所选窗口，未执行。";return;
+    }
+    var action=result.Type=="click"?"点击":result.Type=="type"?"输入文字":
+     result.Type=="scroll_up"?"向上滚动":"向下滚动";
+    suggestion.Text="待确认 · "+action+" ("+result.X+", "+result.Y+")"+
+     (result.Type=="type"?"\n"+result.Value:"")+
+     (voice!=null&&result.Type.StartsWith("scroll_",StringComparison.Ordinal)?"\n可说“确认"+action+"”。":"");
+    digest=Hash(frame);proposal=result;
+   }catch(Exception){
+    if(!token.IsCancellationRequested&&Current())status.Text=submitted?
+     "未确认模型回复，请核对用量。":"无法读取所选窗口，请确认窗口可见。";
+   }finally{
+    if(frame!=null)Array.Clear(frame,0,frame.Length);
+    source.Dispose();request=null;if(!disposed)Paint();
+   }
+  }
+  void Execute(){
+   if(!Current()||paused||request!=null||proposal==null)return;
+   RunAction(proposal,false);
+  }
+  async void RunAction(VisionReply action,bool directScroll){
+   if(!Current()||paused||request!=null)return;
+   var subject=target;var expected=digest;
+   var focus=subject.CapturedFocus;int width=subject.Width,height=subject.Height;
+   ClearProposal();
+   var source=request=new System.Threading.CancellationTokenSource();
+   var token=source.Token;
+   byte[] before=null,after=null;
+   status.Text="正在核对窗口与画面…";Paint();
+   try{
+    if(GetForegroundWindow()!=subject.Window){
+     if(!Dialog.IsActive||!SetForegroundWindow(subject.Window)){
+      status.Text="请将原窗口切到前台后重新提问。";return;
+     }
+     await Task.Delay(150,token);
+    }
+    if(!Current()||token.IsCancellationRequested)return;
+    before=await Task.Run(()=>VisionWindowCapture.Capture(subject),token);
+    if(!Current()||token.IsCancellationRequested)return;
+    if(directScroll){
+     if(voice==null||localScroll.IsChecked!=true)return;
+     action.X=subject.Width/2;action.Y=subject.Height/2;
+     expected=Hash(before);
+    }else if(GetForegroundWindow()!=subject.Window||focus!=subject.CapturedFocus||
+       width!=subject.Width||height!=subject.Height||!Hash(before).SequenceEqual(expected)){
+     status.Text="画面或焦点已变化，请重新提问。";return;
+    }
+    acting=true;
+    await Task.Run(()=>VisionWindowActions.Execute(subject,action.Type,action.X,action.Y,action.Value,token),token);
+    if(!Current()||token.IsCancellationRequested)return;
+    await Task.Delay(200,token);
+    if(!Current()||token.IsCancellationRequested)return;
+    after=await Task.Run(()=>VisionWindowCapture.Capture(subject),token);
+    if(!Current()||token.IsCancellationRequested)return;
+    Preview(after);
+    status.Text=Hash(after).SequenceEqual(expected)?"操作后画面未变化，请核对。":"画面已更新，请核对结果。";
+   }catch(Exception){
+    if(!token.IsCancellationRequested&&Current())status.Text=acting?
+     "未能核实操作结果，请检查原窗口。":"未能核实目标窗口，未执行。";
+   }finally{
+    if(before!=null)Array.Clear(before,0,before.Length);
+    if(after!=null)Array.Clear(after,0,after.Length);
+    acting=false;source.Dispose();request=null;if(!disposed)Paint();
+   }
+  }
+  public void Dispose(){
+   if(disposed)return;
+   disposed=true;watch.Stop();
+   if(request!=null)request.Cancel();
+   StopVoice();ClearProposal();target=null;
+  }
+ }
+
  // Keep rounded strokes inside each button's layout slot at fractional display scales.
  static readonly ControlTemplate ComposerButton=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(
   SoftButtonMarkup.Replace("<Border x:Name=", "<Border Margin='1,0' SnapsToDevicePixels='False' x:Name=")
