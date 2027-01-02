@@ -405,7 +405,15 @@ partial class Workspace {
         var cancel=Btn("返回管理列表",()=>dialog.DialogResult=false);
         cancel.IsCancel=true;
         buttons.Children.Add(cancel);
-        var save=EnterprisePrimary("保存",()=>{});save.IsEnabled=!preserveSharedExperience;
+        var save=EnterprisePrimary("保存",()=>{});
+        Action updateSave=()=>{
+            var label=name.Text.Trim();
+            save.IsEnabled=!preserveSharedExperience&&label.Length>0&&!String.IsNullOrWhiteSpace(role.Text)&&
+                !data.employees.Any(x=>x.id!=item.id&&String.Equals(x.name,label,StringComparison.OrdinalIgnoreCase));
+        };
+        name.TextChanged+=(s,e)=>updateSave();
+        role.TextChanged+=(s,e)=>updateSave();
+        updateSave();
         buttons.Children.Add(save);
         footer.Children.Add(buttons);
         form.Margin=new Thickness(22,22,22,0);

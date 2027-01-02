@@ -1054,6 +1054,8 @@ partial class Workspace {
             title.Text=enterpriseLanguageIndex==0?name.Replace("查询",""):SettingText(name);
             organization.Text=SettingText(agency);
             open.Content=enterpriseLanguageIndex==0?"打开官方查询":SettingText("前往官网 ↗");
+            System.Windows.Automation.AutomationProperties.SetName(open,
+                open.Content+" · "+title.Text+" · "+organization.Text);
         });
         row.Children.Add(info);
         row.Children.Add(open);
@@ -3603,7 +3605,7 @@ partial class Workspace {
     void UpdateGiftEntry(EnterpriseClient.Item plan){
         enterpriseGiftPlan=plan;
         if(enterpriseGiftEntry!=null){
-            enterpriseGiftEntry.Visibility=plan!=null&&!plan.issued&&!plan.claimedElsewhere?Visibility.Visible:Visibility.Collapsed;
+            enterpriseGiftEntry.Visibility=plan!=null&&plan.voucherAvailable!=false&&!plan.issued&&!plan.claimedElsewhere?Visibility.Visible:Visibility.Collapsed;
             RefreshGiftEntry();
         }
     }
@@ -3629,6 +3631,10 @@ partial class Workspace {
             catch(Exception){return;}
             if(account!=owner||returnToWallet!=null&&(origin!=enterprisePageSurface||!origin.IsLoaded))return;
             UpdateGiftEntry(plan);
+            if(plan==null||plan.voucherAvailable==false){
+                if(openedFromHeader)ShowLocalizedNotice(()=>SettingText("暂未取得企业券记录。"));
+                return;
+            }
             if(openedFromHeader){
                 var page=AccountPage(SettingText("企业专属抵扣券"));
                 page.Children[0].Visibility=page.Children[1].Visibility=Visibility.Collapsed;
@@ -3677,9 +3683,8 @@ partial class Workspace {
                         HorizontalAlignment=edge,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(-7,0,-7,0),IsHitTestVisible=false});
                 detail.Children.Add(ticketArea);
                 detail.Children.Add(EnterpriseLabel(SettingText("领取条件"),16,true));
-                long minimum=plan.minimumFirstTopupFen>0?plan.minimumFirstTopupFen:100000;
-                string threshold=enterpriseLanguageIndex==0&&!plan.firstTopupQualified?
-                    "企业钱包首笔储值实际到账满人民币 "+(minimum/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元。":FirstTopupCondition(plan);
+                string threshold=enterpriseLanguageIndex==0&&plan.firstTopupAvailable!=false&&plan.firstTopupQualified==false&&plan.minimumFirstTopupFen>0?
+                    "企业钱包首笔储值实际到账满人民币 "+(plan.minimumFirstTopupFen/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元。":FirstTopupCondition(plan);
                 var terms=EnterpriseLabel("1. 录入至少两名已绑定并启用的员工（不含管理员）。\n2. 通过企业认证。\n3. "+threshold);
                 detail.Children.Add(terms);
                 detail.Children.Add(EnterpriseLabel("三项均满足后自动发放到企业钱包，同一认证主体限领一次。"));
@@ -3710,7 +3715,7 @@ partial class Workspace {
                 }
                 return;
             }
-            if(plan.issued||plan.claimedElsewhere)return;
+            if(plan.issued||plan.claimedElsewhere||plan.verificationAvailable==false||plan.firstTopupAvailable==false)return;
             var popup=new Window{FontFamily=NativeTypeface,FontSize=NativeBody,Owner=this,Title=SettingText("企业大礼包"),Width=460,SizeToContent=SizeToContent.Height,
                 ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
             var form=new StackPanel{Margin=new Thickness(28)};
@@ -3946,7 +3951,7 @@ partial class Workspace {
         Action<EnterpriseClient.Item> applyPlan=plan=>{
             if(enterprise.SessionRevision!=settingsRevision||!ReferenceEquals(account,settingsAccount)||
                 account==null||account.id!=owner||account.role!="admin"||enterprisePageLocaleRefresh!=refreshLabels)return;
-            verified=plan.verified;
+            verified=plan==null||plan.verificationAvailable==false?null:plan.verified;
             if(currentSettingsSection=="certification"){
                 refreshLabels();
                 return;
@@ -4427,15 +4432,20 @@ partial class Workspace {
         await EnterpriseSettings();
     }
     string FirstTopupCondition(EnterpriseClient.Item plan){
-        long minimum=plan!=null&&plan.minimumFirstTopupFen>0?plan.minimumFirstTopupFen:100000;
-        return String.Format(SettingText(plan!=null&&plan.firstTopupQualified?
-            "首笔充值已达 {0} 要求。":"还需本企业首笔充值实际到账至少 {0}。"),Yuan(minimum));
+        if(plan==null||plan.firstTopupAvailable==false||plan.minimumFirstTopupFen<=0||
+           (plan.firstTopupAvailable==true&&!plan.firstTopupQualified.HasValue))return SettingText("暂未取得首笔充值达标情况。");
+        return String.Format(SettingText(plan.firstTopupQualified==true?
+            "首笔充值已达 {0} 要求。":"还需本企业首笔充值实际到账至少 {0}。"),Yuan(plan.minimumFirstTopupFen));
     }
     string GiftStatus(EnterpriseClient.Item plan){
-        if(plan.issued)return String.Format(SettingText("企业已认证 · 企业专属券剩余 {0}，长期有效。"),Yuan(plan.remaining));
+        if(plan.verificationAvailable==false||!plan.verified.HasValue)return SettingText("暂未取得企业认证状态。");
+        if(plan.voucherAvailable==false)return SettingText("暂未取得企业券记录。");
+        if(plan.issued&&plan.verified==true)return plan.reportedRemaining>=0?
+            String.Format(SettingText("企业已认证 · 企业专属券剩余 {0}，长期有效。"),Yuan(plan.remaining)):
+            SettingText("暂未取得可用余额。");
         if(plan.claimedElsewhere)return SettingText("该营业执照已领取过企业专属抵扣券。");
-        if(!plan.verified)return SettingText("待识别营业执照。");
-        return plan.firstTopupQualified?SettingText("企业已认证（执照已识别并查重），录入至少 2 名员工后自动发券。"):SettingText("已认证");
+        if(plan.verified==false)return SettingText("待识别营业执照。");
+        return plan.firstTopupAvailable!=false&&plan.firstTopupQualified==true?SettingText("企业已认证（执照已识别并查重），录入至少 2 名员工后自动发券。"):SettingText("已认证");
     }
     async Task EnterpriseLicense(StackPanel body,Action<EnterpriseClient.Item> applyPlan,Action<Action> translate){
         var companyLabel=EnterpriseLabel("",BodySize);body.Children.Add(companyLabel);
@@ -4494,19 +4504,23 @@ partial class Workspace {
         recognize.Template=EnterpriseButtonFace;recognize.Margin=new Thickness(0,0,0,-3);
         row.Children.Add(recognize);
         translate(()=>{
-            bool verified=lastPlan!=null&&lastPlan.verified;
+            bool verificationUnknown=lastPlan!=null&&(lastPlan.verificationAvailable==false||!lastPlan.verified.HasValue);
+            bool verified=lastPlan!=null&&!verificationUnknown&&lastPlan.verified==true;
             companyLabel.Text=verified?account.company+" · "+(enterpriseLanguageIndex==0?"营业执照识别和查重已完成":SettingText("已认证")):
                 enterpriseLanguageIndex==0?"企业名称":SettingText("公司名称");
             companyLabel.Margin=verified?new Thickness(0,2,0,12):new Thickness(0,0,0,1);
-            companyField.Visibility=row.Visibility=verified?Visibility.Collapsed:Visibility.Visible;
+            companyField.Visibility=row.Visibility=verified||verificationUnknown?Visibility.Collapsed:Visibility.Visible;
             fileLabel.Text=SettingText("营业执照");
             fileButton.Template=enterpriseLanguageIndex==0?EnterpriseFileFace:EnterpriseButtonFace;
             if(selectedFile==null){
                 fileButton.Tag="未选择任何文件";
                 fileButton.Content=enterpriseLanguageIndex==0?"选择文件　未选择任何文件":SettingText("选择营业执照");
             }
-            note.Visibility=noteKey!=null?Visibility.Visible:Visibility.Collapsed;
-            topupCondition.Visibility=Visibility.Collapsed;
+            note.Visibility=noteKey!=null||lastPlan!=null&&(verificationUnknown||
+                lastPlan.voucherAvailable==false||lastPlan.issued&&!(lastPlan.reportedRemaining>=0))?Visibility.Visible:Visibility.Collapsed;
+            topupCondition.Visibility=lastPlan!=null&&(lastPlan.firstTopupAvailable==false||
+                lastPlan.firstTopupAvailable==true&&(!lastPlan.firstTopupQualified.HasValue||lastPlan.minimumFirstTopupFen<=0))?
+                Visibility.Visible:Visibility.Collapsed;
             country.ToolTip=SettingText("注册国家或地区二字代码");
             topupCondition.Text=FirstTopupCondition(lastPlan);
             countryLabel.Text=SettingText("注册地");
@@ -4519,7 +4533,11 @@ partial class Workspace {
         try{
             var plan=await enterprise.Send(new{action="enterprise_plan"});
             UpdateGiftEntry(plan);
-            if(account!=null&&account.id==owner){lastPlan=plan;noteKey=null;applyPlan(plan);}
+            if(account!=null&&account.id==owner){
+                lastPlan=plan;
+                noteKey=plan==null?"暂未取得企业认证状态。":null;
+                applyPlan(plan);
+            }
         }catch(Exception){
             if(account!=null&&account.id==owner){noteKey="暂时无法查询领券进度，请稍后重新打开设置。";note.Text=SettingText(noteKey);note.Visibility=Visibility.Visible;}
         }
@@ -5149,12 +5167,13 @@ partial class Workspace {
         var associated=new StackPanel();
         if(data.outstanding!=0)associated.Children.Add(outstanding);
         Func<long?,string> walletAmount=fen=>fen.HasValue?Yuan(fen.Value):"—";
-        var plan=data.enterprisePlan;
+        var plan=data.planAvailable==false?null:data.enterprisePlan;
         if(plan!=null){
             var fee=EnterpriseLabel("",BodySize);
             translate(()=>{
                 var copy=String.Format(WalletText("本期维护费预估 · 基础费 {0} · 员工席位 {1} · 可抵 {2} · 预计应付 {3}"),
-                    walletAmount(plan.baseFee),walletAmount(plan.seatFee),walletAmount(plan.deduction),walletAmount(plan.due));
+                    walletAmount(plan.baseFee),walletAmount(plan.seatFee),walletAmount(plan.voucherAvailable==false?null:plan.deduction),
+                    walletAmount(plan.voucherAvailable==false?null:plan.due));
                 int field=copy.LastIndexOf(" · ",StringComparison.Ordinal);
                 if(field<0){fee.Text=copy;return;}
                 var labelAndAmount=new List<string>();
@@ -5164,7 +5183,11 @@ partial class Workspace {
             });
             fee.TextWrapping=TextWrapping.Wrap;
             associated.Children.Add(fee);
-            if(plan.issued){
+            if(plan.voucherAvailable==false||!plan.issued.HasValue){
+                var unavailable=EnterpriseLabel("",BodySize);
+                translate(()=>unavailable.Text=SettingText("暂未取得企业券记录。"));
+                associated.Children.Add(unavailable);
+            }else if(plan.issued==true){
                 var voucher=EnterpriseLabel("",SectionSize,true);
                 translate(()=>voucher.Text=enterpriseLanguageIndex==0?"人民币 "+walletAmount(plan.remaining)+
                     (plan.remaining.HasValue&&System.Text.RegularExpressions.Regex.IsMatch(plan.usdtQuote??"",@"\A[0-9]{1,12}\.[0-9]{2}\z")?"　等值 "+plan.usdtQuote+" USDT":""):

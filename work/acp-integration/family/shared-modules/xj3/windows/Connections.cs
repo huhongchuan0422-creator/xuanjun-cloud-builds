@@ -146,9 +146,13 @@ partial class Workspace {
   connections.Children.Clear();
   var titles=grants.GroupBy(x=>x.Project).ToDictionary(g=>g.Key,g=>g.First().Title);
   var refresh=Btn(SettingsCopy("刷新设置"),async()=>await RefreshAccount());
-  if(titles.Count==0&&session!=null&&SourceReady(session.Applications,"projects")){
-   connections.Children.Add(Text(SettingsCopy("当前没有已授权项目。"),14));
-  }else if(items==null||items.Any(x=>x.uses.Any(u=>!titles.ContainsKey(u.project)))){
+  var viewState=session==null?null:session.Applications;
+  if(!SourceReady(viewState,"projects")||viewState.projects==null){
+   connections.Children.Add(Text(ProjectOverviewText("暂时无法读取项目清单"),14));
+  }else if(viewState.projects.Length==0){
+   connections.Children.Add(Text(ProjectOverviewText("当前没有已授权项目"),14));
+  }else if(!SourceReady(viewState,"settings")||items==null||viewState.projects.Any(p=>!titles.ContainsKey(p.id))||
+           items.Any(x=>x.uses.Any(u=>!titles.ContainsKey(u.project)))){
    connections.Children.Add(Text(SettingsCopy("暂未取得项目设置，请刷新重试。"),14));
   }else if(items.Length==0){
    connections.Children.Add(Text(SettingsCopy("当前项目无需额外配置。"),14));

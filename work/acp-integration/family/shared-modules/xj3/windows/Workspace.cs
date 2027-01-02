@@ -1892,9 +1892,7 @@ partial class Workspace:Window{
  };
  var workspace=session==null?null:session.Applications;
  var dispatch=workspace==null?null:workspace.dispatch;
- addAction("客户跟进",session==null?"请先登录":!SourceReady(workspace,"projects")?"暂未取得项目授权":
-  featureButtons.Keys.Any(f=>f.Id=="customer-consulting-followup"&&authorized!=null&&authorized(f))?
-   null:"暂无获授权的客户跟进项目",ShowCustomerFollowup);
+ addAction("客户跟进",CustomerFollowupStatus(workspace),ShowCustomerFollowup);
  addAction("订单任务",session==null?"请先登录":dispatch==null||dispatch.isExample||dispatch.expires<=Now()||
   dispatch.tasks==null||dispatch.agents==null?"暂未取得调度记录":null,OpenMyDispatchTasks);
  }
@@ -1902,6 +1900,13 @@ partial class Workspace:Window{
  }
  void OpenMyDispatchTasks(){
   RenderViewCore("任务调度中心",()=>Task.Run(()=>ReadCatalog()),null,true);
+ }
+ string CustomerFollowupStatus(CenterSession.ProjectList workspace){
+  if(session==null)return "请先登录";
+  if(!SourceReady(workspace,"projects")||workspace.projects==null)return ProjectOverviewText("暂时无法读取项目清单");
+  if(workspace.projects.Length==0)return "暂无获授权的客户跟进项目";
+  if(featureButtons.Keys.Any(f=>f.Id=="customer-consulting-followup"&&authorized!=null&&authorized(f)))return null;
+  return "项目已读取，暂未取得客户跟进功能。";
  }
  void ShowCustomerFollowup(){
   var owner=session;
@@ -1920,9 +1925,9 @@ partial class Workspace:Window{
   var title=Text(Translate("客户跟进"),21,true);
   title.Margin=new Thickness(4,8,4,6);panel.Children.Add(title);
   if(entries.Length==0){
-   if(owner==null)panel.Children.Add(Text(Translate("请先登录")));
-   else if(!SourceReady(owner.Applications,"projects")){
-    panel.Children.Add(Text(Translate("暂未取得项目授权")));
+   var workspace=owner==null?null:owner.Applications;
+   panel.Children.Add(Text(Translate(CustomerFollowupStatus(workspace))));
+   if(owner!=null){
     Button retry=null;
     retry=Btn(Translate("刷新客户跟进项目"),async()=>{
      if(session!=owner||generation!=epoch||currentView!="经营助手"||!panel.Children.Contains(retry))return;
@@ -1933,7 +1938,7 @@ partial class Workspace:Window{
      }
     });
     panel.Children.Add(retry);
-   }else panel.Children.Add(Text(Translate("暂无获授权的客户跟进项目")));
+   }
    return;
   }
   foreach(var feature in entries)panel.Children.Add(Btn(feature.Title,()=>enter(feature)));

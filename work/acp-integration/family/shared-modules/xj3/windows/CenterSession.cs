@@ -53,7 +53,7 @@ partial class Workspace {
    catch(Expired){Check();return new ProjectSnapshot(null,new Feature[0],null,false);}
    if(view==null||view.user_id!=account||view.schemaVersion!=1)throw new InvalidDataException();
    if(view.sources==null||view.projects==null)throw new InvalidDataException();
-   if(view.sources["projects"]!="ready"){
+   if(!SourceReady(view,"projects")){
     if(view.projects.Length!=0)throw new InvalidDataException();
     return new ProjectSnapshot(view,new Feature[0],null,false);
    }
@@ -62,21 +62,24 @@ partial class Workspace {
     if(!System.Text.RegularExpressions.Regex.IsMatch(p.draft_scope??"",@"\A[a-f0-9]{64}\z")||p.revision<=0||String.IsNullOrWhiteSpace(p.role)||String.IsNullOrWhiteSpace(p.id)||String.IsNullOrWhiteSpace(p.title))throw new InvalidDataException();
     rows.Add(new Feature(p.id,p.draft_scope,"notes",p.title,"项目资料","项目笔记"));
    }
-   string state;
-   Setting[] settings=null;
-   if(view.sources.TryGetValue("settings",out state)&&state=="ready"&&view.settings!=null){
-    var keys=new HashSet<string>();
-    foreach(var item in view.settings){
-     if(item==null||!keys.Add(item.capability)||!KnownSetting(item)||item.uses==null||item.uses.Length==0)throw new InvalidDataException();
-     var seen=new HashSet<string>();
-     foreach(var u in item.uses){
-      if(u==null||!seen.Add(u.project)||u.required<1||u.configured<0||u.configured>u.required||
-         !Array.Exists(view.projects,x=>x.id==u.project&&x.revision.ToString(System.Globalization.CultureInfo.InvariantCulture)==u.revision))throw new InvalidDataException();
-     }
+   // An unavailable or inconsistent settings projection cannot grant configuration access.
+   // Keep the separately verified project list and its original authority.
+   view.settings=VerifiedProjectSettings(view);
+   return new ProjectSnapshot(view,rows.ToArray(),view.settings,true);
+  }
+  static Setting[] VerifiedProjectSettings(ProjectList view){
+   if(!SourceReady(view,"settings")||view.settings==null)return null;
+   var keys=new HashSet<string>();
+   foreach(var item in view.settings){
+    if(item==null||!keys.Add(item.capability)||!KnownSetting(item)||item.uses==null||item.uses.Length==0)return null;
+    var seen=new HashSet<string>();
+    foreach(var u in item.uses){
+     if(u==null||!seen.Add(u.project)||u.required<1||u.configured<0||u.configured>u.required||
+        !Array.Exists(view.projects,x=>x.id==u.project&&x.revision.ToString(System.Globalization.CultureInfo.InvariantCulture)==u.revision))return null;
     }
-    settings=view.settings;
+    if(item.choices!=null&&Array.Exists(item.choices,c=>c==null||String.IsNullOrWhiteSpace(c.id)||String.IsNullOrWhiteSpace(c.label)))return null;
    }
-   return new ProjectSnapshot(view,rows.ToArray(),settings,true);
+   return view.settings;
   }
   public void ApplyProjectSnapshot(ProjectSnapshot value){
    Applications=value.View;Settings=value.Settings;

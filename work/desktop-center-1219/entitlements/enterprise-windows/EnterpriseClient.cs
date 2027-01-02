@@ -38,7 +38,7 @@ sealed partial class EnterpriseClient {
     public sealed class PlanSnapshot {
         public int seats;
         public long? baseFee,seatFee,deduction,due,remaining;
-        public bool issued;
+        public bool? issued,firstTopupAvailable,voucherAvailable,verificationAvailable;
         public string usdtQuote;
     }
     public sealed class PlanSpan {
@@ -72,10 +72,11 @@ sealed partial class EnterpriseClient {
         public long baseFee,seatFee,deduction,due,face,couponDeduction,netFee;
         public string benefit;
         public string[] availableBenefits;
-        public bool firstTopupQualified;
+        public bool? firstTopupAvailable,voucherAvailable,verificationAvailable,firstTopupQualified;
         public long minimumFirstTopupFen;
         public string faceCurrency,faceUsdtQuote;
-        public bool issued,verified,claimedElsewhere,saved;
+        public bool issued,claimedElsewhere,saved;
+        public bool? verified;
         public string usdtQuote;
         public string fullname,nickname;
         public int management;
@@ -137,7 +138,10 @@ sealed partial class EnterpriseClient {
         public long? geoRevision;
         public string geoWebsite, geoState, geoQuestion, geoDraft, geoFacts, geoReadAt, geoCheck, geoCheckedAt, geoExport;
 #endif
-        public int units,remaining;
+        public int units;
+        // Orders use an integer count. A plan without a voucher balance must stay unknown.
+        internal int? reportedRemaining;
+        public int remaining {get{return reportedRemaining.GetValueOrDefault();} set{reportedRemaining=value;}}
         public string accountState;
         public string call,caller,selfId;
         public Item[] participants;

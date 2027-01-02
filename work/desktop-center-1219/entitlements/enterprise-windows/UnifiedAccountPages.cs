@@ -397,12 +397,13 @@ partial class Workspace {
         var service=bills.wallet==null?null:bills.wallet.serviceBalance;
         if(service>=0)
             ((TextBlock)content.Children[1]).Text+="　服务包余额 "+Yuan(service.Value);
-        var plan=bills.enterprisePlan;
-        var coupon=plan!=null&&plan.issued&&plan.remaining>=0
+        var plan=bills.planAvailable==false?null:bills.enterprisePlan;
+        bool voucherKnown=plan!=null&&plan.voucherAvailable!=false&&plan.issued.HasValue;
+        var coupon=voucherKnown&&plan.issued==true&&plan.remaining>=0
             ?AppendUnifiedEnterpriseCoupon(body,company,plan.remaining.Value/100m):null;
         bool hasCoupon=coupon!=null;
         if(!hasCoupon){
-            string state=plan==null?"暂未取得企业券记录。":!plan.issued?"尚未发放。":"暂未取得可用余额。";
+            string state=SettingText(!voucherKnown?"暂未取得企业券记录。":plan.issued==false?"尚未发放。":"暂未取得可用余额。");
             coupon=Card(company+" · 企业抵扣券",state,body);
             BenefitCardStyle(coupon);
         }

@@ -177,28 +177,42 @@ partial class Workspace {
                     string service=Array.Find(new[]{"patent","copyright","trademark","geo"},key=>Equals(link.Tag,BusinessName(key)));
                     if(service!=null){
                         string original=ServiceListPrice(catalog,service);
-                        if(original.Length>0){
-                            var line=link.Content as DockPanel;
-                            if(line==null){
-                                line=new DockPanel();
-                                var unit=EnterpriseLabel("",12);unit.Tag="service-unit";
-                                Add(line,unit,Dock.Right);
-                                line.Children.Add(new TextBlock{Text=(string)link.Tag,Tag=link.Tag});
-                                link.Content=line;
-                                link.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                        var line=link.Content as DockPanel;
+                        if(line==null&&original.Length>0){
+                            line=new DockPanel();
+                            var unit=EnterpriseLabel("",12);unit.Tag="service-unit";
+                            Add(line,unit,Dock.Right);
+                            line.Children.Add(new TextBlock{Text=(string)link.Tag,Tag=link.Tag});
+                            link.Content=line;
+                            link.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                        }
+                        if(line!=null){
+                            var published=line.Children.OfType<TextBlock>().FirstOrDefault(t=>t.Tag is long);
+                            var perUnit=line.Children.OfType<TextBlock>().First(t=>Equals(t.Tag,"service-unit"));
+                            var listLabel=original.Length==0?null:EnterpriseLabel(original,12);
+                            if(listLabel!=null){
+                                listLabel.TextWrapping=TextWrapping.Wrap;
+                                listLabel.Foreground=Ink("#48627D");
+                                DockPanel.SetDock(listLabel,Dock.Bottom);
+                                line.Children.Insert(published==null?0:1,listLabel);
                             }
-                            var listLabel=EnterpriseLabel(original,12);
-                            unifiedServicePriceLabels.Add(()=>listLabel.Text=ServiceListPrice(catalog,service));
-                            listLabel.TextWrapping=TextWrapping.Wrap;
-                            listLabel.Foreground=Ink("#48627D");
-                            DockPanel.SetDock(listLabel,Dock.Bottom);
-                            line.Children.Insert(0,listLabel);
+                            var entry=link;
+                            unifiedServicePriceLabels.Add(()=>{
+                                if(listLabel!=null)listLabel.Text=ServiceListPrice(catalog,service);
+                                if(published!=null){
+                                    published.TextWrapping=TextWrapping.Wrap;
+                                    published.Text=CashierText("已发布价")+" "+Yuan((long)published.Tag)+UnitEstimate(catalog,service);
+                                }
+                                var prices=new[]{perUnit,listLabel,published}.Where(t=>t!=null).Select(t=>t.Text);
+                                System.Windows.Automation.AutomationProperties.SetHelpText(entry,String.Join(" · ",prices));
+                            });
                         }
                     }
                     if(link.Content is DockPanel)link.MinHeight=54.5;
                     navigationItems.Add(link);
                 }
                 ApplyEnterpriseNavigationLanguage();
+                foreach(var refresh in unifiedServicePriceLabels)refresh();
                 HighlightNavigation(currentNavigation);
                 services.Visibility=Visibility.Visible;
             });
