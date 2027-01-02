@@ -70,8 +70,8 @@ function assets(){
 function compile(){
   const manifest=read(join(shell,'AndroidManifest.xml'))
    .replace('<application ', '<uses-permission android:name="android.permission.RECORD_AUDIO"/>\n  <application ')
-   .replace(/android:versionCode="\d+"/,'android:versionCode="68"')
-   .replace(/android:versionName="[^"]+"/,'android:versionName="0.1.67"')
+   .replace(/android:versionCode="\d+"/,'android:versionCode="69"')
+   .replace(/android:versionName="[^"]+"/,'android:versionName="0.1.68"')
    .replace(`package="${native}"`,`package="${appId}"`)
    .replace('android:name=".NativeWorkspaceActivity"',`android:name="${native}.NativeWorkspaceActivity"`)
    .replace('android:label="玄钧AI新"','android:label="德州扑克私教 · 评审"')

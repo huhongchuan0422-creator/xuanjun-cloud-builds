@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -99,12 +100,22 @@ def main():
         run("node", "android/build.cjs")
         with apk.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        identity = subprocess.check_output(
+            [str(Path(env["COACH_ANDROID_BUILD_TOOLS"]) / "aapt2.exe"),
+             "dump", "badging", str(apk)], text=True
+        )
+        package = re.search(
+            r"^package: name='com\.xuanjun\.holdem\.review' versionCode='(\d+)' versionName='([^']+)'",
+            identity, re.MULTILINE
+        )
+        if not package:
+            raise RuntimeError("Unexpected review package identity")
         receipt = {
             "repository": env["GITHUB_REPOSITORY"],
             "commit": env["GITHUB_SHA"],
             "run": f'https://github.com/{env["GITHUB_REPOSITORY"]}/actions/runs/{env["GITHUB_RUN_ID"]}',
-            "version": "0.1.67",
-            "versionCode": 68,
+            "version": package[2],
+            "versionCode": int(package[1]),
             "file": apk.name,
             "bytes": apk.stat().st_size,
             "sha256": digest,
