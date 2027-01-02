@@ -40,6 +40,7 @@ jobs:
           if((Get-FileHash installed/*.msi).Hash -ne '49af498dfbea23b30afc080dba332f4a8df06b0c585980862d0f29f1d74707be'){throw 'Prior MSI changed'}
           python -B jobs/u1-windows/ci.py unpack
           if($LASTEXITCODE){exit $LASTEXITCODE}
+          Move-Item -LiteralPath candidate/u1-windows-cloud.json -Destination delta-work/original-u1-windows-cloud.json
           python -B jobs/u1-windows/ci.py test
           if($LASTEXITCODE){exit $LASTEXITCODE}
           @'
