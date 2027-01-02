@@ -1436,6 +1436,13 @@ partial class Workspace {
    }
    ClearProposal();status.Text=notice;Paint();
   }
+  void StopFailedQuestion(string notice){
+   if(voice!=null){
+    StopVoice();
+    notice+=" 已关闭语音，请核对后再开启。";
+   }
+   Interrupt(notice,false);
+  }
   void Preview(byte[] frame){
    using(var source=new MemoryStream(frame,false)){
     var image=new System.Windows.Media.Imaging.BitmapImage();
@@ -1465,6 +1472,10 @@ partial class Workspace {
     usage.Text=result.Usage;
     status.Text=result.Text;
     replyToKeep=result.Text+"\n"+result.Usage;
+    if(result.Type=="incomplete"){
+     StopFailedQuestion(result.Text);
+     return;
+    }
     if(result.Type=="answer")return;
     if(result.X<0||result.Y<0||result.X>=subject.Width||result.Y>=subject.Height){
      Interrupt("目标位置超出所选窗口，未执行。",false);return;
@@ -1483,8 +1494,8 @@ partial class Workspace {
     }
     digest=Hash(frame);proposal=result;
    }catch(Exception){
-    if(!token.IsCancellationRequested&&Current())Interrupt(submitted?
-     "未确认模型回复，请核对用量。":"无法读取所选窗口，请确认窗口可见。",false);
+    if(!token.IsCancellationRequested&&Current())StopFailedQuestion(submitted?
+     "未确认模型回复，请核对用量。":"无法读取所选窗口，请确认窗口可见。");
    }finally{
     if(frame!=null)Array.Clear(frame,0,frame.Length);
     askingModel=false;source.Dispose();request=null;ContinueSpeech();

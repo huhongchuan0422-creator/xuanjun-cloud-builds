@@ -535,9 +535,9 @@ partial class Workspace {
             var settings=ChooseCustomerEnterpriseProfile(owner.Id);
             if(!current())return;
             if(settings==null){advice.Text="当前 AI 服务暂不可用。内容未发送。";return;}
-            var target=settings.Model+" · "+CustomerModelEndpoint(settings.Endpoint).Authority+" · "+settings.Protocol;
+            var target=settings.Model+" · "+CustomerModelEndpoint(settings.Endpoint).Authority;
             if(!ConfirmEnterpriseAction("确认核对本案准备进度",UnifiedOwner(member.org)+"\n"+target+
-                "\n仅向该客户接口发送下列状态和核对问题，由客户接口计费。不提交申请，不扣办理次数。\n"+facts,"发送核对")){
+                "\n仅向所选模型发送下列状态和核对问题，由本人连接的服务计费。不扣企业余额，不提交申请，不扣办理次数。\n"+facts,"发送核对")){
                 if(current())advice.Text="已取消，未发送。";
                 return;
             }
@@ -562,7 +562,7 @@ partial class Workspace {
             bool native=CustomerRawOnly(settings.Protocol);
             data=native?CustomerNativeTextPayload(settings,prompt,null,ValidateCustomerDestination(settings)):
                 CustomerModelPayload(settings.Model,prompt,false,protocol:settings.Protocol);
-            advice.Text="正在请求客户接口…";
+            advice.Text="正在核对准备进度…";
             sent=true;
             var response=await SendCustomerModel(settings,data,token);
             if(!current())return;

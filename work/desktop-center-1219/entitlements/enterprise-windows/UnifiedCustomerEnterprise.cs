@@ -186,25 +186,44 @@ partial class Workspace {
     }
 
     CustomerModelSettings ChooseCustomerEnterpriseProfile(string owner){
-        var protocols=new[]{(string)null,CustomerMessages,CustomerGenerateContent}
-            .Where(protocol=>HasCustomerEnterpriseProfile(owner,protocol)).ToArray();
-        if(protocols.Length==0)return null;
-        if(protocols.Length==1&&protocols[0]==null)return ReadCustomerModel(owner);
+        var protocols=new[]{(string)null,CustomerMessages,CustomerGenerateContent};
+        var labels=new Dictionary<int,string>();
+        var bindings=new Dictionary<int,string>();
+        for(int slot=0;slot<protocols.Length;slot++){
+            CustomerModelSettings profile;
+            try{profile=ReadCustomerProfile(owner,protocols[slot]);}
+            catch(Exception){continue;}
+            if(profile==null)continue;
+            labels.Add(slot,profile.Model+" · "+CustomerModelEndpoint(profile.Endpoint).Authority);
+            bindings.Add(slot,CustomerDraftBinding(profile));
+        }
+        if(labels.Count==0)throw new InvalidDataException();
+        var slots=labels.Keys.OrderBy(i=>i).ToArray();
         var body=new StackPanel{Margin=new Thickness(16)};
-        var dialog=new Window{Title="选择企业客户连接",Owner=this,Content=body,Width=420,
+        var dialog=new Window{Title="选模型",Owner=this,Content=body,Width=420,
             SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         var options=new ComboBox{Name="EnterpriseCustomerProtocol",MinHeight=32};
-        foreach(var protocol in protocols)
-            options.Items.Add(protocol==null?"OpenAI 兼容":protocol==CustomerMessages?"Claude Messages":"Gemini generateContent");
+        System.Windows.Automation.AutomationProperties.SetName(options,"已保存的本人直连模型");
+        foreach(int slot in slots){
+            var label=labels[slot];
+            if(labels.Values.Count(s=>String.Equals(s,label,StringComparison.OrdinalIgnoreCase))>1)
+                label="连接 "+(slot+1)+" · "+label;
+            options.Items.Add(label);
+        }
         body.Children.Add(options);
+        body.Children.Add(Text("使用本人已保存的模型，由本人连接的服务计费，不扣企业余额。",13));
         var controls=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
         var cancel=Btn("取消",()=>dialog.DialogResult=false);cancel.IsCancel=true;
         var next=Primary("继续",()=>dialog.DialogResult=options.SelectedIndex>=0);
         next.Name="EnterpriseCustomerProtocolContinue";next.IsEnabled=false;
         options.SelectionChanged+=(s,e)=>next.IsEnabled=options.SelectedIndex>=0;
         controls.Children.Add(cancel);controls.Children.Add(next);body.Children.Add(controls);
-        return dialog.ShowDialog()==true?ReadCustomerProfile(owner,protocols[options.SelectedIndex]):null;
+        if(dialog.ShowDialog()!=true)return null;
+        int selected=slots[options.SelectedIndex];
+        var latest=ReadCustomerProfile(owner,protocols[selected]);
+        if(latest==null||CustomerDraftBinding(latest)!=bindings[selected])throw new InvalidDataException();
+        return latest;
     }
 
     static CustomerModelSettings ReadBoundEnterpriseProfile(string owner,CustomerChatSelection selection){
@@ -226,7 +245,7 @@ partial class Workspace {
         if(selection==null&&(employee==null&&!UnifiedFresh(item)||!CustomerEnterpriseScope(owner,item)||
            !HasCustomerEnterpriseProfile(owner.Id,null)&&!HasCustomerEnterpriseProfile(owner.Id,CustomerMessages)&&
            !HasCustomerEnterpriseProfile(owner.Id,CustomerGenerateContent)))return;
-        var button=ChatNavigation(selection!=null?"新建企业对话":employee==null?"客户直连":"基础岗位直连",()=>{
+        var button=ChatNavigation(selection!=null?"新建企业对话":"选模型",()=>{
             if(!CustomerEnterpriseScope(owner,item)||item.Unified.Busy){
                 if(chatThread==item&&!item.Unified.Busy)chatHint.Text="请先切回本对话所属企业。";
                 return;
@@ -241,9 +260,15 @@ partial class Workspace {
             var destination=CustomerModelEndpoint(settings.Endpoint).Authority;
             var description=employee==null?"仅发送新私聊内容。":
                 "本次为 "+employee.Name+" 的基础岗位对话。将发送员工名称、岗位、部门和新私聊内容，不发送工作记忆或知识库。";
-            if(!ConfirmEnterpriseAction("新建客户直连私聊",org+" · "+settings.Model+"\n"+destination+" · "+settings.Protocol+
-                "\n使用本人保存在本机的客户连接，由客户接口计费。"+description+"不会带入原会话、草稿或本机附件。","新建私聊")||
+            if(!ConfirmEnterpriseAction("新建私聊",org+" · "+settings.Model+"\n"+destination+
+                "\n由本人连接的服务计费，不扣企业余额。"+description+"不会带入原会话、草稿或本机附件。","新建私聊")||
                 !CustomerEnterpriseScope(owner,item)||employee!=item.Unified.Employee||employee==null&&!UnifiedFresh(item))return;
+            CustomerModelSettings latest;
+            try{latest=ReadCustomerProfile(owner.Id,CustomerRawOnly(settings.Protocol)?settings.Protocol:null);}
+            catch(Exception){latest=null;}
+            if(latest==null||CustomerDraftBinding(latest)!=CustomerDraftBinding(settings)){
+                chatHint.Text="模型连接已变化，请重新选择。原对话已保留。";return;
+            }
             var thread=CreateChat(generalChat,"");
             BindUnifiedChat(thread,item.Unified.Org);
             SelectCustomerConnection(owner,thread,settings);

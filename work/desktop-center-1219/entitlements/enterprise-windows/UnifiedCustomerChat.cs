@@ -115,7 +115,7 @@ partial class Workspace {
             catch(System.Net.WebException){
                 token.ThrowIfCancellationRequested();
                 if(!current())throw new OperationCanceledException();
-                return new VisionReply{Text="未能确认回复，请先核对本次用量。",Usage=meter.Summary()};
+                return new VisionReply{Type="incomplete",Text="未能确认回复，请先核对本次用量。",Usage=meter.Summary()};
             }
             token.ThrowIfCancellationRequested();
             if(!current())throw new OperationCanceledException();
@@ -126,7 +126,7 @@ partial class Workspace {
                 CustomerStreamText(response,settings.Model,settings.Protocol,out status,false);
             string usage=meter.Summary();
             if(!String.IsNullOrEmpty(response.ProviderRequestId))usage+=" 核对号 "+response.ProviderRequestId;
-            if(String.IsNullOrWhiteSpace(answer))return new VisionReply{Text=status,Usage=usage};
+            if(String.IsNullOrWhiteSpace(answer))return new VisionReply{Type="incomplete",Text=status,Usage=usage};
             return ReadVisionReply(answer,usage);
         }finally{Array.Clear(payload,0,payload.Length);}
     }

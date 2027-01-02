@@ -1409,7 +1409,7 @@
         final ConversationList.Entry entry=conversations.active;
         final View frame=root;
         final boolean personal=thread==null&&conversations.ordinary(entry);
-        final CustomerSettings.ModelChoice choice=personal?topicModels.get(entry):null;
+        final CustomerSettings.ModelChoice choice=topicModels.get(entry);
         field.setSaveEnabled(false);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         final String account=host.personalAccount();
@@ -1423,7 +1423,7 @@
         new Thread(()->{
             if(!current.getAsBoolean())return;
             CustomerSettings.Selection selection=null;
-            if(personal){
+            if(personal||thread!=null&&choice!=null){
                 try{selection=CustomerSettings.forChat(a,account,choice);}
                 catch(Exception unavailable){/* Keep existing drafts untouched. */}
             }
@@ -1542,13 +1542,18 @@
         java.util.function.BooleanSupplier signedIn=host.currentChat();
         if(!signedIn.getAsBoolean())return;
         LinearLayout body=col();
+        final CompanyThread origin=companyThread;
+        final ConversationList records=origin==null?conversations:origin.records;
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=origin==null?null:
+            host.privateAuthority(origin.member,origin.employee);
         TextView note=text("正在读取已保存的模型…",14,INK,false);
         body.addView(note);
         dialog("选模型",body);
         Dialog window=overlay;
         java.util.function.BooleanSupplier visible=()->overlay==window&&window.isShowing()&&root==frame&&
-            signedIn.getAsBoolean()&&active("chat")&&companyThread==null&&entry==conversations.active&&
-            conversations.ordinary(entry)&&!entry.sending&&pendingPicker==null&&!host.frozen();
+            signedIn.getAsBoolean()&&active(origin==null?"chat":"company-chat")&&companyThread==origin&&entry==records.active&&
+            (origin==null?records.ordinary(entry):origin.belongs(account,host.selectedCompany()))&&
+            !entry.sending&&pendingPicker==null&&!host.frozen();
         new Thread(()->{
             try{
                 List<CustomerSettings.ModelChoice> choices=CustomerSettings.choices(a,account);
@@ -1557,25 +1562,39 @@
                     if(choices.isEmpty()){
                         note.setText("暂未取得当前账号可用的模型连接，请稍后再试。");return;
                     }
-                    note.setText("仅切换本话题。各模型的草稿、附件和历史分别保留。");
+                    note.setText(origin==null?"仅切换本话题。各模型的草稿、附件和历史分别保留。":
+                        "尚未接通企业额度。可明确选择本人已授权的模型开新私聊，由本人连接计费，原话题内容不会转交。");
                     for(CustomerSettings.ModelChoice choice:choices){
                         boolean selected=choice.matches(selection)&&CustomerSettings.isCurrent(a,account,selection);
                         String label=choice.model+" · "+choice.destination;
                         if(choices.stream().anyMatch(other->other!=choice&&choice.model.equals(other.model)&&
                                 choice.destination.equals(other.destination)))
                             label+=" · 连接 "+(choices.indexOf(choice)+1);
+                        final String destination=label;
                         TextView option=button((selected?"当前已选 · ":"")+label,selected,()->{
                             if(!visible.getAsBoolean())return;
                             if(selected){window.dismiss();return;}
+                            Runnable apply=()->{
+                            if(!visible.getAsBoolean())return;
                             for(int i=1;i<body.getChildCount();i++)body.getChildAt(i).setEnabled(false);
                             note.setText("正在核对所选模型…");
                             new Thread(()->{
                                 try{
                                     CustomerSettings.Selection checked=CustomerSettings.forChat(a,account,choice);
+                                    UnifiedMembership.PrivateAccess grant=authority==null?UnifiedMembership.PrivateAccess.ALLOWED:authority.get();
                                     a.runOnUiThread(()->{
                                         if(!visible.getAsBoolean())return;
-                                        if(!CustomerSettings.isCurrent(a,account,checked)){
+                                        if(grant!=UnifiedMembership.PrivateAccess.ALLOWED){
+                                            window.dismiss();companyChatDenied(origin,grant);return;
+                                        }
+                                        if(!choice.matches(checked)||!CustomerSettings.isCurrent(a,account,checked)){
                                             note.setText("模型连接已变化，请关闭后重新选择。");return;
+                                        }
+                                        if(origin!=null){
+                                            CompanyThread fresh=new CompanyThread(account,origin.member,checked.revision,origin.employee);
+                                            topicModels.put(fresh.records.active,choice);
+                                            companyThreads.add(0,fresh);
+                                            window.dismiss();companyThread=fresh;open("company-chat");return;
                                         }
                                         topicModels.put(entry,choice);
                                         window.dismiss();
@@ -1587,6 +1606,15 @@
                                     });
                                 }
                             },"U1-select-model").start();
+                            };
+                            if(origin==null){apply.run();return;}
+                            body.removeAllViews();body.addView(note);
+                            note.setText(origin.member.company+" · "+destination+
+                                "\n使用本人的模型连接，由本人连接计费，不扣企业额度。仅发送新私聊中你主动提交的内容"+
+                                (origin.employee==null?"。":"及数字员工的名称、岗位和部门。")+
+                                "不复制旧记录、草稿或附件。");
+                            body.addView(button("确认使用本人连接并新建私聊",true,apply),lp(-1,-2,8));
+                            body.addView(button("取消",false,window::dismiss),lp(-1,-2,8));
                         });
                         option.setSingleLine(false);
                         option.setMinHeight(dp(44));
@@ -1624,8 +1652,10 @@
         field.setPadding(dp(5),0,dp(8),0);
         inputRow.addView(field,weight(dp(51)));
         LinearLayout controls=line();
-        final boolean modelReady=thread==null&&selection!=null&&conversations.ordinary(entry)&&conversations.local!=null;
-        String connectionStatus=modelReady?"当前模型："+selection.profile.model:thread!=null?
+        final boolean modelReady=selection!=null&&(thread==null?conversations.ordinary(entry)&&conversations.local!=null:
+            thread.belongs(host.personalAccount(),host.selectedCompany())&&thread.revision.equals(selection.revision)&&
+                topicModels.get(entry)!=null&&topicModels.get(entry).matches(selection));
+        String connectionStatus=modelReady?(thread==null?"当前模型：":"本人连接计费 · ")+selection.profile.model:thread!=null?
             "本机尚未取得企业模型连接。草稿仅在本次登录期间暂存。":
             "AI 对话暂不可用，仍可编写草稿。";
         if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
@@ -1656,7 +1686,7 @@
         LinearLayout submission=line();
         TextView models=button("选模型",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
-            if(thread==null&&conversations.ordinary(entry)){
+            if(thread!=null||conversations.ordinary(entry)){
                 showTopicModels(entry,selection);return;
             }
             LinearLayout body=col();
@@ -1725,10 +1755,15 @@
             CustomerSettings.Selection selection,java.util.function.BooleanSupplier accountCurrent){
         final String account=host.personalAccount();
         final View frame=root;
-        final ConversationList.Drafts store=conversations.local;
+        final CompanyThread thread=companyThread;
+        final ConversationList records=thread==null?conversations:thread.records;
+        final ConversationList.Drafts store=records.local;
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> verify=thread==null?null:
+            host.privateAuthority(thread.member,thread.employee);
         final java.util.function.BooleanSupplier samePage=()->accountCurrent.getAsBoolean()&&root==frame&&
-            active("chat")&&companyThread==null&&entry==conversations.active&&conversations.ordinary(entry)&&
-            store==conversations.local;
+            active(thread==null?"chat":"company-chat")&&companyThread==thread&&entry==records.active&&
+            (thread==null?records.ordinary(entry)&&store!=null&&store==records.local:
+                thread.belongs(account,host.selectedCompany())&&thread.revision.equals(selection.revision));
         final java.util.function.BooleanSupplier current=()->samePage.getAsBoolean()&&
             CustomerSettings.isCurrent(a,account,selection);
         status.setOnClickListener(view->{
@@ -1773,9 +1808,18 @@
             Runnable storageFailed=()->a.runOnUiThread(()->{
                 if(current.getAsBoolean())status.setText("暂未保存本机用量核对记录。");
             });
-            CustomerTurn turn=new CustomerTurn(a,account,selection,samePage,null,()->{});
-            turn.beforeDispatch=()->store.beforeSend(pending);
-            turn.cancelledBeforeSend=()->store.resolve(request,!question.isEmpty(),storageFailed);
+            final java.util.concurrent.atomic.AtomicReference<UnifiedMembership.PrivateAccess> lastAccess=
+                new java.util.concurrent.atomic.AtomicReference<>(UnifiedMembership.PrivateAccess.UNAVAILABLE);
+            CustomerTurn turn=new CustomerTurn(a,account,selection,samePage,verify==null?null:()->{
+                UnifiedMembership.PrivateAccess access=verify.get();
+                lastAccess.set(access);return access==UnifiedMembership.PrivateAccess.ALLOWED;
+            },()->{
+                if(thread!=null&&samePage.getAsBoolean())companyChatDenied(thread,lastAccess.get());
+            },thread==null?null:thread.employee);
+            if(thread==null){
+                turn.beforeDispatch=()->store.beforeSend(pending);
+                turn.cancelledBeforeSend=()->store.resolve(request,!question.isEmpty(),storageFailed);
+            }
             running[0]=turn;entry.sending=true;entry.asked.add(digest);
             field.setEnabled(false);paint.run();
             status.setText("正在向 "+selection.profile.model+" 发送…");
@@ -1797,12 +1841,16 @@
             },result->{
                 if(!current.getAsBoolean()||running[0]!=turn)return;
                 main.removeView(partial);running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
-                entry.receipt=DirectReceipt.describe(result,selection.profile.model);entry.latestReceipt=entry.receipt;
+                entry.receipt=(thread==null?"":"本人连接计费 · ")+DirectReceipt.describe(result,selection.profile.model);
+                entry.latestReceipt=entry.receipt;
                 boolean complete=DirectReceipt.complete(result,selection.profile.model);
                 if(complete){
-                    conversations.receive(question,result.text);entry.documents.clear();
-                    if(result.usage!=null){entry.asked.remove(digest);store.resolve(request,false,storageFailed);}
-                    open("chat");
+                    records.receive(question,result.text);entry.documents.clear();
+                    if(result.usage!=null){
+                        entry.asked.remove(digest);
+                        if(thread==null)store.resolve(request,false,storageFailed);
+                    }
+                    open(thread==null?"chat":"company-chat");
                 }else{field.setEnabled(true);status.setText(entry.receipt);paint.run();}
             },failure->{
                 if(running[0]!=turn)return;
@@ -1997,21 +2045,35 @@
         dialog("看屏协助",body);
         final Dialog window=overlay;
         final ScrollView chat=scroll;
+        final View pageRoot=root;
+        final ConversationList.Drafts drafts=conversations.local;
         window.getWindow().setGravity(Gravity.BOTTOM);
         window.getWindow().setDimAmount(.12f);
         class Session {
             android.speech.SpeechRecognizer listener;
             Runnable request;
             VoiceEvents turn;
+            android.app.AlertDialog preview;
             boolean ended,paused;
             boolean current(){
                 return !ended&&account.getAsBoolean()&&!host.frozen()&&active("chat")&&companyThread==null&&
-                    conversations.active==entry&&chat==scroll&&field.isAttachedToWindow()&&pendingPicker==null;
+                    root==pageRoot&&conversations.local==drafts&&conversations.active==entry&&chat==scroll&&
+                    field.isAttachedToWindow()&&pendingPicker==null;
             }
             boolean visible(){return current()&&overlay==window&&window.isShowing()&&body.hasWindowFocus();}
+            boolean canAttach(){
+                return current()&&overlay==window&&window.isShowing()&&!entry.sending&&selected!=null&&
+                    selected.revision.equals(entry.customerRevision)&&selected.binding.equals(entry.customerBinding)&&
+                    CustomerSettings.isCurrent(a,host.personalAccount(),selected);
+            }
+            void closePreview(){
+                android.app.AlertDialog old=preview;
+                preview=null;
+                if(old!=null)old.dismiss();
+            }
             void previewFrame(){
-                if(!visible()||paused||entry.sending||selected==null||!selected.revision.equals(entry.customerRevision)||
-                   !selected.binding.equals(entry.customerBinding)||chat.getChildCount()==0)return;
+                if(!visible()||paused||preview!=null||chat.getChildCount()==0)return;
+                if(!canAttach()){status.setText("请先核对当前对话和模型，未读取画面。");return;}
                 stopVoice();
                 int width=chat.getWidth(),height=chat.getHeight();
                 if(width<=0||height<=0)return;
@@ -2019,6 +2081,8 @@
                 try{
                     android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
                     canvas.drawColor(android.graphics.Color.WHITE);
+                    if(chat.getClipToPadding())canvas.clipRect(chat.getPaddingLeft(),chat.getPaddingTop(),
+                            width-chat.getPaddingRight(),height-chat.getPaddingBottom());
                     View content=chat.getChildAt(0);
                     canvas.translate(content.getLeft()-chat.getScrollX(),content.getTop()-chat.getScrollY());
                     content.draw(canvas);
@@ -2027,22 +2091,37 @@
                 }
                 android.widget.ImageView picture=new android.widget.ImageView(a);
                 picture.setImageBitmap(bitmap);picture.setAdjustViewBounds(true);
-                android.app.AlertDialog preview=new android.app.AlertDialog.Builder(a)
+                android.app.AlertDialog sheet=new android.app.AlertDialog.Builder(a)
                     .setTitle("仅添加这张画面 · "+selected.profile.model)
                     .setView(picture).setNegativeButton("取消",null)
-                    .setPositiveButton("加入附件",(ignored,which)->{
-                        if(!current()||!window.isShowing()||overlay!=window||entry.sending||
-                           !selected.revision.equals(entry.customerRevision)||!selected.binding.equals(entry.customerBinding))return;
-                        try{
-                            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
-                            if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
-                            entry.documents.add(CustomerFiles.chatFrame(out.toByteArray()));
-                        }catch(java.io.IOException failure){status.setText("未能添加画面，请重试。");return;}
-                        keepPersonalDraft(entry);end();open("chat");
-                    }).create();
-                preview.setOnDismissListener(ignored->{picture.setImageDrawable(null);bitmap.recycle();});
-                window.setOnDismissListener(ignored->{preview.dismiss();end();});
-                preview.show();
+                    .setPositiveButton("加入附件",null).create();
+                preview=sheet;
+                sheet.setOnDismissListener(ignored->{
+                    if(preview==sheet)preview=null;
+                    // The renderer can still hold a frame after dismissal. Drop references, don't recycle a displayed bitmap.
+                    picture.setImageDrawable(null);
+                });
+                try{sheet.show();}
+                catch(android.view.WindowManager.BadTokenException expired){
+                    picture.setImageDrawable(null);preview=null;end();return;
+                }
+                picture.getViewTreeObserver().addOnWindowFocusChangeListener(focused->{
+                    if(preview==sheet&&(!focused||!canAttach()))closePreview();
+                });
+                sheet.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+                    if(preview!=sheet||!sheet.isShowing()||!picture.hasWindowFocus())return;
+                    if(!canAttach()){closePreview();status.setText("对话或模型已变化，未添加画面。");return;}
+                    try{
+                        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                        if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
+                        CustomerFiles.Item item=CustomerFiles.chatFrame(out.toByteArray());
+                        if(!canAttach()){closePreview();return;}
+                        entry.documents.add(item);
+                    }catch(java.io.IOException failure){
+                        closePreview();status.setText("未能添加画面，请重试。");return;
+                    }
+                    keepPersonalDraft(entry);end();open("chat");
+                });
             }
             void stopVoice(){
                 if(request!=null&&pendingDictation==request)pendingDictation=null;
@@ -2057,7 +2136,7 @@
             }
             void end(){
                 if(ended)return;
-                ended=true;stopVoice();
+                ended=true;closePreview();stopVoice();
                 if(window.isShowing())window.dismiss();
             }
             String normalize(String phrase){
@@ -2210,7 +2289,15 @@
         });
         voice.setOnClickListener(v->session.microphone());
         stop.setOnClickListener(v->session.end());
-        window.setOnDismissListener(ignored->session.end());
+        View.OnAttachStateChangeListener lifetime=new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){}
+            public void onViewDetachedFromWindow(View v){session.end();}
+        };
+        field.addOnAttachStateChangeListener(lifetime);
+        window.setOnDismissListener(ignored->{
+            field.removeOnAttachStateChangeListener(lifetime);
+            session.end();
+        });
         body.getViewTreeObserver().addOnWindowFocusChangeListener(focused->{
             if(!focused&&session.listener!=null){session.stopVoice();status.setText("语音已暂停。");}
         });
