@@ -212,8 +212,7 @@ partial class Workspace {
         };
         var actions=new WrapPanel();
         actions.Children.Add(IdentityChoiceButton(WalletCopy("加入企业"),ShowMembershipInvitations));
-        if(account==null)
-            actions.Children.Add(IdentityChoiceButton(WalletCopy("新建企业"),ShowEnterpriseApplication));
+        actions.Children.Add(IdentityChoiceButton(WalletCopy("新建企业"),ShowEnterpriseApplication));
         actions.Children.Add(reload);
         form.Children.Add(actions);
         identityPopup.Child=new Border{Width=328,Child=form,Background=Ink("#ffffff"),

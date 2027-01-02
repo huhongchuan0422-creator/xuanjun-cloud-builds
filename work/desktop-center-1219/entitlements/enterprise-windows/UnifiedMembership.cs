@@ -81,7 +81,8 @@ partial class Workspace {
 
     void ShowEnterpriseApplication(){
         var owner=session;
-        if(owner==null||account!=null||membershipDialog!=null)return;
+        if(owner==null||membershipDialog!=null)return;
+        var origin=account;
         identityPopup.IsOpen=false;
         var draft=enterpriseApplicationDrafts.GetOrCreateValue(owner);
         try{if(draft.RequestId==null)RestoreEnterpriseCreation(owner.Id,draft);}
@@ -96,7 +97,7 @@ partial class Workspace {
             FontFamily=NativeTypeface,FontSize=BodySize,Language=Language,FlowDirection=FlowDirection,
             Background=Brushes.White,Width=Math.Min(500,SystemParameters.WorkArea.Width),
             SizeToContent=SizeToContent.Height,Content=form};
-        Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==owner&&account==null;
+        Func<bool> current=()=>membershipDialog==dialog&&dialog.IsVisible&&session==owner&&account==origin;
         form.Children.Add(Text(title,SectionSize,true));
         var instructions=Text(WalletCopy("输入企业名称，即可用当前账号创建并进入企业版。"));
         instructions.TextWrapping=TextWrapping.Wrap;
@@ -164,10 +165,10 @@ partial class Workspace {
                     return;
                 }
                 EnterpriseClient.Item member;
-                if(!memberships.TryGetValue(draft.Organization,out member)||member.role!="admin")
+                if(membershipStatus==MembershipReadFailed||!memberships.TryGetValue(draft.Organization,out member)||member.role!="admin")
                     throw new UnauthorizedAccessException();
                 await ApplyIdentitySelection(draft.Organization,true);
-                if(session==owner&&account!=null&&account.org==draft.Organization&&account.role=="admin"){
+                if(session==owner&&SameMember(account,member)&&account.role=="admin"&&HasUnifiedMember(member)){
                     try{
                         ClearEnterpriseCreation(owner.Id,draft.RequestId);
                         draft.Text="";draft.Organization=null;draft.RequestId=null;draft.Status=null;
