@@ -1,0 +1,31 @@
+name: Retain verified U1 Windows QA MSI as draft
+on:
+  push:
+    branches: [qa/u1-235-016-candidate]
+    paths:
+      - '.github/workflows/u1-windows-retain-qa.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: archive-u1-windows-53235191318
+  cancel-in-progress: false
+jobs:
+  retain:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Retain only the verified original MSI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XJ_CLOUD_ONLY: '1'
+        run: |
+          root="$(mktemp -d "$RUNNER_TEMP/u1-retain.XXXXXX")"
+          mkdir "$root/work" "$root/out" "$root/extract"
+          XJ_WORK="$root/work" XJ_OUT="$root/out" XJ_EXTRACT="$root/extract" python3 -B jobs/u1-windows/retain_msi.py
