@@ -138,6 +138,8 @@ partial class Workspace {
    var coupon=verified==null?null:verified.coupon;
    bool activeNew=coupon!=null&&coupon.currency=="CNY"&&coupon.usable&&coupon.expires>Now()&&coupon.expires<253401000000L&&coupon.remainingFen>0&&coupon.remainingFen<=100000&&coupon.remainingUses>0&&coupon.remainingUses<=5;
    bool activeInvites=invites!=null&&invites.nextExpiry>Now()&&invites.nextExpiry<253401000000L&&invites.faceFen==10000&&invites.count>0&&invites.count<=50;
+   if(activeNew&&(nextExpiry==0||coupon.expires<nextExpiry))nextExpiry=coupon.expires;
+   if(activeInvites&&(nextExpiry==0||invites.nextExpiry.Value<nextExpiry))nextExpiry=invites.nextExpiry.Value;
    long available=(activeNew?coupon.remainingFen:0)+(activeInvites?invites.faceFen*invites.count:0);
    decimal? fx=WalletReferenceRate(report);
    var vouchers=verified==null?null:verified.walletVouchers;

@@ -821,7 +821,17 @@ partial class Workspace {
   AddUnifiedIdentityButton(head);
 #endif
   refreshAccount.Tick+=async(s,e)=>{if(IsActive)await RefreshAccount(true);};
-  expireBenefit.Tick+=(s,e)=>{if(welcome!=null&&Now()>=welcomeEnd)DismissWelcome();if(nextExpiry!=0&&Now()>=nextExpiry)RefreshWalletText();if(appExpiry>0&&Now()>=appExpiry)DrawApplications();if(workExpiry>0&&Now()>=workExpiry)DrawWork();if(dispatchExpiry>0&&Now()>=dispatchExpiry)DrawTasks();};
+  expireBenefit.Tick+=(s,e)=>{
+   var now=Now();
+   if(welcome!=null&&now>=welcomeEnd)DismissWelcome();
+   if(nextExpiry!=0&&now>=nextExpiry){
+    nextExpiry=0;
+    RefreshWalletText();
+   }
+   if(appExpiry>0&&now>=appExpiry)DrawApplications();
+   if(workExpiry>0&&now>=workExpiry)DrawWork();
+   if(dispatchExpiry>0&&now>=dispatchExpiry)DrawTasks();
+  };
   Deactivated+=(s,e)=>{
    DismissWelcome();SaveNote();accountGeneration++;balance=null;RefreshPromotion();
    // Keep a public project-loading card on the workbench, never the previous account-backed cards.
