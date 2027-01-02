@@ -1,0 +1,489 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+
+partial class Workspace {
+    StackPanel unifiedRail,unifiedPersonal,unifiedManagement;
+    Button unifiedChatButton,unifiedProjectsButton,unifiedMessagesButton;
+    Border unifiedBusinessBody;
+    ChatThread unifiedSettingsThread;
+    int unifiedBusinessRevision=-1;
+    const string UnifiedBusinessView="企业业务";
+
+    Button UnifiedRailLink(string caption,string icon){
+        var link=Nav(caption,caption,icon);
+        // Fit the approved 24-unit drawings into the original 16-DIP icon slots.
+        var path=(System.Windows.Shapes.Path)((StackPanel)link.Content).Children[0];
+        path.Stretch=Stretch.Uniform;
+        path.StrokeStartLineCap=path.StrokeEndLineCap=PenLineCap.Round;
+        // The three shared shortcuts have their own selection state, independent of the logo.
+        links.Remove(caption);
+        link.Margin=new Thickness(8,0,8,0);
+        PaintNavigationLink(link,false,false,false,false);
+        return link;
+    }
+    void SelectUnifiedShortcut(Button selected){
+        PaintNavigationLink(unifiedChatButton,selected==unifiedChatButton,false,false,false);
+        PaintNavigationLink(unifiedProjectsButton,selected==unifiedProjectsButton,false,false,false);
+        PaintNavigationLink(unifiedMessagesButton,selected==unifiedMessagesButton,false,false,false);
+    }
+    void TranslateUnifiedShortcuts(){
+        if(unifiedChatButton==null)return;
+        foreach(var pair in new[]{Tuple.Create(unifiedChatButton,"对话"),Tuple.Create(unifiedProjectsButton,"项目"),
+                                 Tuple.Create(unifiedMessagesButton,"消息")}){
+            string label=WalletCopy(pair.Item2);
+            ((TextBlock)((StackPanel)pair.Item1.Content).Children[1]).Text=label;
+            pair.Item1.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(pair.Item1,label);
+        }
+        if(session==null)return;
+        int language=Math.Max(0,languages.SelectedIndex);
+        if(language!=enterpriseLanguageIndex){
+            enterpriseLanguageIndex=language;
+            if(UnifiedBusinessActive())ApplyEnterpriseLanguage();
+        }
+        UpdateIdentityCaption();
+        unifiedNewChat=null;
+        DrawChatList();
+    }
+    void InitializeUnifiedRail(){
+        unifiedRail=(StackPanel)projectTree.Parent;
+        var railScroll=(ScrollViewer)unifiedRail.Parent;
+        railScroll.SizeChanged+=(sender,args)=>{
+            if(!args.HeightChanged||args.NewSize.Height>=args.PreviousSize.Height||account==null)return;
+            var selected=navigationItems.FirstOrDefault(item=>item.IsVisible&&Equals(item.Tag,currentNavigation));
+            if(selected!=null)selected.BringIntoView();
+        };
+        unifiedPersonal=(StackPanel)projectCaption.Parent;
+        unifiedChatButton=UnifiedRailLink("对话","M8 20l-5 2 1-6a9 9 0 1 1 4 4M8 11h.5m3.5 0h.5m3.5 0h.5");
+        unifiedProjectsButton=UnifiedRailLink("项目","M2 6h8l2 2h10v12H2z M2 6V4h7l2 2");
+        unifiedMessagesButton=UnifiedRailLink("消息","M3 4h18v14H9l-5 3v-3H3z M7 9h10M7 13h6");
+        unifiedChatButton.Margin=new Thickness(8,10,8,0);
+        enterpriseNavigationRoot=new StackPanel{Margin=new Thickness(2,0,2,0)};
+        enterpriseNavigationRoot.SetBinding(IsEnabledProperty,new Binding("IsEnabled"){Source=enterpriseLayout});
+        unifiedRail.Children.Insert(0,unifiedChatButton);
+        unifiedRail.Children.Insert(1,enterpriseNavigationRoot);
+        unifiedRail.Children.Insert(2,unifiedProjectsButton);
+        unifiedRail.Children.Insert(unifiedRail.Children.IndexOf(chatList),unifiedMessagesButton);
+        projectTree.AddHandler(Button.ClickEvent,new RoutedEventHandler((s,e)=>{
+            if(active!=null)SelectUnifiedShortcut(unifiedProjectsButton);
+        }));
+
+        // Reuse only the original business surface and notice. The general window owns the frame.
+        var shell=EnsureEnterpriseShell();
+        shell.Children.Remove(enterpriseLayout);
+        shell.Children.Remove(enterpriseNotice);
+        var root=(DockPanel)((Border)layers.Children[0]).Child;
+        DockPanel.SetDock(enterpriseNotice,Dock.Bottom);
+        root.Children.Insert(root.Children.Count-1,enterpriseNotice);
+        unifiedBusinessBody=new Border{Child=enterpriseLayout,Background=Brushes.White};
+        unifiedBusinessBody.SetBinding(HeightProperty,new Binding("ActualHeight"){Source=scroll});
+        unifiedBusinessBody.Unloaded+=(s,e)=>{
+            if(enterpriseLayout.Children.Count>0&&!panel.Children.Contains(unifiedBusinessBody))LeaveUnifiedBusiness();
+        };
+        UnifiedViewRequest=RouteUnifiedView;
+        UnifiedConversationRequest=RouteUnifiedConversation;
+    }
+    bool UnifiedBusinessActive(){
+        return session!=null&&account!=null&&enterprise!=null&&enterprise.SessionRevision==unifiedBusinessRevision;
+    }
+    void ConfigureUnifiedBusinessNavigation(bool enterpriseActive){
+        if(unifiedRail==null){
+            if(session==null)return;
+            InitializeUnifiedRail();
+        }
+        var loggedIn=session!=null;
+        var left=(DockPanel)navigationRail.Child;
+        var visible=loggedIn?Visibility.Visible:Visibility.Collapsed;
+        unifiedChatButton.Visibility=unifiedProjectsButton.Visibility=unifiedMessagesButton.Visibility=visible;
+        if(loggedIn&&unifiedPersonal.Parent==left){
+            foreach(string name in OptionalPersonalNavigation)
+                ((System.Windows.Shapes.Path)((StackPanel)links[name].Content).Children[0]).Stretch=Stretch.Uniform;
+            left.Children.Remove(unifiedPersonal);
+            unifiedRail.Children.Insert(1,unifiedPersonal);
+            unifiedPersonal.Margin=new Thickness(8,0,8,0);
+            projectTree.Visibility=Visibility.Collapsed;
+        }else if(!loggedIn&&unifiedPersonal.Parent==unifiedRail){
+            foreach(string name in OptionalPersonalNavigation)
+                ((System.Windows.Shapes.Path)((StackPanel)links[name].Content).Children[0]).ClearValue(System.Windows.Shapes.Shape.StretchProperty);
+            unifiedRail.Children.Remove(unifiedPersonal);
+            left.Children.Insert(1,unifiedPersonal);
+            unifiedPersonal.Margin=new Thickness(8,10,8,0);
+            projectTree.Visibility=Visibility.Visible;
+        }
+        projectCaption.Visibility=loggedIn?Visibility.Collapsed:Visibility.Visible;
+        ((StackPanel)links["我的应用"].Content).Children[0].Visibility=projectCaption.Visibility;
+        int revision=enterpriseActive&&loggedIn&&account!=null?enterprise.SessionRevision:-1;
+        if(revision==unifiedBusinessRevision)return;
+        LeaveUnifiedBusiness();
+        unifiedBusinessRevision=revision;
+        navigationItems.Clear();
+        managementLocaleControls.Clear();
+        enterpriseNavigationRoot.Children.Clear();
+        unifiedManagement=null;
+        managementExpanded=false;
+        unifiedPersonal.Visibility=revision>=0?Visibility.Collapsed:Visibility.Visible;
+        links[PersonalizationPage].Visibility=unifiedPersonal.Visibility;
+        if(revision<0||account.role=="guest")return;
+        enterpriseLanguageIndex=Math.Max(0,languages.SelectedIndex);
+        var group=enterpriseNavigationRoot;
+        AddUnifiedBusinessLink(group,"数字员工",()=>OpenUnifiedBusiness("数字员工",()=>OpenUnifiedWorkforce()));
+        AddUnifiedBusinessLink(group,"我的应用",()=>OpenUnifiedBusiness("我的应用",EnterpriseMyApplications));
+        if(account.role=="admin"){
+            var services=new StackPanel{Tag="企业服务",Visibility=Visibility.Collapsed};
+            AddUnifiedBusinessLink(group,"企业服务",async()=>{
+                if(services.Children.Count==0){
+                    EnterpriseClient.Item catalog=null;
+                    try{catalog=await enterprise.Send(new{action="services"});}
+                    catch(System.Net.WebException){
+                        if(UnifiedBusinessActive()&&revision==unifiedBusinessRevision)
+                            ShowLocalizedNotice(()=>InvitationText("服务价格暂不可用，点击服务可重试。"));
+                    }
+                    if(!UnifiedBusinessActive()||revision!=unifiedBusinessRevision)return;
+                    FillEnterpriseServices(services,left,catalog,key=>revision==unifiedBusinessRevision
+                        ?OpenUnifiedBusiness(key=="query"?"知识产权查询":BusinessName(key),()=>EnterpriseServices(key))
+                        :Task.CompletedTask);
+                    foreach(Button link in services.Children){
+                        if(link.Content is DockPanel)link.MinHeight=54.5;
+                        navigationItems.Add(link);
+                    }
+                    ApplyEnterpriseNavigationLanguage();
+                    HighlightNavigation(currentNavigation);
+                }
+                services.Visibility=services.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+            });
+            group.Children.Add(services);
+        }
+        unifiedManagement=new StackPanel();
+        group.Children.Add(unifiedManagement);
+        AddUnifiedBusinessLink(unifiedManagement,"企业管理",async()=>{
+            var rooms=await enterprise.Send(new{action="chat_list"});
+            if(!UnifiedBusinessActive()||revision!=unifiedBusinessRevision)return;
+            managementExpanded=true;
+            DrawUnifiedManagement(rooms,null);
+            if(unifiedManagement.Children.Count==0)
+                ShowLocalizedNotice(()=>"当前企业未授权管理板块。");
+        });
+        ApplyEnterpriseNavigationLanguage();
+    }
+    void AddUnifiedBusinessLink(StackPanel parent,string caption,Func<Task> open){
+        int revision=unifiedBusinessRevision;
+        var button=Quiet(CommandButton(caption,()=>revision==unifiedBusinessRevision?open():Task.CompletedTask));
+        button.Tag=caption;
+        parent.Children.Add(button);
+        navigationItems.Add(button);
+    }
+    void SyncUnifiedManagement(string org,string revision,EnterpriseClient.Item directory){
+        if(!UnifiedBusinessActive()||org!=account.org||revision!=account.grantRevision||
+            unifiedManagement==null||managementExpanded||directory.sections==null)return;
+        DrawUnifiedManagement(directory,null);
+    }
+    void DrawUnifiedManagement(EnterpriseClient.Item directory,string target){
+        if(unifiedManagement==null)return;
+        navigationItems.RemoveAll(b=>Equals(b.Tag,"企业管理")||
+            ((b.Tag as string)??"").StartsWith("conversation:",StringComparison.Ordinal));
+        unifiedManagement.Children.Clear();
+        ManagementNavigation(unifiedManagement,directory.sections,target);
+        foreach(var button in unifiedManagement.Children.OfType<Button>())navigationItems.Add(Quiet(button));
+        ApplyEnterpriseNavigationLanguage();
+    }
+    void LeaveUnifiedBusiness(){
+        if(activeLedgerDialog!=null)activeLedgerDialog.Close();
+        ++enterpriseNavigationGeneration;
+        enterprisePageLocaleRefresh=null;
+        enterprisePageSurface=null;
+        enterpriseLayout.Children.Clear();
+        enterpriseNotice.Text="";
+        activeChat=null;
+        unifiedSettingsThread=null;
+        currentNavigation=null;
+        if(panel.Children.Contains(unifiedBusinessBody))panel.Children.Remove(unifiedBusinessBody);
+        StopEnterpriseScreen();
+    }
+    bool MountUnifiedBusiness(string caption){
+        if(!UnifiedBusinessActive()||!SaveNote())return false;
+        // Keep only the room selected on entry. The standalone enterprise view uses activeChat.
+        var selected=currentView==labels["settings"]?unifiedSettingsThread:
+            currentView==labels["assistant"]&&active==null&&history!=null&&history.IsLoaded?chatThread:null;
+        if(currentView==labels["assistant"])SaveUnifiedPosition();else ++unifiedOpen;
+        LeaveUnifiedBusiness();
+        if(caption==labels["settings"]&&UnifiedChatAllowed(selected)&&selected.Unified.Org==account.org&&
+           selected.Unified.Revision==account.grantRevision)unifiedSettingsThread=selected;
+        LeaveFeature();
+        marketGeneration++;
+        ClearWalletRecords();
+        workHome=null;landingOrbit=null;personalTasks=null;applicationsPanel=null;connections=null;
+        currentView=UnifiedBusinessView;
+        SetFrameSelection(caption,null);
+        ScaleSettingsPage();
+        scroll.Margin=scroll.Padding=new Thickness(0);
+        scroll.MaxHeight=Double.PositiveInfinity;
+        scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;
+        scroll.ScrollToTop();
+        panel.Children.Clear();
+        panel.Children.Add(unifiedBusinessBody);
+        SelectNavigation(caption);
+        SelectUnifiedShortcut(null);
+        return true;
+    }
+    async Task OpenUnifiedBusiness(string caption,Func<Task> open){
+        if(!MountUnifiedBusiness(caption))return;
+        var progress=EnterpriseLabel("正在读取…",SectionSize,true);
+        progress.Margin=new Thickness(28,20,28,20);
+        enterpriseLayout.Children.Add(progress);
+        try{await open();}
+        finally{
+            if(enterpriseLayout.Children.Contains(progress)){
+                enterpriseLayout.Children.Clear();
+                var retry=new StackPanel{Margin=new Thickness(28,20,28,20)};
+                retry.Children.Add(CommandButton("重新读取",()=>OpenUnifiedBusiness(caption,open)));
+                retry.Children.Add(Btn(WalletText("返回聊天"),OpenUnifiedConversations));
+                enterpriseLayout.Children.Add(retry);
+            }
+        }
+    }
+    bool TryOpenUnifiedOptimization(string action){
+        var item=chatThread;
+        if(!IsUnifiedEnterprise(item))return false;
+        int tab;
+        switch(action){
+            case "改功能":case "加功能":tab=0;break;
+            case "开发新系统":tab=1;break;
+            case "开发新工具":tab=2;break;
+            default:return false;
+        }
+        if(!UnifiedBusinessActive()||!UnifiedChatAllowed(item)||account.org!=item.Unified.Org||
+            account.grantRevision!=item.Unified.Revision||account.role=="guest"){
+            chatHint.Text="请先切换到对话所属企业。";
+            return true;
+        }
+        if(item.Unified.Busy){chatHint.Text="请等待当前消息处理完成。";return true;}
+        OpenUnifiedOptimization(item,tab);
+        return true;
+    }
+    async void OpenUnifiedOptimization(ChatThread item,int tab){
+        int revision=unifiedBusinessRevision;
+        Func<bool> valid=()=>revision==unifiedBusinessRevision&&UnifiedBusinessActive()&&
+            chatThread==item&&UnifiedChatAllowed(item)&&account.org==item.Unified.Org&&
+            account.grantRevision==item.Unified.Revision;
+        try{
+            await OpenUnifiedBusiness("智能优化",async()=>{
+                if(!valid())throw new OperationCanceledException();
+                var current=BeginEnterpriseNavigation();
+                // An optimization is private to this device. A new conversation needs no server room.
+                string target=item.Unified.Room;
+                var directory=await enterprise.Send(new{action="chat_list"});
+                if(!current()||!valid())return;
+                if(!OptimizationAllowed(item,directory,target,item.Unified.Project,item.Unified.RoomRevision))
+                    throw new UnauthorizedAccessException();
+                await RenderEnterpriseConversation(target,directory,tab);
+                if(valid()&&activeChat==target)SelectUnifiedShortcut(unifiedChatButton);
+            });
+        }catch(OperationCanceledException){}
+        catch(UnauthorizedAccessException){if(valid())HandleUnifiedDenial();}
+        catch(Exception){if(valid()&&panel.Children.Contains(unifiedBusinessBody))ShowAccountNotice("未能打开智能优化，请重试。");}
+    }
+    static bool OptimizationAllowed(ChatThread item,EnterpriseClient.Item directory,string room,string project,string revision){
+        if(item.Unified.Room!=room||item.Unified.Project!=project||directory==null)return false;
+        if(project!=null&&(directory.projects==null||!directory.projects.Any(p=>p.id==project)))return false;
+        return room==null||directory.chats!=null&&directory.chats.Any(r=>r.id==room&&!r.external&&r.project==project&&
+            (revision==null||r.roomRevision==revision));
+    }
+
+    // The thread or member is discarded on account or grant changes. No shared chat, attachment relay,
+    // saved project text or other model's turns form part of an optimization prompt.
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<object,
+        Dictionary<Tuple<int,string,string,string,string,string,string>,List<string>>> optimizationHistory=
+        new System.Runtime.CompilerServices.ConditionalWeakTable<object,
+            Dictionary<Tuple<int,string,string,string,string,string,string>,List<string>>>();
+
+    async Task SendCustomerOptimization(ChatThread thread,EnterpriseClient.Item roomInfo,string target,
+            OptimizationState view,TextBox entry,StackPanel transcript,EnterpriseClient.Item section=null){
+        var owner=session;
+        var member=account;
+        int tab=view.Tab,epoch=enterprise.SessionRevision;
+        bool management=section!=null;
+        if(tab==3){ShowAccountNotice("请在系统报价中核对项目和价格。提交需求请切换到对应栏目。");return;}
+        if((management?(tab< -1||section.chat!=target||String.IsNullOrEmpty(section.id)||
+                         String.IsNullOrEmpty(section.roomRevision)):tab<0||thread==null||!UnifiedChatAllowed(thread))||
+           tab>2||view.DirectRequest!=null||
+           owner==null||member==null||member.role=="guest"||!member.localContent){
+            ShowAccountNotice("请从获授权的企业对话进入智能优化。未发送。");return;
+        }
+        var room=management?target:thread.Unified.Room;
+        var project=management?section.id:thread.Unified.Project;
+        var revision=management?section.roomRevision:roomInfo==null?null:roomInfo.roomRevision;
+        var selected=management?null:thread.Unified.CustomerModel;
+        object historyOwner=management?(object)(enterprise.UnifiedMember??member):thread;
+        Func<bool> current=()=>{
+            OptimizationState shown;
+            if(!entry.IsLoaded||!transcript.IsLoaded||owner!=session||!SameMember(member,account)||
+               epoch!=enterprise.SessionRevision||!UnifiedBusinessActive()||!HasUnifiedMember(member))return false;
+            bool optimizing=enterpriseOptimizationViews.TryGetValue(target,out shown);
+            if(tab==-1?optimizing:!optimizing||shown!=view||view.Tab!=tab)return false;
+            if(management)return activeChat==target&&section.chat==target&&section.roomRevision==revision;
+            return thread==chatThread&&UnifiedChatAllowed(thread)&&thread.Unified.Org==member.org&&
+                thread.Unified.Revision==member.grantRevision&&thread.Unified.CustomerModel==selected&&
+                thread.Unified.Room==room&&thread.Unified.Project==project&&
+                (room==null?roomInfo==null:room==target&&roomInfo!=null&&roomInfo.id==room&&!roomInfo.external);
+        };
+        if(!current()){ShowAccountNotice("企业或项目已变化，未发送。");return;}
+        CustomerModelSettings settings;
+        try{settings=ReadCustomerModel(owner.Id);}catch(Exception){settings=null;}
+        if(settings==null){ShowAccountNotice("请在设置中保存客户模型连接。未发送，草稿已保留。");return;}
+        string credential=CustomerCredential(settings.Key);
+        if(selected!=null&&(selected.Endpoint!=settings.Endpoint||selected.Model!=settings.Model||
+           selected.Protocol!=settings.Protocol||selected.Credential!=credential)){
+            ShowAccountNotice("客户连接已变更，请重新选择。未发送，草稿已保留。");return;
+        }
+        var context=optimizationHistory.GetOrCreateValue(historyOwner);
+        var key=Tuple.Create(tab,project,revision,settings.Endpoint,settings.Model,settings.Protocol,credential);
+        List<string> prior;
+        if(!context.TryGetValue(key,out prior))context.Add(key,prior=new List<string>());
+        string original=entry.Text,area=tab<0?section.title:MeetingText(OptimizationViews[tab]);
+        string input=tab<0?original:original+"\n\n"+String.Format(MeetingText("当前优化方向：{0}"),area);
+        var files=view.DirectFiles.ToArray();
+        var destination=CustomerModelEndpoint(settings.Endpoint).Authority;
+        if(!ConfirmEnterpriseAction("确认直连客户模型",UnifiedOwner(member.org)+" · "+area+"\n"+settings.Model+
+            " · "+destination+"\n将本次输入和本栏目同一连接的 "+prior.Count/2+" 轮直连记录发往该接口，由客户接口计费。不会发送到企业群聊。"+
+            (files.Length==0?"":"\n本次附件："+String.Join("、",files.Select(Path.GetFileName))),"确认发送")||
+            !current()||entry.Text!=original||!view.DirectFiles.SequenceEqual(files))return;
+
+        var stop=view.DirectRequest=new CancellationTokenSource();
+        var status=EnterpriseLabel("正在核对企业与项目授权…");
+        status.Name="OptimizationDirectStatus";
+        status.TextWrapping=TextWrapping.Wrap;
+        var cancel=Btn("停止请求",()=>stop.Cancel());
+        cancel.Name="StopCustomerOptimization";
+        transcript.Children.Add(status);transcript.Children.Add(cancel);
+        cancel.BringIntoView();
+        RoutedEventHandler leave=(s,e)=>stop.Cancel();
+        entry.Unloaded+=leave;
+        Func<Task> verify=async()=>{
+            stop.Token.ThrowIfCancellationRequested();
+            if(!current())throw new OperationCanceledException();
+            var me=await enterprise.Send(new{action="me"});
+            if(!current())throw new OperationCanceledException();
+            if(!SameMember(member,me)||me.role=="guest"||!me.localContent)throw new UnauthorizedAccessException();
+            if(room!=null||project!=null){
+                var list=await enterprise.Send(new{action="chat_list"});
+                if(!current())throw new OperationCanceledException();
+                if(management){
+                    if(list.sections==null||!list.sections.Any(r=>r.id==section.id&&r.chat==room&&r.title==section.title))
+                        throw new UnauthorizedAccessException();
+                    // Request the current grant without fetching the conversation body.
+                    var grant=await enterprise.Send(new{action="chat_open",chat=room,after=long.MaxValue});
+                    if(!current())throw new OperationCanceledException();
+                    if(grant.chat!=room||grant.external||grant.groupChat||grant.roomRevision!=revision)
+                        throw new UnauthorizedAccessException();
+                }else if(!OptimizationAllowed(thread,list,room,project,revision))throw new UnauthorizedAccessException();
+            }
+            stop.Token.ThrowIfCancellationRequested();
+            var latest=ReadCustomerModel(owner.Id);
+            if(latest==null||latest.Endpoint!=settings.Endpoint||latest.Model!=settings.Model||
+               latest.Protocol!=settings.Protocol||CustomerCredential(latest.Key)!=credential)
+                throw new OperationCanceledException();
+        };
+        byte[] data=null;
+        bool sent=false;
+        try{
+            data=await Task.Run(()=>CustomerModelPayload(settings.Model,input,false,prior,settings.Protocol,files),stop.Token);
+            await verify();
+            if(entry.Text!=original||!view.DirectFiles.SequenceEqual(files))throw new OperationCanceledException();
+            status.Text="正在直接请求 "+settings.Model+"…";
+            sent=true;
+            var response=await SendCustomerModel(settings,data,stop.Token);
+            await verify();
+            string message;
+            var answer=CustomerTextAnswer(response,settings.Model,settings.Protocol,out message);
+            status.Text=message;
+            if(answer==null)return;
+            prior.Add(input);prior.Add(answer);
+            status.Text=area+" · "+settings.Model+" · 仅本人可见";
+            transcript.Children.Add(EnterpriseLabel(original,BodySize));
+            var text=EnterpriseLabel(answer,BodySize);
+            text.TextWrapping=TextWrapping.Wrap;
+            transcript.Children.Add(text);
+            if(entry.Text==original)entry.Clear();
+            view.ClearFiles();
+            status.BringIntoView();
+        }catch(UnauthorizedAccessException){
+            optimizationHistory.Remove(historyOwner);
+            if(current()){status.Text="当前企业或项目授权已变更。";HandleUnifiedDenial();}
+        }catch(OperationCanceledException){
+            status.Text=sent?"请求已发出，已停止接收结果，草稿已保留。":"已停止，未发送。";
+        }catch(Exception){
+            status.Text=sent?"未能确认客户接口结果，请核对后再试。草稿已保留。":
+                "未能确认授权、客户连接或附件格式。未发送，草稿已保留。";
+        }finally{
+            entry.Unloaded-=leave;
+            transcript.Children.Remove(cancel);
+            view.DirectRequest=null;
+            if(data!=null)Array.Clear(data,0,data.Length);
+            stop.Dispose();
+        }
+    }
+
+    async Task RouteUnifiedConversation(string target){
+        if(!UnifiedBusinessActive())return;
+        if(target==null){
+            OpenUnifiedConversations();
+            if(!managementExpanded)return;
+        }
+        var current=BeginEnterpriseNavigation();
+        var directory=await enterprise.Send(new{action="chat_list"});
+        if(!current()||!UnifiedBusinessActive())return;
+        DrawUnifiedManagement(directory,target);
+        if(String.IsNullOrEmpty(target))return;
+        if(directory.sections!=null&&directory.sections.Any(s=>s.chat==target))
+            await OpenUnifiedBusiness("conversation:"+target,()=>RenderEnterpriseConversation(target,directory));
+        else await OpenUnifiedEnterpriseChat(target);
+    }
+    bool RouteUnifiedView(string name){
+        if(session==null)return false;
+        if(name=="项目"){
+            OpenUnifiedProjectPage();
+            return true;
+        }
+        if(name=="对话"){OpenUnifiedConversations();return true;}
+        if(name=="消息"){
+            OpenUnifiedMessages();
+            if(unifiedMessages!=null&&panel.Children.Contains(unifiedMessages))SelectUnifiedShortcut(unifiedMessagesButton);
+            return true;
+        }
+        bool enterprisePack=name=="玄钧AI新服务包"&&account!=null;
+        if(enterprisePack){
+            if(!UnifiedBusinessActive()){HandleUnifiedDenial();return true;}
+            name=labels["wallet"];
+        }
+        if(UnifiedBusinessActive()){
+            int language=Math.Max(0,languages.SelectedIndex);
+            if(language!=enterpriseLanguageIndex){enterpriseLanguageIndex=language;ApplyEnterpriseLanguage();}
+            if(name==UnifiedBusinessView)return true;
+            if(name==labels["wallet"]||name==labels["benefits"]||name==labels["eco"]||name==labels["settings"]){
+                if(MountUnifiedBusiness(name)){
+                    currentView=name;
+                    TryShowUnifiedAccountPage(name);
+                    if(enterprisePack)
+                        ShowAccountNotice("企业版 · "+UnifiedOwner(account.org)+"　服务包仅供查账，暂未开放企业购包。");
+                }
+                return true;
+            }
+            if(name=="工作台"){
+                if(currentView!=UnifiedBusinessView)OpenUnifiedConversations();
+                return true;
+            }
+        }
+        if(panel.Children.Contains(unifiedBusinessBody))LeaveUnifiedBusiness();
+        HighlightNavigation("");
+        SelectUnifiedShortcut(name==labels["assistant"]?unifiedChatButton:null);
+        return false;
+    }
+}

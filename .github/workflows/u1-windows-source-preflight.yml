@@ -1,0 +1,14 @@
+name: U1 Windows source compile preflight
+on:
+  push:
+    branches: [qa/u1-235-016-candidate]
+    paths:
+      - '.github/workflows/u1-windows-source-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  compile:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: u1-windows-preflight
+      platform: windows-2022

@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+partial class Workspace {
+    sealed class ProModel {
+        public string id,title,provider,version,inputPrice,outputPrice,serviceFee;
+    }
+    sealed class ProGrant {
+        public string id,kind;
+        public long? remaining,expires,nextReset;
+        public bool unlimited;
+        public long pending;
+        public string Label {
+            get {
+                switch(kind){
+                    case "once":return "一次性赠送";
+                    case "monthly":return "每月赠送";
+                    case "super":return "超级 VIP";
+                    case "purchased":return "已购额度";
+                    default:throw new InvalidDataException();
+                }
+            }
+        }
+    }
+    sealed class ProOffer {
+        public string id,title,version,currency;
+        public long tokens,dueFen;
+    }
+    sealed class ProCheckedRequest {
+        public string request_id,grant,provider,model,version,state;
+        public long? inputTokens,outputTokens;
+    }
+    sealed class ProState {
+        public ProCheckedRequest checkedRequest;
+        public string user_id;
+        public int pendingRequests;
+        public ProGrant[] grants;
+        public ProModel[] models;
+        public ProOffer[] offers;
+    }
+    static string TurnTokenDetail(long input,long output){
+        return "输入 "+input+" · 输出 "+output+" · 合计 "+(input+output)+" Token";
+    }
+    sealed class ProChoice {
+        public ProModel Model;
+        public ProGrant Grant;
+        public bool ModelWithdrawn;
+    }
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ProChoice> savedProChoices=
+        new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,ProChoice>();
+    string ProChoiceHint(ProChoice choice){
+        if(choice.ModelWithdrawn)
+            return "所选模型 "+choice.Model.title+" 已不在当前授权目录中。请选择可用模型，草稿已保留。";
+        return EnterpriseAccountText("超能力 Pro")+" · "+choice.Model.provider+" · "+choice.Model.title+" · "+
+            EnterpriseAccountText(choice.Grant.Label)+" · 平台直连暂不可用。草稿已保留。";
+    }
+    sealed class ProRequestSnapshot {
+        public readonly string Id=Guid.NewGuid().ToString("N");
+        public ProChoice Choice;
+        public string settledHint;
+    }
+    sealed partial class CenterSession {
+        public NavigationReceipt LastProOrder;
+        public ProState ReadPro(string request=null){
+            var owner=Id;
+            if(String.IsNullOrEmpty(owner))throw new Expired();
+            object query=request==null?(object)new{op="state"}:new{op="state",request_id=request};
+            var data=Call<ProState>("personal_pro",query);
+            if(owner!=Id)throw new Expired();
+            if(data==null||data.user_id!=owner||data.models==null||data.grants==null||data.offers==null)
+                throw new InvalidDataException();
+            return data;
+        }
+        public NavigationReceipt ProOrder(ProOffer offer,NavigationReceipt prior,bool pay){
+            if(pay&&(prior==null||prior.state!="QUOTED"||prior.user_id!=Id||!(prior.storedFen>=offer.dueFen)))
+                throw new InvalidDataException();
+            object request=prior==null?(object)new{op="pro_prepare",offer=offer.id,offer.version,request_id=Guid.NewGuid().ToString("N")}:
+                pay?(object)new{op="pro_pay",prior.reference,prior.version,expectedFen=offer.dueFen}:
+                new{op="pro_read",prior.reference,prior.version};
+            var result=Call<NavigationReceipt>("wallet_order",request);
+            if(result==null||Id==null||result.user_id!=Id||result.offer!=offer.id||result.version!=offer.version||
+               !ValidWalletKey(result.reference)||result.title!=offer.title||result.currency!="CNY"||
+               result.tokens!=offer.tokens||result.dueFen!=offer.dueFen||result.storedFen<0||
+               (result.state!="QUOTED"&&result.state!="PAID"&&result.state!="REFUNDED")||
+               (prior!=null&&(result.reference!=prior.reference||prior.state=="PAID"&&result.state=="QUOTED"||
+                             prior.state=="REFUNDED"&&result.state!="REFUNDED"))||
+               (pay&&result.state!="PAID"))throw new InvalidDataException();
+            return result;
+        }
+    }
+
+    string ProQuantity(long count){
+        if(!words[0].StartsWith("zh"))return count.ToString("N0",CultureInfo.InvariantCulture)+" Token";
+        long scale=count>=1000000000000L?1000000000000L:count>=100000000?100000000:count>=10000?10000:1;
+        if(scale==1)return count.ToString(CultureInfo.InvariantCulture)+" Token";
+        var suffix=scale==10000?"万":scale==100000000?"亿":"万亿";
+        return (Math.Floor(count*100m/scale)/100m).ToString("0.##",CultureInfo.InvariantCulture)+suffix+" Token";
+    }
+    bool PersonalComputeAvailable(){
+        if(session==null||!UnifiedChatAllowed(chatThread))return false;
+        if(unifiedChatIdentity!=""||IsUnifiedEnterprise(chatThread)){
+            chatHint.Text="当前为企业工作区。个人算力和额度仅在本人通用对话中使用。";
+            return false;
+        }
+        return true;
+    }
+    void ShowPro(){
+        if(thinking||closeAccountDialog!=null||!PersonalComputeAvailable())return;
+        if(chatThread.GroupChat||chatThread.SharedRoom!=null||!chatThread.Scope.Equals(generalChat)){
+            chatHint.Text="请在通用版个人对话中选择 Pro。当前会话保留原权限和草稿。";
+            return;
+        }
+        Func<string,string> tr=EnterpriseAccountText;
+        var owner=session;
+        var thread=chatThread;
+        if(!CustomerChatActive(owner,thread)||currentView!=labels["assistant"])return;
+        var ownerId=owner.Id;
+        var shade=new Border{Background=Ink("#40000000")};
+        var box=new DockPanel();
+        var frame=new Border{Child=box,Background=Brushes.White,CornerRadius=new CornerRadius(14),
+            MaxWidth=510,MaxHeight=Math.Min(640,ActualHeight-42),Margin=new Thickness(20),
+            VerticalAlignment=VerticalAlignment.Center,Padding=new Thickness(20,14,20,16)};
+        shade.Child=frame;
+        var header=new DockPanel();
+        var close=Btn("×",DismissAccountDialog);close.Name="ProClose";close.ToolTip="关闭";
+        Add(header,close,Dock.Right);header.Children.Add(Text(tr("超能力 Pro"),22,true));
+        Add(box,header,Dock.Top);
+        var actions=new WrapPanel{Margin=new Thickness(0,9,0,0),HorizontalAlignment=HorizontalAlignment.Right};
+        Add(box,actions,Dock.Bottom);
+        var content=new StackPanel();
+        var scrollArea=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        box.Children.Add(scrollArea);
+        Func<bool> current=()=>owner.Id==ownerId&&chatThread==thread&&CustomerChatActive(owner,thread)&&
+            currentView==labels["assistant"]&&layers.Children.Contains(shade);
+        closeAccountDialog=()=>{
+            layers.Children.Remove(shade);layers.Children[0].IsEnabled=true;closeAccountDialog=null;
+            if(session==owner&&thread==chatThread&&draft.IsVisible)draft.Focus();
+        };
+        KeyboardNavigation.SetTabNavigation(shade,KeyboardNavigationMode.Cycle);
+        shade.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;DismissAccountDialog();}};
+        layers.Children[0].IsEnabled=false;layers.Children.Add(shade);close.Focus();
+        Action reset=()=>{
+            content.Children.Clear();actions.Children.Clear();
+            content.IsEnabled=actions.IsEnabled=true;scrollArea.ScrollToTop();
+        };
+        Action<string,string,Action,bool> action=(title,name,click,primary)=>{
+            var button=primary?Primary(title,click):Btn(title,click);
+            button.Name=name;actions.Children.Add(button);
+        };
+        Action back=null,load=null,offers=null;
+        ProState state=null;
+        string checkedHint=null;
+        Action<string> failure=message=>{
+            reset();content.Children.Add(Text(message));
+            action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+            action(tr("重新读取"),"ProRefresh",load,true);
+        };
+        Action<ProOffer,CenterSession.NavigationReceipt> quote=async(offer,previous)=>{
+            if(!current()||!content.IsEnabled)return;
+            content.IsEnabled=actions.IsEnabled=false;
+            try{
+                var receipt=await Task.Run(()=>owner.ProOrder(offer,previous,false));
+                if(!current())return;
+                owner.LastProOrder=receipt;
+                DismissAccountDialog();
+                ShowNavigationOrder(owner,receipt,null,null,tr("超能力 Pro")+" · "+offer.title+" · "+ProQuantity(offer.tokens),
+                    async pay=>{
+                        var next=await Task.Run(()=>owner.ProOrder(offer,receipt,pay));
+                        if(owner!=session)throw new CenterSession.Expired();
+                        owner.LastProOrder=receipt=next;
+                        return next;
+                    },ShowPro);
+            }catch(CenterSession.Expired){if(current())ForgetAccount();}
+            catch{if(current())failure(WalletCopy("暂未取得有效报价，请重新核对。"));}
+        };
+        offers=()=>{
+            reset();
+            var previous=owner.LastProOrder;
+            if(previous!=null){
+                var link=Btn(tr("查询上次订单"),()=>quote(new ProOffer{id=previous.offer,title=previous.title,
+                    version=previous.version,tokens=previous.tokens,dueFen=previous.dueFen.Value,currency=previous.currency},previous));
+                link.Name="ProLastOrder";content.Children.Add(link);
+            }
+            if(state.offers.Length==0)content.Children.Add(Text(tr("当前账号暂无可购套餐。")));
+            foreach(var offer in state.offers){
+                var line=new DockPanel{Margin=new Thickness(0,6,0,6)};
+                var buy=Btn(tr("核对报价"),()=>quote(offer,null));buy.Name="ProBuy";buy.Tag=offer.id;
+                Add(line,buy,Dock.Right);
+                line.Children.Add(Text(offer.title+" · "+ProQuantity(offer.tokens)+" · "+WalletYuan(offer.dueFen)+" "+offer.currency,14,true));
+                content.Children.Add(line);
+            }
+            action(tr("返回选模"),"ProBack",back,false);
+        };
+        back=()=>{
+            reset();
+            content.Children.Add(Text("平台 Pro 权益",16,true));
+            content.Children.Add(Text("暂未取得支持平台额度结算的厂商直连授权。保留选择不会发送消息或扣款。",14));
+            ProChoice preference;
+            if(!savedProChoices.TryGetValue(thread,out preference))preference=thread.Unified.Pro;
+            if(preference!=null&&preference.ModelWithdrawn)
+                content.Children.Add(Text(ProChoiceHint(preference),14,true));
+            var grants=state.grants.Where(g=>g.unlimited||g.remaining>0).ToArray();
+            bool balanceUnknown=state.grants.Any(g=>!g.unlimited&&!g.remaining.HasValue);
+            if(grants.Length==0&&!balanceUnknown){
+                content.Children.Add(Text(tr("当前没有可用的 Pro 额度。"),14,true));
+                if(state.offers.Length!=0){
+                    action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+                    action(tr("加购额度"),"ProOffers",offers,true);
+                    return;
+                }
+            }
+            bool unlimited=grants.Any(g=>g.unlimited);
+            if(unlimited)grants=grants.Where(g=>g.unlimited).ToArray();
+            ProGrant grant=null;
+            ProModel model=null;
+            var use=Btn("保留平台选择",()=>{
+                if(!current()||model==null||grant==null||thread.Unified.Busy)return;
+                var choice=new ProChoice{Model=model,Grant=grant};
+                savedProChoices.Remove(thread);savedProChoices.Add(thread,choice);
+                thread.Unified.Pro=choice;
+                SwitchCustomerDraft(thread,null);
+                DismissAccountDialog();ChatView();
+            });
+            use.Name="ProUse";use.IsEnabled=false;
+            content.Children.Add(Text(tr("通用版")+" · "+owner.Label,14,true));
+            if(checkedHint!=null)content.Children.Add(Text(checkedHint,14,true));
+            if(state.pendingRequests>0)content.Children.Add(Text("待核对用量 "+state.pendingRequests+" 笔，已保留相应额度。"));
+            if(grants.Length==0&&balanceUnknown){
+                content.Children.Add(Text(tr("暂未取得完整的 Pro 额度，请重新读取。")));
+                action(tr("重新读取"),"ProRefresh",load,true);
+            }
+            foreach(var g in grants){
+                var line=tr(g.Label)+" · "+(g.unlimited?tr("无限量"):tr("剩余")+" "+ProQuantity(g.remaining.Value));
+                if(g.nextReset>0)line+=" · "+tr("下次恢复")+" "+Beijing(g.nextReset.Value);
+                else if(g.expires>0)line+=" · "+tr("到期")+" "+Beijing(g.expires.Value);
+                var option=new RadioButton{Name="ProGrant",Tag=g.id,GroupName="ProGrant",Margin=new Thickness(4,6,4,4),
+                    Content=Text(line),VerticalContentAlignment=VerticalAlignment.Center};
+                option.Checked+=(s,e)=>{grant=g;use.IsEnabled=model!=null;};
+                content.Children.Add(option);
+                if(grants.Length==1||preference!=null&&preference.Grant.id==g.id)option.IsChecked=true;
+            }
+            if(state.models.Length==0)content.Children.Add(Text(tr("暂未取得可用的 Pro 模型。")));
+            foreach(var m in state.models){
+                var words=new StackPanel();
+                words.Children.Add(Text(m.provider+" · "+m.title,16,true));
+                words.Children.Add(Text(tr("输入")+" "+m.inputPrice+"　"+tr("输出")+" "+m.outputPrice+"　"+tr("服务费")+" "+m.serviceFee,13));
+                var option=new RadioButton{Name="ProModel",Tag=m.id,GroupName="ProModel",Content=words,
+                    VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(4,7,4,3)};
+                option.Checked+=(s,e)=>{model=m;use.IsEnabled=grant!=null;};
+                content.Children.Add(option);
+                if(preference==null&&state.models.Length==1||preference!=null&&preference.Model.id==m.id&&
+                    preference.Model.version==m.version&&preference.Model.provider==m.provider)option.IsChecked=true;
+            }
+            action(tr("返回对话"),"ProBack",DismissAccountDialog,false);
+            if(state.offers.Length!=0||owner.LastProOrder!=null)action(tr("加购额度"),"ProOffers",offers,false);
+            else content.Children.Add(Text(tr("当前账号暂无可购套餐。")));
+            if(grants.Length!=0&&state.models.Length!=0)actions.Children.Add(use);
+        };
+        load=async()=>{
+            if(!current())return;
+            reset();content.Children.Add(Text(tr("正在读取本人权益…")));
+            try{
+                string input=draft.Text;
+                ProRequestSnapshot prior=null;
+                var requests=thread.Unified.ProRequests;
+                if(requests!=null&&!thread.Unified.Busy)requests.TryGetValue(input,out prior);
+                state=await Task.Run(()=>owner.ReadPro(prior==null?null:prior.Id));
+                if(!current())return;
+                if(prior!=null&&input==draft.Text&&!thread.Unified.Busy){
+                    checkedHint=ProReceiptHint(thread,input,prior,state.checkedRequest);
+                    if(checkedHint!=null)chatHint.Text=checkedHint;
+                }
+                if(state.offers.Any(o=>o==null||String.IsNullOrWhiteSpace(o.id)||String.IsNullOrWhiteSpace(o.title)||
+                    String.IsNullOrWhiteSpace(o.version)||o.tokens<=0||o.dueFen<=0||o.currency!="CNY")||
+                   state.grants.Any(g=>g==null||String.IsNullOrWhiteSpace(g.id)||g.unlimited&&g.kind!="super")||
+                   state.models.Any(m=>m==null||new[]{m.id,m.version,m.title,m.provider,m.inputPrice,m.outputPrice,m.serviceFee}
+                    .Any(String.IsNullOrWhiteSpace)))throw new InvalidDataException();
+                ProChoice saved;
+                if(!savedProChoices.TryGetValue(thread,out saved))saved=thread.Unified.Pro;
+                if(saved!=null)
+                    saved.ModelWithdrawn=!state.models.Any(model=>model.id==saved.Model.id&&
+                        model.provider==saved.Model.provider&&model.version==saved.Model.version);
+                back();
+            }catch(CenterSession.Expired){if(current())ForgetAccount();}
+            catch(CenterSession.AccountServiceUnavailable){if(current())failure(tr("平台 Pro 服务暂不可用，请稍后重试。"));}
+            catch{if(current())failure(tr("暂未取得本人 Pro 权益和模型清单。当前算力与草稿保持不变。"));}
+        };
+        load();
+    }
+
+    bool PrivateProChat(ChatThread item){
+        return UnifiedChatAllowed(item)&&!IsUnifiedEnterprise(item)&&!item.GroupChat&&item.SharedRoom==null&&item.Scope.Equals(generalChat);
+    }
+    string ProDraftHint(ChatThread thread){
+        ProRequestSnapshot snapshot;
+        if(thread.Unified.ProRequests!=null&&thread.Unified.ProRequests.TryGetValue(draft.Text,out snapshot))
+            return snapshot.settledHint??"这条消息的原请求尚未确认，请核对用量或输入新问题。草稿已保留。";
+        return ProChoiceHint(thread.Unified.Pro);
+    }
+    string ProReceiptHint(ChatThread thread,string input,ProRequestSnapshot prior,ProCheckedRequest match){
+        ProRequestSnapshot saved;
+        var requests=thread.Unified.ProRequests;
+        if(requests==null||!requests.TryGetValue(input,out saved)||saved!=prior||
+           match==null||match.request_id!=prior.Id||match.grant!=prior.Choice.Grant.id||
+           match.provider!=prior.Choice.Model.provider||match.model!=prior.Choice.Model.id||
+           match.version!=prior.Choice.Model.version)return null;
+        if(match.state=="SETTLED"&&match.inputTokens>=0&&match.outputTokens>=0&&
+           match.inputTokens<=long.MaxValue-match.outputTokens&&match.inputTokens+match.outputTokens>0)
+            return prior.settledHint="原请求用量已核实，未取回回复。"+
+                TurnTokenDetail(match.inputTokens.Value,match.outputTokens.Value)+"。草稿已保留。";
+        if(match.state=="NOT_SENT"&&!match.inputTokens.HasValue&&!match.outputTokens.HasValue){
+            requests.Remove(input);
+            return "已确认原请求未发送，额度和草稿已保留。";
+        }
+        return null;
+    }
+    // No provider-authorized direct settlement exists for platform grants.
+    // Preserve the draft and selection. Never relay text or silently switch payers.
+    Task SendPro(string input){
+        if(!thinking&&CustomerChatActive(session,chatThread)&&chatThread.Unified.Pro!=null){
+            chatHint.Text=ProDraftHint(chatThread);
+            ShowPro();
+        }
+        return Task.FromResult(0);
+    }
+}

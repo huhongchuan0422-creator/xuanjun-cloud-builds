@@ -1,0 +1,150 @@
+    private static final String NATIVE_COOKIE="__Host-xj_customer";
+    private volatile NativeSessionStore.State nativeSession;
+    private boolean resumingNativeSession,renewingInteraction;
+    private boolean workspacePermissionPending,returningFromWorkspacePermission;
+    private int workspacePermissionRequest;
+    private long lastInteractionRenewal;
+    private static final class NativeResumeUnavailable extends IOException {}
+
+    private static long sessionNow(){return System.currentTimeMillis()/1000;}
+
+    void requestWorkspacePermissions(String[] permissions,int request){
+        workspacePermissionRequest=request;
+        workspacePermissionPending=true;
+        try{requestPermissions(permissions,request);}
+        catch(RuntimeException error){workspacePermissionPending=false;throw error;}
+    }
+
+    private static NativeSessionStore.State nativeSessionFrom(JSONObject data,CookieManager jar,String member)
+            throws Exception{
+        if(!member.equals(WalletOrder.id(data.opt("user_id"))))throw new SecurityException("Session account changed");
+        Object expiry=data.opt("expire");
+        if(!(expiry instanceof Integer)&&!(expiry instanceof Long))
+            throw new IOException("Invalid session expiration");
+        long now=sessionNow(),expires=Math.min(((Number)expiry).longValue(),now+NativeSessionStore.MAX_SESSION_SECONDS);
+        String cookie=null;
+        for(java.net.HttpCookie candidate:jar.getCookieStore().get(URI.create(ORIGIN))){
+            if(!NATIVE_COOKIE.equals(candidate.getName()))continue;
+            if(cookie!=null||!candidate.getSecure()||!candidate.isHttpOnly()||
+               !"/".equals(candidate.getPath())||candidate.hasExpired())
+                throw new SecurityException("Invalid session cookie");
+            cookie=candidate.getValue();
+        }
+        return new NativeSessionStore.State(member,cookie,data.getString("csrf"),now,expires);
+    }
+
+    private void saveNativeSession(NativeSessionStore.State verified){
+        nativeSession=verified;
+        if(verified==null){NativeSessionStore.clear(this);return;}
+        lastInteractionRenewal=android.os.SystemClock.elapsedRealtime();
+        try{NativeSessionStore.write(this,verified,sessionNow());}
+        catch(Exception unavailable){NativeSessionStore.clear(this);}
+    }
+
+    private static CookieManager resumeCookie(NativeSessionStore.State stored)throws IOException{
+        long remaining=stored.expiresAt-sessionNow();
+        if(remaining<=0)throw new IOException("Saved session expired");
+        CookieManager jar=new CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
+        jar.put(URI.create(ORIGIN+"/customer/center/api/session_resume"),
+            java.util.Collections.singletonMap("Set-Cookie",java.util.Collections.singletonList(
+                NATIVE_COOKIE+"="+stored.cookie+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+remaining)));
+        return jar;
+    }
+
+    private NativeSessionStore.State verifyStoredSession(RequestScope scope,NativeSessionStore.State saved)
+            throws Exception{
+        scope.resumeJar=resumeCookie(saved);
+        scope.resumeProof=saved.csrf;
+        return nativeSessionFrom(http(scope,"session_resume",new JSONObject()),scope.resumeJar,saved.account);
+    }
+
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();
+        final NativeSessionStore.State active=nativeSession;
+        if(active==null||account==null||!started||!hasWindowFocus()||signingOut||resumingNativeSession||
+           renewingInteraction||workspacePermissionPending||(pages!=null&&pages.pickerOpen()))return;
+        if(!active.usableAt(sessionNow())){sessionInteractionRejected();return;}
+        long now=android.os.SystemClock.elapsedRealtime();
+        // Merge bursts of user actions without scheduling any future renewal.
+        if(now-lastInteractionRenewal<60000)return;
+        lastInteractionRenewal=now;
+        renewingInteraction=true;
+        final RequestScope scope=new RequestScope();
+        scope.interactionResume=active;
+        network.submit(()->{
+            NativeSessionStore.State verified=null;
+            boolean rejected=false;
+            try{
+                if(scope.current())verified=verifyStoredSession(scope,active);
+            }catch(SecurityException denied){rejected=true;}
+            catch(Exception unavailable){/* The existing validated session retains its original expiry. */}
+            final NativeSessionStore.State renewal=verified;
+            final boolean denied=rejected;
+            runOnUiThread(()->{
+                renewingInteraction=false;
+                if(!scope.live()||resumingNativeSession)return;
+                if(denied){sessionInteractionRejected();return;}
+                if(renewal==null)return;
+                cookies=scope.resumeJar;proof=renewal.csrf;
+                saveNativeSession(renewal);
+            });
+        });
+    }
+
+    private void sessionInteractionRejected(){
+        login();
+        if(feedback!=null)ui.text(feedback,"登录已失效，请重新登录。");
+    }
+
+    private void resumeNativeSession(){
+        if(resumingNativeSession||signingOut)return;
+        resumingNativeSession=true;busy=true;
+        final RequestScope scope=new RequestScope();
+        final NativeSessionStore.State active=nativeSession;
+        final boolean fromWorkspace=account!=null;
+        if(fromWorkspace&&root!=null)root.setVisibility(android.view.View.INVISIBLE);
+        else if(feedback!=null)ui.text(feedback,"正在核对上次登录…");
+        network.submit(()->{
+            try{
+                if(!scope.current()||!started)return;
+                NativeSessionStore.State saved=active!=null?active:NativeSessionStore.read(this,sessionNow());
+                if(saved==null||!saved.usableAt(sessionNow())){
+                    resumeEnded(scope,fromWorkspace,true,fromWorkspace?"登录已失效，请重新登录。":"");
+                    return;
+                }
+                if(scope.member!=null&&!scope.member.equals(saved.account)){
+                    resumeEnded(scope,true,true,"登录身份已变化，请重新登录。");
+                    return;
+                }
+                if(!scope.current()||!started)return;
+                NativeSessionStore.State verified=verifyStoredSession(scope,saved);
+                runOnUiThread(()->{
+                    if(!scope.live()||!started)return;
+                    resumingNativeSession=false;busy=false;
+                    cookies=scope.resumeJar;proof=verified.csrf;account=verified.account;
+                    saveNativeSession(verified);
+                    if(feedback!=null)feedback.setText("");
+                    if(fromWorkspace&&pages!=null){
+                        if(root!=null)root.setVisibility(android.view.View.VISIBLE);
+                        restoreNativePage();
+                    }else workspace("项目");
+                });
+            }catch(SecurityException rejected){
+                resumeEnded(scope,fromWorkspace,true,"登录已失效，请重新登录。");
+            }catch(NativeResumeUnavailable unsupported){
+                resumeEnded(scope,fromWorkspace,false,"当前服务暂不支持恢复登录。请重新登录。");
+            }catch(Exception unavailable){
+                resumeEnded(scope,fromWorkspace,false,"暂时无法核对上次登录。可重开应用重试或重新登录。");
+            }
+        });
+    }
+
+    private void resumeEnded(RequestScope scope,boolean fromWorkspace,boolean clear,String message){
+        runOnUiThread(()->{
+            if(!scope.live()||!started)return;
+            resumingNativeSession=false;busy=false;
+            if(clear)NativeSessionStore.clear(this);
+            if(fromWorkspace)showLogin();
+            if(feedback!=null)ui.text(feedback,message);
+        });
+    }

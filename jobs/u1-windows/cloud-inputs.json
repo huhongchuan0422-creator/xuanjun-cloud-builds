@@ -1,0 +1,17 @@
+{
+  "version": "0.1.235",
+  "offline": {
+    "artifact": 18438887255,
+    "run": 53232294980,
+    "revision": "70e74a95bb31a3e352af9037cfffbd5353c3e5ae",
+    "bytes": 617508926,
+    "sha256": "cb22eef2967c8b1e2d91abc2ae1f902b4164daeb6d9f73da97135936a5d73d40"
+  },
+  "acp": {
+    "artifact": 18154475896,
+    "run": 52542678026,
+    "revision": "b7f6de731b8f2edeee0df8cc3ab7d37163707398",
+    "bytes": 187479999,
+    "sha256": "159113966741319525f14d1a2d236b7f37005cbcc1e4de126d8b07781f750da8"
+  }
+}

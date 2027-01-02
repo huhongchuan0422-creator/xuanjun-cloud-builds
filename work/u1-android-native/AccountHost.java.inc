@@ -1,0 +1,366 @@
+        private UnifiedMembership.Session companySession;
+        private boolean companyVisible;
+        private String companyIssue="";
+        public String companyAccessIssue(){return companyIssue;}
+        private volatile int choice;
+        public String personalAccount(){return account;}
+        public UiLanguage uiLanguage(){return ui;}
+        public void personalProState(java.util.function.Consumer<JSONObject> loaded,Runnable unavailable){
+            RequestScope scope=new RequestScope();
+            WorkspacePages view=pages;
+            java.util.function.BooleanSupplier current=()->scope.live()&&started&&view!=null&&pages==view&&view.active("chat");
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){unavailable.run();return;}
+            network.submit(()->{
+                JSONObject data=null;
+                try{
+                    if(!current.getAsBoolean())return;
+                    JSONObject state=http(scope,"personal_pro",new JSONObject().put("op","state"));
+                    if(scope.member.equals(state.opt("user_id"))&&state.optJSONArray("grants")!=null&&
+                        state.optJSONArray("models")!=null&&state.optJSONArray("offers")!=null)data=state;
+                }catch(Exception unavailableState){/* The read did not dispatch a model or change any grant. */}
+                JSONObject result=data;
+                runOnUiThread(()->{
+                    if(!current.getAsBoolean())return;
+                    if(result==null)unavailable.run();else loaded.accept(result);
+                });
+            });
+        }
+        public java.util.function.BooleanSupplier currentChat(){
+            RequestScope scope=new RequestScope();
+            return ()->started&&scope.member!=null&&scope.csrf!=null&&scope.current();
+        }
+        public void readPersonalDiscussions(String room,long after,java.util.function.BooleanSupplier visible,
+                                            java.util.function.Consumer<JSONObject> loaded,Runnable unavailable){
+            RequestScope scope=new RequestScope();
+            java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){unavailable.run();return;}
+            network.submit(()->{
+                JSONObject data=null;
+                try{
+                    if(!started||!scope.current())return;
+                    JSONObject request=new JSONObject().put("action",room==null?"chat_list":"chat_open");
+                    if(room!=null)request.put("chat",room).put("after",after);
+                    data=http(scope,"received_discussions",request);
+                }catch(Exception ignored){}
+                JSONObject result=data;
+                runOnUiThread(()->{
+                    if(!current.getAsBoolean())return;
+                    if(result==null)unavailable.run();else loaded.accept(result);
+                });
+            });
+        }
+        public void sharePersonalDiscussion(String room,String text,String requestId,java.util.function.BooleanSupplier visible,
+                                            Runnable acknowledged,Runnable unavailable){
+            RequestScope scope=new RequestScope();
+            java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){unavailable.run();return;}
+            network.submit(()->{
+                boolean accepted=false;
+                try{
+                    if(!started||!scope.current())return;
+                    JSONObject response=http(scope,"received_discussions",new JSONObject().put("action","chat_share")
+                        .put("chat",room).put("content",text).put("request_id",requestId));
+                    accepted=response.opt("seq") instanceof Number&&response.getLong("seq")>0;
+                }catch(Exception ignored){}
+                boolean delivered=accepted;
+                runOnUiThread(()->{
+                    if(!current.getAsBoolean())return;
+                    if(delivered)acknowledged.run();else unavailable.run();
+                });
+            });
+        }
+        public void invitePersonalDiscussion(String localId,String email,java.util.function.BooleanSupplier visible,
+                                             java.util.function.Consumer<String> complete){
+            RequestScope scope=new RequestScope();
+            java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean())return;
+            network.submit(()->{
+                String status="邀请结果未确认，请核对注册邮箱后重试。";
+                try{
+                    if(!started||!scope.current())return;
+                    JSONObject result=http(scope,"received_discussions",new JSONObject()
+                        .put("action","personal_invite").put("local_chat",localId).put("title","受邀讨论").put("email",email));
+                    if(Boolean.TRUE.equals(result.opt("unavailable")))status="暂不能邀请该账号，请核对注册邮箱。";
+                    else if(result.optString("chat").matches("[a-f0-9]{32}")&&result.opt("changed") instanceof Boolean)
+                        status=result.getBoolean("changed")?"邀请已提交。":"此账号已获邀。";
+                }catch(Exception ignored){}
+                String message=status;
+                runOnUiThread(()->{if(current.getAsBoolean())complete.accept(message);});
+            });
+        }
+        public java.util.function.BooleanSupplier privateAuthority(UnifiedMembership member,EmployeeRole employee){
+            final UnifiedMembership.Session selected=companySession;
+            final int attempt=choice;
+            final java.util.function.BooleanSupplier current=currentChat();
+            return ()->{
+                if(selected==null||!selected.member.sameGrant(member)||!current.getAsBoolean()||choice!=attempt)return false;
+                try{
+                    boolean allowed=employee==null?selected.privateContent(UnifiedMembership.CENTER):
+                        selected.employeeContent(employee,UnifiedMembership.CENTER);
+                    return allowed&&current.getAsBoolean()&&choice==attempt;
+                }catch(Exception unavailable){return false;}
+            };
+        }
+        private String navigationKey(){
+            try{
+                byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(account.getBytes(StandardCharsets.UTF_8));
+                return android.util.Base64.encodeToString(hash,android.util.Base64.NO_WRAP);
+            }catch(java.security.NoSuchAlgorithmException missing){throw new IllegalStateException(missing);}
+        }
+        public String previousCompany(){
+            return account==null?null:getSharedPreferences("u1-navigation",MODE_PRIVATE).getString(navigationKey(),null);
+        }
+        public void rememberCompany(String org){
+            if(account==null||java.util.Objects.equals(previousCompany(),org))return;
+            getSharedPreferences("u1-navigation",MODE_PRIVATE).edit().putString(navigationKey(),org).apply();
+        }
+        public UnifiedMembership selectedCompany(){
+            return companyVisible&&companySession!=null?companySession.member:null;
+        }
+        public void suspendCompany(){choice++;companyVisible=false;}
+        public void releaseCompany(){suspendCompany();companySession=null;}
+        public void createEnterprise(String company,String request,
+                java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> created,Runnable unavailable){
+            RequestScope scope=new RequestScope();
+            java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){unavailable.run();return;}
+            network.submit(()->{
+                try{
+                    if(!started||!scope.current())return;
+                    UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
+                    String org=company==null?UnifiedMembership.creationStatus(center,request):
+                        UnifiedMembership.create(center,company,request);
+                    runOnUiThread(()->{if(current.getAsBoolean())created.accept(org);});
+                }catch(Exception error){
+                    boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
+                    runOnUiThread(()->{
+                        if(!current.getAsBoolean())return;
+                        if(expired)login();else unavailable.run();
+                    });
+                }
+            });
+        }
+        public void companyInvitations(String action,String id,String org,
+                                       java.util.function.Consumer<JSONObject> result,Runnable unavailable){
+            if(frozen()||!started||proof==null||!pages.active("company"))return;
+            boolean listing="invitations".equals(action);
+            if(listing?(id!=null||org!=null):
+                !(("accept_invitation".equals(action)||"decline_invitation".equals(action))&&
+                  id!=null&&!id.isEmpty()&&org!=null&&!org.isEmpty()))throw new IllegalArgumentException();
+            RequestScope scope=new RequestScope();
+            int requestChoice=choice;
+            java.util.function.BooleanSupplier live=()->scope.live()&&started&&requestChoice==choice&&
+                pages!=null&&pages.active("company");
+            network.submit(()->{
+                try{
+                    if(!scope.current()||!started||requestChoice!=choice)return;
+                    JSONObject request=new JSONObject().put("action",action);
+                    if(!listing)request.put("id",id).put("org",org);
+                    JSONObject response=http(scope,"enterprise_identity",request);
+                    runOnUiThread(()->{if(live.getAsBoolean())result.accept(response);});
+                }catch(Exception error){
+                    boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
+                    runOnUiThread(()->{
+                        if(!live.getAsBoolean())return;
+                        if(expired)login();else unavailable.run();
+                    });
+                }
+            });
+        }
+        public void messageMemberships(java.util.function.Consumer<List<UnifiedMembership>> loaded,Runnable unavailable){
+            if(frozen()||!started||proof==null||!pages.active("messages"))return;
+            RequestScope scope=new RequestScope();
+            network.submit(()->{
+                try{
+                    if(!started||!scope.current())return;
+                    List<UnifiedMembership> result=UnifiedMembership.list(body->http(scope,"enterprise_identity",body));
+                    runOnUiThread(()->{
+                        if(started&&scope.live()&&pages!=null&&pages.active("messages"))loaded.accept(result);
+                    });
+                }catch(Exception error){
+                    boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
+                    runOnUiThread(()->{
+                        if(!started||!scope.live()||pages==null||!pages.active("messages"))return;
+                        if(expired)login();else unavailable.run();
+                    });
+                }
+            });
+        }
+        public void messageInbox(org.json.JSONArray cursor,java.util.function.Consumer<MessageInbox.Page> loaded,Runnable unavailable){
+            if(frozen()||!started||proof==null||!pages.active("messages"))return;
+            RequestScope scope=new RequestScope();
+            network.submit(()->{
+                try{
+                    if(!started||!scope.current())return;
+                    JSONObject request=new JSONObject().put("action","inbox");
+                    if(cursor!=null)request.put("cursor",cursor);
+                    MessageInbox.Page result=new MessageInbox.Page(http(scope,"enterprise_identity",request),cursor);
+                    runOnUiThread(()->{
+                        if(started&&scope.live()&&pages!=null&&pages.active("messages"))loaded.accept(result);
+                    });
+                }catch(Exception error){
+                    boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
+                    runOnUiThread(()->{
+                        if(!started||!scope.live()||pages==null||!pages.active("messages"))return;
+                        if(expired)login();else unavailable.run();
+                    });
+                }
+            });
+        }
+        public void selectMessageCompany(UnifiedMembership picked,Runnable loaded,Runnable unavailable){
+            messageCompany(picked,true,(authorized,api,current)->null,ignored->loaded.run(),unavailable);
+        }
+        public void openMessageRoom(UnifiedMembership picked,MessageInbox.Link link,String revision,long after,
+                                    java.util.function.Consumer<MessageInbox.Room> loaded,Runnable unavailable){
+            if(!link.belongs(picked)){unavailable.run();return;}
+            messageCompany(picked,false,(authorized,api,current)->authorized.openShared(link,revision,after,api,current),loaded,unavailable);
+        }
+        public java.util.function.BooleanSupplier personalGroupAuthority(MessageInbox.Link link,MessageInbox.Room room){
+            UnifiedMembership.Session selected=companySession;
+            java.util.function.BooleanSupplier current=currentChat();
+            return ()->{
+                if(selected==null||!current.getAsBoolean())return false;
+                try{return selected.personalGroupContent(link,room,UnifiedMembership.CENTER,current);}
+                catch(Exception unavailable){return false;}
+            };
+        }
+        public NativeMeetingSignaling meetingRoom(MessageInbox.Link link,MessageInbox.Room room)throws IOException{
+            if(frozen()||!started||proof==null||companySession==null||room==null||!room.groupChat)
+                throw new IOException("需要已核对的共享群聊");
+            RequestScope accountScope=new RequestScope();
+            int requestChoice=choice;
+            UnifiedMembership.Session selected=companySession;
+            NativeMeetingSignaling.Scope bound=new NativeMeetingSignaling.Scope(accountScope.member,selected.member.org,
+                selected.member.id,selected.member.revision,link.chat,room.revision);
+            return new NativeMeetingSignaling(bound,selected.meetingChannel(accountScope.member,link,room,
+                ()->started&&accountScope.current()&&requestChoice==choice?bound:null));
+        }
+        private <T> void messageCompany(UnifiedMembership picked,boolean visible,MessageInbox.CompanyRead<T> read,
+                                          java.util.function.Consumer<T> loaded,Runnable unavailable){
+            if(frozen()||!started||proof==null||!pages.active("messages"))return;
+            RequestScope scope=new RequestScope();
+            int attempt=++choice;
+            UnifiedMembership.Session existing=companySession;
+            java.util.function.BooleanSupplier current=()->started&&scope.current()&&attempt==choice;
+            UnifiedMembership.Enterprise enterprise=(token,action)->{
+                if(!current.getAsBoolean())throw new IOException();
+                return UnifiedMembership.CENTER.read(token,action);
+            };
+            java.util.function.BooleanSupplier live=()->scope.live()&&started&&attempt==choice
+                &&pages!=null&&pages.active("messages");
+            network.submit(()->{
+                try{
+                    if(!started||!scope.current()||attempt!=choice)return;
+                    UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
+                    UnifiedMembership.Session authorized=existing!=null&&existing.member.sameGrant(picked)?
+                        existing.resume(java.util.Collections.singletonList(picked),enterprise):picked.select(center,enterprise);
+                    if(authorized==null)throw new IOException();
+                    T result=read.read(authorized,enterprise,current);
+                    runOnUiThread(()->{
+                        if(!live.getAsBoolean())return;
+                        companySession=authorized;companyVisible=visible;
+                        loaded.accept(result);
+                    });
+                }catch(Exception error){
+                    boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
+                    runOnUiThread(()->{
+                        if(!live.getAsBoolean())return;
+                        if(expired)login();else unavailable.run();
+                    });
+                }
+            });
+        }
+        public void openApplication(UnifiedMembership member,String subject,
+                java.util.function.Consumer<ApplicationWorkspace> loaded,Runnable unavailable){
+            UnifiedMembership.Session selected=companySession;
+            if(frozen()||!started||proof==null||selected==null||member!=selectedCompany()||
+                !pages.active("company")||!ApplicationWorkspace.validSubject(subject))return;
+            RequestScope scope=new RequestScope();
+            int attempt=++choice;
+            java.util.function.BooleanSupplier current=()->started&&scope.current()&&attempt==choice;
+            java.util.function.BooleanSupplier visible=()->scope.live()&&current.getAsBoolean()&&
+                selected==companySession&&member==selectedCompany()&&pages!=null&&pages.active("company");
+            network.submit(()->{
+                try{
+                    ApplicationWorkspace route=selected.openApplication(subject,UnifiedMembership.CENTER,
+                        (bearer,app)->com.xuanjun.mobile.CenterApi.post(false,bearer,"service_application_mount",
+                            new String[]{"subject",app}),current);
+                    runOnUiThread(()->{if(visible.getAsBoolean())loaded.accept(route);});
+                }catch(Exception error){
+                    runOnUiThread(()->{if(visible.getAsBoolean())unavailable.run();});
+                }
+            });
+        }
+        public void enterprise(final String action,UnifiedMembership picked,
+                               java.util.function.Consumer<List<UnifiedMembership>> list,
+                               java.util.function.Consumer<JSONObject> rows,Runnable unavailable){
+            if(frozen()||!started||proof==null||!pages.active("company"))return;
+            companyIssue="";
+            RequestScope scope=new RequestScope();
+            int attempt=++choice;
+            if(action.equals("memberships")||action.equals("select")){companySession=null;companyVisible=false;}
+            UnifiedMembership.Session selected=companySession;
+            UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
+            UnifiedMembership.Enterprise enterprise=(token,op)->{
+                if(!scope.current()||!started||attempt!=choice)throw new IOException();
+                return UnifiedMembership.CENTER.read(token,op);
+            };
+            java.util.function.BooleanSupplier live=()->scope.live()&&started&&attempt==choice
+                &&pages!=null&&pages.active("company");
+            network.submit(()->{
+                try{
+                    if(!scope.current()||!started||attempt!=choice)return;
+                    if(action.equals("memberships")||action.equals("resume")){
+                        List<UnifiedMembership> available=UnifiedMembership.list(center);
+                        UnifiedMembership.Session restored=null;
+                        boolean failedRestore=false;
+                        if(selected!=null){
+                            try{restored=selected.resume(available,enterprise);}
+                            catch(Exception error){failedRestore=true;}
+                        }
+                        final UnifiedMembership.Session resumed=restored;
+                        final boolean needsManualSelection=failedRestore;
+                        runOnUiThread(()->{
+                            if(!live.getAsBoolean())return;
+                            companySession=resumed;companyVisible=resumed!=null;
+                            if(needsManualSelection)
+                                companyIssue="已读取企业列表，但未能恢复上次身份。请选择企业重新核对。";
+                            if(companyVisible)pages.companyHome();else list.accept(available);
+                        });
+                    }else if(action.equals("select")){
+                        UnifiedMembership.Session authorized=picked.select(center,enterprise);
+                        runOnUiThread(()->{
+                            if(!live.getAsBoolean())return;
+                            companySession=authorized;companyVisible=true;
+                            rememberCompany(authorized.member.org);
+                            pages.open("company");
+                        });
+                    }else{
+                        if(selected==null)throw new IOException();
+                        JSONObject result=selected.read(action,enterprise);
+                        runOnUiThread(()->{if(live.getAsBoolean()&&companySession==selected)rows.accept(result);});
+                    }
+                }catch(Exception e){
+                    boolean expired=e instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)e);
+                    runOnUiThread(()->{
+                        if(!live.getAsBoolean())return;
+                        releaseCompany();
+                        if(expired)login();else{
+                            if(e instanceof EnterpriseIdentityResponse){
+                                int status=((EnterpriseIdentityResponse)e).status;
+                                companyIssue="企业授权服务暂不可用（HTTP "+status+"）。";
+                            }else if(e instanceof java.net.SocketTimeoutException)
+                                companyIssue="读取企业授权超时。";
+                            else if(e instanceof java.net.UnknownHostException||e instanceof java.net.ConnectException||
+                                    e instanceof javax.net.ssl.SSLException)
+                                companyIssue="暂时无法连接企业授权服务，请检查网络。";
+                            else if(e instanceof AccessDenied)
+                                companyIssue="服务未接受本次企业授权读取。";
+                            else if(e instanceof org.json.JSONException)
+                                companyIssue="企业授权服务返回的数据无法读取。";
+                            unavailable.run();
+                        }
+                    });
+                }
+            });
+        }

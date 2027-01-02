@@ -1,0 +1,1566 @@
+    private Boolean enterpriseNavigation;
+    private View workspaceNavigationControl;
+    private Runnable refreshWorkspaceDock;
+    private boolean retainsWorkspaceOnAreaSwitch(){
+        return Arrays.asList("projects","project","history","chat","company-chat").contains(page);
+    }
+    private boolean enterpriseDrawer(){
+        if(retainsWorkspaceOnAreaSwitch()&&enterpriseNavigation!=null)return enterpriseNavigation;
+        return active("company")||active("company-chat")||meetingPage(page);
+    }
+    private String navigationLabel(){return enterpriseDrawer()?"打开企业导航":"打开导航";}
+    private void switchWorkspaceNavigation(boolean enterprise){
+        enterpriseNavigation=enterprise;
+        if(enterprise){
+            UnifiedMembership selected=host.selectedCompany();
+            if(selected!=null)host.rememberCompany(selected.org);
+            else if(host.previousCompany()==null)host.rememberCompany("");
+        }else host.rememberCompany(null);
+        if(workspaceNavigationControl!=null)
+            host.uiLanguage().description(workspaceNavigationControl,navigationLabel());
+        if(refreshWorkspaceDock!=null)refreshWorkspaceDock.run();
+        drawer();
+    }
+    private void addWorkspaceNavigationSwitch(LinearLayout panel){
+        if(!retainsWorkspaceOnAreaSwitch())return;
+        LinearLayout choices=line();
+        boolean current=enterpriseDrawer();
+        TextView personal=button("通用",!current,()->{if(enterpriseDrawer())switchWorkspaceNavigation(false);});
+        TextView company=button("企业",current,()->{if(!enterpriseDrawer())switchWorkspaceNavigation(true);});
+        personal.setSelected(!current);company.setSelected(current);
+        host.uiLanguage().text(personal,"通用");host.uiLanguage().description(personal,"通用");
+        host.uiLanguage().text(company,"企业");host.uiLanguage().description(company,"企业");
+        choices.addView(personal,weight(dp(44)));
+        choices.addView(company,weight(dp(44)));
+        panel.addView(choices,lp(-1,dp(44),0));
+    }
+    private int selectedWorkspaceDock(){
+        if(retainsWorkspaceOnAreaSwitch()&&enterpriseNavigation!=null)return enterpriseNavigation?1:0;
+        return Arrays.asList("settings","account","language","backup","appearance","updates").contains(page)?4:
+                "company".equals(page)?1:"messages".equals(page)?3:
+                Arrays.asList("chat","company-chat","meeting","meeting-invite","history","chat-invite").contains(page)?2:0;
+    }
+    private void dock(){
+        String[] labels={"通用","企业","玄钧AI新","消息","设置"};
+        String[] paths={"home","company","chat","messages","settings"};
+        int[] icons={0xf3fb,0xf1dd,0xf24a,0xf261,0xf3e5};
+        int selected=selectedWorkspaceDock();
+        java.util.ArrayList<Runnable> updateSelection=new java.util.ArrayList<>();
+        FrameLayout bar=new FrameLayout(a);bar.setBackgroundColor(0xfff3f7ff);bar.setClipChildren(false);
+        LinearLayout nav=line();nav.setClipChildren(false);nav.setBackground(bg(WHITE,20,0xffd8e7ff));
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(-1,dp(68));
+        bounds.setMargins(dp(10),dp(17),dp(10),dp(9));bar.addView(nav,bounds);
+        for(int i=0;i<paths.length;i++){
+            final String key=paths[i];
+            int color=selected==i?0xff0757ce:0xff4e6483;
+            LinearLayout slot=col();slot.setGravity(Gravity.CENTER);slot.setClipChildren(false);
+            TextView graphic=icon(icons[i],i==2?24:19,i==2?WHITE:color);
+            if(i==2){
+                graphic.setBackground(bg(0xff236be9,25,0xffedf5ff));graphic.setTranslationY(-dp(11));
+                graphic.setElevation(dp(3));slot.addView(graphic,lp(dp(46),dp(46),0));
+            }else slot.addView(graphic,lp(-2,dp(23),0));
+            TextView label=text(labels[i],12,color,i==selected);label.setSingleLine();label.setGravity(Gravity.CENTER);
+            if(i==2)label.setTranslationY(-dp(6));
+            else host.uiLanguage().text(label,labels[i]);
+            slot.addView(label,lp(-1,dp(19),0));slot.setSelected(i==selected);
+            final int index=i;
+            updateSelection.add(()->{
+                boolean active=index==selectedWorkspaceDock();
+                int tint=active?0xff0757ce:0xff4e6483;
+                slot.setSelected(active);
+                label.setTextColor(tint);
+                label.getPaint().setFakeBoldText(active);
+                label.invalidate();
+                if(index!=2)graphic.setTextColor(tint);
+            });
+            tap(slot,labels[i],()->{
+                if(("home".equals(key)||"company".equals(key))&&retainsWorkspaceOnAreaSwitch()){
+                    switchWorkspaceNavigation("company".equals(key));
+                    return;
+                }
+                if("chat".equals(key)){
+                    if(active("company-chat"))return;
+                    if(active("company")){
+                        if(host.selectedCompany()!=null){
+                            choosePrivate(null);
+                        }else{
+                            enterpriseNavigation=null;
+                            host.rememberCompany(null);
+                            show("chat");
+                        }
+                        return;
+                    }
+                    if(active("chat")&&enterpriseNavigation!=null){
+                        enterpriseNavigation=null;
+                        host.rememberCompany(null);
+                        if(workspaceNavigationControl!=null)
+                            host.uiLanguage().description(workspaceNavigationControl,navigationLabel());
+                        refreshWorkspaceDock.run();
+                    }
+                }
+                if("company".equals(key)&&active("company")){
+                    refreshCompanyAuthorization();
+                    return;
+                }
+                if(!active(key))show(key);
+            });
+            if(i!=2)host.uiLanguage().description(slot,labels[i]);
+            nav.addView(slot,weight(-1));
+        }
+        refreshWorkspaceDock=()->{for(Runnable update:updateSelection)update.run();};
+        root.addView(bar,lp(-1,dp(94),0));a.setContentView(root);root.requestApplyInsets();
+        ScrollView target=scroll;int y=offsets.containsKey(page)?offsets.get(page):0;
+        target.post(()->target.scrollTo(0,y));
+    }
+
+    boolean restoreCompany(){return host.previousCompany()!=null;}
+    private String startupPageKey(){
+        String account=host.personalAccount();
+        if(account==null||account.isEmpty())return null;
+        return java.util.UUID.nameUUIDFromBytes(account.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+    private android.content.SharedPreferences startupPreferences(){
+        return a.getSharedPreferences("u1-local-home",android.content.Context.MODE_PRIVATE);
+    }
+    String startupPage(){
+        if(restoreCompany())return "company";
+        String key=startupPageKey();
+        String saved=key==null?"chat":startupPreferences().getString(key,"chat");
+        return "home".equals(saved)||"projects".equals(saved)?saved:"chat";
+    }
+    private void personalAppearance(){
+        row("配色预览","查看本机效果",()->show("theme"));
+        row("首页入口","仅此设备",()->show("nav-settings"));
+    }
+    private void personalPalette(){
+        LinearLayout settings=card(null);
+        TextView choice=selector("配色",false,new String[]{"玄钧蓝白","跟随系统"},name->{});
+        choice.setText("玄钧蓝白");
+        fieldView(settings,"配色",choice);
+        settings.addView(button("预览配色",true,()->{
+            boolean system="跟随系统".contentEquals(choice.getText());
+            LinearLayout sample=col();
+            sample.addView(text(system?"跟随系统字体与显示，保留玄钧蓝白配色。":"玄钧蓝白",14,INK,false));
+            sample.addView(text("白色内容区",15,INK,true),lp(-1,dp(40),8));
+            TextView accent=text("品牌蓝主操作",14,WHITE,true);
+            accent.setGravity(Gravity.CENTER);
+            accent.setBackground(bg(0xff175bbf,10,0));
+            sample.addView(accent,lp(-1,dp(44),4));
+            dialog("配色预览",sample);
+        }),lp(-2,dp(45),12));
+    }
+    private void personalStartupSettings(){
+        LinearLayout settings=card(null);
+        String key=startupPageKey();
+        String saved=key==null?"chat":startupPreferences().getString(key,"chat");
+        TextView choice=selector("首页入口",false,new String[]{"工作台","对话","我的项目"},name->{});
+        choice.setText("home".equals(saved)?"工作台":"projects".equals(saved)?"我的项目":"对话");
+        fieldView(settings,"首页入口",choice);
+        settings.addView(text("仅此设备的通用区生效，企业入口按上次使用恢复。",13,0xff536986,false),lp(-1,-2,8));
+        TextView apply=button("保存首页入口",true,()->{
+            if(key==null||!key.equals(startupPageKey()))return;
+            String selected=choice.getText().toString();
+            String route="工作台".equals(selected)?"home":"我的项目".equals(selected)?"projects":"chat";
+            startupPreferences().edit().putString(key,route).apply();
+            back();
+        });
+        apply.setEnabled(key!=null);
+        settings.addView(apply,lp(-2,dp(45),12));
+    }
+    void hideCompany(){
+        closeMeeting();
+        takeMeetingReturn();
+        leaveCustomerChat();
+        if(pendingPicker!=null){
+            if(overlay!=null)overlay.dismiss();
+            root.removeAllViews();return;
+        }
+        host.suspendCompany();
+        if(active("company-chat")){
+            if(overlay!=null)overlay.dismiss();
+            root.removeAllViews();companyThread=null;
+        }
+        if(active("company")){
+            if(companyInvitationWindow!=null)companyInvitationWindow.dismiss();
+            main.removeAllViews();heading.setText("企业");
+        }
+        if(active("messages")){
+            if(overlayShowing())overlay.dismiss();
+            main.removeAllViews();
+        }
+    }
+    private void companyChooser(){companyChooser(false);}
+    private void refreshCompanyAuthorization(){companyChooser(host.selectedCompany()!=null);}
+    private void companyChooser(boolean resume){
+        privateChoice++;
+        main.removeAllViews();
+        heading.setText("选择企业");
+        empty("正在读取企业授权…");
+        host.enterprise(resume?"resume":"memberships",null,entries->{
+            main.removeAllViews();
+            row("刷新企业授权","",this::companyChooser);
+            String issue=host.companyAccessIssue();
+            if(!issue.isEmpty())empty(issue);
+            if(createdEnterpriseOrg!=null){
+                UnifiedMembership member=UnifiedMembership.createdAdmin(entries,createdEnterpriseOrg);
+                if(member!=null){
+                    main.removeAllViews();empty("正在核对新企业身份…");
+                    host.enterprise("select",member,null,null,this::companyUnavailable);
+                    return;
+                }
+                empty("企业已创建，暂未确认管理员权限。请刷新企业授权。");
+            }
+            if(entries.isEmpty())empty("此账号暂无已授权企业。可向企业管理员索取加入邀请。");
+            String previous=host.previousCompany();
+            boolean found=false;
+            for(UnifiedMembership item:entries){
+                String role="admin".equals(item.role)?"管理员":"成员";
+                boolean last=item.org.equals(previous);
+                if(last){
+                    found=true;role="上次使用 · "+role;
+                    heading.setText(item.company);
+                }
+                boolean ambiguous=false;
+                for(UnifiedMembership other:entries)if(item!=other&&item.company.equals(other.company)){
+                    ambiguous=true;break;
+                }
+                String label=ambiguous?item.company+" · "+item.org:item.company;
+                row(label,item.name+" · "+role,()->{
+                    createdEnterpriseOrg=null;
+                    main.removeAllViews();empty("正在核对企业身份…");
+                    host.enterprise("select",item,null,null,this::companyUnavailable);
+                });
+                if(last){
+                    View selected=main.getChildAt(main.getChildCount()-2);
+                    selected.setSelected(true);selected.setBackground(bg(0xffedf5ff,12,0));
+                }
+            }
+            if(previous!=null&&!previous.isEmpty()&&!found){
+                host.rememberCompany("");empty("上次使用的企业已不在授权列表中。");
+            }
+            row("新建企业","输入企业名称后直接进入",this::showEnterpriseCreation);
+            row("加入企业","查看邀请",this::showCompanyInvitations);
+            link("回到通用区","home");
+        },null,this::companyUnavailable);
+    }
+    private void companyUnavailable(){
+        main.removeAllViews();heading.setText("企业授权");
+        String issue=host.companyAccessIssue();
+        empty(issue.isEmpty()?"暂时无法核对企业授权。请重新读取或回到通用区。":issue);
+        row("重新读取","",this::companyChooser);
+        row("新建企业","输入企业名称后直接进入",this::showEnterpriseCreation);
+        row("加入企业","查看邀请",this::showCompanyInvitations);link("回到通用区","home");
+    }
+    private android.app.Dialog companyInvitationWindow;
+    private String enterpriseCreationDraft="",enterpriseCreationName,enterpriseCreationRequest,createdEnterpriseOrg;
+    private void clearEnterpriseCreation(){
+        enterpriseCreationDraft="";
+        enterpriseCreationName=enterpriseCreationRequest=createdEnterpriseOrg=null;
+    }
+    private void showEnterpriseCreation(){
+        if((!active("home")&&!active("company"))||host.frozen()||overlayShowing())return;
+        String origin=page;
+        java.util.function.BooleanSupplier account=host.currentChat();
+        if(!account.getAsBoolean())return;
+        final String owner=host.personalAccount();
+        String recordIssue="";
+        try{
+            if(enterpriseCreationRequest==null){
+                NativeSessionStore.EnterpriseCreation saved=NativeSessionStore.readEnterpriseCreation(a,owner);
+                if(saved!=null){
+                    enterpriseCreationRequest=saved.request;
+                    enterpriseCreationDraft=enterpriseCreationName=saved.name;
+                }
+            }
+        }catch(Exception error){recordIssue="暂时无法读取本机企业创建记录。";}
+        final LinearLayout body=col();
+        body.addView(text("为当前登录账号创建独立企业。已有企业请通过企业管理员的邀请加入。",14,INK,false));
+        TextView notice=text(recordIssue,14,INK,false);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        EditText details=input("企业名称",false);
+        details.setText(enterpriseCreationDraft);
+        final TextView submit=button(enterpriseCreationRequest==null?"创建企业":"核对创建结果",true,()->{});
+        submit.setEnabled(recordIssue.isEmpty());
+        details.setEnabled(enterpriseCreationRequest==null);
+        body.addView(details,lp(-1,-2,8));
+        body.addView(notice,lp(-1,-2,8));
+        body.addView(submit,lp(-2,dp(44),8));
+        dialog("新建企业",body);
+        final android.app.Dialog window=overlay;
+        java.util.function.BooleanSupplier visible=()->overlay==window&&window.isShowing()&&
+            active(origin)&&account.getAsBoolean();
+        window.setOnDismissListener(ignored->{
+            if(account.getAsBoolean()&&createdEnterpriseOrg==null)
+                enterpriseCreationDraft=details.getText().toString();
+        });
+        submit.setOnClickListener(ignored->{
+            if(!submit.isEnabled()||!visible.getAsBoolean())return;
+            boolean creating=enterpriseCreationRequest==null;
+            if(creating){
+                String draft=details.getText().toString();
+                String company=java.text.Normalizer.normalize(draft,java.text.Normalizer.Form.NFKC).trim();
+                if(company.isEmpty()||company.codePointCount(0,company.length())>80||company.codePoints().anyMatch(Character::isISOControl)){
+                    notice.setText("请输入有效的企业名称，最多 80 字。");
+                    details.requestFocus();
+                    return;
+                }
+                String request=java.util.UUID.randomUUID().toString().replace("-","");
+                try{NativeSessionStore.saveEnterpriseCreation(a,owner,request,company);}
+                catch(Exception error){
+                    notice.setText("无法保存本机创建记录，本次未提交。");
+                    return;
+                }
+                enterpriseCreationName=company;
+                enterpriseCreationRequest=request;
+                enterpriseCreationDraft=draft;
+            }
+            submit.setEnabled(false);details.setEnabled(false);
+            notice.setText(creating?"正在创建企业…":"正在核对创建结果…");
+            Runnable pending=()->{
+                notice.setText("暂未确认创建结果。请按原请求继续核对。 "+enterpriseCreationRequest);
+                submit.setText("核对创建结果");
+                submit.setEnabled(true);
+            };
+            host.createEnterprise(creating?enterpriseCreationName:null,enterpriseCreationRequest,visible,org->{
+                if(org==null){pending.run();return;}
+                createdEnterpriseOrg=org;
+                window.dismiss();
+                if(active("company"))companyChooser();else show("company");
+            },pending);
+        });
+    }
+    private void showCompanyInvitations(){
+        if(!active("company")||host.frozen()||overlayShowing())return;
+        new CompanyInvitationSheet().open();
+    }
+    private static final class CompanyInvitation{
+        final String id,org,company,name;
+        CompanyInvitation(org.json.JSONObject row)throws Exception{
+            if(!"pending".equals(row.opt("state"))||!"staff".equals(row.opt("role")))
+                throw new java.io.IOException("Invalid invitation");
+            id=required(row,"id");org=required(row,"org");company=required(row,"company");name=required(row,"name");
+        }
+        private static String required(org.json.JSONObject row,String field)throws java.io.IOException{
+            Object value=row.opt(field);
+            if(!(value instanceof String)||((String)value).trim().isEmpty())
+                throw new java.io.IOException("Invalid invitation field");
+            return (String)value;
+        }
+    }
+    private final class CompanyInvitationSheet{
+        final java.util.function.BooleanSupplier account=host.currentChat();
+        final LinearLayout body=col(),items=col();
+        final TextView notice=text("",14,INK,false);
+        final TextView refresh=button("刷新",false,()->load(""));
+        final TextView companyList=button("返回企业列表",false,this::returnToCompanyList);
+        android.app.Dialog window;
+        boolean busy,accepted;
+        void open(){
+            if(!account.getAsBoolean())return;
+            notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            body.addView(notice,lp(-1,-2,0));body.addView(items,lp(-1,-2,8));
+            body.addView(refresh,lp(-2,dp(44),8));
+            companyList.setVisibility(View.GONE);
+            body.addView(companyList,lp(-2,dp(44),8));
+            dialog("加入企业",body);
+            window=companyInvitationWindow=overlay;
+            window.setOnDismissListener(ignored->{
+                if(companyInvitationWindow!=window)return;
+                companyInvitationWindow=null;
+                items.removeAllViews();
+                if(accepted&&account.getAsBoolean()&&active("company"))companyChooser();
+            });
+            load("");
+        }
+        boolean visible(){
+            return window!=null&&companyInvitationWindow==window&&overlay==window&&window.isShowing()&&
+                account.getAsBoolean()&&active("company");
+        }
+        void returnToCompanyList(){
+            if(accepted&&visible())window.dismiss();
+        }
+        void setBusy(boolean pending){
+            busy=pending;refresh.setEnabled(!pending);
+        }
+        void load(String outcome){
+            if(!visible()||busy||host.frozen())return;
+            items.removeAllViews();setBusy(true);notice.setText("正在读取企业邀请…");
+            host.companyInvitations("invitations",null,null,response->{
+                if(!visible())return;
+                try{
+                    org.json.JSONArray rows=response.getJSONArray("items");
+                    List<CompanyInvitation> invitations=new ArrayList<>();
+                    java.util.Set<String> seen=new java.util.HashSet<>();
+                    for(int index=0;index<rows.length();index++){
+                        CompanyInvitation invite=new CompanyInvitation(rows.getJSONObject(index));
+                        if(!seen.add(invite.id))throw new java.io.IOException("Duplicate invitation");
+                        invitations.add(invite);
+                    }
+                    for(CompanyInvitation invite:invitations){
+                        boolean duplicate=false;
+                        for(CompanyInvitation other:invitations)
+                            if(!other.org.equals(invite.org)&&other.company.equals(invite.company)){
+                                duplicate=true;break;
+                            }
+                        LinearLayout row=col();
+                        row.addView(text(duplicate?invite.company+" · "+invite.org:invite.company,15,INK,true));
+                        row.addView(text(invite.name+" · 员工",14,INK,false));
+                        LinearLayout buttons=line();
+                        buttons.addView(button("接受邀请",true,()->decide(invite,true)),weight(dp(44)));
+                        buttons.addView(button("拒绝邀请",false,()->decide(invite,false)),weight(dp(44)));
+                        row.addView(buttons,lp(-1,-2,4));items.addView(row,lp(-1,-2,9));
+                    }
+                    notice.setText(!outcome.isEmpty()?outcome:
+                        invitations.isEmpty()?"暂无待接受的企业邀请。请由企业管理员向您的注册邮箱发出邀请，然后刷新。":
+                        "请选择要接受或拒绝的企业邀请。");
+                    setBusy(false);
+                }catch(Exception invalid){unavailable(outcome+"邀请列表无法核实，请刷新。");}
+            },()->unavailable(outcome+"无法读取企业邀请，请刷新。"));
+        }
+        void decide(CompanyInvitation invite,boolean accept){
+            if(!visible()||busy||host.frozen())return;
+            items.removeAllViews();setBusy(true);
+            notice.setText(accept?"正在接受邀请…":"正在拒绝邀请…");
+            host.companyInvitations(accept?"accept_invitation":"decline_invitation",invite.id,invite.org,response->{
+                if(!visible())return;
+                if(!invite.id.equals(response.opt("id"))||!invite.org.equals(response.opt("org"))||
+                    !(accept?"accepted":"declined").equals(response.opt("state"))){
+                    unavailable("邀请处理结果未确认，请刷新核对。");return;
+                }
+                accepted|=accept;
+                if(accepted)companyList.setVisibility(View.VISIBLE);
+                setBusy(false);
+                load(accept?"已接受邀请。返回企业列表核对授权后，可选择该企业。":"已拒绝邀请。");
+            },()->unavailable("邀请处理结果未确认，请刷新核对。"));
+        }
+        void unavailable(String message){
+            if(!visible())return;
+            items.removeAllViews();notice.setText(message);setBusy(false);
+        }
+    }
+    void companyHome(){
+        UnifiedMembership current=host.selectedCompany();
+        if(createdEnterpriseOrg!=null){
+            if(current==null||!createdEnterpriseOrg.equals(current.org)||!"admin".equals(current.role)){
+                companyChooser();return;
+            }
+            try{
+                NativeSessionStore.clearEnterpriseCreation(a,host.personalAccount(),enterpriseCreationRequest);
+                clearEnterpriseCreation();
+            }catch(Exception error){
+                // A later open can still safely check the same locally retained request.
+                createdEnterpriseOrg=null;
+            }
+        }
+        if(current==null){companyChooser(true);return;}
+        main.removeAllViews();
+        heading.setText("主页");
+        row(current.company,"admin".equals(current.role)?"管理员 · 切换":"成员 · 切换",this::companyChooser);
+        row("刷新企业授权","",this::refreshCompanyAuthorization);
+        row("新建聊天","",()->choosePrivate(null));
+        row("数字员工","›",()->companyRows("数字员工","employee_directory"));
+        row("聊天记录","›",()->companyRows("聊天记录","chat_list"));
+        row("我的应用","›",()->companyRows("我的应用","my_applications"));
+        int number=0;
+        for(CompanyThread thread:companyThreads)if(thread.employee==null&&thread.belongs(host.personalAccount(),current)){
+            number++;
+            row("企业私聊 "+number,"继续",()->choosePrivate(thread));
+        }
+    }
+    private final List<CompanyThread> companyThreads=new ArrayList<>();
+    private CompanyThread companyThread;
+    private int privateChoice;
+    private void choosePrivate(CompanyThread previous){
+        choosePrivate(previous,null);
+    }
+    private void choosePrivate(CompanyThread previous,EmployeeRole employee){
+        choosePrivate(previous,employee,null,()->true);
+    }
+    private void choosePrivate(CompanyThread previous,EmployeeRole employee,ConversationList.Entry entry,
+                               java.util.function.BooleanSupplier originCurrent){
+        UnifiedMembership member=host.selectedCompany();
+        final String origin=page;
+        final CompanyThread originalThread=companyThread;
+        boolean inboxEntry="messages".equals(origin)&&previous!=null&&entry!=null;
+        if(member==null||host.frozen()||!(inboxEntry||"company".equals(origin)||"company-chat".equals(origin)))return;
+        if("company-chat".equals(origin)&&(originalThread==null||
+                !originalThread.belongs(host.personalAccount(),member)))return;
+        final int attempt=++privateChoice;
+        final String account=host.personalAccount();
+        final java.util.function.BooleanSupplier current=host.currentChat();
+        final java.util.function.BooleanSupplier authority=host.privateAuthority(member,employee);
+        new Thread(()->{
+            boolean allowed=authority.getAsBoolean();
+            a.runOnUiThread(()->{
+                if(attempt!=privateChoice||!current.getAsBoolean()||!active(origin)||!originCurrent.getAsBoolean()||
+                        originalThread!=companyThread||member!=host.selectedCompany())return;
+                if(!allowed){
+                    if(employee==null)privateDenied(member);else employeeDenied(member,employee);
+                    return;
+                }
+                if(previous!=null&&!previous.belongs(account,member))return;
+                if(inboxEntry){
+                    if(!companyThreads.contains(previous)||!previous.records.inboxRows().contains(entry))return;
+                    previous.records.enter(entry);
+                    if(previous.records.active!=entry)return;
+                }
+                companyThread=previous!=null?previous:new CompanyThread(account,member,"awaiting-service",employee);
+                if(previous==null)companyThreads.add(0,companyThread);
+                if(active("company-chat"))open("company-chat");else show("company-chat");
+            });
+        },"U1-private-authorization").start();
+    }
+    private void privateDenied(UnifiedMembership member){
+        if(!member.sameGrant(host.selectedCompany()))return;
+        leaveCustomerChat();host.releaseCompany();
+        companyThreads.removeIf(item->item.belongs(host.personalAccount(),member));
+        companyThread=null;
+        open("company");
+        android.widget.Toast.makeText(a,"企业私聊授权无法确认，已停止本次连接。",android.widget.Toast.LENGTH_LONG).show();
+    }
+    private void employeeDenied(UnifiedMembership member,EmployeeRole employee){
+        if(!member.sameGrant(host.selectedCompany()))return;
+        leaveCustomerChat();
+        String account=host.personalAccount();
+        companyThreads.removeIf(item->item.belongs(account,member)&&employee.sameGrant(item.employee));
+        companyThread=null;host.releaseCompany();
+        open("company");
+        android.widget.Toast.makeText(a,"数字员工已停用或授权资料已变化，请重新选择。",android.widget.Toast.LENGTH_LONG).show();
+    }
+    private void companyChatDenied(CompanyThread thread){
+        if(thread!=companyThread)return;
+        if(thread.employee==null)privateDenied(thread.member);else employeeDenied(thread.member,thread.employee);
+    }
+    private void watchPrivate(CompanyThread thread,java.util.function.BooleanSupplier current,
+                              java.util.function.BooleanSupplier allowed){
+        main.postDelayed(()->{
+            if(!current.getAsBoolean()||thread!=companyThread)return;
+            new Thread(()->{
+                boolean verified=allowed.getAsBoolean();
+                a.runOnUiThread(()->{
+                    if(!current.getAsBoolean()||thread!=companyThread)return;
+                    if(!verified)companyChatDenied(thread);else watchPrivate(thread,current,allowed);
+                });
+            },"U1-active-membership").start();
+        },4000L);
+    }
+    private void companyRows(String caption,String action){
+        UnifiedMembership member=host.selectedCompany();
+        if(member==null){companyChooser();return;}
+        int attempt=++privateChoice;
+        String account=host.personalAccount();
+        main.removeAllViews();heading.setText(caption);
+        row("返回企业主页",member.company,()->{privateChoice++;companyHome();});
+        host.enterprise(action,null,null,result->{
+            if(attempt!=privateChoice||member!=host.selectedCompany())return;
+            boolean employeeDirectory="employee_directory".equals(action);
+            org.json.JSONArray items=result.optJSONArray(employeeDirectory?"employees":
+                "chat_list".equals(action)?"chats":"applications");
+            if(items==null||items.length()==0){empty("暂无"+caption);return;}
+            for(int i=0;i<items.length();i++){
+                org.json.JSONObject item=items.optJSONObject(i);
+                if(item==null)continue;
+                String label=item.optString("chat_list".equals(action)?"title":"name","");
+                if(label.isEmpty())continue;
+                String employeeId=employeeDirectory?item.optString("id",""):"";
+                String displayLabel=label;
+                if(employeeDirectory&&!employeeId.isEmpty())for(int j=0;j<items.length();j++){
+                    org.json.JSONObject other=items.optJSONObject(j);
+                    if(j!=i&&other!=null&&label.equals(other.opt("name"))){
+                        displayLabel=label+" · "+employeeId;break;
+                    }
+                }
+                LinearLayout card=card(displayLabel);
+                if(employeeDirectory){
+                    EmployeeRole employee=EmployeeRole.pick(result,employeeId);
+                    card.addView(text(!item.optBoolean("enabled")?"已停用":employee==null?"本人未授权":
+                        employee.role+(employee.unit.isEmpty()?"":" · "+employee.unit),14,INK,false));
+                    if(employee!=null){
+                        CompanyThread previous=null;
+                        for(CompanyThread thread:companyThreads)
+                            if(thread.belongs(account,member)&&employee.sameGrant(thread.employee)){previous=thread;break;}
+                        CompanyThread existing=previous;
+                        String captionForAction=existing==null?"开始对话":"继续对话";
+                        TextView entry=button(captionForAction,true,()->{
+                            if(member==host.selectedCompany())choosePrivate(existing,employee);
+                        });
+                        entry.setContentDescription(captionForAction+" · "+displayLabel+" · "+employee.role);
+                        card.addView(entry);
+                    }
+                }
+                if("my_applications".equals(action)){
+                    boolean enabled=Boolean.TRUE.equals(item.opt("active"));
+                    card.addView(text(enabled?"已授权":"未开通",14,INK,false));
+                    String subject=item.opt("subject") instanceof String?item.optString("subject"):null;
+                    if(enabled&&ApplicationWorkspace.validSubject(subject)){
+                        TextView project=button("核对绑定项目",false,()->{
+                            if(attempt==privateChoice&&member==host.selectedCompany())
+                                openCompanyApplication(member,subject,label);
+                        });
+                        project.setContentDescription("核对绑定项目 · "+label+" · "+subject);
+                        card.addView(project);
+                    }
+                }
+            }
+        },this::companyUnavailable);
+    }
+    private void openCompanyApplication(UnifiedMembership member,String subject,String label){
+        int attempt=++privateChoice;
+        main.removeAllViews();heading.setText(label);
+        row("返回我的应用",member.company,()->companyRows("我的应用","my_applications"));
+        TextView notice=text("正在核对应用绑定…",14,INK,false);
+        main.addView(notice);
+        host.openApplication(member,subject,route->{
+            if(attempt!=privateChoice||member!=host.selectedCompany())return;
+            notice.setText("已核对当前企业和成员的项目绑定。");
+            LinearLayout details=card("应用与项目");
+            details.addView(text("应用 "+label,14,INK,false));
+            details.addView(text("项目 "+route.project,14,INK,false));
+            details.addView(text("功能 "+route.feature,14,INK,false));
+            details.addView(text("产品 "+route.product+" · 修订 "+route.revision,14,INK,false));
+        },()->{
+            if(attempt==privateChoice&&member==host.selectedCompany())
+                notice.setText("未能确认应用绑定。请返回刷新授权后重试。");
+        });
+    }
+    private boolean sharedHeaderWithoutDrawer(){
+        return Arrays.asList("messages","settings","account","language","backup","appearance","updates").contains(page);
+    }
+    private void openCompanyNavigation(String route,String label){
+        if("projects".equals(route)){if(!active("projects")&&!active("project"))show("projects");return;}
+        if("company-chat-entry".equals(route)&&active("company-chat"))return;
+        if(!active("company"))show("company");
+        if(!active("company")||"company".equals(route))return;
+        if("company-select".equals(route)){companyChooser();return;}
+        if(host.selectedCompany()==null)return;
+        if("company-chat-entry".equals(route)){choosePrivate(null);return;}
+        companyRows(label,route);
+    }
+    private void newDrawerConversation(boolean enterprise){
+        if(!enterprise){
+            newChat();
+            show("chat");
+        }else if(active("company-chat")){
+            choosePrivate(null);
+        }else{
+            openCompanyNavigation("company-chat-entry","企业聊天");
+        }
+    }
+    private View navigationControl(){
+        String label=navigationLabel();
+        View control=circle(0xf479,label,this::drawer);
+        workspaceNavigationControl=control;
+        host.uiLanguage().description(control,label);
+        return control;
+    }
+
+    private void unifiedHeader(LinearLayout top){
+        top.removeAllViews();
+        top.addView(navigationControl(),lp(dp(46),dp(46),0));
+        TextView area=text("通用区",14,BLUE,false);area.setGravity(Gravity.CENTER);
+        host.uiLanguage().text(area,"通用区");
+        area.setSingleLine(true);area.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        area.setContentDescription(area.getText());
+        top.addView(area,lp(dp(57),dp(36),0));
+        top.addView(new View(a),weight(1));
+        String[] choices={"服务包","钱包","我的权益"},routes={"packages","wallet","benefits"};
+        for(int i=0;i<routes.length;i++){
+            String route=routes[i];
+            if("packages".equals(route)&&"chat".equals(page)){
+                LinearLayout gift=line();
+                gift.setGravity(Gravity.CENTER);
+                gift.setPadding(dp(7),0,dp(7),0);
+                gift.setBackground(bg(0xffeef5ff,10,0xffd7e7ff));
+                ImageView art=new ImageView(a);
+                art.setImageResource(R.drawable.unified_pack_art);
+                art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                gift.addView(art,lp(dp(24),dp(24),0));
+                TextView caption=text(choices[i],14,0xff164e93,true);
+                host.uiLanguage().text(caption,choices[i]);
+                caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                gift.addView(caption,lp(-2,-1,0));
+                tap(gift,choices[i],()->show(route));
+                host.uiLanguage().description(gift,choices[i]);
+                top.addView(gift,lp(-2,dp(44),0));
+                continue;
+            }
+            TextView link=text(choices[i],14,BLUE,false);
+            link.setPadding(dp(7),0,dp(7),0);
+            tap(link,choices[i],()->show(route));top.addView(link,lp(-2,dp(42),0));
+        }
+    }
+    private void unifiedMessages(){
+        host.uiLanguage().text(heading,"消息");
+        host.uiLanguage().text(group("消息"),"消息");
+        new MessagePanel().mount();
+    }
+    private static final class DiscussionDraft{
+        String text="";
+        final Map<String,String> pending=new HashMap<>();
+    }
+    private final Map<String,DiscussionDraft> discussionDrafts=new HashMap<>();
+    private String discussionDraftOwner;
+    private java.util.function.BooleanSupplier discussionDraftSession;
+    private final class MessagePanel{
+        final LinearLayout pageRoot=root,items=col();
+        final String account=host.personalAccount();
+        final java.util.function.BooleanSupplier sessionCurrent=host.currentChat();
+        final EditText query=input("搜索名称或所属区域",false);
+        final TextView status=text("",13,INK,false);
+        final TextView reload=button("重新核对",false,this::refresh);
+        final TextView more=button("加载更早的共享会话",false,this::more);
+        List<UnifiedMembership> grants=Collections.emptyList();
+        List<MessageInbox.Link> shared=Collections.emptyList();
+        List<PersonalDiscussion> discussions=Collections.emptyList();
+        boolean readingDiscussions,discussionsRead;
+        String discussionProblem="";
+        android.app.Dialog discussionWindow;
+        String openDiscussionId;
+        org.json.JSONArray sharedCursor;
+        int sharedPages;
+        boolean loading,selecting;
+        String problem="";
+        SharedRoomView sharedRoom;
+
+        boolean current(){return active("messages")&&root==pageRoot&&sessionCurrent.getAsBoolean();}
+        void mount(){
+            if(!Objects.equals(account,discussionDraftOwner)||discussionDraftSession==null||
+                !discussionDraftSession.getAsBoolean()){
+                discussionDrafts.clear();
+                discussionDraftOwner=account;
+                discussionDraftSession=sessionCurrent;
+            }
+            main.addView(query,lp(-1,dp(47),5));
+            main.addView(status,lp(-1,-2,5));
+            main.addView(reload,lp(-1,dp(42),5));
+            main.addView(items);
+            main.addView(more,lp(-1,dp(42),8));
+            query.addTextChangedListener(watch(value->render()));
+            render();refresh();checkAgain();
+        }
+        void checkAgain(){
+            items.postDelayed(()->{
+                if(!current())return;
+                refresh();checkAgain();
+            },15000L);
+        }
+        void refresh(){
+            refreshDiscussions();
+            if(!current()||loading||selecting||host.frozen())return;
+            loading=true;renderStatus();
+            host.messageMemberships(available->{
+                if(!current())return;
+                if(!sameGrants(available)){grants=available;render();}
+                MessageInbox.Link returning=takeMeetingReturn();
+                if(returning!=null&&grantFor(returning)!=null&&!overlayShowing())openShared(returning);
+                if(sharedRoom!=null&&sharedRoom.visible())sharedRoom.recheck();
+                readShared(null,new ArrayList<>(),Math.max(1,sharedPages),0);
+            },()->{
+                if(!current())return;
+                grants=Collections.emptyList();shared=Collections.emptyList();sharedCursor=null;loading=false;
+                if(sharedRoom!=null&&sharedRoom.visible())sharedRoom.close();
+                problem="暂时无法核对企业授权，相关记录已隐藏。";render();
+            });
+        }
+        final class PersonalDiscussion{
+            final String id,title,area;
+            final long millis;
+            PersonalDiscussion(org.json.JSONObject row)throws Exception{
+                id=row.getString("id");title=row.getString("title");
+                if(!id.matches("[a-f0-9]{32}")||title.trim().isEmpty())throw new java.io.IOException();
+                area=row.isNull("area")?"归属待核":row.getString("area");
+                long seconds=row.has("lastMessageAt")?row.getLong("lastMessageAt"):row.getLong("created");
+                if(seconds<0||seconds>Long.MAX_VALUE/1000)throw new java.io.IOException();
+                millis=seconds*1000;
+            }
+        }
+        void refreshDiscussions(){
+            if(!current()||readingDiscussions||host.frozen())return;
+            readingDiscussions=true;
+            Runnable failed=()->{
+                discussions=Collections.emptyList();readingDiscussions=false;
+                if(discussionWindow!=null&&discussionWindow.isShowing())discussionWindow.dismiss();
+                discussionProblem="暂时无法读取受邀讨论。";render();
+            };
+            host.readPersonalDiscussions(null,0,this::current,result->{
+                try{
+                    List<PersonalDiscussion> found=new ArrayList<>();
+                    org.json.JSONArray rooms=result.getJSONArray("chats");
+                    for(int i=0;i<rooms.length();i++)found.add(new PersonalDiscussion(rooms.getJSONObject(i)));
+                    if(discussionWindow!=null&&discussionWindow.isShowing()&&
+                        found.stream().noneMatch(item->item.id.equals(openDiscussionId)))discussionWindow.dismiss();
+                    discussionDrafts.keySet().removeIf(id->found.stream().noneMatch(item->item.id.equals(id)));
+                    discussions=found;readingDiscussions=false;discussionsRead=true;discussionProblem="";render();
+                }catch(Exception error){failed.run();}
+            },failed);
+        }
+        void openDiscussion(PersonalDiscussion discussion){
+            if(!current()||overlayShowing()||host.frozen())return;
+            LinearLayout body=col();
+            TextView state=text("正在核对讨论权限…",14,INK,false);
+            LinearLayout transcript=col();
+            TextView more=button("加载后续记录",false,()->{});
+            more.setVisibility(View.GONE);
+            body.addView(state);body.addView(transcript);
+            body.addView(more,lp(-1,dp(44),8));
+            DiscussionDraft draft=discussionDrafts.computeIfAbsent(discussion.id,id->new DiscussionDraft());
+            EditText input=input("输入讨论消息",true);
+            input.setText(draft.text);input.setEnabled(false);
+            body.addView(input,lp(-1,dp(65),8));
+            TextView send=button("发送",true,()->{});
+            send.setEnabled(false);
+            body.addView(send,lp(-1,dp(44),8));
+            TextView sendStatus=text("",13,INK,false);
+            sendStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            body.addView(sendStatus);
+            input.addTextChangedListener(watch(value->draft.text=value));
+            dialog(discussion.title,body);
+            final android.app.Dialog window=overlay;
+            discussionWindow=window;openDiscussionId=discussion.id;
+            java.util.function.BooleanSupplier visible=()->current()&&overlay==window&&window.isShowing();
+            final long[] after={0};
+            final class ActivityState{
+                boolean reading,sending,moreResults;
+            }
+            ActivityState activity=new ActivityState();
+            Runnable failed=()->{
+                activity.reading=false;activity.moreResults=false;after[0]=0;
+                transcript.removeAllViews();more.setVisibility(View.GONE);
+                input.setEnabled(false);send.setEnabled(false);
+                state.setText("暂时无法核对讨论权限或读取记录，正在等待重试。");
+            };
+            Runnable fetch=()->{
+                if(!visible.getAsBoolean()||activity.reading||activity.sending||host.frozen())return;
+                activity.reading=true;
+                more.setEnabled(false);
+                send.setEnabled(false);
+                host.readPersonalDiscussions(discussion.id,after[0],visible,result->{
+                    try{
+                        if(!discussion.id.equals(result.getString("chat")))throw new java.io.IOException();
+                        org.json.JSONArray messages=result.getJSONArray("messages");
+                        List<MessageInbox.Message> parsed=new ArrayList<>();
+                        long last=after[0];
+                        for(int i=0;i<messages.length();i++){
+                            MessageInbox.Message message=new MessageInbox.Message(messages.getJSONObject(i));
+                            if(message.seq<=last)throw new java.io.IOException();
+                            parsed.add(message);last=message.seq;
+                        }
+                        boolean hasMore=result.getBoolean("more");
+                        if(hasMore&&parsed.isEmpty())throw new java.io.IOException();
+                        for(MessageInbox.Message message:parsed)transcript.addView(text(
+                            (message.own?"我":message.author)+" · "+(message.content==null?"此消息暂不可用。":message.content),14,INK,false));
+                        after[0]=last;
+                        activity.reading=false;activity.moreResults=hasMore;
+                        state.setText(transcript.getChildCount()==0?"暂无可读消息":discussion.area);
+                        more.setVisibility(hasMore?View.VISIBLE:View.GONE);more.setEnabled(hasMore);
+                        input.setEnabled(true);send.setEnabled(true);
+                    }catch(Exception error){failed.run();}
+                },failed);
+            };
+            send.setOnClickListener(view->{
+                if(!visible.getAsBoolean()||host.frozen()||!send.isEnabled()||activity.reading||activity.sending)return;
+                String content=input.getText().toString();
+                if(content.trim().isEmpty()){sendStatus.setText("请输入讨论消息。");return;}
+                if(content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>7000){
+                    sendStatus.setText("当前讨论服务每条消息最多 7000 字节，原稿已保留。");return;
+                }
+                String request=draft.pending.computeIfAbsent(content,text->UUID.randomUUID().toString().replace("-",""));
+                activity.sending=true;
+                send.setEnabled(false);input.setEnabled(false);more.setEnabled(false);
+                sendStatus.setText("正在发送…");
+                host.sharePersonalDiscussion(discussion.id,content,request,visible,()->{
+                    activity.sending=false;
+                    draft.pending.remove(content);
+                    input.setText("");
+                    sendStatus.setText("已发送。");
+                    fetch.run();
+                },()->{
+                    activity.sending=false;
+                    sendStatus.setText("发送未确认，草稿已保留。可用同一请求重试。");
+                    input.setEnabled(true);send.setEnabled(true);more.setEnabled(activity.moreResults);
+                });
+            });
+            more.setOnClickListener(view->fetch.run());fetch.run();
+            transcript.postDelayed(new Runnable(){
+                @Override public void run(){
+                    if(!visible.getAsBoolean())return;
+                    if(!activity.moreResults)fetch.run();
+                    transcript.postDelayed(this,15000L);
+                }
+            },15000L);
+        }
+        void more(){
+            if(!current()||loading||selecting||host.frozen()||sharedCursor==null)return;
+            loading=true;renderStatus();
+            readShared(sharedCursor,new ArrayList<>(shared),1,sharedPages);
+        }
+        void readShared(org.json.JSONArray cursor,List<MessageInbox.Link> snapshot,int remaining,int completed){
+            host.messageInbox(cursor,page->{
+                if(!current())return;
+                for(MessageInbox.Link candidate:page.items){
+                    boolean known=false;
+                    for(MessageInbox.Link old:snapshot)if(candidate.sameRoom(old)){known=true;break;}
+                    if(!known)snapshot.add(candidate);
+                }
+                if(remaining>1&&page.next!=null){
+                    readShared(page.next,snapshot,remaining-1,completed+1);
+                    return;
+                }
+                boolean changed=!sameShared(snapshot);
+                shared=snapshot;sharedCursor=page.next;sharedPages=completed+1;loading=false;problem="";
+                if(changed||items.getChildCount()==0)render();else renderStatus();
+            },()->{
+                if(!current())return;
+                shared=Collections.emptyList();sharedCursor=null;loading=false;
+                problem="共享会话暂未同步。当前仅显示本机记录。";render();
+            });
+        }
+        boolean sameShared(List<MessageInbox.Link> incoming){
+            if(incoming.size()!=shared.size())return false;
+            for(int i=0;i<shared.size();i++)if(!shared.get(i).sameRecord(incoming.get(i)))return false;
+            return true;
+        }
+        boolean sameGrants(List<UnifiedMembership> available){
+            if(available.size()!=grants.size())return false;
+            for(int i=0;i<grants.size();i++)
+                if(!grants.get(i).sameGrant(available.get(i))||!grants.get(i).company.equals(available.get(i).company))return false;
+            return true;
+        }
+        void renderStatus(){
+            String business=selecting?"正在核对所选企业…":loading?"正在核对企业授权…":
+                problem.isEmpty()&&sharedPages==0?"正在读取共享会话…":problem;
+            String personal=readingDiscussions?"正在读取受邀讨论…":discussionProblem;
+            status.setText(business.isEmpty()?personal:personal.isEmpty()?business:business+" "+personal);
+            status.setVisibility(status.length()==0?View.GONE:View.VISIBLE);
+            reload.setVisibility(problem.isEmpty()&&discussionProblem.isEmpty()?View.GONE:View.VISIBLE);
+            reload.setEnabled(!selecting&&!loading);
+            more.setVisibility(sharedCursor==null?View.GONE:View.VISIBLE);
+            more.setEnabled(!selecting&&!loading);
+        }
+        UnifiedMembership grantFor(MessageInbox.Link link){
+            for(UnifiedMembership member:grants)if(link.belongs(member))return member;
+            return null;
+        }
+        String area(UnifiedMembership member){
+            for(UnifiedMembership other:grants)
+                if(!member.org.equals(other.org)&&member.company.equals(other.company))return member.company+" · "+member.org;
+            return member.company;
+        }
+        void render(){
+            items.removeAllViews();renderStatus();
+            String filter=query.getText().toString().trim().toLowerCase(Locale.ROOT);
+            List<MessageRow> rows=new ArrayList<>();
+            for(ConversationList.Entry entry:conversations.inboxRows())
+                rows.add(new MessageRow(entry.title,"通用区",entry.latestMessageMillis,()->{
+                    if(current()&&!selecting){conversations.rememberDraft();openConversation(entry);}
+                }));
+            for(CompanyThread thread:companyThreads){
+                if(thread.employee!=null)continue;
+                for(UnifiedMembership member:grants)if(thread.belongs(account,member)){
+                    for(ConversationList.Entry entry:thread.records.inboxRows())
+                        rows.add(new MessageRow(entry.title,area(member),entry.latestMessageMillis,()->openEnterprise(thread,member,entry)));
+                    break;
+                }
+            }
+            for(MessageInbox.Link link:shared){
+                UnifiedMembership member=grantFor(link);
+                if(member!=null)rows.add(new MessageRow("企业共享会话 · "+link.chat,area(member),link.millis(),()->openShared(link)));
+            }
+            for(PersonalDiscussion discussion:discussions)
+                if(shared.stream().noneMatch(link->link.chat.equals(discussion.id)&&grantFor(link)!=null))
+                    rows.add(new MessageRow(discussion.title,discussion.area,discussion.millis,()->openDiscussion(discussion)));
+            rows.sort((first,second)->Long.compare(second.millis,first.millis));
+            for(MessageRow record:rows){
+                if(!(record.title+" "+record.area).toLowerCase(Locale.ROOT).contains(filter))continue;
+                String time=record.millis==0?"":" · "+
+                    android.text.format.DateFormat.getMediumDateFormat(a).format(new Date(record.millis))+
+                    " "+android.text.format.DateFormat.getTimeFormat(a).format(new Date(record.millis));
+                TextView item=text(record.title+"\n"+record.area+time,15,INK,false);
+                item.setBackground(bg(WHITE,16,0xffdbe8ff));item.setPadding(dp(14),dp(14),dp(14),dp(14));
+                tap(item,record.title+"，"+record.area+time,record.open);
+                items.addView(item,lp(-1,-2,12));
+            }
+            if(items.getChildCount()==0&&!loading&&!selecting&&problem.isEmpty()&&sharedPages>0&&
+                discussionsRead&&discussionProblem.isEmpty()&&!readingDiscussions){
+                String emptyLabel=filter.isEmpty()?"暂无消息":"暂无匹配的消息";
+                items.addView(text(emptyLabel,14,INK,false),lp(-1,dp(52),12));
+            }
+        }
+        void openEnterprise(CompanyThread thread,UnifiedMembership member,ConversationList.Entry entry){
+            if(!current()||host.frozen()||selecting||!grants.contains(member)||!companyThreads.contains(thread)||
+                !thread.records.inboxRows().contains(entry))return;
+            selecting=true;renderStatus();
+            host.selectMessageCompany(member,()->{
+                if(!current())return;
+                selecting=false;renderStatus();
+                if(!thread.belongs(account,host.selectedCompany()))return;
+                host.rememberCompany(member.org);
+                choosePrivate(thread,null,entry,()->current()&&grants.contains(member));
+            },()->{
+                if(!current())return;
+                selecting=false;grants=Collections.emptyList();
+                problem="暂时无法核对所选企业授权，相关记录已隐藏。";render();
+            });
+        }
+        void openShared(MessageInbox.Link link){
+            UnifiedMembership member=grantFor(link);
+            if(!current()||host.frozen()||selecting||member==null||overlayShowing())return;
+            selecting=true;renderStatus();
+            host.openMessageRoom(member,link,link.roomRevision,0,room->{
+                if(!current())return;
+                selecting=false;renderStatus();
+                if(grantFor(link)==null)return;
+                sharedRoom=new SharedRoomView(link,room);
+                sharedRoom.mount();
+            },()->{
+                if(!current())return;
+                selecting=false;
+                problem="暂时无法核对所选共享会话，请重新核对。";render();
+            });
+        }
+        final class SharedRoomView{
+            final MessageInbox.Link link;
+            final LinearLayout panel=col(),roomDetails=col(),content=col(),groupActions=col();
+            final TextView next=button("加载后续记录",false,this::loadMore);
+            final String revision,title;
+            android.app.Dialog window;
+            MessageInbox.Room page;
+            boolean groupVerified;
+            boolean reading;
+            SharedRoomView(MessageInbox.Link link,MessageInbox.Room room){
+                this.link=link;page=room;revision=room.revision;title=room.title;groupVerified=room.groupChat;
+            }
+            boolean visible(){return current()&&window!=null&&overlay==window&&window.isShowing();}
+            void mount(){
+                UnifiedMembership member=grantFor(link);
+                if(member==null)return;
+                roomDetails.addView(text(area(member),14,INK,false));
+                groupActions.addView(button("会议通话",false,()->{
+                    if(!visible()||reading||!groupVerified||grantFor(link)==null)return;
+                    window.dismiss();
+                    openMeeting(link,page);
+                }),lp(-1,dp(44),8));
+                groupActions.addView(button("本人问答（@AI）",false,this::openQuestions),lp(-1,dp(44),8));
+                groupActions.setVisibility(groupVerified?View.VISIBLE:View.GONE);
+                roomDetails.addView(groupActions);
+                roomDetails.addView(content);
+                roomDetails.addView(next,lp(-1,dp(44),10));
+                panel.addView(roomDetails);
+                if(page.messages.isEmpty())content.addView(text("暂无可读消息",14,INK,false));
+                append(page);
+                dialog(title,panel);window=overlay;
+                View.OnAttachStateChangeListener lifetime=new View.OnAttachStateChangeListener(){
+                    @Override public void onViewAttachedToWindow(View view){}
+                    @Override public void onViewDetachedFromWindow(View view){close();}
+                };
+                pageRoot.addOnAttachStateChangeListener(lifetime);
+                window.setOnDismissListener(ignored->{
+                    pageRoot.removeOnAttachStateChangeListener(lifetime);
+                    content.removeAllViews();
+                });
+            }
+            void append(MessageInbox.Room room){
+                for(MessageInbox.Message entry:room.messages){
+                    TextView message=text((entry.own?"本人":entry.author)+"\n"+
+                        (entry.content==null?"消息正文暂不可读":entry.content),14,INK,false);
+                    content.addView(message,lp(-1,-2,9));
+                }
+                page=room;next.setVisibility(room.more?View.VISIBLE:View.GONE);
+            }
+            void close(){
+                if(window!=null&&window.isShowing())window.dismiss();
+                content.removeAllViews();
+            }
+            void recheck(){read(false);}
+            void loadMore(){read(true);}
+            void read(boolean append){
+                if(!visible()||reading||host.frozen()||append&&!page.more)return;
+                UnifiedMembership member=grantFor(link);
+                if(member==null){close();return;}
+                reading=true;next.setEnabled(false);
+                // While the dialog stays open, recheck authorization without retrieving the same message bodies.
+                host.openMessageRoom(member,link,revision,append?page.after:Long.MAX_VALUE,room->{
+                    if(!visible())return;
+                    reading=false;next.setEnabled(true);
+                    if(grantFor(link)==null){close();return;}
+                    groupVerified=room.groupChat;
+                    groupActions.setVisibility(groupVerified?View.VISIBLE:View.GONE);
+                    if(append)append(room);
+                },()->{
+                    if(!visible())return;
+                    close();problem="共享会话权限无法核对，已关闭。";renderStatus();
+                });
+            }
+
+            void openQuestions(){
+                if(!visible()||!groupVerified||grantFor(link)==null||host.frozen())return;
+                Toast.makeText(a,"本人问答暂不可用，请稍后再试。",Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    private static final class MessageRow{
+        final String title,area;
+        final long millis;
+        final Runnable open;
+        MessageRow(String title,String area,long millis,Runnable open){
+            this.title=title;this.area=area;this.millis=millis;this.open=open;
+        }
+    }
+    static boolean isLocalTaskCommand(String draft){
+        int start=0;
+        while(start<draft.length()&&(Character.isWhitespace(draft.charAt(start))||
+              Character.isSpaceChar(draft.charAt(start))))start++;
+        int end=start;
+        while(end<draft.length()&&!Character.isWhitespace(draft.charAt(end))&&
+              !Character.isSpaceChar(draft.charAt(end)))end++;
+        String token=java.text.Normalizer.normalize(draft.substring(start,end),java.text.Normalizer.Form.NFKC)
+                .toLowerCase(java.util.Locale.ROOT);
+        return token.matches("/(?:g|goal|swarm)(?:#[0-9]+)?");
+    }
+
+    private final class PendingPicker{
+        final String account=host.personalAccount();
+        final CompanyThread company=companyThread;
+        final ConversationList.Entry entry;
+        android.content.Intent returned;
+        boolean done;
+        PendingPicker(ConversationList.Entry entry){this.entry=entry;}
+    }
+    private PendingPicker pendingPicker;
+    boolean pickerOpen(){return pendingPicker!=null;}
+    boolean blocksUpdate(){return pendingPicker!=null||overlayShowing()||meetingActive()||PersonalDrafts.busy();}
+    void pickerResult(android.content.Intent data){
+        if(pendingPicker==null)return;
+        pendingPicker.done=true;pendingPicker.returned=data;finishPicker();
+    }
+    void finishPicker(){
+        final PendingPicker picker=pendingPicker;
+        final java.util.function.BooleanSupplier current=host.currentChat();
+        if(picker==null||!picker.done||!current.getAsBoolean())return;
+        pendingPicker=null;
+        final CompanyThread thread=picker.company;
+        final ConversationList records=thread==null?conversations:thread.records;
+        final String target=thread==null?"chat":"company-chat";
+        if(picker.entry!=records.active||!picker.account.equals(host.personalAccount())||companyThread!=thread||!active(target)){
+            open(thread==null?"home":"company");return;
+        }
+        if(thread!=null&&!thread.belongs(picker.account,host.selectedCompany())){open("company");return;}
+        final java.util.function.BooleanSupplier authority=thread==null?null:host.privateAuthority(thread.member,thread.employee);
+        new Thread(()->{
+            if(authority!=null&&!authority.getAsBoolean()){
+                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread);});return;
+            }
+            java.util.function.BooleanSupplier valid=()->current.getAsBoolean()&&
+                (thread==null||thread.belongs(picker.account,host.selectedCompany()));
+            List<CustomerFiles.Item> read=null;
+            try{
+                if(valid.getAsBoolean())read=picker.returned==null?Collections.emptyList():
+                    CustomerFiles.read(a,picker.returned,valid);
+            }catch(java.io.IOException|RuntimeException unchecked){/* One invalid item rejects the entire batch. */}
+            final List<CustomerFiles.Item> items=read;
+            if(authority!=null&&!authority.getAsBoolean()){
+                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread);});return;
+            }
+            a.runOnUiThread(()->{
+                if(!current.getAsBoolean()||thread!=companyThread||picker.entry!=records.active)return;
+                if(items==null)picker.entry.receipt="无法读取附件，请重新选择。";
+                else if(!items.isEmpty()){
+                    picker.entry.documents.addAll(items);
+                    if(thread==null)keepPersonalDraft(picker.entry);
+                    picker.entry.receipt="已选择 "+picker.entry.documents.size()+" 个附件，仅本轮发送。";
+                }
+                open(target);
+            });
+        },"U1-read-selection").start();
+    }
+    private void leaveCustomerChat(){privateChoice++;}
+    private void keepPersonalDraft(ConversationList.Entry entry){
+        conversations.keepText(entry,!entry.asked.isEmpty()&&
+                entry.asked.contains(DirectReceipt.key(entry.draft,Collections.emptyList())));
+    }
+    private void directComposer(EditText field,LinearLayout compose){
+        final CompanyThread thread=companyThread;
+        final ConversationList conversations=thread==null?this.conversations:thread.records;
+        final ConversationList.Entry entry=conversations.active;
+        final View frame=root;
+        final boolean personal=thread==null&&conversations.ordinary(entry);
+        field.setSaveEnabled(false);
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        final String account=host.personalAccount();
+        final java.util.function.BooleanSupplier current=host.currentChat();
+        if(thread!=null)watchPrivate(thread,current,host.privateAuthority(thread.member,thread.employee));
+        TextView loading=text("正在读取草稿…",13,INK,false);compose.addView(loading,lp(-1,dp(44),0));
+        new Thread(()->{
+            if(!current.getAsBoolean())return;
+            CustomerSettings.Selection selection=null;
+            if(personal){
+                try{selection=CustomerSettings.current(a,account);}
+                catch(Exception unavailable){/* Keep existing drafts untouched. */}
+            }
+            final CustomerSettings.Selection result=selection;
+            final boolean unbound=personal&&result==null&&CustomerSettings.isUnbound(account);
+            PersonalDrafts restored=null;
+            Map<UUID,String> originals=Collections.emptyMap();
+            if(personal&&(result!=null||unbound)&&current.getAsBoolean()){
+                try{restored=PersonalDrafts.open(a,account,result);}
+                catch(Exception unavailable){/* Keep the original file untouched until it can be read. */}
+                if(result!=null&&restored!=null&&current.getAsBoolean()){
+                    try{originals=PersonalDrafts.originals(a,account,result);}
+                    catch(Exception unavailable){originals=null;}
+                }
+            }
+            final PersonalDrafts local=restored;
+            final Map<UUID,String> saved=originals;
+            a.runOnUiThread(()->{
+                if(!current.getAsBoolean()||thread!=companyThread||conversations.active!=entry||root!=frame)return;
+                if(result!=null&&!CustomerSettings.isCurrent(a,account,result)){open(thread==null?"chat":"company");return;}
+                if(unbound&&!CustomerSettings.isUnbound(account)){open("chat");return;}
+                if(thread!=null&&!thread.belongs(account,host.selectedCompany())){
+                    show("company");return;
+                }
+                compose.removeView(loading);
+                if(personal)entry.selectConnection(result!=null?result.binding:unbound?"":"!unreadable",result==null?null:result.revision);
+                if(thread==null){
+                    conversations.useDrafts(local,()->a.runOnUiThread(()->{
+                        if(current.getAsBoolean()&&conversations.local==local)
+                            Toast.makeText(a,"本机草稿未保存，请检查存储后重试。",Toast.LENGTH_LONG).show();
+                    }));
+                    if(personal&&local==null)entry.receipt="暂时无法读取本机草稿，文字仅暂存。请重开聊天重试。";
+                }
+                field.setText(entry.draft);
+                field.setSelection(field.length());
+                if(!entry.messages.isEmpty()){
+                    main.removeAllViews();
+                    for(int i=0;i<entry.messages.size();i++){
+                        if(i%2==0)outgoing(entry.messages.get(i));else incoming(entry.messages.get(i));
+                    }
+                }
+                field.addTextChangedListener(watch(value->{
+                    if(!current.getAsBoolean()||root!=frame||thread!=companyThread||entry!=conversations.active||
+                       unbound&&!CustomerSettings.isUnbound(account)||
+                       result!=null&&!CustomerSettings.isCurrent(a,account,result))return;
+                    entry.draft=value;
+                    if(thread==null)keepPersonalDraft(entry);
+                }));
+                field.setEnabled(true);
+                directControls(field,compose,entry,result,saved);
+            });
+        },"U1-load-draft").start();
+    }
+    private static final class ChatDraftInput extends EditText {
+        ChatDraftInput(android.content.Context context){super(context);}
+        @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
+            android.view.inputmethod.InputConnection connection=super.onCreateInputConnection(info);
+            if(connection!=null){
+                info.imeOptions=(info.imeOptions & ~(android.view.inputmethod.EditorInfo.IME_MASK_ACTION |
+                    android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION)) |
+                    android.view.inputmethod.EditorInfo.IME_ACTION_SEND;
+            }
+            return connection;
+        }
+    }
+    private static boolean composingChatDraft(EditText field){
+        android.text.Editable value=field.getText();
+        return android.view.inputmethod.BaseInputConnection.getComposingSpanStart(value)>=0 &&
+            android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(value)>=0;
+    }
+    private void bindChatDraftKeys(EditText field,TextView send,boolean hasConnection){
+        Runnable keyboardSend=()->{
+            if(hasConnection&&!host.frozen()&&field.isAttachedToWindow()&&field.hasFocus()&&
+                field.isEnabled()&&send.isEnabled()&&!overlayShowing()&&!composingChatDraft(field))
+                send.performClick();
+        };
+        field.setOnEditorActionListener((v,action,event)->{
+            if(event!=null||action!=android.view.inputmethod.EditorInfo.IME_ACTION_SEND)return false;
+            keyboardSend.run();
+            return true;
+        });
+        field.setOnKeyListener(new View.OnKeyListener(){
+            private boolean intercepted;
+            @Override public boolean onKey(View view,int key,KeyEvent event){
+                if(key!=KeyEvent.KEYCODE_ENTER&&key!=KeyEvent.KEYCODE_NUMPAD_ENTER)return false;
+                if(event.getAction()==KeyEvent.ACTION_UP){
+                    boolean consumed=intercepted;
+                    intercepted=false;
+                    return consumed;
+                }
+                if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                if(event.getRepeatCount()==0)intercepted=false;
+                if(!field.isEnabled()||composingChatDraft(field)||(event.getFlags()&KeyEvent.FLAG_SOFT_KEYBOARD)!=0)
+                    return false;
+                if(event.hasModifiers(KeyEvent.META_SHIFT_ON)){
+                    android.text.Editable value=field.getText();
+                    int start=field.getSelectionStart(),end=field.getSelectionEnd();
+                    if(start<0||end<0)return false;
+                    value.replace(Math.min(start,end),Math.max(start,end),"\n");
+                    android.text.Selection.setSelection(value,Math.min(start,end)+1);
+                }else if(event.hasNoModifiers()){
+                    if(event.getRepeatCount()==0)keyboardSend.run();
+                }else return false;
+                intercepted=true;
+                return true;
+            }
+        });
+    }
+    private void directControls(EditText field,LinearLayout compose,ConversationList.Entry entry,
+            CustomerSettings.Selection selection,Map<UUID,String> originals){
+        final CompanyThread thread=companyThread;
+        final ConversationList conversations=thread==null?this.conversations:thread.records;
+        final String chatPage=thread==null?"chat":"company-chat";
+        LinearLayout controls=line();
+        TextView attach=icon(0xf64d,21,BLUE);controls.addView(attach,lp(dp(40),dp(44),0));
+        tap(attach,"选择本轮附件",()->{
+            if(pendingPicker!=null||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
+            pendingPicker=new PendingPicker(entry);
+            try{a.startActivityForResult(CustomerFiles.intent(),2462);}
+            catch(android.content.ActivityNotFoundException|SecurityException unavailable){
+                pendingPicker=null;entry.receipt="无法打开本机文件选择器。";open(chatPage);
+            }
+        });
+        String connectionStatus="AI 对话暂不可用，仍可编写草稿。";
+        if(entry.receipt.startsWith("无法"))connectionStatus=entry.receipt+" "+connectionStatus;
+        TextView status=text(connectionStatus,12,0xff536986,false);
+        TextView invite=button("邀请成员",false,()->{
+            if(host.frozen()||!active(chatPage)||entry!=conversations.active)return;
+            if(thread==null)showPersonalInvite(entry);
+            else status.setText("当前企业私聊暂不支持邀请成员。");
+        });
+        invite.setTextSize(13*scale());invite.setMinHeight(0);invite.setPadding(dp(8),0,dp(8),0);
+        host.uiLanguage().description(invite,"邀请成员");
+        controls.addView(invite,thread==null?mobileToolSlot():lp(-2,dp(38),0));
+        final java.util.function.BooleanSupplier voiceCurrent=host.currentChat();
+        TextView dictate=dictationButton("听写",false,()->requestChatDictation(field,()->
+            voiceCurrent.getAsBoolean()&&active(chatPage)&&entry==conversations.active&&
+            thread==companyThread&&field.isAttachedToWindow()&&field.isEnabled()&&!host.frozen()));
+        dictate.setTextSize(13*scale());dictate.setMinHeight(0);dictate.setPadding(dp(6),0,dp(6),0);
+        host.uiLanguage().description(dictate,"语音转文字");
+        controls.addView(dictate,thread==null?mobileToolSlot():lp(-2,dp(38),0));
+        if(thread==null){
+            TextView screen=button("看屏协助",false,this::showPersonalScreenAssist);
+            screen.setTextSize(13*scale());screen.setMinHeight(0);screen.setPadding(dp(6),0,dp(6),0);
+            controls.addView(screen,mobileToolSlot());
+        }
+        field.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View view){}
+            public void onViewDetachedFromWindow(View view){stopChatDictation();}
+        });
+        LinearLayout submission=thread==null?line():controls;
+        submission.addView(new View(a),weight(dp(44)));
+        TextView models=button("选模型",false,()->{
+            if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
+            LinearLayout body=col();
+            body.addView(text("暂未取得当前账号可用的模型列表，请稍后再试。",14,INK,false));
+            dialog("选模型",body);
+        });
+        LinearLayout.LayoutParams modelBounds=lp(-2,dp(44),0);
+        if(thread==null)modelBounds.setMarginEnd(dp(10));
+        submission.addView(models,modelBounds);
+        TextView send=button("发送",true,()->{});submission.addView(send,lp(-2,dp(44),0));
+        status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status.setVisibility(connectionStatus.isEmpty()?View.GONE:View.VISIBLE);
+        if(originals==null)compose.addView(text("暂时无法读取未连接时的草稿，请重开聊天重试。",13,INK,false));
+        Map<UUID,String> choices=thread==null&&selection!=null&&conversations.local!=null&&
+            conversations.ordinary(entry)&&originals!=null?entry.originals(originals):Collections.emptyMap();
+        if(!choices.isEmpty()){
+            java.util.function.BooleanSupplier canRead=()->voiceCurrent.getAsBoolean()&&active(chatPage)&&
+                entry==conversations.active&&field.isAttachedToWindow()&&!host.frozen()&&
+                CustomerSettings.isCurrent(a,host.personalAccount(),selection);
+            TextView recover=button("查看未连接时的草稿",false,()->{
+                if(!canRead.getAsBoolean())return;
+                LinearLayout body=col();
+                body.addView(text(entry.canLoadOriginal()?"载入会保留原稿，发送前可继续编辑。":
+                    "当前已有内容，清空输入框并移除附件后才能载入。",13,INK,false));
+                int index=0;
+                for(Map.Entry<UUID,String> item:choices.entrySet()){
+                    String saved=item.getValue();
+                    if(choices.size()>1)body.addView(text("草稿 "+(++index),14,INK,true),lp(-1,-2,12));
+                    body.addView(text(saved.trim().isEmpty()?"（仅含空白字符）":saved,14,INK,false));
+                    if(entry.canLoadOriginal())body.addView(button("载入草稿",true,()->{
+                        if(!canRead.getAsBoolean()||!entry.canLoadOriginal()||field.length()!=0)return;
+                        overlay.dismiss();field.setText(saved);field.setSelection(field.length());
+                    }),lp(-1,dp(46),8));
+                }
+                dialog("未连接时的草稿",body);
+            });
+            compose.addView(recover,lp(-1,dp(42),0));
+        }
+        if(!entry.documents.isEmpty()){
+            HorizontalScrollView tray=new HorizontalScrollView(a);
+            LinearLayout chips=line();tray.addView(chips);
+            for(int i=0;i<entry.documents.size();i++){
+                final int index=i;
+                String name=CustomerFiles.label(entry.documents,i);
+                TextView chip=button(name+"  ×",false,()->{
+                    if(index>=entry.documents.size())return;
+                    entry.documents.remove(index);
+                    if(thread==null)keepPersonalDraft(entry);
+                    entry.receipt=entry.latestReceipt;open(chatPage);
+                });
+                chip.setContentDescription("移除 "+name);chips.addView(chip);
+            }
+            compose.addView(tray,lp(-1,dp(47),0));
+        }
+        if(thread==null){
+            compose.addView(controls,lp(-1,-2,0));
+            compose.addView(status,lp(-1,-2,8));
+            compose.addView(submission,lp(-1,-2,8));
+        }else{
+            compose.addView(status);compose.addView(controls);
+        }
+        send.setEnabled(false);
+        send.setAlpha(.5f);
+        bindChatDraftKeys(field,send,false);
+    }
+    private LinearLayout.LayoutParams mobileToolSlot(){
+        LinearLayout.LayoutParams slot=weight(dp(44));
+        slot.setMarginStart(dp(6));
+        return slot;
+    }
+    private void showPersonalProState(){
+        if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen())return;
+        final java.util.function.BooleanSupplier account=host.currentChat();
+        if(!account.getAsBoolean())return;
+        LinearLayout body=col();
+        TextView status=text("正在读取本账号的 Pro 权益…",14,INK,false);
+        body.addView(status);
+        dialog("超能力 Pro",body);
+        final Dialog window=overlay;
+        final Runnable read=new Runnable(){
+            @Override public void run(){
+                if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
+                body.removeAllViews();
+                body.addView(status);
+                status.setText("正在读取本账号的 Pro 权益…");
+                host.personalProState(state->{
+                    if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
+                    status.setText("Pro 对话暂不可用。这里可以查看额度。");
+                    org.json.JSONArray grants=state.optJSONArray("grants");
+                    boolean usable=false;
+                    for(int i=0;i<grants.length();i++){
+                        org.json.JSONObject grant=grants.optJSONObject(i);
+                        if(grant==null)continue;
+                        String kind=grant.optString("kind","");
+                        String label;
+                        switch(kind){
+                            case "once":label="一次性赠送";break;
+                            case "monthly":label="每月赠送";break;
+                            case "super":label="超级 VIP";break;
+                            case "purchased":label="已购额度";break;
+                            default:continue;
+                        }
+                        Object remaining=grant.opt("remaining");
+                        boolean unlimited="super".equals(kind)&&Boolean.TRUE.equals(grant.opt("unlimited"))&&remaining==org.json.JSONObject.NULL;
+                        if(unlimited)label+=" · 不限额";
+                        else if(Boolean.FALSE.equals(grant.opt("unlimited"))&&(remaining instanceof Integer||remaining instanceof Long)
+                            &&((Number)remaining).longValue()>0)label+=" · "+formatProTokens(((Number)remaining).longValue());
+                        else continue;
+                        usable=true;
+                        body.addView(text(label,14,INK,true),lp(-1,-2,8));
+                    }
+                    if(!usable)body.addView(text("当前没有可用的 Pro 额度。",14,INK,false),lp(-1,-2,8));
+                    Object pending=state.opt("pendingRequests");
+                    if((pending instanceof Integer||pending instanceof Long)&&((Number)pending).longValue()>0)
+                        body.addView(text("待核对用量 "+pending+" 笔",13,INK,false),lp(-1,-2,6));
+                    body.addView(button("重新读取",false,this),lp(-2,dp(40),10));
+                },()->{
+                    if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
+                    status.setText("暂未能读取本账号的 Pro 权益。");
+                    body.addView(button("重新读取",false,this),lp(-2,dp(40),10));
+                });
+            }
+        };
+        read.run();
+    }
+    private static String formatProTokens(long available){
+        return java.text.NumberFormat.getIntegerInstance().format(available)+" Token";
+    }
+    private void showPersonalInvite(ConversationList.Entry entry){
+        if(!active("chat")||companyThread!=null||entry!=conversations.active||overlayShowing())return;
+        final java.util.function.BooleanSupplier account=host.currentChat();
+        if(!account.getAsBoolean())return;
+        LinearLayout body=col();
+        body.addView(text("邀请对方加入独立讨论。当前私聊的标题、历史和附件不会共享。",14,INK,false));
+        EditText email=input("对方注册邮箱",false);
+        email.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        body.addView(email,lp(-1,dp(46),8));
+        TextView status=text("",13,INK,false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        body.addView(status);
+        TextView confirm=button("发送邀请",true,()->{});
+        body.addView(confirm,lp(-1,dp(44),8));
+        dialog("邀请成员",body);
+        final android.app.Dialog invitation=overlay;
+        java.util.function.BooleanSupplier current=()->account.getAsBoolean()&&active("chat")&&
+            conversations.active==entry&&companyThread==null&&overlay==invitation&&invitation.isShowing();
+        java.util.function.BooleanSupplier validEmail=()->android.util.Patterns.EMAIL_ADDRESS.matcher(
+            email.getText().toString().trim()).matches();
+        Runnable refresh=()->confirm.setEnabled(current.getAsBoolean()&&email.isEnabled()&&validEmail.getAsBoolean());
+        email.addTextChangedListener(watch(value->refresh.run()));
+        refresh.run();
+        confirm.setOnClickListener(view->{
+            if(!current.getAsBoolean()||host.frozen()||!confirm.isEnabled())return;
+            String address=email.getText().toString().trim();
+            if(!validEmail.getAsBoolean())return;
+            confirm.setEnabled(false);email.setEnabled(false);
+            status.setText("正在发送邀请…");
+            host.invitePersonalDiscussion(entry.localId.toString().replace("-",""),address,current,message->{
+                status.setText(message);
+                email.setEnabled(true);refresh.run();
+            });
+        });
+    }
+    private void showPersonalScreenAssist(){
+        if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen())return;
+        if(!host.currentChat().getAsBoolean())return;
+        LinearLayout body=col();
+        TextView status=text("仅本机预览，当前未连接远端。",14,INK,false);
+        TextView start=button("仅授权看屏",false,()->{});
+        TextView pause=button("暂停协助",false,()->{});
+        TextView stop=button("停止协助",false,()->{});
+        LinearLayout controls=line();
+        pause.setSingleLine(true);
+        stop.setSingleLine(true);
+        start.setSingleLine(true);
+        body.addView(start,lp(-1,dp(44),0));
+        LinearLayout.LayoutParams pauseSlot=weight(dp(44));
+        pauseSlot.setMarginEnd(dp(8));
+        controls.addView(pause,pauseSlot);
+        controls.addView(stop,weight(dp(44)));
+        body.addView(controls,lp(-1,-2,8));
+        body.addView(status,lp(-1,-2,10));
+        dialog("看屏协助",body);
+        Runnable release=host.bindScreen(start,pause,stop,status,body);
+        overlay.setOnDismissListener(ignored->release.run());
+    }
+    private void unifiedChat(){
+        final CompanyThread thread=companyThread;
+        LinearLayout actions=line();
+        if(thread==null){
+            actions.addView(button("超能力 Pro",false,this::showPersonalProState));
+            actions.addView(new View(a),weight(dp(44)));
+            actions.addView(button("新建聊天",false,()->{newChat();open("chat");}));
+        }else{
+            actions.addView(text(thread.employee==null?"私聊":thread.employee.name,
+                17,INK,true),weight(dp(44)));
+            actions.addView(button("企业主页",false,()->show("company")));
+        }
+        main.addView(actions);
+        ImageView mark=new ImageView(a);mark.setImageResource(R.drawable.account_mark);mark.setAdjustViewBounds(true);
+        LinearLayout.LayoutParams logo=lp(dp(155),dp(73),42);logo.gravity=Gravity.CENTER_HORIZONTAL;
+        main.addView(mark,logo);
+        TextView prompt=text("今天想做点什么？",19,INK,true);prompt.setGravity(Gravity.CENTER);
+        main.addView(prompt,lp(-1,dp(32),0));
+        LinearLayout ideas=line();ideas.setGravity(Gravity.CENTER);main.addView(ideas);
+        LinearLayout compose=col();compose.setBackground(bg(WHITE,18,0xff7cafff));compose.setPadding(dp(12),dp(6),dp(12),dp(6));
+        EditText field=input(new ChatDraftInput(a),"向玄钧 AI 新发消息",true);
+        field.setBackground(null);field.setEnabled(false);field.setTextSize(16*scale());
+        compose.addView(field,lp(-1,dp(51),0));
+        for(String label:new String[]{"整理资料","撰写方案","分析数据"}){
+            TextView idea=button(label,false,()->{if(field.isEnabled()){field.setText(label+"："+field.getText());field.setSelection(field.length());field.requestFocus();}});
+            idea.setTextSize(13*scale());idea.setMinHeight(dp(36));idea.setPadding(dp(8),0,dp(8),0);
+            LinearLayout.LayoutParams space=lp(-2,dp(36),0);space.setMarginStart(dp(5));ideas.addView(idea,space);
+        }
+        directComposer(field,compose);
+        LinearLayout.LayoutParams bounds=lp(-1,-2,0);bounds.setMarginStart(dp(10));bounds.setMarginEnd(dp(10));root.addView(compose,bounds);
+    }

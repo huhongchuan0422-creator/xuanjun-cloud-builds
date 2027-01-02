@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+ <Product Id="*" Language="2052" Codepage="936" Name="玄钧AI新" Version="$(var.Version)" Manufacturer="Xuanjun" UpgradeCode="1B3F76EA-4473-4ADF-A30D-6E1A2DA2DDD6">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" SummaryCodepage="936"/>
+  <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装更高版本。"/>
+  <MediaTemplate EmbedCab="yes"/>
+  <Directory Id="TARGETDIR" Name="SourceDir">
+   <Directory Id="LocalAppDataFolder">
+    <Directory Id="INSTALLFOLDER" Name="XuanjunNativePreview">
+     <Component Id="Native" Guid="D2351F69-976E-46D8-9E40-0C0DAEC6D10A" Win64="yes">
+      <File Id="NativeExe" Source="$(var.Exe)" Name="Xuanjun.exe"/>
+      <RegistryValue Root="HKCU" Key="Software\Xuanjun\NativePreview" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+      <Shortcut Id="Menu" Name="玄钧AI新" Directory="ProgramMenuFolder" Target="[#NativeExe]" WorkingDirectory="INSTALLFOLDER"/>
+      <Shortcut Id="Desktop" Name="玄钧AI新" Directory="DesktopFolder" Target="[#NativeExe]" WorkingDirectory="INSTALLFOLDER"/>
+      <RemoveFolder Id="INSTALLFOLDER" On="uninstall"/>
+     </Component>
+    </Directory>
+   </Directory>
+   <Directory Id="DesktopFolder"/>
+   <Directory Id="ProgramMenuFolder"/>
+  </Directory>
+  <Feature Id="Client" Title="玄钧AI新" Level="1"><ComponentRef Id="Native"/></Feature>
+ </Product>
+</Wix>
