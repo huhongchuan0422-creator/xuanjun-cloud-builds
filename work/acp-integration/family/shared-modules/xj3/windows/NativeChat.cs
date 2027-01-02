@@ -886,7 +886,10 @@ partial class Workspace {
   await SendLocalChat(original);
  }
 
- async Task SendLocalChat(string original,string openingCaption=null){
+ Task SendLocalChat(string original,string openingCaption=null){
+  return SendLocalChatTurn(original,openingCaption,()=>true);
+ }
+ async Task SendLocalChatTurn(string original,string openingCaption,Func<bool> stillCurrent){
   if(thinking)return;
   if(!HasLocalModel()){chatHint.Text="本机未安装离线模型，草稿已保留。";return;}
   var epoch=chatEpoch;
@@ -911,12 +914,12 @@ partial class Workspace {
     }
     return text.ToString();
    });
-   if(epoch!=chatEpoch)return;
+   if(epoch!=chatEpoch||!stillCurrent())return;
    if(String.IsNullOrWhiteSpace(input)){chatHint.Text="请输入正文或添加文字附件。草稿已保留。";return;}
    var turns=await Task.Run(()=>LocalChatTurns(historySnapshot,input));
-   if(epoch!=chatEpoch)return;
+   if(epoch!=chatEpoch||!stillCurrent())return;
    var answer=await Task.Run(()=>Respond(turns));
-   if(epoch!=chatEpoch)return;
+   if(epoch!=chatEpoch||!stillCurrent())return;
    displayed.Add(openingCaption??(original+String.Concat(files.Select(f=>"\n[附件："+Path.GetFileName(f)+"]"))));
    displayed.Add(answer);
    conversation.Add(input);conversation.Add(answer);

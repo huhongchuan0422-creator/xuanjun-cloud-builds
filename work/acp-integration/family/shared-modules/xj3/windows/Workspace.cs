@@ -36,6 +36,18 @@ partial class Workspace:Window{
  size=size>=24?NativePage:size>=20?NativeDialog:size>=16?NativeSection:NativeBody;
  return SizedText(value,size,bold);
  }
+#if UNIFIED
+ TextBlock SettingsVersionLabel(){
+  var version=typeof(Workspace).Assembly.GetName().Version.ToString(3);
+  var label=Translate("当前版本");
+  var line=Text(label+"   ");
+  line.Name="SettingsCurrentVersion";
+  line.Inlines.Add(new System.Windows.Documents.Run(version){FlowDirection=FlowDirection.LeftToRight});
+  line.Margin=new Thickness(6,8,6,12);
+  System.Windows.Automation.AutomationProperties.SetName(line,label+" "+version);
+  return line;
+ }
+#endif
  static TextBlock SizedText(string value,int size,bool bold){
  return new TextBlock{Text=value,FontFamily=NativeTypeface,FontSize=size,FontWeight=bold?FontWeights.Bold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4,4,4,4),Foreground=Ink(bold?"#10243f":"#50647d")};}
  static readonly ControlTemplate FlatLoginButton=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(@"
@@ -284,7 +296,17 @@ partial class Workspace:Window{
   scroll.Padding=new Thickness(24,51,27,12);
 #endif
   scroll.ScrollToTop();
-  var loginPanel=new StackPanel();panel.Children.Add(loginPanel);AccountSettings(loginPanel);
+  var loginPanel=new StackPanel();
+#if UNIFIED
+  var loginArea=new Grid();
+  loginArea.SetBinding(FrameworkElement.MinHeightProperty,
+   new System.Windows.Data.Binding("ViewportHeight"){Source=scroll,Mode=System.Windows.Data.BindingMode.OneWay});
+  loginPanel.VerticalAlignment=VerticalAlignment.Center;
+  loginArea.Children.Add(loginPanel);panel.Children.Add(loginArea);
+#else
+  panel.Children.Add(loginPanel);
+#endif
+  AccountSettings(loginPanel);
  }
  [System.Runtime.InteropServices.DllImport("user32.dll")]
  static extern bool DestroyIcon(IntPtr icon);
@@ -1806,6 +1828,7 @@ partial class Workspace:Window{
  legal.Margin=new Thickness(5,16,5,8);
  legal.SetResourceReference(RenderTransformProperty,"SettingsLegalTransform");
  panel.Children.Add(legal);
+ panel.Children.Add(SettingsVersionLabel());
 #endif
  }else if(n=="功能超市"){Shop(readCatalog,showCart);}
  else if(n=="任务协作"){Collaboration(browse);}

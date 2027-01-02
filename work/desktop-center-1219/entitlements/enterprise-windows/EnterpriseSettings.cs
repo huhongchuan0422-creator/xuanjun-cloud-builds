@@ -3720,7 +3720,12 @@ partial class Workspace {
         AddAccountSettingsCard(body,owner.login,title=>CommandButton(title,async()=>{
             if(current())await source.AccountAction(title);
         }),owner.role!="admin");
-        if(owner.role!="admin")return true;
+        if(owner.role!="admin"){
+#if UNIFIED
+            body.Children.Add(SettingsVersionLabel());
+#endif
+            return true;
+        }
         {
             var row=new WrapPanel();
             foreach(var section in EnterpriseSettingsSections(true).Where(item=>item.Key!="security")){
@@ -3751,6 +3756,9 @@ partial class Workspace {
                 return Task.CompletedTask;
             });
         }));
+#if UNIFIED
+        body.Children.Add(SettingsVersionLabel());
+#endif
         return true;
     }
 

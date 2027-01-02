@@ -113,6 +113,16 @@ partial class Workspace {
    workHome.Children.Add(systems);
   }
   if(pending.Children.Count>0){workHome.Children.Add(Text(Translate("我的项目"),18,true));workHome.Children.Add(pending);}
+#if UNIFIED
+  // Entitlements and trials belong to My Applications. Only real projects feed the dashboard.
+  if(!overview){
+   if(count==0&&pending.Children.Count==0&&projectsReady){
+    scroll.MaxHeight=double.PositiveInfinity;scroll.Padding=new Thickness(0);SetSurface("#f1f6fc");
+    Globe(true);
+   }
+   return;
+  }
+#endif
   Action<string,string> app=(name,kind)=>{
    var row=Card(name,kind,workHome);
    if(overview){row.Margin=new Thickness(3,5,5,6);row.Padding=new Thickness(14,14,14,25);row.BorderThickness=new Thickness(0);}

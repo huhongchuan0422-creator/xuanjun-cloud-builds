@@ -847,7 +847,10 @@ partial class Workspace {
             ShowProModelPicker(prompt,caption);
     }
 
-    async Task SendCustomerChat(string input,string confirmedIntent,string[] contextPreview=null,string openingCaption=null){
+    Task SendCustomerChat(string input,string confirmedIntent,string[] contextPreview=null,string openingCaption=null){
+        return SendCustomerChatTurn(input,confirmedIntent,contextPreview,openingCaption,false);
+    }
+    async Task SendCustomerChatTurn(string input,string confirmedIntent,string[] contextPreview,string openingCaption,bool voiceTurn){
         var owner=session;
         var thread=chatThread;
         if(!CustomerChatActive(owner,thread)||thread.Unified.Busy)return;
@@ -867,7 +870,7 @@ partial class Workspace {
             if(chatThread==thread&&CustomerChatActive(owner,thread))RenderCustomerChatHint(thread);
         };
 
-        var files=openingCaption==null?selection.Files.ToArray():new string[0];
+        var files=openingCaption==null&&!voiceTurn?selection.Files.ToArray():new string[0];
         var displayNames=CustomerFileLabels(selection,selection.UsedFiles.Keys.Concat(files));
         if(String.IsNullOrWhiteSpace(input)&&files.Length==0){
             if(attached.Count!=0)notice("原本机附件未选入客户接口。请从附件菜单明确选择。");
@@ -956,7 +959,7 @@ partial class Workspace {
             selection.StreamText=streaming?new StringBuilder():null;
             RemoveCustomerStreamBubble();
             requestId=Guid.NewGuid().ToString("N");
-            if(openingCaption==null&&CanSaveCustomerDraft(thread)){
+            if(!voiceTurn&&openingCaption==null&&CanSaveCustomerDraft(thread)){
                 try{
                     var earlier=CustomerDraftAttempts(thread,selection).LastOrDefault(a=>a.Text==input);
                     if(earlier!=null&&confirmedIntent==null&&MessageBox.Show(Window.GetWindow(chatHint),
@@ -1064,7 +1067,7 @@ partial class Workspace {
             if(chatThread==thread){
                 int firstNewMessage=conversation.Count;
                 conversation.AddRange(pair);displayed.AddRange(pair);
-                if(openingCaption==null&&draft.Text==input)draft.Clear();
+                if(!voiceTurn&&openingCaption==null&&draft.Text==input)draft.Clear();
                 if(currentView==labels["assistant"]&&history!=null&&history.IsLoaded){
                     if(files.Length!=0)ChatView();
                     else{
@@ -1076,7 +1079,7 @@ partial class Workspace {
             }else if(thread.Draft!=null){
                 thread.Draft.turns=thread.Draft.turns.Concat(pair).ToArray();
                 thread.Draft.rendered=thread.Draft.rendered.Concat(pair).ToArray();
-                if(openingCaption==null&&thread.Draft.text==input){
+                if(!voiceTurn&&openingCaption==null&&thread.Draft.text==input){
                     thread.Draft.text="";
                     ForgetCustomerDraft(thread,input);
                 }

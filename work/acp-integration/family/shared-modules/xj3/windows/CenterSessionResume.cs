@@ -122,7 +122,7 @@ partial class Workspace {
         ShowProjectHint();
         DrawChatList();
         StartUnifiedEdition(edition,restored);
-        ShowView("工作台");
+        ShowView(labels["assistant"]);
         if(restored==null)ConfigureUnifiedBusinessNavigation(false);
     }
 }

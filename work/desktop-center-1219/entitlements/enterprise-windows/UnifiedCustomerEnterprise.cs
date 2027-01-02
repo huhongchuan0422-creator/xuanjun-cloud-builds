@@ -538,20 +538,23 @@ partial class Workspace {
         chatHint.Text="数字员工或授权已变更，请从数字员工重新进入。";
     }
 
-    async Task SendCustomerEnterprise(ChatThread item,string input,string openingCaption=null){
+    Task SendCustomerEnterprise(ChatThread item,string input,string openingCaption=null){
+        return SendCustomerEnterpriseTurn(item,input,openingCaption,false);
+    }
+    async Task SendCustomerEnterpriseTurn(ChatThread item,string input,string openingCaption,bool voiceTurn){
         var owner=session;
         var member=account;
         var state=item.Unified;
         var selection=state.CustomerModel;
         if(selection==null||state.Busy)return;
         EmployeeSourceChoice sourceChoice=null;
-        if(openingCaption==null&&employeeSourceChoices.TryGetValue(selection,out sourceChoice)&&sourceChoice.Epoch!=chatEpoch){
+        if(!voiceTurn&&openingCaption==null&&employeeSourceChoices.TryGetValue(selection,out sourceChoice)&&sourceChoice.Epoch!=chatEpoch){
             employeeSourceChoices.Remove(selection);
             selection.Status="本轮本机资料选择已失效，请重新选择。";
             RenderCustomerEnterpriseHint(item);return;
         }
         if(String.IsNullOrWhiteSpace(input)&&!HasDirectEmployeeFiles(item)&&sourceChoice==null)return;
-        var chosenFiles=openingCaption==null?selection.Files.ToArray():new string[0];
+        var chosenFiles=openingCaption==null&&!voiceTurn?selection.Files.ToArray():new string[0];
         var files=chosenFiles;
         if(!CustomerEnterpriseScope(owner,item)){
             chatHint.Text="请切回对话所属企业并核对授权。未发送，草稿已保留。";return;
@@ -675,11 +678,11 @@ partial class Workspace {
                 }
                 employeeSourceChoices.Remove(selection);
             }
-            if(openingCaption!=null){
+            if(openingCaption!=null||voiceTurn){
                 using(var hash=new System.Security.Cryptography.HMACSHA256(CustomerConnectionSalt))
-                    openingKey="guided:"+Convert.ToBase64String(hash.ComputeHash(data));
+                    openingKey=(voiceTurn?"voice:":"guided:")+Convert.ToBase64String(hash.ComputeHash(data));
                 if(selection.PendingRequests.ContainsKey(openingKey)){
-                    selection.Status="此引导的请求结果仍待核，未再次发送。草稿已保留。";return;
+                    selection.Status="原请求结果仍待核，未再次发送。草稿已保留。";return;
                 }
                 selection.PendingRequests[openingKey]=Guid.NewGuid().ToString("N");
             }
@@ -723,7 +726,7 @@ partial class Workspace {
                 var labelsByPath=CustomerFileLabels(selection,files);
                 var approved=ReviewCustomerTextTools(turn,current,stop.Token,
                     files.Select(f=>labelsByPath[f]).ToArray(),settings.Protocol);
-                if(approved==null||!selection.Files.SequenceEqual(chosenFiles)){
+                if(approved==null||!voiceTurn&&!selection.Files.SequenceEqual(chosenFiles)){
                     selection.Status="本机文本未回传。草稿和原始回包已保留。";return;
                 }
                 if(!await stillAuthorized())return;
@@ -760,7 +763,7 @@ partial class Workspace {
             else selection.Status+=" 本机资料及本轮回复不会进入续问上下文。";
             state.Own.Add(true);state.Own.Add(false);
             conversation.AddRange(pair);displayed.AddRange(pair);
-            if(openingCaption==null&&draft.Text==input)draft.Clear();
+            if(!voiceTurn&&openingCaption==null&&draft.Text==input)draft.Clear();
             if(files.Length==0)DrawMessages();else ChatView();
             DrawChatList();
         }catch(UnauthorizedAccessException){
