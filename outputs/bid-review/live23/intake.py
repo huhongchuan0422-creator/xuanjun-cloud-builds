@@ -57,6 +57,25 @@ def _identity(lines):
     return ''
 
 
+_PACK_FIELD = r'(?:(?:采购包|合同包|标包|包件|标段|包)(?:编号|号|名称))'
+
+
+def _cover_pack(page):
+    """Read an explicit single identifier, never infer it from a project ID."""
+    rows=_rows(page)
+    codes=set()
+    for i,row in enumerate(rows):
+        m=re.search(_PACK_FIELD+r'(?<!名称)[:【\[]',row)
+        if not m:
+            continue
+        value=row[m.end():] or (rows[i+1] if i+1<len(rows) else '')
+        value=re.split(_PACK_FIELD+r'|采购人|招标人|采购代理机构',value,1)[0]
+        code=re.fullmatch(r'[【\[(]?第?([A-Za-z\d][A-Za-z\d._/-]{0,63}|[一二三四五六七八九十]+)(?:包|标段)?[】\])]?',value)
+        if code:
+            codes.add(code[1])
+    return codes.pop() if len(codes)==1 else ''
+
+
 def basics(pages):
     rows=[_rows(p) for p in pages[:20]]
     lines=[line for page in rows for line in page]
@@ -70,7 +89,8 @@ def basics(pages):
         title=first(cover,r'(?:招标|采购|竞争性磋商)文件(?:采购项目名称|项目名称)?[:】]*',r'(?:采购项目|项目|采购|招标)编号|招标人|采购人|采购单位|招标代理|代理机构')
         if not title or len(title)>75:
             title=first(front,r'现对',r'进行(?:公开招标|竞争性磋商|采购)|[。\n]')
-    code=_identity(lines)
+    title=re.split(_PACK_FIELD+r'(?=[:【\[])',title,1)[0].strip('【】[]')
+    code=re.split(_PACK_FIELD+r'(?=[:【\[])',_identity(lines),1)[0].strip('【】[]')
     buyer=first(front,r'(?:采购人|招标人|采购单位)(?:名称)?:',r'(?:招标代理|代理机构|集中采购机构|采购代理|地址|时间|日期|联系人|电话|邮编|项目名称)[:、]?|[;。\n]',60)
     buyer=re.sub(r'^(.{4,})\1$',r'\1',buyer)
     title=re.sub(r'^(.{6,})\1$',r'\1',title)
@@ -148,6 +168,11 @@ def read_pdf(b):
     info.update(id=hashlib.sha256(b).hexdigest(),pages=len(pages),outline=outline(pages))
     found=analyze(pages)
     packs=found['packs']
+    if len(packs)==1 and packs[0]['name']=='整份文件':
+        explicit=_cover_pack(pages[0])
+        if explicit:
+            packs[0]['name']=explicit+'包' if re.fullmatch(r'[A-Za-z]|\d{1,3}|[一二三四五六七八九十]+',explicit) else explicit
+            packs[0]['packCode']=explicit
     if len(packs)==1 and packs[0]['name']=='整份文件' and len(info['code'])>4:
         codes=set(re.findall(r'(?:包号|标包编号|包编号|标段编号).{0,200}?('+re.escape(normalize(info['code']))+r'[-_/][0-9A-Za-z]{1,8})(?![0-9A-Za-z])',normalize(''.join(pages))))
         if len(codes)==1:

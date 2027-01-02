@@ -436,7 +436,10 @@ def _destination(section, chapters):
         return (int(title in key), sum(w in key for w in words),
                 int(title in body),sum(w in body for w in words), -index)
     for tag in _target(title,section.get('category')):
-        matches=[i for i,c in enumerate(chapters) if _kind(c['title'],c.get('text'))==tag]
+        matches=[i for i,c in enumerate(chapters)
+                 if not c.get('_forms') and not c.get('_skip')
+                 and not re.search('资格|资质|人员.{0,12}表|负责人情况表|基本情况|实质性要求|评审因素',c['title'])
+                 and _kind(c['title'],c.get('text'))==tag]
         if matches:
             return max(matches,key=fit)
     return None
@@ -729,7 +732,10 @@ def _prose(doc, text, vals):
         # reconstruct a separate editable response grid instead of guessing its totals.
         # The unit named after “参加” is the purchaser, not the bidding company.
         para = re.sub(r'(参加\s*)[（(]\s*单位名称\s*[)）]', lambda m:m[1]+vals['采购人名称'], para)
-        para=re.sub(r'((?:投标人|投标方|供应商)名称[（(][^）)\\n]{1,12}[）)][：:])[ _＿]+',lambda m:m[1]+vals['投标人名称'],para)
+        para=re.sub(r'((?:投标人|投标方|供应商)名称[（(][^）)\n]{1,12}[）)][：:])[ _＿]*(?=\n|$)',lambda m:m[1]+vals['投标人名称'],para)
+        para=re.sub(r'((?:所投)?包(?:件)?号\s*(?:【如有】|（如有）)?[：:])\s*【如有】',lambda m:m[1]+vals['包号'],para)
+        para=re.sub(r'((?:所投)?包(?:件)?号)\s*【如有】([：:])',r'\1\2',para)
+        para=re.sub(r'([：:])[ \t_＿]*(?=(?:项目名称|采购编号|招标编号|项目编号|(?:所投)?包(?:件)?号(?:（如有）)?)[：:])',r'\1\n',para)
         for label, val in vals.items():
             mask = r'\s*'.join(re.escape(ch) for ch in label)
             para = re.sub(r'[（(]\s*'+mask+r'\s*[）)]', lambda _:val, para)
@@ -805,6 +811,120 @@ def _proof(doc, title, company, name, vals):
                [(name,'【核对所属行业】','【人、万元、万元】','【按实确认】')])
 
 
+_POST_AWARD = re.compile(r'(?m)^\s*(?:[一二三四五六七八九十\d]+[、.．]\s*)?(?:各类银行保函|预付款(?:银行)?保函|履约保证金（银行保函）)格式\s*$')
+_JOINT_FORM = re.compile(r'^(?:[（(]?[一二三四五六七八九十\d]+[、.．）)])?联合体(?:投标)?协议')
+
+
+def _section_body(text, no_joint):
+    text=_POST_AWARD.split(_s(text),1)[0]
+    if not no_joint:return text
+    keep=[]
+    skip=False
+    for line in text.splitlines():
+        key=_flat(line)
+        if _JOINT_FORM.match(key):
+            skip=True
+        elif re.match(r'^(?:[（(][一二三四五六七八九十]+[）)]|[一二三四五六七八九十]+、)',key):
+            skip=False
+        if not skip:keep.append(line)
+    return '\n'.join(keep)
+
+
+def _bind_forms(chapters,info,pages):
+    no_joint=info.get('joint') is False or bool(re.match('不接受|不允许|禁止|否',_flat(info.get('joint'))))
+    for c in chapters:
+        raw=_s(c.get('text'))
+        c['text']=_section_body(raw,no_joint)
+        if _POST_AWARD.search(raw):c['_award_cut']=True
+        if no_joint and _JOINT_FORM.match(_flat(c['title'])):
+            c['_skip']=True
+    for f in info.get('forms') or []:
+        if not isinstance(f,dict) or not isinstance(f.get('columns'),list) or not f['columns']:continue
+        if not str(f.get('page')).isdigit():continue
+        pg=int(f['page'])
+        if not 1<=pg<=len(pages):continue
+        title=_key(f.get('title') or '')
+        if no_joint and _JOINT_FORM.match(title):continue
+        if _POST_AWARD.search(_s(f.get('prefix'))):continue
+        candidates=[]
+        for i,c in enumerate(chapters):
+            if c.get('_skip') or not c.get('page'):continue
+            first=int(c['page'])
+            last=next((int(n['page']) for n in chapters[i+1:] if n.get('page')),len(pages)+1)
+            if not first<=pg<=last:continue
+            text=_flat(c['text'])
+            key=_key(c['title'])
+            exact=bool(title and (title in key or key and key in title))
+            named=bool(title and title in text)
+            hits=sum(bool(_flat(col)) and _flat(col) in text for col in f['columns'])
+            if c.get('_award_cut') and not (exact or named or hits>=2):continue
+            if not (exact or named or hits>=2 or first==pg):continue
+            if first<pg and not (named or hits>=2):continue
+            candidates.append(((exact,named,first==pg,hits,-i),c))
+        if not candidates:continue
+        c=max(candidates,key=lambda t:t[0])[1]
+        c.setdefault('_forms',[]).append(dict(f,prefix=_section_body(f.get('prefix'),no_joint),
+                                             suffix=_section_body(f.get('suffix'),no_joint)))
+
+
+def _span(text, needle, start=0):
+    key=_flat(needle)
+    if not key:return None
+    return re.compile(r'\s*'.join(map(re.escape,key))).search(text,start)
+
+
+def _render_forms(doc,c,vals):
+    """Replace only the table runs. Preserve prose between independent forms."""
+    body=c['text']
+    cursor=0
+    forms=sorted(c['_forms'],key=lambda x:int(x['page']))
+    for i,f in enumerate(forms):
+        columns=[_s(x) for x in f['columns']]
+        rows=[[_s(x) for x in r] for r in f.get('rows') or [] if isinstance(r,list)]
+        prefix=_s(f.get('prefix'))
+        suffix=_POST_AWARD.split(_s(f.get('suffix')),1)[0]
+        lead=_span(body,prefix,cursor)
+        start=lead.end() if lead else cursor
+        header=_span(body,''.join(columns),start)
+        if not header:
+            header=next((m for v in columns if len(_flat(v))>=2 and (m:=_span(body,v,start))),None)
+        stop=header.start() if header else start
+        before=body[cursor:stop]
+        if prefix and _flat(prefix) not in _flat(before) and _flat(prefix) not in _flat(body[:cursor]):
+            before+='\n'+prefix
+        if not before.strip() and _key(f.get('title',''))!=_key(c['title']) and _flat(f.get('title')) not in _flat(body[:cursor]):
+            before=_s(f.get('title'))
+        _prose(doc,before,vals)
+        end=header.end() if header else start
+        after=_span(body,suffix,end)
+        if after:
+            end=after.start()
+        else:
+            if header:
+                for col in columns:
+                    part=_span(body,col,end)
+                    if part and part.start()-end<8:end=part.end()
+            for row in rows:
+                for cell in row:
+                    part=_span(body,cell,end)
+                    if part and part.start()-end<100:end=part.end()
+            if i+1<len(forms):
+                nxt=forms[i+1]
+                marker=_span(body,nxt.get('prefix'),end) or _span(body,nxt.get('title'),end)
+                if marker and not header:end=marker.start()
+        for row in rows:
+            row.extend(['']*(len(columns)-len(row)))
+            for j in range(1,len(row)):
+                key=_flat(row[j-1]).rstrip('：:')
+                if not row[j] and key in ('投标人名称','投标方名称','供应商名称','项目名称','项目编号','包号','采购编号','招标编号'):
+                    row[j]=vals[key]
+        _table(doc,columns,rows or [['']*len(columns)])
+        cursor=end
+        if suffix and not after and _flat(suffix) not in _flat(body):
+            _prose(doc,suffix,vals)
+    _prose(doc,body[cursor:],vals)
+
+
 def build(out: Path, pages, info, company, answers):
     """Write the same extracted sections to both the bound copy and editable parts."""
     out = Path(out)
@@ -837,6 +957,8 @@ def build(out: Path, pages, info, company, answers):
             '投标范围':get('scope','投标范围'),
             '付款方式':get('payment','付款方式'),'合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
+    package=_s(info.get('packCode')) or ('不适用' if pack in ('整份文件','不分包','无分包') else pack or '【待核包号】')
+    vals.update(dict.fromkeys(('包号','包件号','包件号（如有）'),package))
     if info.get('splitQuote'):
         q=info['splitQuote']
         vals['_fixed']=q['fixed']
@@ -847,6 +969,7 @@ def build(out: Path, pages, info, company, answers):
         normalized.extend(dict(c,title=p,text='') for p in parts[:-1])
         normalized.append(dict(c,title=_normalized_title(parts[-1])))
     chapters=normalized
+    _bind_forms(chapters,info,pages)
     mapping = [[] for _ in chapters]
     for i,s in enumerate(sections):
         idx=_destination(s,chapters)
@@ -872,6 +995,12 @@ def build(out: Path, pages, info, company, answers):
         body=_s(c.get('text'))
         kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
+        if c.get('_skip'):
+            doc.add_paragraph('本包不接受联合体投标，本项不适用。')
+            return
+        if c.get('_forms'):
+            _render_forms(doc,c,vals)
+            return
         if kind=='price':
             body=_applicable(body,pack if re.search('货物|设备|工程|服务',pack) else project)
         if not body and title.endswith(('报告','报告书','审计报表')):

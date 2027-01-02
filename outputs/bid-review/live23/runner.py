@@ -65,6 +65,8 @@ def run(out):
     if not info['outline']:raise ValueError('未核实格式页码')
     info['issues']=issues
     info['scores']=[[s['title'],s['points'],s['page']] for s in sections]
+    if req.get('packCode') and not info.get('packCode'):
+        info['packCode']=req['packCode']
     info['pack']=req['pack']
     project=norm(info.get('code') or '')
     if info['pack']=='整份文件' and project and len(project)>4:
@@ -81,6 +83,8 @@ def run(out):
         info['pack']='包'+info['packCode']
     if info['pack']=='整份文件' and re.fullmatch(r'(?:包|标包|标段)[0-9A-Z一二三四五六七八九十]+|第?[0-9A-Z一二三四五六七八九十]+(?:包|标包|标段)',info.get('packCode') or ''):
         info['pack']=info['packCode']
+    progress('核对原表')
+    info['forms']=engine.extract_forms(pages,info,public,progress)
     (out/'analysis.json').write_text(json.dumps(info,ensure_ascii=False),encoding='utf8')
     context={k:info.get(k) for k in ['name','pack','scope','code','limit']}
     context.update(terms={k:info.get(k) for k in ['validity','duration','quality','joint','packCode']},outline=[x['title'] for x in info['outline']])

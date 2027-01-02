@@ -73,7 +73,7 @@ def book(out,info,rows):
 
 def make(out,info,co,state):
     assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
-    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','splitQuote','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
+    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','splitQuote','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','forms','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')
@@ -99,7 +99,7 @@ def worker(out,info,co,state):
     try:
         public=allowed_source(files[info['id']][2])
         with (public_queue if public else serial):
-            request=dict(pages=files[info['id']][1],code=info['code'],deadline=info['deadline'],buyer=info['buyer'],public=public,name=info['name'],pack=info['pack'],scope=info['scope'],sections=info['sections'],outline=[x['title'] for x in info['outline']],terms={k:info.get(k) for k in ['duration','quality','validity','code','limit']})
+            request=dict(pages=files[info['id']][1],code=info['code'],deadline=info['deadline'],buyer=info['buyer'],public=public,name=info['name'],pack=info['pack'],packCode=info.get('packCode',''),scope=info['scope'],sections=info['sections'],outline=[x['title'] for x in info['outline']],terms={k:info.get(k) for k in ['duration','quality','validity','code','limit']})
             (out/'request.json').write_text(json.dumps(request,ensure_ascii=False),encoding='utf8')
             proc=subprocess.Popen([sys.executable,'-I','-B','-X','utf8',str(R/'runner.py'),str(out)],stdout=subprocess.PIPE,encoding='utf8',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             for line in proc.stdout:
