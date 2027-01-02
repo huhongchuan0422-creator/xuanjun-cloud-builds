@@ -76,6 +76,14 @@ def _cover_pack(page):
     return codes.pop() if len(codes)==1 else ''
 
 
+def _notice_pack(pages):
+    """Use an unambiguous pack reference in a notice, not a count or subcontract clause."""
+    front='\n'.join(normalize(page) for page in pages[:12])
+    refs=re.findall(r'(?<!分)(?:采购包|合同包|标包|包件|包|标段)(?:号|编号)?[:【(]*'
+                    r'([A-Z]|\d{1,3})[】)]?(?=[:、]?(?:(?:专门|非专门)?面向|预留|采购内容|采购需求|最高限价|预算金额|服务范围))',front)
+    return refs[0] if len(set(refs))==1 else ''
+
+
 def basics(pages):
     rows=[_rows(p) for p in pages[:20]]
     lines=[line for page in rows for line in page]
@@ -169,7 +177,7 @@ def read_pdf(b):
     found=analyze(pages)
     packs=found['packs']
     if len(packs)==1 and packs[0]['name']=='整份文件':
-        explicit=_cover_pack(pages[0])
+        explicit=_cover_pack(pages[0]) or _notice_pack(pages)
         if explicit:
             packs[0]['name']=explicit+'包' if re.fullmatch(r'[A-Za-z]|\d{1,3}|[一二三四五六七八九十]+',explicit) else explicit
             packs[0]['packCode']=explicit

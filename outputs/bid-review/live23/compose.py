@@ -41,10 +41,15 @@ def _lines(pages):
     blocks = [[x.strip() for x in _s(p).splitlines() if x.strip()] for p in pages]
     headings = Counter(_flat(x) for b in blocks for x in b[:2])
     furniture = Counter(re.sub(r'^\d+\s+', '', x) for b in blocks for x in b[:2]+b[-2:])
+    offsets=Counter(pg-int(x) for pg,b in enumerate(blocks,1)
+                    for x in set(b[:3]+b[-3:]) if re.fullmatch(r'\d{1,4}',x))
+    printed={k for k,count in offsets.items() if count>=max(3,len(blocks)//5)}
     result = []
     for page, lines in enumerate(blocks, 1):
         for pos, line in enumerate(lines):
             compact = _flat(line)
+            if re.fullmatch(r'\d{1,4}',compact) and page-int(compact) in printed and (pos<3 or pos>=len(lines)-3):
+                continue
             if (pos<2 or pos>=len(lines)-2) and re.fullmatch(r'\d+\s+.{3,60}(?:公司|中心|事务所)',line) and furniture[re.sub(r'^\d+\s+', '', line)]>=3:
                 continue
             if pos in (0,len(lines)-1) and re.fullmatch(r'[-—]*第?\d{1,4}页?[/／]?共?\d*页?[-—]*', compact):
@@ -162,6 +167,7 @@ def hydrate(pages, outline):
         m=re.search(r'\d+',str(x))
         return int(m[0]) if m else default
     anchors=[]
+    bounded=False
     cursor=start
     for item in outline:
         if not isinstance(item,dict):continue
@@ -173,7 +179,7 @@ def hydrate(pages, outline):
         matches=[]
         for page in dict.fromkeys((first,first+1,first-1)):
             for i in positions.get(page,[]):
-                if i<cursor:continue
+                if i<cursor or i>=stop:continue
                 text=_flat(lines[i][1])
                 if len(text)>96 or '....' in text or '……' in text:continue
                 m=_MARKER.fullmatch(text)
@@ -194,8 +200,15 @@ def hydrate(pages, outline):
         if matches:
             _,neg_i,body=max(matches)
             i=-neg_i
+            if not bounded:
+                stop=next((j for j in range(i+1,stop) if _DIVISION.match(_flat(lines[j][1]))),stop)
+                bounded=True
+            if body>stop:continue
+            if re.match(r'^[（(][一二三四五六七八九十]+[）)]',_flat(lines[i][1])):
+                title=_s(lines[i][1])
+                body=i+1
         else:
-            possible=[x for x in positions.get(first,[]) if x>=cursor]
+            possible=[x for x in positions.get(first,[]) if cursor<=x<stop]
             if not possible:continue
             i=possible[0]
             if anchors and lines[anchors[-1][0]][0]==first:
@@ -213,7 +226,7 @@ def hydrate(pages, outline):
             if len(printed)>=4 and not printed.endswith('部分') and not re.search('表|书|函|声明|证明|方案|说明|情况|格式|材料|文件|资料|承诺|信息',printed[-2:]):
                 for j in range(body,min(body+2,stop)):
                     pg,tail=lines[j]
-                    if pg!=lines[body-1][0] or len(_flat(tail))>24 or re.search(r'[：:；。]|^附件|^格式|^第',tail):
+                    if pg!=lines[body-1][0] or len(_flat(tail))>24 or re.search(r'[：:；。]|^附件|^格式|^第|^[（(]?[一二三四五六七八九十\d]+[）)、.．]',tail):
                         break
                     caption+=tail
                     if re.search(r'(声明函|承诺书|情况表|汇总表|证明书|明细表|一览表|委托书|资格声明|情况说明|服务方案)(?:格式)?$',_flat(tail)):
@@ -226,6 +239,18 @@ def hydrate(pages, outline):
             body+=1
         anchors.append((i,body,_normalized_title(title),max(first,min(last,len(pages)))))
         cursor=max(i+1,body)
+    # A technical outline is often printed as one short, numbered list.
+    # Rebuild that group from the actual captions instead of fused model titles.
+    if anchors:
+        for j in range(anchors[0][0],stop):
+            if not re.fullmatch(r'(?:第?[一二三四五六七八九十\d]+[、.．]?)?技术(?:响应)?部分(?:主要内容|编制要求)?[：:]?',_flat(lines[j][1])):continue
+            items=[k for k in range(j+1,min(stop,j+24)) if lines[k][0]==lines[j][0]
+                   and re.fullmatch(r'[（(][一二三四五六七八九十]+[）)][^：:。；]{2,55}',_flat(lines[k][1]))]
+            if len(items)<2:continue
+            anchors=[x for x in anchors if not j<=x[0]<=items[-1]]
+            for k in [j,*items]:
+                anchors.append((k,k+1,_s(lines[k][1]),lines[k][0]))
+            anchors.sort()
     result=[]
     for n,(i,body,title,last) in enumerate(anchors):
         end=anchors[n+1][0] if n+1<len(anchors) else stop
@@ -428,6 +453,18 @@ def _target(title,category=''):
 
 def _destination(section, chapters):
     title=_flat(section['title'])
+    if '技术' in _flat(section.get('category')):
+        groups=[(i,_flat(c['title'])) for i,c in enumerate(chapters) if c.get('_technical') and not c.get('_forms')]
+        for terms,heading in (
+            ('业绩|类似项目|同类合同','经验|业绩'),
+            ('人员|团队|负责人|管理措施|管理制度|项目管理','团队|人员|项目管理'),
+            ('需求理解|现状|难点|重点分析|合理化建议|总体思路|需求分析','思路|理解|分析'),
+            ('应急|安全|保障|故障|风险|质量控制','保障|应急|安全'),
+            ('服务|运维|管理|巡检|备份|培训|报告|月报|年报|方案','运维|实施方案|服务方案|工作方案')):
+            if re.search(terms,title):
+                selected=[(i,key) for i,key in groups if re.search(heading,key)]
+                if selected:
+                    return max(selected,key=lambda p:(sum(title[k:k+2] in p[1] for k in range(len(title)-1)),'保障' not in p[1] and '思路' not in p[1]))[0]
     def fit(index):
         c=chapters[index]
         key=_key(c['title'])
@@ -813,17 +850,17 @@ def _proof(doc, title, company, name, vals):
 
 
 _POST_AWARD = re.compile(r'(?m)^\s*(?:[一二三四五六七八九十\d]+[、.．]\s*)?(?:各类银行保函|预付款(?:银行)?保函|履约保证金（银行保函）)格式\s*$')
-_JOINT_FORM = re.compile(r'^(?:[（(]?[一二三四五六七八九十\d]+[、.．）)])?联合体(?:投标)?协议')
+_AGREEMENT = re.compile(r'^(?:[（(]?[一二三四五六七八九十\d]+[、.．）)]?)?(联合体(?:投标)?|分包(?:意向)?)协议')
 
 
-def _section_body(text, no_joint):
+def _section_body(text, forbidden):
     text=_POST_AWARD.split(_s(text),1)[0]
-    if not no_joint:return text
+    if not forbidden:return text
     keep=[]
     skip=False
     for line in text.splitlines():
         key=_flat(line)
-        if _JOINT_FORM.match(key):
+        if forbidden(key):
             skip=True
         elif re.match(r'^(?:[（(][一二三四五六七八九十]+[）)]|[一二三四五六七八九十]+、)',key):
             skip=False
@@ -833,24 +870,39 @@ def _section_body(text, no_joint):
 
 def _bind_forms(chapters,info,pages):
     no_joint=info.get('joint') is False or bool(re.match('不接受|不允许|禁止|否',_flat(info.get('joint'))))
+    def forbidden(key):
+        m=_AGREEMENT.match(key)
+        return bool(m and (no_joint if m[1].startswith('联合') else info.get('noSubcontract') is True))
+    technical=False
     for c in chapters:
         raw=_s(c.get('text'))
-        c['text']=_section_body(raw,no_joint)
+        key=_flat(c['title'])
+        if re.search('技术(?:响应)?部分',key):
+            technical=True
+        elif not re.match(r'^[（(][一二三四五六七八九十]+[）)]',key):
+            technical=False
+        if technical and re.match('^[（(]',key):c['_technical']=True
+        c['text']=_section_body(raw,forbidden)
         if _POST_AWARD.search(raw):c['_award_cut']=True
-        if no_joint and _JOINT_FORM.match(_flat(c['title'])):
+        if forbidden(key):
             c['_skip']=True
+    chapters[:]=[c for c in chapters if not c.get('_skip')]
+    if info.get('outline'):
+        info['outline']=[dict(c,text=_section_body(c.get('text'),forbidden))
+                         for c in info['outline'] if not forbidden(_flat(c['title']))]
     for f in info.get('forms') or []:
         if not isinstance(f,dict) or not isinstance(f.get('columns'),list) or not f['columns']:continue
         if not str(f.get('page')).isdigit():continue
         pg=int(f['page'])
         if not 1<=pg<=len(pages):continue
         title=_key(f.get('title') or '')
-        if no_joint and _JOINT_FORM.match(title):continue
+        if forbidden(title):continue
         if _POST_AWARD.search(_s(f.get('prefix'))):continue
         candidates=[]
         for i,c in enumerate(chapters):
             if c.get('_skip') or not c.get('page'):continue
             first=int(c['page'])
+            if c.get('end') and pg>int(c['end']):continue
             last=next((int(n['page']) for n in chapters[i+1:] if n.get('page')),len(pages)+1)
             if not first<=pg<=last:continue
             text=_flat(c['text'])
@@ -864,8 +916,8 @@ def _bind_forms(chapters,info,pages):
             candidates.append(((exact,named,first==pg,hits,-i),c))
         if not candidates:continue
         c=max(candidates,key=lambda t:t[0])[1]
-        c.setdefault('_forms',[]).append(dict(f,prefix=_section_body(f.get('prefix'),no_joint),
-                                             suffix=_section_body(f.get('suffix'),no_joint)))
+        c.setdefault('_forms',[]).append(dict(f,prefix=_section_body(f.get('prefix'),forbidden),
+                                             suffix=_section_body(f.get('suffix'),forbidden)))
 
 
 def _span(text, needle, start=0):
@@ -874,7 +926,33 @@ def _span(text, needle, start=0):
     return re.compile(r'\s*'.join(map(re.escape,key))).search(text,start)
 
 
-def _render_forms(doc,c,vals):
+def _mandatory_rows(columns,clauses):
+    rows=[]
+    for n,clause in enumerate(clauses,1):
+        req=_s(clause.get('requirement'))
+        if not req:continue
+        response=_s(clause.get('response'))
+        proof=_s(clause.get('proof')) or '按原件核对证明要求'
+        page=_s(clause.get('page'))
+        refs=('第'+page+'页　' if page else '')+req
+        row=[]
+        for col in map(_flat,columns):
+            if col in ('序号','编号','项次'):value=str(n)
+            elif re.search('偏离|差异|是否满足|响应情况',col):value='待企业核实，未判定偏离'
+            elif re.search('证明|佐证|材料|附件',col):value=proof
+            elif re.search('招标文件|采购文件|采购需求|技术要求|条款内容|原文',col):value=refs
+            elif re.search('响应|投标文件|应答',col):
+                value='【待核】'+('建议响应：'+response if response else '待企业提供响应依据')
+                if not any(re.search('证明|佐证|材料|附件',_flat(h)) for h in columns):
+                    value+='\n证明要求：'+proof
+            else:value=''
+            row.append(value)
+        if refs not in row:return []
+        rows.append(row)
+    return rows
+
+
+def _render_forms(doc,c,vals,mandatory):
     """Replace only the table runs. Preserve prose between independent forms."""
     body=c['text']
     cursor=0
@@ -919,6 +997,8 @@ def _render_forms(doc,c,vals):
                 key=_flat(row[j-1]).rstrip('：:')
                 if not row[j] and key in ('投标人名称','投标方名称','供应商名称','项目名称','项目编号','包号','采购编号','招标编号'):
                     row[j]=vals[key]
+        if mandatory and re.search('★|实质性(?:要求|条款)|强制性条款',_s(f.get('title'))):
+            rows=_mandatory_rows(columns,mandatory) or rows
         _table(doc,columns,rows or [['']*len(columns)])
         cursor=end
         if suffix and not after and _flat(suffix) not in _flat(body):
@@ -996,11 +1076,8 @@ def build(out: Path, pages, info, company, answers):
         body=_s(c.get('text'))
         kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
-        if c.get('_skip'):
-            doc.add_paragraph('本包不接受联合体投标，本项不适用。')
-            return
         if c.get('_forms'):
-            _render_forms(doc,c,vals)
+            _render_forms(doc,c,vals,info.get('mandatory'))
             return
         if kind=='price':
             body=_applicable(body,pack if re.search('货物|设备|工程|服务',pack) else project)
@@ -1019,7 +1096,7 @@ def build(out: Path, pages, info, company, answers):
             _table(doc,['委托事项','授权内容'],[('授权人、受托人','【姓名、证件及职务】'),('委托范围、期限','【依法核准并签署】'),('身份证件正反面','【按原件要求附后】')])
         if kind in ('qualification','business','cases','staff') or '中小企业' in title:
             _proof(doc,title,company,name,{**vals,'人员原表':bool(re.search('序号姓名.{0,16}职务',_flat(body)))})
-        if kind=='solution':
+        if kind=='solution' and not c.get('_technical'):
             doc.add_heading('项目范围与交付依据',2)
             doc.add_paragraph(label+'　'+vals['投标范围'])
             _table(doc,['响应事项','履约口径'],[(k,vals[k])for k in ('合同履行期限','服务质量','投标有效期')])

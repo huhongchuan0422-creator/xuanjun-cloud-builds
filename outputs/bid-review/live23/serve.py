@@ -44,6 +44,11 @@ def book(out,info,rows):
     for title,subset in [('逐条审标',rows),('企业补件',[x for x in rows if x['status']=='待企业补件'])]:
         w=wb.create_sheet(title);w.append(['分类','事项','分值上限','PDF页','状态','依据','下一步'])
         for x in subset:w.append([x['category'],x['title'],x['points'],x['page'],x['status'],x['reason'],x['action']])
+    if info.get('mandatory'):
+        w=wb.create_sheet('实质性要求')
+        w.append(['原件页码','实质性要求','拟响应','所需证明','确认状态'])
+        for item in info['mandatory']:
+            w.append([item['page'],item['requirement'],item['response'],item['proof'],'待企业确认'])
     w=wb.create_sheet('报价核算')
     w.append(['核对项','金额或分值','依据'])
     bound=info.get('limit') is None and info.get('budgetBinding') and info.get('budget')
@@ -73,7 +78,7 @@ def book(out,info,rows):
 
 def make(out,info,co,state):
     assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
-    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','splitQuote','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','forms','total') if k in assessed})
+    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','splitQuote','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','forms','noSubcontract','mandatory','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')
@@ -89,6 +94,17 @@ def make(out,info,co,state):
     if len(names)!=len(chapters):raise ValueError('分册不齐')
     state['message']='正在逐条审标'
     rows=review(info,co,answers,docx.Document(out/'bid.docx'),chapters)
+    if info.get('mandatory'):
+        document=docx.Document(out/'bid.docx')
+        body=''.join([p.text for p in document.paragraphs]+[c.text for t in document.tables for row in t.rows for c in row.cells])
+        body=re.sub(r'\s+','',body)
+        for item in info['mandatory']:
+            proposed=re.sub(r'\s+','',item['response'])
+            present=proposed and proposed in body
+            rows.append(dict(category='实质性要求',title=item['requirement'],points='',page=item['page'],
+                             status='待企业补件' if present else '不通过',
+                             reason='拟响应已列入，请确认履约能力' if present else '合册未定位到本条响应',
+                             action=item['proof'] or '核对原件并确认是否满足'))
     book(out,info,rows)
     with zipfile.ZipFile(out/'package.zip','w',zipfile.ZIP_DEFLATED) as z:
         for p in [*out.glob('*.docx'),out/'核算.xlsx']:z.write(p,p.name)
