@@ -138,17 +138,22 @@
                 runOnUiThread(()->{if(current.getAsBoolean())complete.accept(message);});
             });
         }
-        public java.util.function.BooleanSupplier privateAuthority(UnifiedMembership member,EmployeeRole employee){
+        public java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee){
             final UnifiedMembership.Session selected=companySession;
             final int attempt=choice;
             final java.util.function.BooleanSupplier current=currentChat();
             return ()->{
-                if(selected==null||!selected.member.sameGrant(member)||!current.getAsBoolean()||choice!=attempt)return false;
+                if(selected==null||!selected.member.sameGrant(member)||!current.getAsBoolean()||choice!=attempt)
+                    return UnifiedMembership.PrivateAccess.DENIED;
                 try{
                     boolean allowed=employee==null?selected.privateContent(UnifiedMembership.CENTER):
                         selected.employeeContent(employee,UnifiedMembership.CENTER);
-                    return allowed&&current.getAsBoolean()&&choice==attempt;
-                }catch(Exception unavailable){return false;}
+                    return allowed&&current.getAsBoolean()&&choice==attempt?
+                        UnifiedMembership.PrivateAccess.ALLOWED:UnifiedMembership.PrivateAccess.DENIED;
+                }catch(java.net.SocketTimeoutException|java.net.UnknownHostException|java.net.SocketException|
+                       javax.net.ssl.SSLException|java.io.EOFException unavailable){
+                    return UnifiedMembership.PrivateAccess.UNAVAILABLE;
+                }catch(Exception denied){return UnifiedMembership.PrivateAccess.DENIED;}
             };
         }
         private String navigationKey(){

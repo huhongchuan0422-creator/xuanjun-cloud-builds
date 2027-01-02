@@ -547,6 +547,7 @@
     private final List<CompanyThread> companyThreads=new ArrayList<>();
     private CompanyThread companyThread;
     private int privateChoice;
+    private int privateWatch;
     private void choosePrivate(CompanyThread previous){
         choosePrivate(previous,null);
     }
@@ -565,14 +566,14 @@
         final int attempt=++privateChoice;
         final String account=host.personalAccount();
         final java.util.function.BooleanSupplier current=host.currentChat();
-        final java.util.function.BooleanSupplier authority=host.privateAuthority(member,employee);
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=host.privateAuthority(member,employee);
         new Thread(()->{
-            boolean allowed=authority.getAsBoolean();
+            UnifiedMembership.PrivateAccess access=authority.get();
             a.runOnUiThread(()->{
                 if(attempt!=privateChoice||!current.getAsBoolean()||!active(origin)||!originCurrent.getAsBoolean()||
                         originalThread!=companyThread||member!=host.selectedCompany())return;
-                if(!allowed){
-                    if(employee==null)privateDenied(member);else employeeDenied(member,employee);
+                if(access!=UnifiedMembership.PrivateAccess.ALLOWED){
+                    closePrivate(member,employee,access);
                     return;
                 }
                 if(previous!=null&&!previous.belongs(account,member))return;
@@ -604,19 +605,30 @@
         open("company");
         android.widget.Toast.makeText(a,"数字员工已停用或授权资料已变化，请重新选择。",android.widget.Toast.LENGTH_LONG).show();
     }
-    private void companyChatDenied(CompanyThread thread){
+    private void closePrivate(UnifiedMembership member,EmployeeRole employee,UnifiedMembership.PrivateAccess access){
+        if(access==UnifiedMembership.PrivateAccess.UNAVAILABLE){
+            if(!member.sameGrant(host.selectedCompany()))return;
+            // Do not render the draft again until choosePrivate verifies the same grant.
+            leaveCustomerChat();host.releaseCompany();companyThread=null;
+            open("company");
+            android.widget.Toast.makeText(a,"暂时无法连接企业授权服务。请恢复网络后重新选择企业，核验后可继续原草稿。",
+                android.widget.Toast.LENGTH_LONG).show();
+        }else if(employee==null)privateDenied(member);else employeeDenied(member,employee);
+    }
+    private void companyChatDenied(CompanyThread thread,UnifiedMembership.PrivateAccess access){
         if(thread!=companyThread)return;
-        if(thread.employee==null)privateDenied(thread.member);else employeeDenied(thread.member,thread.employee);
+        closePrivate(thread.member,thread.employee,access);
     }
     private void watchPrivate(CompanyThread thread,java.util.function.BooleanSupplier current,
-                              java.util.function.BooleanSupplier allowed){
+                              java.util.function.Supplier<UnifiedMembership.PrivateAccess> allowed){
         main.postDelayed(()->{
             if(!current.getAsBoolean()||thread!=companyThread)return;
             new Thread(()->{
-                boolean verified=allowed.getAsBoolean();
+                UnifiedMembership.PrivateAccess access=allowed.get();
                 a.runOnUiThread(()->{
                     if(!current.getAsBoolean()||thread!=companyThread)return;
-                    if(!verified)companyChatDenied(thread);else watchPrivate(thread,current,allowed);
+                    if(access!=UnifiedMembership.PrivateAccess.ALLOWED)companyChatDenied(thread,access);
+                    else watchPrivate(thread,current,allowed);
                 });
             },"U1-active-membership").start();
         },4000L);
@@ -1350,10 +1362,12 @@
             open(thread==null?"home":"company");return;
         }
         if(thread!=null&&!thread.belongs(picker.account,host.selectedCompany())){open("company");return;}
-        final java.util.function.BooleanSupplier authority=thread==null?null:host.privateAuthority(thread.member,thread.employee);
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=
+            thread==null?null:host.privateAuthority(thread.member,thread.employee);
         new Thread(()->{
-            if(authority!=null&&!authority.getAsBoolean()){
-                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread);});return;
+            UnifiedMembership.PrivateAccess before=authority==null?UnifiedMembership.PrivateAccess.ALLOWED:authority.get();
+            if(before!=UnifiedMembership.PrivateAccess.ALLOWED){
+                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread,before);});return;
             }
             java.util.function.BooleanSupplier valid=()->current.getAsBoolean()&&
                 (thread==null||thread.belongs(picker.account,host.selectedCompany()));
@@ -1363,8 +1377,9 @@
                     CustomerFiles.read(a,picker.returned,valid);
             }catch(java.io.IOException|RuntimeException unchecked){/* One invalid item rejects the entire batch. */}
             final List<CustomerFiles.Item> items=read;
-            if(authority!=null&&!authority.getAsBoolean()){
-                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread);});return;
+            UnifiedMembership.PrivateAccess after=authority==null?UnifiedMembership.PrivateAccess.ALLOWED:authority.get();
+            if(after!=UnifiedMembership.PrivateAccess.ALLOWED){
+                a.runOnUiThread(()->{if(current.getAsBoolean())companyChatDenied(thread,after);});return;
             }
             a.runOnUiThread(()->{
                 if(!current.getAsBoolean()||thread!=companyThread||picker.entry!=records.active)return;
@@ -1399,7 +1414,11 @@
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         final String account=host.personalAccount();
         final java.util.function.BooleanSupplier current=host.currentChat();
-        if(thread!=null)watchPrivate(thread,current,host.privateAuthority(thread.member,thread.employee));
+        if(thread!=null){
+            final int watch=++privateWatch;
+            watchPrivate(thread,()->privateWatch==watch&&root==frame&&current.getAsBoolean(),
+                          host.privateAuthority(thread.member,thread.employee));
+        }
         TextView loading=text("正在读取草稿…",13,INK,false);compose.addView(loading,lp(-1,dp(44),0));
         new Thread(()->{
             if(!current.getAsBoolean())return;
@@ -1606,7 +1625,8 @@
         inputRow.addView(field,weight(dp(51)));
         LinearLayout controls=line();
         final boolean modelReady=thread==null&&selection!=null&&conversations.ordinary(entry)&&conversations.local!=null;
-        String connectionStatus=modelReady?"当前模型："+selection.profile.model:
+        String connectionStatus=modelReady?"当前模型："+selection.profile.model:thread!=null?
+            "本机尚未取得企业模型连接。草稿仅在本次登录期间暂存。":
             "AI 对话暂不可用，仍可编写草稿。";
         if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
         TextView status=text(connectionStatus,12,0xff536986,false);
@@ -1625,7 +1645,7 @@
         host.uiLanguage().description(dictate,"语音转文字");
         controls.addView(dictate,mobileToolSlot());
         if(thread==null){
-            TextView screen=button("看屏协助",false,()->showPersonalScreenAssist(field,attach,invite,entry));
+            TextView screen=button("看屏协助",false,()->showPersonalScreenAssist(field,attach,invite,entry,modelReady?selection:null));
             screen.setTextSize(13*scale());screen.setMinHeight(dp(44));screen.setPadding(dp(6),dp(4),dp(6),dp(4));
             controls.addView(screen,mobileToolSlot());
         }
@@ -1640,7 +1660,8 @@
                 showTopicModels(entry,selection);return;
             }
             LinearLayout body=col();
-            body.addView(text("暂未取得当前账号可用的模型连接，请稍后再试。",14,INK,false));
+            body.addView(text(thread==null?"暂未取得当前账号可用的模型连接，请稍后再试。":
+                "企业身份已核验，本机尚未取得可用的企业模型连接。不会使用个人额度，也不会自动发送草稿或附件。",14,INK,false));
             dialog("选模型",body);
         });
         LinearLayout.LayoutParams modelBounds=weight(-2);
@@ -1941,13 +1962,14 @@
             else host.inviteCompanyDiscussion(thread.member,thread.discussionRequest,address,opened::get,complete);
         });
     }
-    private void showPersonalScreenAssist(EditText field,View attach,View invite,ConversationList.Entry entry){
+    private void showPersonalScreenAssist(EditText field,View attach,View invite,ConversationList.Entry entry,
+                                          CustomerSettings.Selection selected){
         if(companyThread!=null||!active("chat")||overlayShowing()||host.frozen()||
            entry!=conversations.active||!field.isAttachedToWindow()||pendingPicker!=null)return;
         java.util.function.BooleanSupplier account=host.currentChat();
         if(!account.getAsBoolean())return;
         LinearLayout body=col();
-        body.addView(text("内置协助仅操作当前对话的控件。画面和指令留在本机。",14,INK,false));
+        body.addView(text("仅操作当前对话。预览留在本机，加入附件并发送后，所选模型才能看到画面。",14,INK,false));
         body.addView(text("可用指令：向上翻页、向下翻页、回到顶部、回到底部、定位输入框、选择附件、邀请成员、停止协助。",13,INK,false),lp(-1,-2,6));
         TextView status=text("输入指令，或开启本机语音。打开附件与邀请后由你选择和确认。",13,INK,false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -1969,7 +1991,9 @@
         voiceSlot.setMarginStart(dp(10));
         actions.addView(run,weight(-2));actions.addView(voice,voiceSlot);
         body.addView(actions,lp(-1,-2,8));body.addView(stop,lp(-1,-2,8));
-        body.addView(text("Skydive 可在支持的 ChatGPT 桌面端打开。",13,INK,false),lp(-1,-2,8));
+        TextView capture=button("预览当前对话画面",false,()->{});
+        if(selected!=null)body.addView(capture,lp(-1,-2,8));
+        body.addView(text("说“暂停协助”后仅听继续或停止指令，点“暂停语音”关闭麦克风。Skydive 可在支持的 ChatGPT 桌面端打开。",13,INK,false),lp(-1,-2,8));
         dialog("看屏协助",body);
         final Dialog window=overlay;
         final ScrollView chat=scroll;
@@ -1978,15 +2002,51 @@
         class Session {
             android.speech.SpeechRecognizer listener;
             Runnable request;
-            boolean ended;
+            VoiceEvents turn;
+            boolean ended,paused;
             boolean current(){
                 return !ended&&account.getAsBoolean()&&!host.frozen()&&active("chat")&&companyThread==null&&
                     conversations.active==entry&&chat==scroll&&field.isAttachedToWindow()&&pendingPicker==null;
             }
             boolean visible(){return current()&&overlay==window&&window.isShowing()&&body.hasWindowFocus();}
+            void previewFrame(){
+                if(!visible()||paused||entry.sending||selected==null||!selected.revision.equals(entry.customerRevision)||
+                   !selected.binding.equals(entry.customerBinding)||chat.getChildCount()==0)return;
+                stopVoice();
+                int width=chat.getWidth(),height=chat.getHeight();
+                if(width<=0||height<=0)return;
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+                try{
+                    android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
+                    canvas.drawColor(android.graphics.Color.WHITE);
+                    View content=chat.getChildAt(0);
+                    canvas.translate(content.getLeft()-chat.getScrollX(),content.getTop()-chat.getScrollY());
+                    content.draw(canvas);
+                }catch(RuntimeException failed){
+                    bitmap.recycle();status.setText("画面读取失败，未添加附件。");return;
+                }
+                android.widget.ImageView picture=new android.widget.ImageView(a);
+                picture.setImageBitmap(bitmap);picture.setAdjustViewBounds(true);
+                android.app.AlertDialog preview=new android.app.AlertDialog.Builder(a)
+                    .setTitle("仅添加这张画面 · "+selected.profile.model)
+                    .setView(picture).setNegativeButton("取消",null)
+                    .setPositiveButton("加入附件",(ignored,which)->{
+                        if(!current()||!window.isShowing()||overlay!=window||entry.sending||
+                           !selected.revision.equals(entry.customerRevision)||!selected.binding.equals(entry.customerBinding))return;
+                        try{
+                            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                            if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new java.io.IOException();
+                            entry.documents.add(CustomerFiles.chatFrame(out.toByteArray()));
+                        }catch(java.io.IOException failure){status.setText("未能添加画面，请重试。");return;}
+                        keepPersonalDraft(entry);end();open("chat");
+                    }).create();
+                preview.setOnDismissListener(ignored->{picture.setImageDrawable(null);bitmap.recycle();});
+                window.setOnDismissListener(ignored->{preview.dismiss();end();});
+                preview.show();
+            }
             void stopVoice(){
                 if(request!=null&&pendingDictation==request)pendingDictation=null;
-                request=null;
+                request=null;turn=null;paused=false;
                 android.speech.SpeechRecognizer old=listener;listener=null;
                 if(old!=null){
                     try{old.cancel();}catch(RuntimeException ignored){}
@@ -2004,17 +2064,31 @@
                 return phrase.trim().replaceFirst("[。！？.!?]+$","").trim();
             }
             boolean stopping(String value){
-                return "停止".equals(value)||"停止协助".equals(value)||"立即停止".equals(value)||"取消".equals(value);
+                return "停止".equals(value)||"停止协助".equals(value)||"立即停止".equals(value)||
+                    "停止看屏".equals(value)||"停止操作".equals(value)||"立即停止协助".equals(value)||
+                    "取消".equals(value)||"取消操作".equals(value)||"取消协助".equals(value);
+            }
+            void listeningStatus(){
+                status.setText(paused?"协助已暂停，仅监听“继续协助”和“停止协助”。":"正在听取本页指令…");
             }
             void execute(String phrase){
                 String value=normalize(phrase);
                 if(stopping(value)||!visible()){end();return;}
-                if("暂停".equals(value)||"暂停协助".equals(value)){
-                    stopVoice();status.setText("语音已暂停。");return;
+                if("暂停语音".equals(value)||"关闭麦克风".equals(value)){
+                    stopVoice();status.setText("麦克风已关闭，可手动开启语音。");return;
+                }
+                if("暂停".equals(value)||"暂停协助".equals(value)||"暂停操作".equals(value)){
+                    if(listener==null){stopVoice();status.setText("麦克风已关闭。");return;}
+                    paused=true;listeningStatus();return;
+                }
+                if(paused){
+                    if("继续协助".equals(value)||"恢复协助".equals(value))paused=false;
+                    listeningStatus();return;
                 }
                 int y=chat.getScrollY();
                 int step=Math.max(1,chat.getHeight()-chat.getPaddingTop()-chat.getPaddingBottom());
                 switch(value){
+                    case "预览当前对话画面":case "预览画面":previewFrame();return;
                     case "向上翻页":case "上一页":chat.scrollBy(0,-step);break;
                     case "向下翻页":case "下一页":chat.scrollBy(0,step);break;
                     case "回到顶部":chat.scrollTo(0,0);break;
@@ -2041,9 +2115,13 @@
                 }
                 if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                     if(pendingDictation!=null)return;
-                    request=()->{
-                        if(visible())microphone();
-                        else if(current())status.setText("麦克风已授权，可开启语音。");
+                    request=new Runnable(){
+                        public void run(){
+                            if(request!=this||listener!=null)return;
+                            request=null;
+                            if(visible())microphone();
+                            else if(current())status.setText("麦克风已授权，可开启语音。");
+                        }
                     };
                     pendingDictation=request;
                     try{a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},DICTATION_PERMISSION);}
@@ -2051,8 +2129,8 @@
                     return;
                 }
                 try{
+                    request=null;
                     listener=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
-                    listener.setRecognitionListener(new VoiceEvents(listener));
                     host.uiLanguage().text(voice,"暂停语音");
                     host.uiLanguage().description(voice,"暂停语音");
                     listen();
@@ -2064,36 +2142,60 @@
                 intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                 intent.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
                 intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-                try{listener.startListening(intent);}catch(RuntimeException unavailable){voiceFailed();}
+                try{
+                    turn=new VoiceEvents(listener);
+                    listener.setRecognitionListener(turn);
+                    listener.startListening(intent);
+                }catch(RuntimeException unavailable){voiceFailed();}
             }
             void voiceFailed(){
                 stopVoice();if(visible())status.setText("语音已暂停，可重新开启或输入指令。");
             }
             final class VoiceEvents implements android.speech.RecognitionListener {
                 final android.speech.SpeechRecognizer owner;
+                boolean finished,negated,speaking,superseded;
                 VoiceEvents(android.speech.SpeechRecognizer owner){this.owner=owner;}
+                boolean activeTurn(){return listener==owner&&turn==this&&!finished;}
+                void next(long delay){
+                    body.postDelayed(()->{if(listener==owner&&turn==this)listen();},delay);
+                }
                 String recognized(Bundle result){
                     List<String> lines=result==null?null:result.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
                     return lines==null||lines.isEmpty()||lines.get(0)==null?"":normalize(lines.get(0));
                 }
-                public void onPartialResults(Bundle result){if(listener==owner&&stopping(recognized(result)))end();}
+                public void onPartialResults(Bundle result){
+                    if(!activeTurn())return;
+                    speaking=true;
+                    String value=recognized(result);
+                    if("停止协助".equals(value)||"立即停止协助".equals(value)||"停止看屏".equals(value)){
+                        end();return;
+                    }
+                    if(value.startsWith("别")||value.startsWith("不")||value.startsWith("请别")||
+                       value.startsWith("请不")||value.startsWith("取消"))negated=true;
+                    if("暂停协助".equals(value)||"暂停操作".equals(value)){paused=true;listeningStatus();}
+                }
                 public void onResults(Bundle result){
-                    if(listener!=owner)return;
-                    execute(recognized(result));
-                    if(listener==owner&&visible())body.post(()->{if(listener==owner)listen();});
+                    if(!activeTurn())return;
+                    finished=true;
+                    String value=recognized(result);
+                    if(superseded&&!stopping(value))status.setText("已忽略手动操作前的语音。");
+                    else if(negated&&!stopping(value))status.setText("听到否定指令，未执行。");
+                    else execute(value);
+                    if(listener==owner)next(0);
                 }
                 public void onError(int error){
-                    if(listener!=owner)return;
+                    if(!activeTurn())return;
+                    finished=true;
                     if(visible()&&(error==android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT||
                        error==android.speech.SpeechRecognizer.ERROR_NO_MATCH)){
-                        status.setText("正在等待下一条语音指令…");
-                        body.postDelayed(()->{if(listener==owner)listen();},500);
+                        listeningStatus();
+                        next(500);
                         return;
                     }
                     voiceFailed();
                 }
-                public void onReadyForSpeech(Bundle params){if(listener==owner&&visible())status.setText("正在听取本页指令…");}
-                public void onBeginningOfSpeech(){}
+                public void onReadyForSpeech(Bundle params){if(activeTurn()&&visible())listeningStatus();}
+                public void onBeginningOfSpeech(){if(activeTurn())speaking=true;}
                 public void onRmsChanged(float rms){}
                 public void onBufferReceived(byte[] buffer){}
                 public void onEndOfSpeech(){}
@@ -2101,7 +2203,11 @@
             }
         }
         Session session=new Session();
-        run.setOnClickListener(v->session.execute(command.getText().toString()));
+        capture.setOnClickListener(v->session.previewFrame());
+        run.setOnClickListener(v->{
+            if(session.turn!=null&&session.turn.activeTurn()&&session.turn.speaking)session.turn.superseded=true;
+            session.execute(command.getText().toString());
+        });
         voice.setOnClickListener(v->session.microphone());
         stop.setOnClickListener(v->session.end());
         window.setOnDismissListener(ignored->session.end());

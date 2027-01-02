@@ -36,8 +36,14 @@ public final class CustomerFiles {
         public final long size;
         private final Uri uri;
         private final byte[] digest;
+        private final byte[] localFrame;
 
         private Item(Uri uri, String name, String mime, long size, byte[] digest, String label) {
+            this(uri,name,mime,size,digest,label,null);
+        }
+
+        private Item(Uri uri,String name,String mime,long size,byte[] digest,String label,byte[] localFrame) {
+            this.localFrame=localFrame;
             this.uri = uri;
             this.name = name;
             this.mime = mime;
@@ -53,6 +59,17 @@ public final class CustomerFiles {
         void updateDigest(MessageDigest destination) {
             destination.update(digest);
         }
+    }
+
+    /** Keep exactly the approved viewport in this draft, without a file or shared URI. */
+    public static Item chatFrame(byte[] png) throws IOException {
+        if(png==null||png.length==0)throw reselect();
+        byte[] frame=png.clone();
+        try{
+            String name="当前对话画面.png";
+            return new Item(null,name,"image/png",frame.length,
+                    MessageDigest.getInstance("SHA-256").digest(frame),name,frame);
+        }catch(NoSuchAlgorithmException unavailable){throw new IOException(unavailable);}
     }
 
     private static IOException reselect() {
@@ -168,6 +185,8 @@ public final class CustomerFiles {
     private static CustomerPayload.Attachment confirm(ContentResolver resolver, Item item, BooleanSupplier current)
             throws IOException {
         check(current);
+        if(item.localFrame!=null)
+            return new CustomerPayload.Attachment(item.name,item.mime,item.localFrame,item.digest);
         try {
             requireSameMetadata(resolver, item, current);
             check(current);

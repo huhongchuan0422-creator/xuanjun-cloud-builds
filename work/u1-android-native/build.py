@@ -178,7 +178,7 @@ def pages():
         void sharePersonalDiscussion(String room,String text,String requestId,java.util.function.BooleanSupplier visible,
                                      Runnable acknowledged,Runnable unavailable);
         java.util.function.BooleanSupplier currentChat();
-        java.util.function.BooleanSupplier privateAuthority(UnifiedMembership member,EmployeeRole employee);
+        java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee);
 ''')
     s=section(s,'    private void dock(){','    // Keep the approved',
               (ROOT/'WorkspacePages.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceMeeting.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceDictation.java.inc').read_text('utf8')+'\n')

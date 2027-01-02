@@ -10,6 +10,7 @@ import org.json.JSONObject;
 
 // Personal session transport belongs exclusively to the Activity. No account supplied by a caller.
 final class UnifiedMembership {
+    enum PrivateAccess { ALLOWED, DENIED, UNAVAILABLE }
     interface Identity { JSONObject post(JSONObject body) throws Exception; }
     interface Enterprise { JSONObject read(String bearer,String action) throws Exception; }
     interface ApplicationBinding { JSONObject read(String bearer,String subject) throws Exception; }
@@ -125,14 +126,12 @@ final class UnifiedMembership {
         }
         String inviteDiscussion(String request,String email,java.util.function.BooleanSupplier current)throws Exception{
             if(!current.getAsBoolean()||!privateContent(CENTER)||!current.getAsBoolean())throw new IOException();
-            // Retry only resolves the same empty discussion owned by this member, never a private chat.
-            String room=value(CenterApi.post(false,bearer,"chat_new",new String[]{"request_id",request}),"chat");
-            if(!room.matches("[a-f0-9]{32}")||!current.getAsBoolean()||!privateContent(CENTER)
-                    ||!current.getAsBoolean())throw new IOException();
-            JSONObject result=CenterApi.post(false,bearer,"chat_invite",
-                new String[]{"chat",room,"email",email,"history","new"});
+            // The enterprise endpoint creates a separate room only with a valid first invite.
+            JSONObject result=CenterApi.post(false,bearer,"chat_invite_new",
+                new String[]{"request_id",request,"email",email,"history","new"});
             if(Boolean.TRUE.equals(result.opt("unavailable")))return "暂不能邀请该账号，请核对注册邮箱。";
-            if(!(result.opt("changed") instanceof Boolean))throw new IOException();
+            if(!value(result,"chat").matches("[a-f0-9]{32}")||!(result.opt("changed") instanceof Boolean))
+                throw new IOException();
             return result.getBoolean("changed")?"已邀请。请在消息中打开企业讨论。":"该账号已在此企业讨论中。";
         }
         MessageInbox.Room openShared(MessageInbox.Link link,String revision,long after,Enterprise api,
