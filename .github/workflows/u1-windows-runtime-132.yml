@@ -1,0 +1,19 @@
+name: U1 QA Windows runtime prerequisites
+on:
+  push:
+    branches: [qa/u1-windows-runtime-132]
+    paths:
+      - '.github/workflows/u1-windows-runtime-132.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: u1-windows-offline
+      platform: windows-2022
+  tools:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: u1-windows-tools
+      platform: windows-2022

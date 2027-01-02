@@ -1,0 +1,12 @@
+jobs/enterprise-windows-tools/ci.py
+jobs/u1-windows-tools/ci.py
+work/acp-integration/context-mode-stdio-probe.mjs
+work/acp-integration/context_windows.py
+work/acp-integration/desktop_tool_bundle.py
+work/acp-integration/desktop_tool_updates.py
+work/acp-integration/family/shared-modules/xj3/windows/local-model.json
+work/acp-integration/family/shared-modules/xj3/windows/local-tools.json
+work/acp-integration/freefall-selected-window.rs
+work/acp-integration/freefall_candidate.py
+work/acp-integration/freefall_windows.py
+work/acp-integration/node-v24.19.0-LICENSE.txt

@@ -1,0 +1,10 @@
+jobs/general-windows-offline/ci.py
+jobs/u1-windows-offline/ci.py
+work/acp-integration/family/shared-modules/xj3/windows/candidate/local-ai/offline-chat.py
+work/acp-integration/family/shared-modules/xj3/windows/candidate/local-ai/runtime.py
+work/acp-integration/family/shared-modules/xj3/windows/local-model.json
+work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/THIRD-PARTY-NOTICES.txt
+work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/assets/LICENSE-Qwen.txt
+work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/assets/LICENSE-llama.txt
+work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/assets/model.json
+work/acp-integration/family/shared-modules/xj3/windows/offline-public-inputs/assets/runtime.json
