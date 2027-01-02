@@ -205,7 +205,7 @@ partial class Workspace {
         void Home(string args=null,string width=""){
             Reset();
             content.Children.Add(Text("/goal 或 /g 新建目标，换行填写步骤。/swarm 2路 后每行一项，可用 /swarm #任务号 续办。"));
-            content.Children.Add(Text("任务及记录仅保存在此电脑的当前账号下。可逐项选择本人接口，确认前不会调用模型。"));
+            content.Children.Add(Text("任务及记录仅保存在此电脑的当前账号下。确认前不会调用模型。"));
             var conversationCalls=jobs.Where(job=>job.OriginThread==thread.Id.ToString("N"))
                 .SelectMany(job=>job.Children).Where(child=>child.Request!=null).ToArray();
             if(conversationCalls.Length>0)
@@ -322,7 +322,12 @@ partial class Workspace {
                 return;
             }
             var profiles=Profiles(user);
+            var conversationModel=thread.Unified.CustomerModel;
+            int inherited=conversationModel==null||job.OriginThread!=thread.Id.ToString("N")?0:
+                profiles.FindIndex(profile=>profile.Protocol==conversationModel.Protocol&&profile.Model==conversationModel.Model&&
+                    profile.Endpoint==conversationModel.Endpoint&&CustomerChatProfileKey(profile)==conversationModel.Credential)+1;
             content.Children.Add(Text("只发送选中连接的子任务正文。未选项不派发，不附带聊天、文件和其他子任务。每次请求由客户接口单独计费。"));
+            if(inherited>0)content.Children.Add(Text("已带入当前对话的模型。可更改模型或选择不发送，核对后才会派发。"));
             if(profiles.Count==0)content.Children.Add(Text("当前 AI 服务暂不可用。未派发任务。"));
             var lanes=Field("并发数，留空按所选项数执行","GoalWidth",width==""?job.Width:width);
             var picks=new List<Pick>();
@@ -332,17 +337,19 @@ partial class Workspace {
                 int i=++index;
                 if(item.Request!=null){rows.Children.Add(Text("子任务 "+i,14,true));ShowChild(item,rows);return;}
                 var pick=new Pick{Item=item,Body=Field("子任务 "+i+" · 发送正文","GoalBody"+i,item.Body,true,rows)};
-                var labels=new[]{"暂不发送，请选择本人接口"}.Concat(profiles.Select(Target)).ToArray();
-                var select=new ComboBox{Template=WhiteChoice,Name="GoalModel"+i,ItemsSource=labels,SelectedIndex=0,
+                var labels=new[]{"不发送此项"}.Concat(profiles.Select(Target)).ToArray();
+                var select=new ComboBox{Template=WhiteChoice,Name="GoalModel"+i,ItemsSource=labels,
                     Margin=new Thickness(4),MinHeight=32};
                 System.Windows.Automation.AutomationProperties.SetName(select,"子任务 "+i+" 的模型");
                 var stream=new CheckBox{Name="GoalStream"+i,Content="流式接收",Margin=new Thickness(6),IsEnabled=false};
                 select.SelectionChanged+=(s,e)=>{
                     var selected=select.SelectedIndex>0?profiles[select.SelectedIndex-1]:null;
                     stream.IsEnabled=selected!=null&&selected.Protocol!=CustomerGenerateContent;
-                    stream.IsChecked=selected!=null&&ValidateCustomerDestination(selected);
+                    stream.IsChecked=selected!=null&&(stream.IsEnabled&&select.SelectedIndex==inherited?
+                        conversationModel.UseStream:ValidateCustomerDestination(selected));
                     select.ToolTip=select.SelectedItem;
                 };
+                select.SelectedIndex=inherited;
                 pick.Choice=select;pick.Stream=stream;
                 rows.Children.Add(select);rows.Children.Add(stream);picks.Add(pick);
             };
@@ -374,7 +381,7 @@ partial class Workspace {
                     count++;
                 }
             }
-            if(sending&&count==0){note.Text="请逐项选择用于发送的本人模型。";return false;}
+            if(sending&&count==0){note.Text="请为要发送的任务选择模型。";return false;}
             if(width!=""&&(!Int32.TryParse(width,out limit)||limit<1||sending&&limit>count)){
                 note.Text="并发数须为正整数，执行时不能多于本批选中项数。";return false;
             }

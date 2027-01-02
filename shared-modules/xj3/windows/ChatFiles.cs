@@ -233,7 +233,10 @@ partial class Workspace {
                 return;
             }
             token.ThrowIfCancellationRequested();
-            if(result==null||result.files==null){
+            if(result==null||result.files==null||result.files.Any(file=>file==null||
+                String.IsNullOrEmpty(file.id)||String.IsNullOrEmpty(file.name))||
+                (!String.IsNullOrEmpty(result.before)&&(result.files.Length==0||
+                    result.before==cursor||result.before!=result.files[result.files.Length-1].id))){
                 showStatus("无法读取附件列表，请刷新重试。",new object[0]);
                 return;
             }
