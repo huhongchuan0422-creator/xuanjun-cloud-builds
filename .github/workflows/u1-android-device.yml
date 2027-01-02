@@ -1,0 +1,28 @@
+name: Deliver verified U1 android QA file to authorized device
+on:
+  push:
+    branches: ['qa/u1-android-device-53250477619']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '18446473047'
+          run-id: '53250477619'
+          github-token: ${{ github.token }}
+          path: incoming
+          merge-multiple: true
+      - run: |
+          set -eu
+          echo "42626df3621e81d67977d5cbaec5276466b5fb70dc882bb5c1f43de8ff06216f  incoming/Xuanjun-U1-0.1.18-native-qa-unsigned.apk" | sha256sum -c -
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: incoming/Xuanjun-U1-0.1.18-native-qa-unsigned.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 2
+
