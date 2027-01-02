@@ -2483,7 +2483,7 @@ partial class Workspace {
             selections.Clear();roster.Children.Clear();
             for(int index=0;index<directory.Length;index++){
                 var person=directory[index];
-                if(joined.Contains(person.id)!=(mode.IsChecked==true))continue;
+                if(person.id==actor.id||joined.Contains(person.id)!=(mode.IsChecked==true))continue;
                 var row=new DockPanel{SnapsToDevicePixels=false};
                 string displayName=MeetingSpeakerName(inviteNames[index],inviteNames);
                 string label=String.Join(" · ",new[]{person.nickname,displayName,person.maskedEmail}
@@ -2579,7 +2579,7 @@ partial class Workspace {
                 note.Text=invalidEmailNote;return;
             }
             if(outsideTab){
-                var addresses=emails.Select(email=>email.Text.Trim()).ToArray();
+                var addresses=emails.Select(email=>email.Text.Trim()).Where(address=>address.Length>0).ToArray();
                 if(addresses.Any(address=>!System.Text.RegularExpressions.Regex.IsMatch(address,
                     @"\A[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\z"))){
                     note.Text=enterpriseLanguageIndex==0?"请填写每一行有效的注册邮箱。":invalidEmailNote;

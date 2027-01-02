@@ -103,13 +103,25 @@ partial class Workspace {
    currency.FontWeight=FontWeights.Bold;line.Children.Add(currency);
   }
   var titleRow=new Grid{MinHeight=37};
+  titleRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+  titleRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
   panel.Children.RemoveAt(0);
   titleRow.Children.Add(heading);
   var pricingGroup=new GroupBox{Content=line,Focusable=false,
    Template=new ControlTemplate(typeof(GroupBox)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))}};
-  titleRow.Children.Add(new Border{Child=pricingGroup,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,
-   Margin=new Thickness(215,0,0,0),CornerRadius=new CornerRadius(10),Background=Ink("#e5eef9"),
-   BorderBrush=Ink("#b8cde9"),BorderThickness=new Thickness(1)});
+  const double pricingOffset=215;
+  var pricingBorder=new Border{Child=pricingGroup,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,
+   Margin=new Thickness(pricingOffset,0,0,0),CornerRadius=new CornerRadius(10),Background=Ink("#e5eef9"),
+   BorderBrush=Ink("#b8cde9"),BorderThickness=new Thickness(1)};
+  titleRow.Children.Add(pricingBorder);
+  double pricingWidth=cny.Width+cny.Margin.Left+cny.Margin.Right+usdt.Width+usdt.Margin.Left+usdt.Margin.Right+
+   pricingBorder.BorderThickness.Left+pricingBorder.BorderThickness.Right;
+  titleRow.SizeChanged+=(s,e)=>{
+   int row=e.NewSize.Width<pricingOffset+pricingWidth?1:0;
+   if(Grid.GetRow(pricingBorder)==row)return;
+   Grid.SetRow(pricingBorder,row);
+   pricingBorder.Margin=row==0?new Thickness(pricingOffset,0,0,0):new Thickness(4,0,0,4);
+  };
   panel.Children.Add(titleRow);
   var main=new StackPanel();
   var banner=new StackPanel();

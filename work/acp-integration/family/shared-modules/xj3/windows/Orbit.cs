@@ -188,7 +188,10 @@ partial class Workspace{
   while(panel.Children.Count>1)panel.Children.RemoveAt(1);
   personalTasks=null;dispatchExpiry=0;
   var tabs=new WrapPanel();
-  Action<bool> selectTab=next=>ShowDispatchTabs(next,tabs.IsKeyboardFocusWithin);
+  Action<bool> selectTab=next=>{
+   if(next==mine||!panel.Children.Contains(tabs))return;
+   ShowDispatchTabs(next,tabs.IsKeyboardFocusWithin);
+  };
   var all=Btn("全平台总览",()=>selectTab(false));all.Padding=new Thickness(11,5,11,5);
   var tasks=Btn("我的任务",()=>selectTab(true));tasks.Padding=new Thickness(11,5,11,5);tasks.Name="MyTasks";
   var selected=mine?tasks:all;

@@ -28,7 +28,8 @@
     }
     void closeMeeting(){
         NativeMeetingController old=meeting;
-        meeting=null;meetingOrigin=null;meetingPermissionOwner=null;meetingPermissionCode=0;meetingSelected.clear();
+        // Keep the request slot occupied until Android returns the old permission result.
+        meeting=null;meetingOrigin=null;meetingPermissionOwner=null;meetingSelected.clear();
         if(old!=null)old.close();
     }
     private void meetingBackToRoom(){
@@ -166,27 +167,31 @@
         if(count==0)main.addView(text("暂无邀请记录",14,INK,false),lp(-1,-2,3));
     }
     private void meetingCapture(NativeMeetingController current,int request){
-        if(meeting!=current||!current.joined||meetingPermissionCode!=0)return;
+        if(meeting!=current||!active("meeting")||!current.available()||!current.joined||meetingPermissionCode!=0)return;
         String permission=request==MEETING_MIC?android.Manifest.permission.RECORD_AUDIO:android.Manifest.permission.CAMERA;
         if(a.checkSelfPermission(permission)==android.content.pm.PackageManager.PERMISSION_GRANTED){
             enableMeetingCapture(current,request);return;
         }
         meetingPermissionOwner=current;meetingPermissionCode=request;
-        a.requestPermissions(new String[]{permission},request);
+        try{a.requestPermissions(new String[]{permission},request);}
+        catch(RuntimeException unavailable){
+            meetingPermissionOwner=null;meetingPermissionCode=0;
+            android.widget.Toast.makeText(a,"暂时无法申请采集权限，请重试。",android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
     boolean meetingPermission(int request,int[] result){
         if(request!=MEETING_MIC&&request!=MEETING_CAMERA)return false;
         NativeMeetingController owner=meetingPermissionOwner;
         if(request!=meetingPermissionCode)return true;
         meetingPermissionOwner=null;meetingPermissionCode=0;
-        if(owner==null||owner!=meeting||!active("meeting")||!owner.joined)return true;
+        if(owner==null||owner!=meeting||!active("meeting")||!owner.available()||!owner.joined)return true;
         if(result.length==1&&result[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
             enableMeetingCapture(owner,request);
         else android.widget.Toast.makeText(a,"未授权，本次未开启采集。",android.widget.Toast.LENGTH_SHORT).show();
         return true;
     }
     private void enableMeetingCapture(NativeMeetingController current,int request){
-        if(meeting!=current||!active("meeting")||!current.joined)return;
+        if(meeting!=current||!active("meeting")||!current.available()||!current.joined)return;
         if(request==MEETING_MIC){current.microphone(true);return;}
         List<String> devices=current.cameras();
         if(devices.isEmpty()){

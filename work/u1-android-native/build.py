@@ -210,36 +210,34 @@ def pages():
               'head.addView(close,lp(dp(44),dp(44),0));v.addView(head);addWorkspaceNavigationSwitch(v);')
     s=replace(s,'        for(int i=0;i<route.length;i++){\n            String key=route[i],label=copy[i];','''        boolean enterprise=enterpriseDrawer();
         if(enterprise){
-            route=new String[]{"projects","company-chat-entry","my_applications","chat_list","employee_directory","company-select","company"};
-            copy=new String[]{"项目","玄钧AI新","我的应用","聊天历史","数字员工","选择企业","企业服务"};
-            glyph=new int[]{0xf3d9,0xf252,0xf3fc,0xf292,0xf3fb,0xf1dd,0xf425};
+            route=new String[]{"projects","company-chat-entry","company","my_applications","chat_list","employee_directory","company-select"};
+            copy=new String[]{"项目","玄钧AI新","企业服务","我的应用","聊天历史","数字员工","选择企业"};
+            glyph=new int[]{0xf3d9,0xf252,0xf425,0xf3fc,0xf292,0xf3fb,0xf1dd};
         }
         for(int i=0;i<route.length;i++){
             String key=route[i],label=copy[i];''')
-    s=replace(s,'            if(i==3||i==4||i==5||i==9)list.addView','''            if(enterprise&&(i==2||i==3||i==4||i==6)){
-                String group=i==2?"我的应用":i==3?"聊天":i==4?"企业管理":"服务";
+    s=replace(s,'            if(i==3||i==4||i==5||i==9)list.addView','''            if(enterprise&&(i==3||i==4||i==5)){
+                String group=i==3?"我的应用":i==4?"聊天":"企业管理";
                 TextView heading=text(group,14,0xff597291,true);
                 host.uiLanguage().text(heading,group);
                 list.addView(heading,lp(-1,dp(36),8));
             }
             if(!enterprise&&(i==3||i==4||i==5||i==9))list.addView''')
+    s=replace(s,'int color=key.equals(page)?BLUE:INK;',
+              'int color=drawerRouteSelected(key)?BLUE:INK;')
     s=replace(s,'        v.addView(foot);d.setContentView(v);d.getWindow().setGravity(Gravity.START);',
               '''        list.setPadding(0,0,0,dp(10));
-        if(enterprise)v.addView(foot,lp(-1,-2,4));
-        else{
-            sc.setClipChildren(true);sc.setClipToPadding(true);
-            v.addView(divider(),lp(-1,dp(1),0));
-            v.addView(foot,lp(-1,dp(46),4));
-            v.setOnApplyWindowInsetsListener((view,insets)->{
-                view.setPadding(dp(14),Math.max(dp(20),insets.getSystemWindowInsetTop()),dp(14),
-                    Math.max(dp(14),insets.getSystemWindowInsetBottom()));return insets;
-            });
-        }
+        sc.setClipChildren(true);sc.setClipToPadding(true);
+        v.addView(divider(),lp(-1,dp(1),0));
+        v.addView(foot,lp(-1,dp(46),4));
+        v.setOnApplyWindowInsetsListener((view,insets)->{
+            view.setPadding(dp(14),Math.max(dp(20),insets.getSystemWindowInsetTop()),dp(14),
+                Math.max(dp(14),insets.getSystemWindowInsetBottom()));return insets;
+        });
         d.setContentView(v);d.getWindow().setGravity(Gravity.START);''')
     s=replace(s,'d.getWindow().setLayout(Math.min(dp(328),(int)(a.getResources().getDisplayMetrics().widthPixels*.84f)),-1);d.show();',
               '''int drawerWidth=Math.min(dp(328),(int)(a.getResources().getDisplayMetrics().widthPixels*.84f));
-        if(enterprise){d.getWindow().setLayout(drawerWidth,-1);d.show();}
-        else{d.show();d.getWindow().setLayout(drawerWidth,-1);v.requestApplyInsets();}''')
+        d.show();d.getWindow().setLayout(drawerWidth,-1);v.requestApplyInsets();''')
     s=replace(s,'tap(r,label,()->{d.dismiss();show(key);});list.addView(r,lp(-1,dp(48),3));',
               'tap(r,label,()->{d.dismiss();if(enterprise)openCompanyNavigation(key,label);else show(key);});list.addView(r,lp(-1,dp(48),3));')
     s=replace(s,'TextView b=button("新建对话",true,()->{d.dismiss();newChat();show(key);});',

@@ -1586,13 +1586,15 @@ partial class Workspace:Window{
      if(selectedColor<=0){pricing.Text="恢复原版免费。";return;}
      var color=PaletteKeys[selectedColor];
      var paletteState=await Task.Run(()=>source.NavigationOrder(new{op="appearance_state"},true));
-     if(session!=source||!panel.Children.Contains(pricing)||desktopPicker.SelectedIndex!=selectedColor)return;
+     if(session!=source||!panel.Children.Contains(pricing)||previewState.Tab!=currentTab||
+        desktopPicker.SelectedIndex!=selectedColor)return;
      if(paletteState.color==color||paletteState.history.Any(x=>x.color==color)){
       ApplyAppearance(source,paletteState);UseDesktopPalette(color);pricing.Text="已在本机应用已购配色。";return;
      }
      var id=Guid.NewGuid().ToString("N");
      var prepared=await Task.Run(()=>source.NavigationOrder(new{op="appearance_prepare",request_id=id,paletteState.settingsVersion,color},true));
-     if(session!=source||!panel.Children.Contains(pricing)||desktopPicker.SelectedIndex!=selectedColor)return;
+     if(session!=source||!panel.Children.Contains(pricing)||previewState.Tab!=currentTab||
+        desktopPicker.SelectedIndex!=selectedColor)return;
      VerifyNavigationOrder(prepared,new[]{color},null);
      navigationOrders[prepared.reference]=prepared;
      ShowNavigationOrder(source,prepared,new[]{color});return;
@@ -1600,19 +1602,20 @@ partial class Workspace:Window{
     if(!foreign&&changes.All(x=>x["kind"]=="hide-navigation")){
      var names=changes.Select(x=>x["target"]).ToArray();
      var state=await Task.Run(()=>source.NavigationOrder(new{op="navigation_state"}));
-     if(session!=source||!panel.Children.Contains(pricing))return;
+     if(session!=source||!panel.Children.Contains(pricing)||previewState.Tab!=currentTab)return;
      ApplyPersonalNavigation(source,state);
      if(names.Any(state.hiddenTargets.Contains)){pricing.Text="所选导航项已隐藏，请重新选择。";return;}
      var request=Guid.NewGuid().ToString("N");
      var prepared=await Task.Run(()=>source.NavigationOrder(new{op="navigation_prepare",request_id=request,state.settingsVersion,changes}));
-     if(session!=source||!panel.Children.Contains(pricing))return;
+     if(session!=source||!panel.Children.Contains(pricing)||previewState.Tab!=currentTab)return;
      VerifyNavigationOrder(prepared,names,null);
      navigationOrders[prepared.reference]=prepared;
      ShowNavigationOrder(source,prepared,names);return;
     }
    }catch(CenterSession.Expired){if(session==source)ForgetAccount();
    }catch(Exception){
-    if(session==source&&panel.Children.Contains(pricing))pricing.Text="未取得后台报价，请重试。";
+    if(session==source&&panel.Children.Contains(pricing)&&previewState.Tab==currentTab)
+     pricing.Text="未取得后台报价，请重试。";
    }finally{
     confirmingNavigation=false;
     foreach(var field in all)field.IsEnabled=!previewState.Hidden.Contains(field.Tag as string);

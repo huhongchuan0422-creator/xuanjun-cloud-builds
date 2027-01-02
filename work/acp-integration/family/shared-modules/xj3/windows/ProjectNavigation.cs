@@ -164,7 +164,8 @@ partial class Workspace{
   bool centerOwner=tenant=="center"&&session!=null&&session.Id==account&&session.LocalScope==sessionRef;
   bool firstCenterProjects=centerOwner&&identity==null;
   bool keepView=active==null&&centerOwner&&(sameOwner||firstCenterProjects)&&
-   (currentView=="项目"||currentView=="我的应用"||currentView==labels["wallet"]||currentView==labels["assistant"]&&chatScope.Equals(generalChat));
+   (currentView=="项目"||currentView=="我的应用"||currentView=="经营助手"||currentView==labels["wallet"]||
+    currentView==labels["assistant"]&&chatScope.Equals(generalChat));
   var expandedProject=keepView&&sameOwner?sections.FirstOrDefault(x=>x.Value.IsExpanded).Key:null;
   if(!sameOwner&&!firstCenterProjects)ClearAccount();else LeaveFeature();
   try{

@@ -109,7 +109,9 @@ partial class Workspace {
    content.Children.Add(question);
   }
   var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,10,0,0)};
-  var cancel=Btn("取消",DismissAccountDialog);
+  bool savingNickname=false;
+  Action cancelEdit=()=>{if(!savingNickname)DismissAccountDialog();};
+  var cancel=Btn("取消",cancelEdit);
   Action saveName=null;
   var accept=Primary(renaming?"保存":changing?"确认修改":resetting?"发送重置邮件":"确认退出",async()=>{
    if(renaming){if(saveName!=null)saveName();return;}
@@ -145,7 +147,7 @@ partial class Workspace {
    email.Clear();layers.Children.Remove(layer);layers.Children[0].IsEnabled=true;closeAccountDialog=null;
    if(session==owner&&origin!=null)System.Windows.Input.Keyboard.Focus(origin);
   };
-  layer.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){DismissAccountDialog();e.Handled=true;}};
+  layer.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){cancelEdit();e.Handled=true;}};
   layers.Children[0].IsEnabled=false;layers.Children.Add(layer);
 #if UNIFIED
   if(renaming){
@@ -163,6 +165,8 @@ partial class Workspace {
      status.Text="昵称最多 24 字，不能包含 @。";email.Focus();return;
     }
     accept.IsEnabled=clear.IsEnabled=email.IsEnabled=false;
+    savingNickname=save;
+    cancel.IsEnabled=!savingNickname;
     bool checkingSave=!save&&mustCheck;
     status.Text=save?"正在保存…":checkingSave?"正在核对上次保存…":"正在读取昵称…";
     bool conflict=false;
@@ -193,7 +197,9 @@ partial class Workspace {
      status.Text=mustCheck?"保存结果未确认，请先核对当前昵称。":"无法读取昵称，请重试。";
     }
     finally{
+     savingNickname=false;
      if(current()){
+      cancel.IsEnabled=true;
       accept.Content=mustCheck?"核对昵称":previous==null?"重试":"保存";
       accept.IsEnabled=true;
       clear.IsEnabled=email.IsEnabled=previous!=null&&!mustCheck;

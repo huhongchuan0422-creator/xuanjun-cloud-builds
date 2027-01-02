@@ -9,6 +9,11 @@
         return active("company")||active("company-chat")||meetingPage(page);
     }
     private String navigationLabel(){return enterpriseDrawer()?"打开企业导航":"打开导航";}
+    private boolean drawerRouteSelected(String route){
+        if("projects".equals(route)&&active("project"))return true;
+        if(enterpriseDrawer()&&"company-chat-entry".equals(route))return active("company-chat");
+        return active(route);
+    }
     private void switchWorkspaceNavigation(boolean enterprise){
         enterpriseNavigation=enterprise;
         if(enterprise){
