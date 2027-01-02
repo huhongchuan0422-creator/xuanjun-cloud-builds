@@ -108,6 +108,20 @@ def activity():
     s=section(s,'        Button login=authButton("登录",true,()->{','        login.setBackground(rounded(',
               '''        Button login=authButton("登录",true,()->options.signIn(email,password));
 ''')
+    s=replace(s,'        card.addView(legal);','''        card.addView(legal);
+        Button help=authButton("紧急求助",false,this::loginAssistance);
+        loginLink(help);
+        LinearLayout.LayoutParams helpSlot=box(-2,unit(44),0);
+        helpSlot.gravity=Gravity.END;
+        card.addView(help,helpSlot);''')
+    s=replace(s,'        card.addView(complete,box(-1,unit(44),10));','''        card.addView(complete,box(-1,unit(44),10));
+        if(!register){
+            Button back=authButton(pages==null?"返回登录":"返回账号设置",false,this::onBackPressed);
+            card.addView(back,box(-1,unit(44),6));
+        }''')
+    s=replace(s,'                else{login();ui.text(feedback,register?"邮箱已验证，请登录。":"密码已重置，请登录。");}',
+              '''                else if(register){login();ui.text(feedback,"邮箱已验证，请登录。");}
+                else resetCompleted();''')
     s=replace(s,'                if(!register)return http(scope,"reset",body);',
               '''                if(!register){
                     JSONObject reset=http(scope,"reset",body);
@@ -194,11 +208,13 @@ def pages():
     s=replace(s,'        reward();tileRow("我的项目"','        tileRow("我的项目"')
     s=replace(s,'"我的项目","管理聊天记录","任务调度中心"','"我的项目","查看聊天记录","任务调度中心"')
     s=replace(s,'        group("最近项目");','''        enterpriseCreationEntry();
+        invitationEntry();
         group("最近项目");''')
     s=section(s,'        default void personalChat(','\n    }','''        UnifiedMembership selectedCompany();
         void releaseCompany();
         void suspendCompany();
         String companyAccessIssue();
+        void changeAccountPassword(String current,String next,java.util.function.Consumer<String> failure);
         void companyInvitations(String action,String id,String org,
             java.util.function.Consumer<org.json.JSONObject> result,Runnable unavailable);
         void createEnterprise(String company,String request,
@@ -312,6 +328,9 @@ def pages():
         case "company-chat":unifiedChat();break;
         case "my-benefits":personalBenefits();break;
         case "messages":unifiedMessages();break;''')
+    s=section(s,'        case "change-password":','        case "sign-out":',
+              '''        case "change-password":accountPasswordForm();break;
+''')
     s=section(s,'        case "appearance":','        case "backup":',
               '''        case "appearance":personalAppearance();break;
         case "theme":personalPalette();break;

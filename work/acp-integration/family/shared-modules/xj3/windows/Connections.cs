@@ -145,7 +145,13 @@ partial class Workspace {
   if(connections==null)return;
   connections.Children.Clear();
   var titles=grants.GroupBy(x=>x.Project).ToDictionary(g=>g.Key,g=>g.First().Title);
-  var refresh=Btn(SettingsCopy("刷新设置"),async()=>await RefreshAccount());
+  var ownerAtRender=session;
+  var pageAtRender=connections;
+  var refresh=Btn(SettingsCopy("刷新设置"),async()=>{
+   if(ownerAtRender==null||session!=ownerAtRender||connections!=pageAtRender||
+      currentView!=labels["settings"]||!pageAtRender.IsLoaded)return;
+   await RefreshAccount(true);
+  });
   var viewState=session==null?null:session.Applications;
   if(!SourceReady(viewState,"projects")||viewState.projects==null){
    connections.Children.Add(Text(ProjectOverviewText(projectHint),14));

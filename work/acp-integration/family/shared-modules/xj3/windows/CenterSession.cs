@@ -108,7 +108,13 @@ partial class Workspace {
    public string kind{get;set;}public long faceFen{get;set;}public long issuedAt{get;set;}
    public long expires{get;set;}public long? spentFen{get;set;}public string state{get;set;}
   }
-  public sealed class Benefits {public WalletVoucher[] walletVouchers{get;set;}public Statement statement{get;set;}public StoredFunds storedWallet{get;set;}public InviteTickets invitationCoupons{get;set;}public bool verifiedOwner;public Packs servicePacks{get;set;}public Gift[] serviceGifts{get;set;}public string rule{get;set;}public bool empty{get;set;}public long? registrationECV{get;set;}public long? referralECV{get;set;}public Coupon coupon{get;set;}}
+  public sealed class Benefits {
+   public WalletVoucher[] walletVouchers{get;set;}
+   public WalletVoucher newcomerVoucher{get;set;}
+   public bool? walletVouchersComplete{get;set;}
+   public bool? invitationCouponsAvailable{get;set;}
+   public Statement statement{get;set;}public StoredFunds storedWallet{get;set;}public InviteTickets invitationCoupons{get;set;}public bool verifiedOwner;public Packs servicePacks{get;set;}public Gift[] serviceGifts{get;set;}public string rule{get;set;}public bool empty{get;set;}public long? registrationECV{get;set;}public long? referralECV{get;set;}public Coupon coupon{get;set;}
+  }
   // Read-only statement metadata. These fields never participate in pricing or authorization.
   public sealed class Statement {
    public string nextCursor{get;set;}
@@ -621,7 +627,7 @@ partial class Workspace {
   else if(!balance.verifiedOwner)lines.Add(WalletCopy("暂无已核实的权益明细"));
   else if(balance.rule==null)lines.Add(WalletCopy("未取得本人权益，请刷新重试。"));
   else{
-   var invites=balance.invitationCoupons;
+   var invites=balance.invitationCouponsAvailable==false?null:balance.invitationCoupons;
    if(invites!=null&&invites.faceFen==10000&&invites.count>0&&invites.count<=50&&invites.nextExpiry>now&&invites.nextExpiry<253401000000L){
     lines.Add(WalletCopy("邀请抵扣券 ¥100 × {0} 张 · 最早到期 {1}",invites.count,WalletDate(invites.nextExpiry.Value)));
     lines.Add(WalletCopy("每单限一张，最高抵自营服务费的 50%。用后余款失效，不与新人券或服务包同用。"));
@@ -901,7 +907,15 @@ partial class Workspace {
     if(session!=null&&currentView=="工作台")DrawWorkPending("切回此窗口后刷新项目。",false);
     else workHome.Children.Clear();
    }
-   SuspendPersonalTasks();if(packEstimate!=null)packEstimate();if(applicationsPanel!=null)applicationsPanel.Children.Clear();if(connections!=null)connections.Children.Clear();if(summaryText!=null)summaryText.Text="";if(storedText!=null)storedText.Text="";if(packText!=null)packText.Text="";
+   SuspendPersonalTasks();if(packEstimate!=null)packEstimate();if(applicationsPanel!=null)applicationsPanel.Children.Clear();
+   if(connections!=null){
+    connections.Children.Clear();
+#if UNIFIED
+    if(session!=null&&currentView==labels["settings"])
+     connections.Children.Add(Text(ProjectOverviewText("切回此窗口后刷新项目。"),14));
+#endif
+   }
+   if(summaryText!=null)summaryText.Text="";if(storedText!=null)storedText.Text="";if(packText!=null)packText.Text="";
    if(walletEcvText!=null)walletEcvText.Text="";
   };
   Deactivated+=(s,e)=>InvalidateWalletRecords();
@@ -921,6 +935,12 @@ partial class Workspace {
    if(currentView=="工作台"&&workHome!=null&&
       !(landingOrbit!=null&&workHome.Children.Count==1&&workHome.Children[0]==landingOrbit))
     DrawWorkPending("正在读取项目…");
+#if UNIFIED
+   if(currentView==labels["settings"]&&connections!=null&&accountRead!=accountGeneration){
+    connections.Children.Clear();
+    connections.Children.Add(Text(ProjectOverviewText("正在读取项目…"),14));
+   }
+#endif
    await RefreshAccount(true);
   };
   Closing+=(s,e)=>{if(!SaveNote()&&MessageBox.Show("项目笔记未能保存。仍然退出？","保存失败",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)e.Cancel=true;};

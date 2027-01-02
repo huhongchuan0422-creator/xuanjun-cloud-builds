@@ -366,8 +366,7 @@ partial class Workspace {
             selection=new CustomerChatSelection(settings.Endpoint,settings.Model,credential,settings.Protocol);
             selection.DraftOwner=owner.Id;
             selection.DraftBinding=CustomerDraftBinding(settings);
-            if(IsFreeEndpoint(settings.Endpoint))selection.UseStream=true;
-            else if(settings.Protocol==CustomerGenerateContent)selection.UseStream=ValidateCustomerDestination(settings);
+            selection.UseStream=settings.Protocol!=CustomerGenerateContent||ValidateCustomerDestination(settings);
             state.CustomerConnections.Add(key,selection);
         }
         selection.CatalogSource=catalogSource;
@@ -568,6 +567,9 @@ partial class Workspace {
     }
 
     static Dictionary<string,string> CustomerFileLabels(CustomerChatSelection selection,IEnumerable<string> paths){
+        return CustomerFileLabels(selection.FileLabels,paths);
+    }
+    static Dictionary<string,string> CustomerFileLabels(Dictionary<string,int> ids,IEnumerable<string> paths){
         var labels=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         foreach(var group in paths.Distinct(StringComparer.OrdinalIgnoreCase)
                  .GroupBy(Path.GetFileName,StringComparer.OrdinalIgnoreCase)){
@@ -581,9 +583,9 @@ partial class Workspace {
                         name+="（目录："+parent+"）";
                     }else{
                         int label;
-                        if(!selection.FileLabels.TryGetValue(path,out label)){
-                            label=selection.FileLabels.Count+1;
-                            selection.FileLabels.Add(path,label);
+                        if(!ids.TryGetValue(path,out label)){
+                            label=ids.Count+1;
+                            ids.Add(path,label);
                         }
                         name+="（本机序号 "+label+"）";
                     }
@@ -714,7 +716,7 @@ partial class Workspace {
     }
 
     void RenderCustomerStreamBubble(CenterSession owner,ChatThread thread,CustomerChatSelection selection,string fragment){
-        if(!CustomerChatActive(owner,thread)||thread!=chatThread||thread.Unified.CustomerModel!=selection||
+        if(thread!=chatThread||(!CustomerChatActive(owner,thread)&&!CustomerEnterpriseScope(owner,thread))||thread.Unified.CustomerModel!=selection||
            currentView!=labels["assistant"]||history==null||!history.IsLoaded||
            selection.StreamText==null||selection.StreamText.Length==0)return;
         var scroll=unifiedHistory;
@@ -847,9 +849,9 @@ partial class Workspace {
     async Task OpenCustomerGuidedConversation(string action,string caption){
         var item=chatThread;
         if(item==null||thinking||openingUnifiedThread!=null||!UnifiedChatAllowed(item))return;
-        // Enterprise shortcuts open the editable optimization workspace. Only its
-        // explicit send action may submit a request, never the navigation click.
-        if(TryOpenUnifiedOptimization(action))return;
+        // Shared/project rooms never send the room history to a private model.
+        // Explicitly bound private conversations keep the guided turn in this chat.
+        if(item.Unified.CustomerModel==null&&TryOpenUnifiedOptimization(action))return;
         string opening;
         switch(action){
             case "改功能":
@@ -864,7 +866,11 @@ partial class Workspace {
         }
         string prompt="用户在当前对话选了「"+action+"」。"+opening+
             "首轮只发自然、具体的提问，不执行操作、不创建任务、不声称已经修改。请用当前界面的语言（"+words[0]+"）提问。";
-        if(item.Unified.CustomerModel!=null){await SendCustomerChat(prompt,null,null,caption);return;}
+        if(item.Unified.CustomerModel!=null){
+            if(IsUnifiedEnterprise(item))await SendCustomerEnterprise(item,prompt,caption);
+            else await SendCustomerChat(prompt,null,null,caption);
+            return;
+        }
         if(item.Unified.Pro!=null){
             chatHint.Text=ProDraftHint(item);
             return;

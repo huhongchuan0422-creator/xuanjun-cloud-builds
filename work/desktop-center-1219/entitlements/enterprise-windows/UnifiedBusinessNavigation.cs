@@ -455,12 +455,19 @@ partial class Workspace {
         List<string> prior;
         if(!context.TryGetValue(key,out prior))context.Add(key,prior=new List<string>());
         string original=entry.Text,area=tab<0?section.title:MeetingText(OptimizationViews[tab]);
-        string input=tab<0?original:original+"\n\n"+String.Format(MeetingText("当前优化方向：{0}"),area);
+        string input=original;
         var files=view.DirectFiles.ToArray();
+        var versions=new Dictionary<string,string>(view.DirectVersions,StringComparer.OrdinalIgnoreCase);
+        var labelsByPath=CustomerFileLabels(view.DirectIds,files);
+        Action<string,string> observed=(file,digest)=>{
+            string expected;
+            if(!versions.TryGetValue(file,out expected)||expected!=digest)throw new CustomerFileChangedException();
+            versions.Remove(file);
+        };
         var destination=CustomerModelEndpoint(settings.Endpoint).Authority;
         if(!ConfirmEnterpriseAction("确认直连客户模型",UnifiedOwner(member.org)+" · "+area+"\n"+settings.Model+
             " · "+destination+"\n将本次输入和本栏目同一连接的 "+prior.Count/2+" 轮直连记录发往该接口，由客户接口计费。不会发送到企业群聊。"+
-            (files.Length==0?"":"\n本次附件："+String.Join("、",files.Select(Path.GetFileName))),"确认发送")||
+            (files.Length==0?"":"\n本次附件："+String.Join("、",files.Select(file=>labelsByPath[file]))),"确认发送")||
             !current()||entry.Text!=original||!view.DirectFiles.SequenceEqual(files))return;
 
         var stop=view.DirectRequest=new CancellationTokenSource();
@@ -505,22 +512,53 @@ partial class Workspace {
         };
         byte[] data=null;
         bool sent=false;
+        var meter=new CustomerToolMeter(settings.Protocol);
+        bool allowTool=selected!=null&&selected.AllowTextTool;
+        var partialAnswer=EnterpriseLabel("",BodySize);
+        partialAnswer.TextWrapping=TextWrapping.Wrap;
+        int previewRound=0;
+        Func<bool> live=()=>view.DirectRequest==stop&&!stop.IsCancellationRequested&&current();
         try{
             bool native=CustomerRawOnly(settings.Protocol);
             bool streaming=settings.Protocol==CustomerGenerateContent?ValidateCustomerDestination(settings):
-                selected!=null&&selected.UseStream;
-            data=await Task.Run(()=>native?CustomerNativeTextPayload(settings,input,prior,streaming,files):
-                CustomerModelPayload(settings.Model,input,false,prior,settings.Protocol,files,null,streaming),stop.Token);
+                selected==null||selected.UseStream;
+            data=await Task.Run(()=>native?CustomerNativeTextPayload(settings,input,prior,streaming,files,observed,
+                allowTool?CustomerNativeReadTextDefinition(settings.Protocol):null):
+                CustomerModelPayload(settings.Model,input,false,prior,settings.Protocol,files,observed,streaming,allowTool),stop.Token);
+            if(versions.Count!=0)throw new CustomerFileChangedException();
             await verify();
             if(entry.Text!=original||!view.DirectFiles.SequenceEqual(files))throw new OperationCanceledException();
             status.Text="正在直接请求 "+settings.Model+"…";
-            sent=true;
-            var response=await SendCustomerModel(settings,data,stop.Token);
-            await verify();
+            CustomerModelResponse response;
+            while(true){
+                int round=++previewRound;
+                partialAnswer.Text="";
+                Action<string> receive=streaming?EnterpriseStreamPreview(settings,()=>live()&&previewRound==round,
+                    fragment=>{
+                        if(!transcript.Children.Contains(partialAnswer))transcript.Children.Add(partialAnswer);
+                        partialAnswer.Inlines.Add(new System.Windows.Documents.Run(fragment));
+                    }):null;
+                sent=true;
+                meter.Begin();
+                response=await SendCustomerModel(settings,data,stop.Token,receive);
+                meter.Record(response);
+                await verify();
+                if(!allowTool)break;
+                var turn=native?(ICustomerToolReview)CustomerNativeToolTurn.Read(settings,data,response):
+                    CustomerToolTurn.Read(settings,data,response);
+                if(!CanReviewCustomerTextTools(turn))break;
+                var approved=ReviewCustomerTextTools(turn,live,stop.Token,files.Select(file=>labelsByPath[file]).ToArray(),settings.Protocol);
+                if(approved==null){status.Text="已取消工具调用，未回传文件。";return;}
+                await verify();
+                if(!live()||!selected.AllowTextTool||!view.DirectFiles.SequenceEqual(files))
+                    throw new OperationCanceledException();
+                var next=native?((CustomerNativeToolTurn)turn).Continue(settings,approved,live,stop.Token):
+                    ((CustomerToolTurn)turn).Continue(settings,approved,live,stop.Token);
+                Array.Clear(data,0,data.Length);data=next;
+            }
             string message;
-            var answer=native?CustomerNativeTextAnswer(response,settings,out message):
-                response.IsEventStream?CustomerStreamText(response,settings.Model,settings.Protocol,out message):
-                CustomerTextAnswer(response,settings.Model,settings.Protocol,out message);
+            var answer=native?CustomerNativeTextAnswer(response,settings,out message,false):
+                CustomerStreamText(response,settings.Model,settings.Protocol,out message,false);
             status.Text=message;
             if(answer==null)return;
             prior.Add(input);prior.Add(answer);
@@ -532,6 +570,8 @@ partial class Workspace {
             if(entry.Text==original)entry.Clear();
             view.ClearFiles();
             status.BringIntoView();
+        }catch(CustomerFileChangedException){
+            status.Text="附件已更改，未发送。请移除后重新选择。";
         }catch(UnauthorizedAccessException){
             optimizationHistory.Remove(historyOwner);
             if(current()){status.Text="当前企业或项目授权已变更。";HandleUnifiedDenial();}
@@ -541,6 +581,9 @@ partial class Workspace {
             status.Text=sent?"未能确认客户接口结果，请核对后再试。草稿已保留。":
                 "未能确认授权、客户连接或附件格式。未发送，草稿已保留。";
         }finally{
+            ++previewRound;
+            transcript.Children.Remove(partialAnswer);
+            if(current())status.Text+=meter.Summary();
             entry.Unloaded-=leave;
             transcript.Children.Remove(cancel);
             view.DirectRequest=null;

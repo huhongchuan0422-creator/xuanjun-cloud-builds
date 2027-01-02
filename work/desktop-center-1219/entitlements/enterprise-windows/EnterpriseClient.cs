@@ -1853,16 +1853,29 @@ partial class Workspace {
                 if(picker.ShowDialog(this)!=true||!entry.IsLoaded)return true;
                 files=picker.FileNames;
             }
+            Dictionary<string,string> picked;
+            try{picked=SnapshotEnterpriseFiles(files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+                                              System.Threading.CancellationToken.None);}
+            catch(Exception){ShowAccountNotice("附件无法读取，请重新选择。");return true;}
             foreach(string file in files){
                 if(view.DirectFiles.Contains(file,StringComparer.OrdinalIgnoreCase))continue;
                 view.DirectFiles.Add(file);
+                view.DirectVersions[file]=picked[file];
                 var remove=Btn(Path.GetFileName(file)+"  ×",()=>{});
+                remove.Tag=file;
                 remove.Click+=(s,e)=>{
                     if(view.DirectRequest!=null)return;
                     view.DirectFiles.Remove(file);
+                    view.DirectVersions.Remove(file);
                     view.FileList.Children.Remove(remove);
                 };
                 view.FileList.Children.Add(remove);
+            }
+            var names=CustomerFileLabels(view.DirectIds,view.DirectFiles);
+            foreach(var button in view.FileList.Children.OfType<Button>()){
+                var name=names[(string)button.Tag];
+                button.Content=name+"  ×";
+                System.Windows.Automation.AutomationProperties.SetName(button,"移除 "+name);
             }
             return true;
         };
@@ -2163,9 +2176,11 @@ partial class Workspace {
         public int Tab;
 #if UNIFIED
         public readonly List<string> DirectFiles=new List<string>();
+        public readonly Dictionary<string,string> DirectVersions=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string,int> DirectIds=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         public readonly WrapPanel FileList=new WrapPanel();
         public System.Threading.CancellationTokenSource DirectRequest;
-        public void ClearFiles(){DirectFiles.Clear();FileList.Children.Clear();}
+        public void ClearFiles(){DirectFiles.Clear();DirectVersions.Clear();DirectIds.Clear();FileList.Children.Clear();}
 #endif
     }
     sealed class OptimizationPanel : Border {}
@@ -2235,13 +2250,20 @@ partial class Workspace {
         form.Children.Add(new ScrollViewer{Content=offersContent,MaxHeight=140,CanContentScroll=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         panel.Child=form;
         EnterpriseClient.Item[] offers=null;
-        bool loading=false,failed=false;
+        bool loading=false,failed=false,canBuy=false;
+        var quoteMember=account;
+        Func<bool> canBuyQuote=()=>canBuy&&quoteMember!=null&&account!=null&&account.role=="admin"&&
+            account.org==quoteMember.org&&account.id==quoteMember.id&&account.grantRevision==quoteMember.grantRevision;
         Action render=null;
         Func<Task> getOffers=async ()=>{
             if(offers!=null||loading)return;
             loading=true;failed=false;render();
             try{
-                offers=loadOffers==null?(await enterprise.Send(new{action="services"})).applications:await loadOffers();
+                if(loadOffers==null){
+                    var catalog=await enterprise.Send(new{action="services"});
+                    offers=catalog.applicationsAvailable==false?null:catalog.applications;
+                    canBuy=ServicePurchaseAllowed(catalog);
+                }else offers=await loadOffers();
                 if(offers==null)failed=true;
             }catch(Exception){failed=true;}
             finally{
@@ -2283,16 +2305,24 @@ partial class Workspace {
             }
             foreach(var offer in offers){
                 string label=offer.name??offer.subject;
-                if(offer.price>0)
-                    label+=" · "+String.Format(EnterpriseAccountText("{0} / 30 天"),Yuan(offer.price));
+                if(offer.price>0){
+                    var amount=Yuan(offer.price);
+#if UNIFIED
+                    amount+=" ≈ "+ReferenceUsdt(offer.price/100m)+" USDT";
+#endif
+                    label+=" · "+String.Format(EnterpriseAccountText("{0} / 30 天"),amount);
+                }
                 else
                     label+=" · "+EnterpriseAccountText(offer.mode=="buyout"?"已买断":"价格待配置");
                 var caption=EnterpriseLabel(label,BodySize);
-                if(account!=null&&account.role=="admin"&&!offer.active&&offer.price>0){
+                if(canBuyQuote()&&!offer.active&&offer.price>0&&
+                    offer.mode!="buyout"&&!String.IsNullOrWhiteSpace(offer.subject)){
                     // Let the ScrollViewer advance by complete offers, including their action.
                     var group=new StackPanel();
-                    var buy=EnterprisePrimary(MeetingText("购买维护"),
-                        ()=>ServiceDialog("maintenance",offer.price,offer.subject));
+                    var buy=EnterprisePrimary(MeetingText("购买维护"),()=>{
+                        if(canBuyQuote()&&panel.IsLoaded&&state.Tab==3&&content.Children.Contains(panel))
+                            ServiceDialog("maintenance",offer.price,offer.subject);
+                    });
                     System.Windows.Automation.AutomationProperties.SetName(buy,MeetingText("购买维护")+" "+label);
                     group.Children.Add(caption);
                     group.Children.Add(buy);
@@ -2488,6 +2518,8 @@ partial class Workspace {
         var done=new TaskCompletionSource<bool>();
         var bar=new DockPanel();
         var closeInvite=Btn("×",()=>done.TrySetResult(false));
+        closeInvite.ToolTip=CashierText("关闭");
+        System.Windows.Automation.AutomationProperties.SetName(closeInvite,CashierText("关闭"));
         closeInvite.BorderThickness=new Thickness(0);closeInvite.Padding=new Thickness(0);
         closeInvite.Height=closeInvite.MinHeight=30;closeInvite.Width=closeInvite.MinWidth=32;
         closeInvite.Margin=new Thickness(0);closeInvite.FontSize=18;closeInvite.Foreground=Ink("#18324F");

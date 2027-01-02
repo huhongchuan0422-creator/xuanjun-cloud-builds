@@ -59,6 +59,14 @@ partial class Workspace {
     }
     static DateTime BeijingToday(){return DateTime.UtcNow.AddHours(8).Date;}
     static string Yuan(long fen){return "¥"+(fen/100m).ToString("N2",CultureInfo.InvariantCulture);}
+    string StyleUsdtReference(int count){
+#if UNIFIED
+        // Round the whole selection once. Only the cashier can quote a payment.
+        return " · "+WalletCopy("参考价")+" \u2066≈ "+ReferenceUsdt(9.90m*count)+" USDT\u2069";
+#else
+        return "";
+#endif
+    }
     static string Day(DateTime value){return value.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
     static string ServiceDate(long stamp){
         return new DateTime(1970,1,1).AddSeconds(stamp).AddHours(8).ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture);
@@ -2766,7 +2774,13 @@ partial class Workspace {
         rate.Margin=new Thickness(0,rate.Margin.Top,rate.Margin.Right,rate.Margin.Bottom);
         body.Children.Add(rate);
         translate(()=>{
-            rate.Text=enterpriseLanguageIndex==0?"人民币 ¥9.90 / 次。付款确认后生效。":"";
+#if UNIFIED
+            rate.TextWrapping=TextWrapping.Wrap;
+            rate.Text=WalletCopy("人民币 ¥9.90 / 次")+StyleUsdtReference(1)+
+                (enterpriseLanguageIndex==0?"。付款确认后生效。":"");
+#else
+            rate.Text=enterpriseLanguageIndex==0?"人民币 ¥9.90 / 次。付款确认后生效。":Yuan(990);
+#endif
             checkout.Content=enterpriseLanguageIndex==0?"确认预览并查看报价":String.Format(SettingText("确认预览并下单 · {0} / 次"),Yuan(990));
         });
         checkout.Template=InviteMemberFace;
@@ -2827,6 +2841,17 @@ partial class Workspace {
         previewPanel.Children.Add(previews);
         var selection=EnterpriseLabel("当前未选更换项。");selection.Margin=new Thickness(4,4,4,12);
         selection.Foreground=Ink("#18324F");previewPanel.Children.Add(selection);
+        selection.TextWrapping=TextWrapping.Wrap;
+        Action refreshSelection=()=>{
+            if(changes.Count==0)return;
+#if UNIFIED
+            var selectedCount=WalletCopy("已选 {0} 项",changes.Count);
+#else
+            var selectedCount=String.Format(CashierText("已选择 {0} 项品牌样式更换。"),changes.Count);
+#endif
+            selection.Text=selectedCount+" · "+Yuan(990*changes.Count)+StyleUsdtReference(changes.Count);
+        };
+        translate(refreshSelection);
         var confirmBrand=EnterprisePrimary("确认更换",()=>{});
         // The approved empty-selection state keeps the primary fill while the action remains disabled.
         confirmBrand.IsEnabled=false;
@@ -2885,7 +2910,7 @@ partial class Workspace {
                         changes[key]=value;chosenName=System.IO.Path.GetFileName(picker.FileName);
                         confirmBrand.Template=EnterpriseButtonFace;confirmBrand.IsEnabled=true;
                         if(logo)logoPreview.Source=bitmap;else backgroundPreview.Source=bitmap;
-                        selection.Text="已选 "+changes.Count+" 项 · "+Yuan(990*changes.Count);
+                        refreshSelection();
                     }
                     refreshUpload();
                 }catch(Exception){ShowLocalizedNotice(()=>SettingText("请选择 8 MB 以内的有效图片，Logo 建议使用正方形。"));}
@@ -2894,14 +2919,15 @@ partial class Workspace {
         }
         var requests=new Dictionary<string,string>();
         var brandLogo=EnterpriseLabel("",SectionSize,true);
-        translate(()=>brandLogo.Text=enterpriseLanguageIndex==0?"更换 Logo\n¥9.90 / 次":String.Format(SettingText("更换 Logo · {0} / 次"),Yuan(990)));
+        translate(()=>brandLogo.Text=(enterpriseLanguageIndex==0?"更换 Logo\n¥9.90 / 次":String.Format(SettingText("更换 Logo · {0} / 次"),Yuan(990)))+StyleUsdtReference(1));
         logoCard.Children.Insert(0,brandLogo);
         var brandBackdrop=EnterpriseLabel("",SectionSize,true);
         foreach(var caption in new[]{brandLogo,brandBackdrop}){
+            caption.TextWrapping=TextWrapping.Wrap;
             caption.LineHeight=31;caption.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
             caption.Margin=new Thickness(4,-5,4,9);
         }
-        translate(()=>brandBackdrop.Text=enterpriseLanguageIndex==0?"更换登录背景\n¥9.90 / 次":String.Format(SettingText("更换登录背景 · {0} / 次"),Yuan(990)));
+        translate(()=>brandBackdrop.Text=(enterpriseLanguageIndex==0?"更换登录背景\n¥9.90 / 次":String.Format(SettingText("更换登录背景 · {0} / 次"),Yuan(990)))+StyleUsdtReference(1));
         backgroundCard.Children.Insert(0,brandBackdrop);
         confirmBrand.Click+=(sender,args)=>{
             if(changes.Count==0||account==null||account.role!="admin")return;
@@ -3285,7 +3311,7 @@ partial class Workspace {
         brand.Children.Add(edition);form.Children.Add(brand);
         var supportHeading=EnterpriseLabel(EnterpriseAccountText("紧急求助"),PageSize,true);
         supportHeading.Margin=new Thickness(0,1,0,10);form.Children.Add(supportHeading);
-        var supportIntro=EnterpriseLabel(enterpriseLanguageIndex==0?"登录受阻或客户端不可用时，可在这里留言。":SettingText("请描述遇到的问题，不要填写密码或验证码。"));
+        var supportIntro=EnterpriseLabel(EnterpriseAccountText("登录受阻或客户端不可用时，可在这里留言。"));
         supportIntro.Foreground=Ink("#294C75");supportIntro.Margin=new Thickness(0,2,0,4);
         form.Children.Add(new Border{Child=supportIntro,Background=Ink("#EDF5FF"),BorderBrush=Ink("#2469C5"),
             BorderThickness=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(4),
@@ -3332,7 +3358,7 @@ partial class Workspace {
         System.Windows.Automation.AutomationProperties.SetName(email,callbackLabel.Text);
         var contact=LoginField(email);
         form.Children.Add(callbackLabel);form.Children.Add(contact);
-        if(signedSubmit!=null){
+        if(outside&&signedSubmit!=null){
             foreach(var field in new FrameworkElement[]{type,description,contact}){
                 field.Width=Double.NaN;field.MaxWidth=Double.PositiveInfinity;
                 field.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -3440,7 +3466,9 @@ partial class Workspace {
         };
         addRow("处理进度",SectionSize,true);
         var history=new StackPanel();body.Children.Add(history);
-        addRow("奖励记录",SectionSize,true);addRow("暂无奖励记录",BodySize,false);
+        addRow("奖励记录",SectionSize,true);
+        // feedback_list only contains support tickets. It cannot attest to an empty reward ledger.
+        addRow(EnterpriseAccountText("暂未取得奖励记录。"),BodySize,false);
         string progress="",previous=null,request=null;
         Grid overlay=null;
         bool sending=false;
@@ -3457,7 +3485,11 @@ partial class Workspace {
             var data=await enterprise.Send(new{action="feedback_list"});
             if(!current())throw new OperationCanceledException();
             if(data.items==null)throw new InvalidDataException();
-            var lines=data.items.Select(item=>item.message+" · "+SettingText(item.status=="resolved"?"已解决":item.status=="working"?"处理中":"待处理")+
+            var lines=data.items
+#if UNIFIED
+                .Where(item=>item.message!=null&&!item.message.StartsWith(UrgentPrefix,StringComparison.Ordinal))
+#endif
+                .Select(item=>item.message+" · "+SettingText(item.status=="resolved"?"已解决":item.status=="working"?"处理中":"待处理")+
                 (String.IsNullOrEmpty(item.reply)?"":"\n"+SettingText("客服回复")+"　"+item.reply)).ToArray();
             if(lines.Length==0)lines=new[]{"暂无记录"};
             history.Children.Clear();
@@ -3967,7 +3999,23 @@ partial class Workspace {
             body.Children.Add(EnterpriseLegalLinks());
             return;
         }
-        if(currentSettingsSection=="help")AddUrgentHelp(body,false);
+        if(currentSettingsSection=="help"){
+#if UNIFIED
+            string org=settingsAccount.org;
+            Func<bool> current=()=>enterprisePageSurface==body&&body.IsLoaded&&
+                enterprise.SessionRevision==settingsRevision&&enterprisePageLocaleRefresh==refreshLabels&&
+                currentSettingsSection=="help"&&account!=null&&account.role=="admin"&&
+                account.id==owner&&account.org==org&&SameMember(settingsAccount,account)&&HasUnifiedMember(account);
+            AddUrgentHelp(body,false,null,async (text,request)=>{
+                if(!current())throw new OperationCanceledException();
+                var reply=await enterprise.Send(new{action="feedback_submit",message=UrgentPrefix+text,request_id="urgent-"+request});
+                if(!current())throw new OperationCanceledException();
+                return reply.id;
+            });
+#else
+            AddUrgentHelp(body,false);
+#endif
+        }
         else if(currentSettingsSection=="reward"){
             await RewardPanel(body);
         }

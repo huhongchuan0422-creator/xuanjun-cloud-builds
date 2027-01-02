@@ -1307,7 +1307,20 @@ partial class Workspace {
    var body=new StackPanel();
    frame.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-   body.Children.Add(Text(modelAvailable?destination:"本机语音滚动",15,true));
+   body.Children.Add(Text(modelAvailable?destination:"当前话题未连接可用的看屏模型",15,true));
+   if(!modelAvailable){
+    status.Text="未发送画面或语音。语音滚动也需要本话题的转写模型。";
+    var thread=owner.chatThread;
+    if(thread!=null&&!IsUnifiedEnterprise(thread)&&owner.PrivateProChat(thread)&&owner.CustomerChatActive(owner.session,thread)){
+     body.Children.Add(owner.Primary("返回对话选模型",()=>{
+      if(disposed||!authorized()||owner.chatThread!=thread)return;
+      Dialog.Close();
+      owner.Dispatcher.BeginInvoke(new Action(()=>{
+       if(authorized()&&owner.chatThread==thread&&owner.CustomerChatActive(owner.session,thread))owner.ShowDirectModels();
+      }));
+     }));
+    }
+   }
    body.Children.Add(selected);
    pick=Btn("选择窗口",Pick);
    body.Children.Add(pick);
@@ -1808,38 +1821,32 @@ partial class Workspace {
     bottom.Children.Add(Btn(caption,()=>{if(!thinking){attached.Remove(item);ChatView();}}));
   }
   var compose=new DockPanel{LastChildFill=false,Margin=new Thickness(0,5,0,0)};
+#if !UNIFIED
   Action addLocalText=()=>{
    if(thinking)return;
    var picker=new Microsoft.Win32.OpenFileDialog{Filter=traditional?"本機文字|*.txt":"本机文本|*.txt",Multiselect=true};
-#if UNIFIED
-   picker.Filter=EnterpriseAccountText("本机文本")+"|*.txt";
-#endif
    if(picker.ShowDialog(this)==true){
     foreach(var path in picker.FileNames)if(!attached.Contains(path)&&attached.Count<3)attached.Add(path);
     ChatView();
    }
   };
+#endif
   var attachmentsMenu=new ContextMenu{Placement=System.Windows.Controls.Primitives.PlacementMode.Top,
    Background=Brushes.White,Foreground=Ink("#193452"),BorderBrush=Ink("#d9e3ef"),Padding=new Thickness(4)};
   var uploadItem=new MenuItem{Header=traditional?"加入附件":"添加附件"};
   uploadItem.Click+=(s,e)=>showAttachments();
+  attachmentsMenu.Items.Add(uploadItem);
+#if !UNIFIED
   var textItem=new MenuItem{Header=traditional?"加入本機文字":"添加本机文本"};
   textItem.Click+=(s,e)=>addLocalText();
-  attachmentsMenu.Items.Add(uploadItem);
   attachmentsMenu.Items.Add(textItem);
-#if UNIFIED
+#else
   attachmentsMenu.Template=UnifiedAccountMenu;
   attachmentsMenu.BorderThickness=new Thickness(1);
   attachmentsMenu.FlowDirection=FlowDirection;
   StyleChatMenuItem(uploadItem);
-  StyleChatMenuItem(textItem);
-  if(!traditional){
-   uploadItem.Header=EnterpriseAccountText("添加附件");
-   textItem.Header=EnterpriseAccountText("添加本机文本");
-  }
-   if(customerSelection!=null){
-    attachmentsMenu.Items.Remove(textItem);
-    if(customerSelection.UsedFiles.Count!=0){
+  if(!traditional)uploadItem.Header=EnterpriseAccountText("添加附件");
+   if(customerSelection!=null&&customerSelection.UsedFiles.Count!=0){
      var attachOptions=new MenuItem{Header=uploadItem.Header};
      StyleChatMenuItem(attachOptions,true);
      attachmentsMenu.Items.Remove(uploadItem);
@@ -1850,19 +1857,6 @@ partial class Workspace {
      usedItem.Click+=(s,e)=>PickUsedCustomerChatFiles(chatThread);
      attachOptions.Items.Add(usedItem);
      attachmentsMenu.Items.Insert(0,attachOptions);
-    }
-   }else if(IsUnifiedEnterprise(chatThread))attachmentsMenu.Items.Remove(textItem);
-   else{
-    attachmentsMenu.Items.Remove(textItem);
-    var attachOptions=new MenuItem{Header=uploadItem.Header};
-    StyleChatMenuItem(attachOptions,true);
-    var shareItem=new MenuItem{Header=traditional?"會話附件":"会话附件"};
-    StyleChatMenuItem(shareItem);
-    shareItem.Click+=(s,e)=>showAttachments();
-    attachOptions.Items.Add(textItem);
-    attachOptions.Items.Add(shareItem);
-    attachmentsMenu.Items.Remove(uploadItem);
-    attachmentsMenu.Items.Insert(0,attachOptions);
    }
 #endif
   var add=ChatPill("＋",()=>{if(!thinking)attachmentsMenu.IsOpen=true;});

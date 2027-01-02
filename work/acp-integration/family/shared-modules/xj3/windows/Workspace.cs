@@ -277,6 +277,13 @@ partial class Workspace:Window{
  void ShowLogin(){
   if(session!=null)return;
   Content=layers;currentView="登录";panel.Children.Clear();SetFrameSelection(null,null);
+#if UNIFIED
+  // Returning from settings or the compact workbench bypasses RenderViewCore.
+  // Reset their transforms before centering the login card in the viewport.
+  landingOrbit=null;
+  ScaleSettingsPage();
+  scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+#endif
   legalFooter.Visibility=Visibility.Visible;loginTools.Visibility=Visibility.Visible;
   bottomMenu.Background=System.Windows.Media.Brushes.Transparent;bottomMenu.Margin=new Thickness(14,4,8,0);
   foreach(Button b in bottomMenu.Children){
@@ -2475,7 +2482,11 @@ partial class Workspace:Window{
  void Dates(){
   var datesTitle=Text(DesktopDateToolLabel(),19,true);datesTitle.Margin=new Thickness(4,4,4,7);panel.Children.Add(datesTitle);
   var from=new DatePicker{SelectedDate=DateTime.Today};var until=new DatePicker{SelectedDate=DateTime.Today};
-  foreach(var field in new[]{from,until}){field.MinHeight=24;field.BorderBrush=Ink("#8993a1");field.BorderThickness=new Thickness(1);field.HorizontalAlignment=HorizontalAlignment.Stretch;field.Margin=new Thickness(0,0,0,2);field.Padding=new Thickness(1);}
+  foreach(var field in new[]{from,until}){
+   field.MinHeight=24;field.BorderBrush=Ink("#8993a1");field.BorderThickness=new Thickness(1);
+   field.Width=220;field.HorizontalAlignment=HorizontalAlignment.Left;field.Margin=new Thickness(3,0,3,2);field.Padding=new Thickness(1);
+   if(words!=null)field.Language=System.Windows.Markup.XmlLanguage.GetLanguage(words[0]=="zh-hant"?"zh-TW":words[0]);
+  }
   Action<TextBlock,DatePicker> addDate=(label,field)=>{
    Action<FrameworkElement> nameField=input=>{
     System.Windows.Automation.AutomationProperties.SetName(input,label.Text);
@@ -2488,11 +2499,13 @@ partial class Workspace:Window{
    };
    panel.Children.Add(label);panel.Children.Add(field);
   };
-  var firstLabel=Text("开始日期");firstLabel.Margin=new Thickness(4,4,4,6);addDate(firstLabel,from);
-  addDate(Text("结束日期"),until);
+  var firstLabel=Text(WalletCopy("开始日期"));firstLabel.Margin=new Thickness(4,4,4,6);addDate(firstLabel,from);
+  addDate(Text(WalletCopy("结束日期")),until);
   var result=Text("",15,true);result.Foreground=Ink("#0759c7");
-  var evaluate=Btn("检查日期",()=>result.Text=(!from.SelectedDate.HasValue||!until.SelectedDate.HasValue)?"请选完整日期":from.SelectedDate>until.SelectedDate?"结束日期早于开始日期":"日期顺序正确");
-  evaluate.Template=FlatLoginButton;evaluate.Margin=new Thickness(3,3,3,2);evaluate.MinHeight=38;evaluate.Background=Ink("#c3e7fc");evaluate.BorderBrush=Ink("#4295cd");evaluate.HorizontalAlignment=HorizontalAlignment.Stretch;panel.Children.Add(evaluate);
+  from.SelectedDateChanged+=(s,e)=>result.Text="";
+  until.SelectedDateChanged+=(s,e)=>result.Text="";
+  var evaluate=Btn("检查日期",()=>result.Text=(!from.SelectedDate.HasValue||!until.SelectedDate.HasValue)?"请选完整日期":from.SelectedDate>until.SelectedDate?WalletCopy("结束日期早于开始日期"):"日期顺序正确");
+  evaluate.Template=FlatLoginButton;evaluate.Margin=new Thickness(3,3,3,2);evaluate.MinHeight=38;evaluate.Background=Ink("#c3e7fc");evaluate.BorderBrush=Ink("#4295cd");evaluate.HorizontalAlignment=HorizontalAlignment.Left;evaluate.MinWidth=96;panel.Children.Add(evaluate);
   panel.Children.Add(result);
  }
  const string MarketRowRuleColor="#e1ebf8";

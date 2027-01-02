@@ -63,7 +63,8 @@ partial class Workspace {
             bool responses=connection.Protocol==CustomerResponses;
             request[responses?"input":"messages"]=turns;
             if(responses)request["store"]=false;
-            request["stream"]=false;
+            request["stream"]=connection.UseStream;
+            if(!responses&&connection.UseStream)request["stream_options"]=new{include_usage=true};
             if(allowTools&&connection.AllowTextTool)request["tools"]=new[]{CustomerReadTextDefinition(connection.Protocol)};
             return System.Text.Encoding.UTF8.GetBytes(json.Serialize(request));
         }
@@ -503,6 +504,12 @@ partial class Workspace {
             chatHint.Inlines.Add(new Run("  "));chatHint.Inlines.Add(local);
         }
         if(item.Unified.Room==null&&!item.Unified.Busy&&CustomerEnterpriseScope(owner,item)){
+            var optimize=new Hyperlink(new Run(MeetingText("智能优化")));
+            optimize.Click+=(s,e)=>{
+                if(CustomerEnterpriseScope(owner,item)&&item.Unified.CustomerModel==selection&&!item.Unified.Busy)
+                    OpenUnifiedOptimization(item,0);
+            };
+            chatHint.Inlines.Add(new Run("  "));chatHint.Inlines.Add(optimize);
             var caption=selection.AllowTextTool?"关闭本机文本工具":"启用本机文本工具";
             var tool=new Hyperlink(new Run(caption));
             System.Windows.Automation.AutomationProperties.SetName(tool,caption);
@@ -538,6 +545,24 @@ partial class Workspace {
         RemoveUnifiedChat(item);
         OpenUnifiedBlank(unifiedChatIdentity);DrawChatList();ChatView();
         chatHint.Text="数字员工或授权已变更，请从数字员工重新进入。";
+    }
+
+    // Only the currently authorized turn may paint a partial result. The complete
+    // response parser still decides whether anything is committed to history.
+    Action<string> EnterpriseStreamPreview(CustomerModelSettings settings,Func<bool> current,Action<string> show){
+        var native=CustomerRawOnly(settings.Protocol);
+        var standard=native?null:new CustomerStreamPreview(settings.Protocol,settings.Model);
+        var provider=native?new CustomerNativeTextStream(settings):null;
+        return chunk=>{
+            if(String.IsNullOrEmpty(chunk))return;
+            Action append=()=>{
+                if(!current())return;
+                string fragment=native?provider.Feed(chunk):standard.Push(chunk);
+                if(!String.IsNullOrEmpty(fragment))show(fragment);
+            };
+            if(Dispatcher.CheckAccess())append();
+            else Dispatcher.BeginInvoke(append);
+        };
     }
 
     Task SendCustomerEnterprise(ChatThread item,string input,string openingCaption=null){
@@ -616,7 +641,7 @@ partial class Workspace {
                 native?CustomerNativeTextPayload(settings,input,selection.Turns,selection.UseStream,files,observed,
                     textTool:meter==null?null:CustomerNativeReadTextDefinition(settings.Protocol)):
                 CustomerModelPayload(settings.Model,input,false,selection.Turns,settings.Protocol,files,observed,
-                    allowTextTool:meter!=null);
+                    stream:selection.UseStream,allowTextTool:meter!=null);
             if(files.Length!=0){
                 Dictionary<string,string> confirmedFiles;
                 try{confirmedFiles=await Task.Run(()=>SnapshotEnterpriseFiles(files,stop.Token),stop.Token);}
@@ -717,7 +742,13 @@ partial class Workspace {
             CustomerModelResponse response;
             while(true){
                 if(meter!=null)meter.Begin();
-                response=await SendCustomerModel(settings,data,stop.Token);
+                var live=selection.StreamText=selection.UseStream?new StringBuilder():null;
+                Action<string> receive=live==null?null:EnterpriseStreamPreview(settings,
+                    ()=>current()&&selection.StreamText==live,fragment=>{
+                        live.Append(fragment);
+                        RenderCustomerStreamBubble(owner,item,selection,fragment);
+                    });
+                response=await SendCustomerModel(settings,data,stop.Token,receive);
                 if(meter!=null)meter.Record(response);
                 if(!await stillAuthorized())return;
                 selection.Latest=response;
@@ -742,10 +773,12 @@ partial class Workspace {
                 data=next;
                 selection.ToolReplies.Add(response.Body);
                 selection.Latest=null;
+                selection.StreamText=null;
+                if(customerBubbleOwner==selection)RemoveCustomerStreamBubble();
             }
             string status;
             var answer=native?CustomerNativeTextAnswer(response,settings,out status,meter==null):
-                CustomerTextAnswer(response,settings.Model,settings.Protocol,out status,meter==null);
+                CustomerStreamText(response,settings.Model,settings.Protocol,out status,meter==null);
             selection.Status=status;
             if(openingKey!=null&&(answer!=null||((int)response.Status>=400&&(int)response.Status<500&&(int)response.Status!=408)))
                 selection.PendingRequests.Remove(openingKey);
@@ -776,6 +809,8 @@ partial class Workspace {
             if(data!=null)Array.Clear(data,0,data.Length);
             if(!current())selection.Status=dispatched?"请求已发出，未接收离开后的结果。":"已停止，未发送。";
             else if(meter!=null)selection.Status+=meter.Summary();
+            selection.StreamText=null;
+            if(customerBubbleOwner==selection)RemoveCustomerStreamBubble();
             state.Busy=false;selection.Request=null;stop.Dispose();
             if(item==chatThread&&UnifiedChatAllowed(item)){
                 draft.IsReadOnly=thinking=false;

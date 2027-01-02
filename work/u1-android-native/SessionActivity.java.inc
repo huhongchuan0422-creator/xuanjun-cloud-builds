@@ -12,6 +12,34 @@
         // Pre-option builds already restored a verified session on launch.
         return getSharedPreferences("u1-login-options",MODE_PRIVATE).getBoolean("auto",true);
     }
+    private void loginAssistance(){
+        if(busy||account!=null)return;
+        new android.app.AlertDialog.Builder(this)
+            .setTitle(ui.copy("紧急求助"))
+            .setMessage(ui.copy("账户登录、邮箱验证或访问异常时，可向企业管理员求助。"))
+            .setPositiveButton(ui.copy("返回登录"),null).show();
+    }
+    private void resetCompleted(){
+        // Reset revokes the previous login. Leave no live workspace behind the completion page.
+        login();
+        accountLayout("重设完成");
+        root.setBackgroundColor(Color.WHITE);
+        content.removeAllViews();content.setGravity(Gravity.CENTER);
+        content.setPadding(unit(17),0,unit(17),0);
+        TextView message=accountText("密码已重设",16,false);
+        message.setGravity(Gravity.CENTER);message.setTextColor(0xff526783);
+        message.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(message,box(-1,-2,0));
+        content.addView(authButton("返回登录",true,this::login),box(-1,unit(46),18));
+    }
+    private void forgetChangedLogin(String owner)throws Exception{
+        String address=NativeSessionStore.savedAddress(this);
+        if(address==null||address.isEmpty())return;
+        android.content.SharedPreferences preferences=getSharedPreferences("u1-login-options",MODE_PRIVATE);
+        if(!CustomerSettings.owner(owner+"\n"+address).equals(preferences.getString("rememberedOwner","")))return;
+        NativeSessionStore.forgetLogin(this);
+        preferences.edit().remove("rememberedOwner").apply();
+    }
     private final class LoginOptions {
         final CheckBox remember=new CheckBox(NativeWorkspaceActivity.this);
         final CheckBox automatic=new CheckBox(NativeWorkspaceActivity.this);
@@ -50,6 +78,7 @@
             remember.setOnCheckedChangeListener((v,checked)->{
                 if(!checked){
                     NativeSessionStore.forgetLogin(NativeWorkspaceActivity.this);
+                    getSharedPreferences("u1-login-options",MODE_PRIVATE).edit().remove("rememberedOwner").apply();
                     stored="";
                 }
                 refresh.run();
@@ -75,8 +104,12 @@
                 String value=saved?NativeSessionStore.passwordForLogin(NativeWorkspaceActivity.this,address):entered;
                 return authenticate(scope,address,value);
             },result->{
-                if(!saved&&requested&&remember.isChecked()&&address.equals(email.getText().toString().trim())){
-                    try{NativeSessionStore.rememberLogin(NativeWorkspaceActivity.this,address,entered);}
+                if(requested&&remember.isChecked()&&address.equals(email.getText().toString().trim())){
+                    try{
+                        if(!saved)NativeSessionStore.rememberLogin(NativeWorkspaceActivity.this,address,entered);
+                        getSharedPreferences("u1-login-options",MODE_PRIVATE).edit()
+                            .putString("rememberedOwner",CustomerSettings.owner(account+"\n"+address)).apply();
+                    }
                     catch(Exception unavailable){
                         Toast.makeText(NativeWorkspaceActivity.this,"已登录，但未能在本机保存密码。",Toast.LENGTH_LONG).show();
                     }

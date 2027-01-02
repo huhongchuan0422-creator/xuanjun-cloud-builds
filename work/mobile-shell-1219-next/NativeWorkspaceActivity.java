@@ -839,7 +839,7 @@ public final class NativeWorkspaceActivity extends Activity {
                 JSONObject data=result.optJSONObject("benefits");
                 if(data==null){ui.text(feedback,"暂时无法读取权益。");return;}
                 presentBenefits(data,owner);
-                if(movements[0]!=null)wallet.movements=movements[0];
+                if(movements[0]!=null){wallet.movements=movements[0];wallet.statementLoaded=true;}
                 pages.open(id);
                 if("wallet".equals(id)&&movements[0]==null)ui.text(feedback,"暂时无法读取钱包流水，请稍后重试。");
             });
@@ -870,15 +870,7 @@ public final class NativeWorkspaceActivity extends Activity {
     }
     private void presentBenefits(JSONObject data,WorkspaceState owner){
         WalletViewData view=owner.wallet;
-        JSONObject stored=data.optJSONObject("storedWallet");
-        if(stored!=null){
-            try{
-                long value=WalletOrder.amount(stored.opt("availableBalance"));
-                String currency=stored.optString("currency","CNY");
-                if("CNY".equals(currency))view.stored[0]=yuan(value);
-
-            }catch(IllegalArgumentException invalid){/* Amount unavailable, keep the field unset. */}
-        }
+        view.readBalances(data);
         servicePackData=data.optJSONObject("servicePacks");
         if(servicePackData!=null){
             try{

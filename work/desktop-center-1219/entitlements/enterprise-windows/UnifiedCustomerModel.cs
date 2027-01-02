@@ -136,6 +136,13 @@ partial class Workspace {
                 new{role=index%2==0?"user":"assistant",content=(object)content});
             object latest=files!=null&&files.Count!=0?(object)CustomerMediaContent(protocol,text,files,observed):text;
             var turns=messages.Concat(new[]{new{role="user",content=latest}}).ToArray();
+            if(protocol==CustomerChatCompletions&&stream){
+                var stream_options=new{include_usage=true};
+                object streamed=allowTextTool?
+                    (object)new{model,messages=turns,stream,stream_options,tools=new[]{CustomerReadTextDefinition(protocol)}}:
+                    new{model,messages=turns,stream,stream_options};
+                return Encoding.UTF8.GetBytes(json.Serialize(streamed));
+            }
             if(allowTextTool){
                 var tools=new[]{CustomerReadTextDefinition(protocol)};
                 object withTool=protocol==CustomerResponses?(object)new{model,input=turns,stream,store=false,tools}:

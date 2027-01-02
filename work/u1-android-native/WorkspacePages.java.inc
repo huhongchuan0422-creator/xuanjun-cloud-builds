@@ -449,6 +449,47 @@
         }):circle(0xf130,"重新读取授权",this::refreshCompanyAuthorization);
         companyShortcut.addView(option,new FrameLayout.LayoutParams(-1,-1));
     }
+    private void accountPasswordForm(){
+        LinearLayout form=card(null);
+        EditText[] fields=new EditText[3];
+        String[] keys={"当前密码","新密码","确认新密码"};
+        for(int i=0;i<fields.length;i++){
+            EditText field=fields[i]=input("",false);
+            field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            field.setSaveEnabled(false);
+            field.setAutofillHints(i==0?View.AUTOFILL_HINT_PASSWORD:"newPassword");
+            fieldView(form,keys[i],field);
+        }
+        TextView notice=text("",14,INK,false);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        form.addView(notice,lp(-1,-2,8));
+        TextView save=button("保存并重新登录",true,()->{});
+        save.setOnClickListener(v->{
+            if(host.frozen()||!active("change-password")||!save.isEnabled())return;
+            for(EditText field:fields)if(field.length()==0){
+                field.setError(host.uiLanguage().copy("请填写此字段。"));field.requestFocus();return;
+            }
+            String next=fields[1].getText().toString();
+            if(!next.contentEquals(fields[2].getText())){
+                host.uiLanguage().text(notice,"两次输入的新密码不一致。");fields[2].requestFocus();return;
+            }
+            int length=next.codePointCount(0,next.length());
+            if(length<8||length>128){
+                host.uiLanguage().text(notice,"请输入 8 至 128 位密码。");fields[1].requestFocus();return;
+            }
+            save.setEnabled(false);
+            for(EditText field:fields)field.setEnabled(false);
+            host.uiLanguage().text(notice,"正在提交…");
+            host.changeAccountPassword(fields[0].getText().toString(),next,error->{
+                if(!save.isAttachedToWindow()||!active("change-password"))return;
+                save.setEnabled(true);
+                for(EditText field:fields)field.setEnabled(true);
+                host.uiLanguage().text(notice,error);
+            });
+        });
+        form.addView(save,lp(-1,-2,12));
+        form.addView(button("返回账号设置",false,()->show("account")),lp(-1,-2,8));
+    }
     private void companyChooser(){companyChooser(false);}
     private void refreshCompanyAuthorization(){companyChooser(host.selectedCompany()!=null);}
     private void companyChooser(boolean resume){
@@ -562,6 +603,8 @@
         notice.addTextChangedListener(watch(value->notice.setVisibility(value.isEmpty()?View.GONE:View.VISIBLE)));
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         EditText details=input("请输入企业名称",false);
+        details.setSaveEnabled(false);
+        details.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         details.setId(View.generateViewId());label.setLabelFor(details.getId());
         details.setSingleLine(true);
         details.setTextSize(16*scale());
@@ -580,7 +623,14 @@
         submit.setTextColor(WHITE);
         if(recordIssue.isEmpty()&&enterpriseCreationRequest!=null)
             notice.setText("已保存上次申请，请核对结果，无需重新创建。");
-        submit.setEnabled(recordIssue.isEmpty());
+        Runnable reflectName=()->{
+            if(enterpriseCreationRequest!=null||!recordIssue.isEmpty())return;
+            boolean ready=!details.getText().toString().trim().isEmpty();
+            submit.setEnabled(ready);submit.setAlpha(ready?1f:.5f);
+        };
+        details.addTextChangedListener(watch(value->reflectName.run()));
+        reflectName.run();
+        if(!recordIssue.isEmpty())host.uiLanguage().text(submit,"重新读取");
         details.setEnabled(!verifying);
         body.addView(details,lp(-1,-2,8));
         body.addView(notice,lp(-1,-2,8));
@@ -596,6 +646,13 @@
         final boolean[] retryOriginal={false};
         submit.setOnClickListener(ignored->{
             if(!submit.isEnabled()||!visible.getAsBoolean())return;
+            if(!recordIssue.isEmpty()){
+                window.dismiss();
+                a.getWindow().getDecorView().post(()->{
+                    if(account.getAsBoolean()&&active(origin)&&!overlayShowing())showEnterpriseCreation(pendingEntry);
+                });
+                return;
+            }
             boolean creating=enterpriseCreationRequest==null;
             if(creating){
                 String draft=details.getText().toString();
@@ -661,12 +718,12 @@
         });
     }
     private void showCompanyInvitations(){
-        if(!active("company")||host.frozen()||overlayShowing())return;
+        if(!(active("company")||active("home"))||host.frozen()||overlayShowing())return;
         new CompanyInvitationSheet().open();
     }
     private InvitationBadge invitationBadge;
     private void invitationEntry(){
-        row("加入企业","查看邀请",this::showCompanyInvitations);
+        row("加入企业",host.uiLanguage().copy("查看邀请"),this::showCompanyInvitations);
         bindInvitationBadge();
     }
     private void bindInvitationBadge(){
@@ -675,6 +732,7 @@
         invitationBadge.read();
     }
     private final class InvitationBadge{
+        final String origin=page;
         final LinearLayout target;
         final TextView count=text("",13,WHITE,true);
         final CharSequence original;
@@ -696,25 +754,27 @@
             });
         }
         boolean current(){
-            return invitationBadge==this&&active("company")&&target.getParent()==main&&account.getAsBoolean();
+            return invitationBadge==this&&active(origin)&&target.getParent()==main&&account.getAsBoolean();
         }
         void paint(int size){
             if(!current())return;
             revision++;
-            count.setVisibility(size>0?View.VISIBLE:View.GONE);
-            count.setText(size>0?"邀请 "+size:"");
+            count.setVisibility(size!=0?View.VISIBLE:View.GONE);
+            count.setText(size>0?String.valueOf(size):size<0?host.uiLanguage().copy("待核"):"");
+            count.setTextColor(size>0?WHITE:INK);
+            count.setBackground(bg(size>0?BLUE:0xffedf5ff,14,0));
             target.setBackground(size>0?bg(0xffedf5ff,12,0):null);
-            target.setContentDescription(size>0?original+" · 待处理邀请 "+size:original);
+            target.setContentDescription(size>0?original+" · "+host.uiLanguage().copy("待处理邀请")+" "+size:
+                size<0?original+" · "+host.uiLanguage().copy("邀请待核"):original);
         }
         void read(){
             if(!current())return;
-            paint(0);
-            int attempt=revision;
+            int attempt=++revision;
             host.companyInvitations("invitations",null,null,response->{
                 if(!current()||attempt!=revision)return;
                 try{paint(CompanyInvitation.parse(response).size());}
-                catch(Exception invalid){paint(0);}
-            },()->{if(attempt==revision)paint(0);});
+                catch(Exception invalid){paint(-1);}
+            },()->{if(attempt==revision)paint(-1);});
         }
     }
     private static final class CompanyInvitation{
@@ -743,6 +803,7 @@
         }
     }
     private final class CompanyInvitationSheet{
+        final String origin=page;
         final java.util.function.BooleanSupplier account=host.currentChat();
         final InvitationBadge badge=invitationBadge;
         final LinearLayout body=col(),items=col();
@@ -764,14 +825,16 @@
                 if(companyInvitationWindow!=window)return;
                 companyInvitationWindow=null;
                 items.removeAllViews();
-                if(accepted&&account.getAsBoolean()&&active("company"))companyChooser();
+                if(accepted&&account.getAsBoolean()&&active(origin)){
+                    if(active("home"))openWorkspaceArea("company");else companyChooser();
+                }
                 else if(busy&&badge!=null)badge.read();
             });
             load("");
         }
         boolean visible(){
             return window!=null&&companyInvitationWindow==window&&overlay==window&&window.isShowing()&&
-                account.getAsBoolean()&&active("company");
+                account.getAsBoolean()&&active(origin);
         }
         void returnToCompanyList(){
             if(accepted&&visible())window.dismiss();
@@ -781,7 +844,7 @@
         }
         void load(String outcome){
             if(!visible()||busy||host.frozen())return;
-            if(badge!=null)badge.paint(0);
+            if(badge!=null)badge.revision++;
             items.removeAllViews();setBusy(true);notice.setText("正在读取企业邀请…");
             host.companyInvitations("invitations",null,null,response->{
                 if(!visible())return;
@@ -795,11 +858,21 @@
                                 duplicate=true;break;
                             }
                         LinearLayout row=col();
+                        row.setPadding(dp(12),dp(10),dp(12),dp(12));
+                        row.setBackground(bg(0xffedf5ff,12,0xffc4daff));
                         row.addView(text(duplicate?invite.company+" · "+invite.org:invite.company,15,INK,true));
                         row.addView(text(invite.name+" · 员工",14,INK,false));
                         LinearLayout buttons=line();
-                        buttons.addView(button("接受邀请",true,()->decide(invite,true)),weight(dp(44)));
-                        buttons.addView(button("拒绝邀请",false,()->decide(invite,false)),weight(dp(44)));
+                        TextView accept=button("接受邀请",true,()->decide(invite,true));
+                        TextView decline=button("拒绝邀请",false,()->decide(invite,false));
+                        String who=(duplicate?invite.company+" · "+invite.org:invite.company)+" · "+invite.name;
+                        accept.setContentDescription(accept.getText()+" · "+who);
+                        decline.setContentDescription(decline.getText()+" · "+who);
+                        accept.setPadding(dp(4),dp(6),dp(4),dp(6));
+                        decline.setPadding(dp(4),dp(6),dp(4),dp(6));
+                        buttons.addView(accept,weight(-2));
+                        LinearLayout.LayoutParams second=weight(-2);second.setMarginStart(dp(10));
+                        buttons.addView(decline,second);
                         row.addView(buttons,lp(-1,-2,4));items.addView(row,lp(-1,-2,9));
                     }
                     notice.setTextColor(invitations.isEmpty()?INK:BLUE);
@@ -811,7 +884,7 @@
         }
         void decide(CompanyInvitation invite,boolean accept){
             if(!visible()||busy||host.frozen())return;
-            if(badge!=null)badge.paint(0);
+            if(badge!=null)badge.revision++;
             items.removeAllViews();setBusy(true);
             notice.setText(accept?"正在接受邀请…":"正在拒绝邀请…");
             host.companyInvitations(accept?"accept_invitation":"decline_invitation",invite.id,invite.org,response->{
@@ -828,7 +901,7 @@
         }
         void unavailable(String message){
             if(!visible())return;
-            if(badge!=null)badge.paint(0);
+            if(badge!=null)badge.paint(-1);
             notice.setTextColor(INK);
             items.removeAllViews();notice.setText(message);setBusy(false);
         }
@@ -1468,10 +1541,15 @@
         main.addView(refresh,lp(-2,dp(45),0));
         host.personalBenefits(data->{
             if(owner!=root||!active("my-benefits"))return;
-            if(data.optBoolean("empty")&&data.isNull("coupon")&&data.isNull("invitationCoupons")
+            if(data.optBoolean("empty")&&data.isNull("coupon")&&data.isNull("invitationCoupons")&&data.isNull("walletVouchers")
+                    &&data.isNull("newcomerVoucher")&&!Boolean.FALSE.equals(data.opt("invitationCouponsAvailable"))
+                    &&!Boolean.FALSE.equals(data.opt("walletVouchersComplete"))
                     &&data.isNull("registrationECV")&&data.isNull("referralECV")&&data.isNull("serviceGifts")){
                 empty("暂无记录");return;
             }
+            WalletViewData ownVouchers=new WalletViewData();
+            ownVouchers.readVouchers(data);
+            couponSummary(false,ownVouchers);
             org.json.JSONObject coupon=data.optJSONObject("coupon");
             Long fen=benefitNumber(coupon,"remainingFen"),uses=benefitNumber(coupon,"remainingUses");
             Long expiry=benefitNumber(coupon,"expires");
@@ -1485,7 +1563,7 @@
                 "有效期至",benefitExpiry(expiry),"状态",availability);
             org.json.JSONObject invites=data.optJSONObject("invitationCoupons");
             Long count=benefitNumber(invites,"count");
-            if(count!=null)ledger(card("邀请券"),"剩余张数",count.toString(),
+            if(count!=null&&!ownVouchers.invitationVouchersUnknown)ledger(card("邀请券"),"剩余张数",count.toString(),
                 "最近到期",benefitExpiry(benefitNumber(invites,"nextExpiry")));
             Long registration=benefitNumber(data,"registrationECV"),referral=benefitNumber(data,"referralECV");
             ledger(card("生态权益值"),"注册 ECV",registration==null?"—":registration.toString(),

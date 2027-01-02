@@ -277,10 +277,20 @@ partial class Workspace {
                 }catch(Exception ex){if(!CustomerDraftStorageError(ex)&&!(ex is InvalidDataException))throw;}
                 return profiles;
             }
+            // A catalogue choice may differ from the connection's saved default.
+            if(selected!=null&&selected.CatalogSource!=null){
+                try{
+                    var active=ReadSelectedProfile(user,selected);
+                    if(active!=null&&!IsFreeEndpoint(active.Endpoint)&&active.Model==selected.Model&&
+                       active.Protocol==selected.Protocol&&active.Endpoint==selected.Endpoint&&
+                       CustomerChatProfileKey(active)==selected.Credential)profiles.Add(active);
+                }catch(Exception ex){if(!CustomerDraftStorageError(ex)&&!(ex is InvalidDataException))throw;}
+            }
             foreach(var slot in new[]{null,CustomerMessages,CustomerGenerateContent}){
                 try{
                     var value=ReadCustomerProfile(user,slot);
-                    if(value!=null&&(slot!=CustomerMessages||value.MaxOutputTokens.HasValue))profiles.Add(value);
+                    if(value!=null&&!IsFreeEndpoint(value.Endpoint)&&(slot!=CustomerMessages||value.MaxOutputTokens.HasValue)&&
+                       !profiles.Any(p=>CustomerDraftBinding(p)==CustomerDraftBinding(value)))profiles.Add(value);
                 }catch(Exception ex){if(!CustomerDraftStorageError(ex)&&!(ex is InvalidDataException))throw;}
             }
             return profiles;
@@ -475,8 +485,13 @@ partial class Workspace {
             try{
                 var selected=pick.Settings;
                 var bound=thread.Unified.CustomerModel;
-                var settings=IsFreeEndpoint(selected.Endpoint)||bound!=null&&IsFreeEndpoint(bound.Endpoint)?
-                    FreeGoalProfile(bound):ReadCustomerProfile(user,selected.Protocol);
+                CustomerModelSettings settings;
+                if(IsFreeEndpoint(selected.Endpoint)||bound!=null&&IsFreeEndpoint(bound.Endpoint))
+                    settings=FreeGoalProfile(bound);
+                else if(bound!=null&&bound.CatalogSource!=null&&selected.Model==bound.Model&&
+                        selected.Protocol==bound.Protocol&&selected.Endpoint==bound.Endpoint)
+                    settings=CustomerChatProfileKey(selected)==bound.Credential?ReadSelectedProfile(user,bound):null;
+                else settings=ReadCustomerProfile(user,selected.Protocol);
                 if(!Current()||stopped||item.Request!=null||pick.Text!=item.Body){stopped=true;return;}
                 if(settings==null||CustomerDraftBinding(settings)!=CustomerDraftBinding(selected)){
                     stopped=true;unsentReason="本人连接已变化，已暂停后续派发。请继续未发项并重新选择接口。";return;

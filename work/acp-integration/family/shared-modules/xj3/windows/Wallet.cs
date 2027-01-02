@@ -122,14 +122,26 @@ partial class Workspace {
   start.SelectedDateChanged+=(s,e)=>{if(owner==session)dates.Start=start.SelectedDate;};
   end.SelectedDateChanged+=(s,e)=>{if(owner==session)dates.End=end.SelectedDate;};
   var income=earnings==null?null:(TextBlock)((StackPanel)earnings.Child).Children[1];
-  // Reserve the compact summary and one ticket row. Further denominations wrap naturally.
-  var totals=new StackPanel{MinHeight=116};
+  // Reserve four amounts, the exchange note and the first ticket row.
+  var totals=new StackPanel{MinHeight=130};
   var tickets=new WrapPanel{Margin=new Thickness(0,2,0,0),MinHeight=66};
-  if(gift!=null){var giftBody=(StackPanel)gift.Child;giftBody.Children.Insert(2,totals);giftBody.Children.Insert(3,tickets);}
+  if(gift!=null){
+   var giftBody=(StackPanel)gift.Child;
+   giftBody.Children.Insert(2,totals);giftBody.Children.Insert(3,tickets);
+   // Preserve only layout while the account snapshot is cleared. At a new
+   // width the tickets must be free to reflow, including back to one row.
+   gift.SizeChanged+=(sender,e)=>{
+    if(e.WidthChanged)gift.MinHeight=0;
+   };
+  }
   int statementVersion=0;
   ScrollChangedEventHandler onLedgerScroll=null;
   Action clear=()=>{
    ++statementVersion;
+   if(gift!=null&&gift.IsLoaded){
+    gift.MinHeight=gift.ActualHeight;
+    if(walletEcvText!=null)walletEcvText.MinHeight=walletEcvText.ActualHeight;
+   }
    if(dismissCouponSource!=null)dismissCouponSource();
    if(onLedgerScroll!=null){scroll.ScrollChanged-=onLedgerScroll;onLedgerScroll=null;}
    results.Children.Clear();tickets.Children.Clear();totals.Children.Clear();
@@ -239,7 +251,15 @@ partial class Workspace {
  </Border>
 </ControlTemplate>");
   var filterOutline=Ink("#c8d7e9");var filterText=Ink("#18324f");
+  // Match the date field's type size and button height without stretching the popup.
+  var days=new Style(typeof(System.Windows.Controls.Primitives.CalendarDayButton));
+  days.Setters.Add(new Setter(Control.FontSizeProperty,start.FontSize));
+  days.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,24d));
+  days.Setters.Add(new Setter(FrameworkElement.MinWidthProperty,24d));
+  var calendarStyle=new Style(typeof(System.Windows.Controls.Calendar));
+  calendarStyle.Setters.Add(new Setter(System.Windows.Controls.Calendar.CalendarDayButtonStyleProperty,days));
   foreach(var entry in new[]{start,end}){
+   entry.CalendarStyle=calendarStyle;
    bool first=entry==start;
    var label=Text(first?WalletCopy("开始日期"):WalletCopy("结束日期"));label.Foreground=filterText;
    label.VerticalAlignment=VerticalAlignment.Center;label.Margin=first?new Thickness(0,4,3,4):new Thickness(5,4,4,4);
@@ -343,6 +363,10 @@ partial class Workspace {
      return;
     }catch(CenterSession.StatementPageUnsupported){
      if(currentRead())statementNotice="暂未取得本人流水，请重新查询。";
+    }catch(CenterSession.WalletRejected){
+     // The authenticated snapshot omitted the statement and the separate
+     // reader refused this request. No other resource may stand in for it.
+     if(currentRead())statementNotice="暂未取得本人流水，请重新查询。";
     }
    }catch(CenterSession.Expired){
     if(currentRead())ForgetAccount();
@@ -379,10 +403,12 @@ partial class Workspace {
  }
  void RenderWalletVouchers(CenterSession.Benefits verified,StackPanel totals,WrapPanel tickets){
    var report=verified==null?null:verified.statement;
-   var invites=verified==null?null:verified.invitationCoupons;
+   var invites=verified==null||verified.invitationCouponsAvailable==false?null:verified.invitationCoupons;
    var coupon=verified==null?null:verified.coupon;
-   bool activeNew=coupon!=null&&coupon.currency=="CNY"&&coupon.usable&&coupon.expires>Now()&&coupon.expires<253401000000L&&coupon.remainingFen>0&&coupon.remainingFen<=100000&&coupon.remainingUses>0&&coupon.remainingUses<=5;
-   bool activeInvites=invites!=null&&invites.nextExpiry>Now()&&invites.nextExpiry<253401000000L&&invites.faceFen==10000&&invites.count>0&&invites.count<=50;
+   var now=Now();
+   bool incomplete=verified!=null&&verified.walletVouchersComplete==false;
+   bool activeNew=coupon!=null&&coupon.currency=="CNY"&&coupon.usable&&coupon.expires>now&&coupon.expires<253401000000L&&coupon.remainingFen>0&&coupon.remainingFen<=100000&&coupon.remainingUses>0&&coupon.remainingUses<=5;
+   bool activeInvites=invites!=null&&invites.nextExpiry>now&&invites.nextExpiry<253401000000L&&invites.faceFen==10000&&invites.count>0&&invites.count<=50;
    if(activeNew&&(nextExpiry==0||coupon.expires<nextExpiry))nextExpiry=coupon.expires;
    if(activeInvites&&(nextExpiry==0||invites.nextExpiry.Value<nextExpiry))nextExpiry=invites.nextExpiry.Value;
    // The authenticated summary reports the newcomer residual and the number of
@@ -390,21 +416,29 @@ partial class Workspace {
    // An omitted coupon is indistinguishable from a null coupon in this legacy
    // DTO. Never interpret an unreported source as a zero balance.
    bool firstKnown=activeNew||coupon!=null&&coupon.currency=="CNY"&&!coupon.usable&&
-    coupon.expires>0&&coupon.expires<253401000000L&&(coupon.expires<=Now()||coupon.remainingUses==0||coupon.remainingFen==0);
+    coupon.expires>0&&coupon.expires<253401000000L&&(coupon.expires<=now||coupon.remainingUses==0||coupon.remainingFen==0);
    bool invitesKnown=activeInvites||invites!=null&&invites.faceFen==10000&&invites.count==0&&!invites.nextExpiry.HasValue;
    long? available=null;
    if(activeNew||activeInvites)
     available=(activeNew?coupon.remainingFen:0L)+(activeInvites?invites.faceFen*(long)invites.count:0L);
-   else if(verified!=null&&verified.empty&&coupon==null&&invitesKnown)
+   else if(!incomplete&&verified!=null&&verified.empty&&coupon==null&&invitesKnown)
     available=0;
-   bool lowerBound=available>0&&(!firstKnown||!invitesKnown);
-   var vouchers=verified==null?null:verified.walletVouchers;
-   var now=Now();
-   bool hasVoucherRows=vouchers!=null&&vouchers.All(v=>v!=null&&v.issuedAt>0&&v.issuedAt<=now&&v.expires>v.issuedAt&&v.expires<253401000000L&&
+   bool lowerBound=available>0&&(incomplete||!firstKnown||!invitesKnown);
+   var vouchers=verified==null||incomplete?null:verified.walletVouchers;
+   Func<CenterSession.WalletVoucher,bool> validRow=v=>v!=null&&v.issuedAt>0&&v.issuedAt<=now&&v.expires>v.issuedAt&&v.expires<253401000000L&&
     (v.kind=="newcomer"||v.kind=="invitation")&&v.faceFen>0&&v.faceFen<=100000&&
     (v.state=="used"||v.state=="expired"||v.state=="available"&&v.expires>now)&&
     (v.spentFen>=0&&v.spentFen<=v.faceFen||v.state=="used"&&!v.spentFen.HasValue)&&
-    (v.state!="available"||v.spentFen<v.faceFen));
+    (v.state!="available"||v.spentFen<v.faceFen);
+   bool hasVoucherRows=vouchers!=null&&vouchers.All(validRow);
+   // A single verified newcomer record is not an exhaustive invitation ledger.
+   var single=incomplete&&verified.verifiedOwner&&verified.rule=="WEB-23"&&firstKnown?verified.newcomerVoucher:null;
+   if(single!=null){
+    var expected=activeNew?"available":coupon.remainingFen==0||coupon.remainingUses==0?"used":"expired";
+    if(!validRow(single)||single.kind!="newcomer"||single.faceFen!=100000||!single.spentFen.HasValue||
+       single.expires-single.issuedAt!=90L*86400||coupon.expires!=single.expires||single.state!=expected||
+       coupon.remainingFen!=single.faceFen-single.spentFen.Value)single=null;
+   }
    if(hasVoucherRows){
     var remaining=vouchers.Where(v=>v.state=="available").Sum(v=>v.faceFen-v.spentFen.Value);
     if(available.HasValue&&(remaining<available.Value||!lowerBound&&remaining!=available.Value))hasVoucherRows=false;
@@ -421,10 +455,13 @@ partial class Workspace {
    }else{
     // WEB-23 always issues one ¥1,000 newcomer voucher. remainingFen is
     // the residual after redemptions, never its face value.
-    if(activeNew&&verified.rule=="WEB-23")tickets.Children.Add(Ticket(100000,1,false,coupon.expires));
+    if(single!=null){
+     var usable=single.state=="available";
+     tickets.Children.Add(Ticket(single.faceFen,usable?1:0,false,usable?single.expires:0,new[]{single}));
+    }else if(activeNew&&verified.rule=="WEB-23")tickets.Children.Add(Ticket(100000,1,false,coupon.expires));
     if(activeInvites)tickets.Children.Add(Ticket(invites.faceFen,invites.count,true,invites.nextExpiry.Value));
    }
-   bool tracked=report!=null&&report.couponReceivedFen>=0&&report.couponReceivedFen<=9007199254740991L&&report.couponSpentFen>=0&&report.couponExpiredFen>=0&&
+   bool tracked=!incomplete&&report!=null&&report.couponReceivedFen>=0&&report.couponReceivedFen<=9007199254740991L&&report.couponSpentFen>=0&&report.couponExpiredFen>=0&&
     report.couponSpentFen<=report.couponReceivedFen&&report.couponExpiredFen<=report.couponReceivedFen-report.couponSpentFen&&
     (!available.HasValue||report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen==available||
      lowerBound&&report.couponReceivedFen-report.couponSpentFen-report.couponExpiredFen>=available);
@@ -443,17 +480,22 @@ partial class Workspace {
      if(spent==0)spent=null;
      if(expired==0)expired=null;
     }
-   }else if(verified!=null&&verified.rule=="WEB-23"&&(activeNew||activeInvites)){
+   }else if(verified!=null&&verified.rule=="WEB-23"&&(activeNew||activeInvites||single!=null)){
     // Active tickets only prove a minimum issuance. Face value is never
     // used as the remaining balance or as the amount already redeemed.
-    received=(activeNew?100000L:0L)+(activeInvites?invites.faceFen*(long)invites.count:0L);
+    received=(activeNew||single!=null?100000L:0L)+(activeInvites?invites.faceFen*(long)invites.count:0L);
     receivedMinimum=true;
-    if(activeNew&&coupon.remainingFen<100000){
+    if(single!=null){
+     if(single.spentFen>0){spent=single.spentFen;spentMinimum=true;}
+     if(single.state!="available"&&single.spentFen<single.faceFen){
+      expired=single.faceFen-single.spentFen.Value;expiredMinimum=true;
+     }
+    }else if(activeNew&&coupon.remainingFen<100000){
      spent=100000L-coupon.remainingFen;
      spentMinimum=true;
     }
    }
-   if(currentView==labels["wallet"]&&summaryText!=null)summaryText.Visibility=tracked||hasVoucherRows||activeNew||activeInvites?
+   if(currentView==labels["wallet"]&&summaryText!=null)summaryText.Visibility=tracked||hasVoucherRows||activeNew||activeInvites||single!=null?
     Visibility.Collapsed:Visibility.Visible;
    {
     Action<string,long?> amount=(caption,fen)=>{
@@ -484,6 +526,7 @@ partial class Workspace {
     };
     amount("可用券额",available);amount("累计获赠",received);
     amount("已消费",spent);amount("已失效",expired);
+    if(incomplete)totals.Children.Add(Text(WalletCopy("邀请券")+" · "+WalletCopy("暂未取得逐券来源明细。"),12));
     if(available.HasValue)totals.Children.Add(Text(WalletCopy("同一券额按 1 USDT = ¥{0} 折算，不重复累计。","6.75"),12));
    }
  }

@@ -116,7 +116,7 @@ partial class Workspace {
         var card=LoginCard(form);
         var heading=Text(EnterpriseAccountText("紧急求助"),26,true);heading.Margin=new Thickness(9,6,4,4);
         form.Children.Add(heading);
-        form.Children.Add(Text("无法登录或使用客户端时，请在此留言。",14));
+        form.Children.Add(Text(EnterpriseAccountText("登录受阻或客户端不可用时，可在这里留言。"),14));
         AddUrgentHelp(form,true,()=>{
             host.Children.Remove(card);scroll.ScrollToTop();back();
         });

@@ -2,6 +2,38 @@
         private boolean companyVisible;
         private String companyIssue="";
         public String companyAccessIssue(){return companyIssue;}
+        public void changeAccountPassword(String current,String next,java.util.function.Consumer<String> failure){
+            if(frozen()||!started||proof==null||!pages.active("change-password")){
+                failure.accept("当前登录状态无法核对，未提交。");return;
+            }
+            final WorkspacePages source=pages;
+            RequestScope scope=new RequestScope();
+            busy=true;
+            network.submit(()->{
+                boolean changed=false,expired=false,rejected=false;
+                try{
+                    if(!scope.current()||!started)return;
+                    JSONObject reply=http(scope,"change_password",new JSONObject()
+                        .put("current_password",current).put("new_password",next));
+                    changed=Boolean.TRUE.equals(reply.opt("changed"));
+                    if(changed&&scope.current()){
+                        NativeSessionStore.clear(NativeWorkspaceActivity.this);
+                        forgetChangedLogin(scope.member);
+                    }
+                }catch(AccessDenied denied){
+                    rejected=true;expired=scope.current()&&sessionRejected(scope,denied);
+                }catch(Exception unavailable){/* No automatic retry of a password change. */}
+                final boolean saved=changed,signedOut=expired,denied=rejected;
+                runOnUiThread(()->{
+                    if(!scope.live()||source!=pages)return;
+                    busy=false;
+                    if(saved||signedOut){
+                        login();
+                        ui.text(feedback,saved?"密码已更新，请重新登录。":"登录已失效，请重新登录。");
+                    }else failure.accept(denied?"请核对当前密码后重试。":"密码修改结果未确认，请先核对登录状态。");
+                });
+            });
+        }
         private volatile int choice;
         public String personalAccount(){return account;}
         public void appearanceQuote(String kind,List<String> targets,java.util.function.Consumer<Boolean> complete){
@@ -262,7 +294,8 @@
         public void companyInvitations(String action,String id,String org,
                                        java.util.function.Consumer<JSONObject> result,Runnable unavailable){
             WorkspacePages view=pages;
-            if(frozen()||!started||view==null||!view.active("company")){unavailable.run();return;}
+            if(frozen()||!started||view==null||!(view.active("company")||view.active("home"))){unavailable.run();return;}
+            String invitationPage=view.active("company")?"company":"home";
             boolean listing="invitations".equals(action);
             if(listing?(id!=null||org!=null):
                 !(("accept_invitation".equals(action)||"decline_invitation".equals(action))&&
@@ -271,7 +304,7 @@
             if(scope.member==null||scope.csrf==null){unavailable.run();return;}
             int requestChoice=choice;
             java.util.function.BooleanSupplier live=()->scope.live()&&started&&requestChoice==choice&&
-                pages==view&&view.active("company");
+                pages==view&&view.active(invitationPage);
             network.submit(()->{
                 try{
                     if(!scope.current()||!started||requestChoice!=choice)return;

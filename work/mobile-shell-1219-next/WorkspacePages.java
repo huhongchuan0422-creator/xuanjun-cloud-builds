@@ -1253,7 +1253,8 @@ final class WorkspacePages {
             LinearLayout group=line();
             group.addView(text(i==0?"人民币":"USDT",13,0xff536986,false));
             TextView amount=text(amounts[i],15,INK,true);
-            amount.setPadding(dp(6),0,0,0);group.addView(amount);LinearLayout.LayoutParams half=weight(dp(22));if(i>0)half.leftMargin=dp(8);r.addView(group,half);
+            amount.setPadding(dp(6),0,0,0);group.addView(amount,weight(-2));group.setMinimumHeight(dp(22));
+            LinearLayout.LayoutParams half=weight(-2);if(i>0)half.leftMargin=dp(8);r.addView(group,half);
         }
         v.addView(r,lp(-1,-2,main.getChildCount()==2?2:3));actions(v,true,buttons);
     }
@@ -1264,8 +1265,8 @@ final class WorkspacePages {
             col.addView(text(i==0?"人民币":"USDT",13,0xff536986,false),lp(-1,dp(20),20));
             TextView value=text(amounts[i],22,INK,true);
             value.getPaint().setStrokeWidth(value.getTextSize()*.025f);
-            col.addView(value,lp(-1,dp(34),5));
-            LinearLayout.LayoutParams p=weight(dp(96));if(i!=0)p.leftMargin=dp(10);line.addView(col,p);
+            value.setMinimumHeight(dp(34));col.addView(value,lp(-1,-2,5));col.setMinimumHeight(dp(96));
+            LinearLayout.LayoutParams p=weight(-2);if(i!=0)p.leftMargin=dp(10);line.addView(col,p);
         }
         body.addView(line,lp(-1,-2,8));
     }
@@ -1362,7 +1363,9 @@ final class WorkspacePages {
         copyBlock(v,t,20,"coupon".equals(page)?0:"wallet".equals(page)?8:10);
     }
     private void couponSummary(boolean compact){
-        WalletViewData d=host.walletData();
+        couponSummary(compact,host.walletData());
+    }
+    private void couponSummary(boolean compact,WalletViewData d){
         LinearLayout v=compact?compactCard("抵扣券"):card("抵扣券");
         if(!compact){v.setPadding(dp(17),dp(17),dp(17),dp(22));v.addView(new View(a),lp(-1,dp(11),0));}
         if(d.coupons.length==0){
@@ -1377,6 +1380,8 @@ final class WorkspacePages {
                 metrics.addView(cell,new LinearLayout.LayoutParams(0,-2,i==0?1.3f:1f));
             }
             v.addView(metrics,lp(-1,-2,5));
+            if(d.invitationVouchersUnknown)
+                paragraph(v,"邀请券暂未核实，合计仅列已核实的下限。",13,6);
             for(String[] c:d.voucherCards){
                 LinearLayout item=col(),title=line(),counts=line();
                 item.setBackground(bg(0xfff3f7fd,12,0));
@@ -1389,11 +1394,20 @@ final class WorkspacePages {
                     value.setGravity(Gravity.CENTER_VERTICAL|(i==0?Gravity.START:i==1?Gravity.CENTER_HORIZONTAL:Gravity.END));
                     counts.addView(value,weight(-2));
                 }
-                item.addView(counts,lp(-1,-2,5));v.addView(item,lp(-1,-2,5));
+                item.addView(counts,lp(-1,-2,5));
+                java.util.List<String> sources=d.voucherSources.get(c[0]);
+                if(sources!=null&&!sources.isEmpty()){
+                    LinearLayout details=col();
+                    for(String source:sources)details.addView(text(source,13,SECONDARY_INK,false),lp(-1,-2,5));
+                    details.setVisibility(View.GONE);
+                    item.addView(details,lp(-1,-2,0));
+                    tap(item,c[0]+" 抵扣券 · 查看来源",()->details.setVisibility(details.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+                }
+                v.addView(item,lp(-1,-2,5));
             }
             if(d.voucherCards.isEmpty()&&d.granted.equals("—")){
                 if(d.freeCoupon!=null)paragraph(v,d.freeCoupon,14,4);
-                if(d.invitedCoupons!=null)paragraph(v,d.invitedCoupons,14,4);
+                if(!d.invitationVouchersUnknown&&d.invitedCoupons!=null)paragraph(v,d.invitedCoupons,14,4);
             }
             if(compact)actions(v,true,"抵扣券明细","coupon-list");
             return;
@@ -1511,7 +1525,7 @@ final class WorkspacePages {
         return null;
     }
     private void movementCard(String[] row){
-        ledger(card(row[4]),"余额类型",row[0],"发生时间",row[1]+" "+row[2],"关联单号",WalletStatement.label(row),"币种","人民币","资金变动",row[6],"交易后余额",row[7],"状态",row[8]);
+        ledger(card(row[4]),"余额类型",row[0],"发生时间",row[1]+" "+row[2],"关联单号",WalletStatement.label(row),"币种",WalletStatement.currency(row),"资金变动",row[6],"交易后余额",row[7],"状态",row[8]);
     }
     private TextView movementLabel(String label){
         TextView value=text(label,13,0xff56708f,false);
@@ -1569,7 +1583,8 @@ final class WorkspacePages {
             String[] completed=completedMovement(ledgerData);
             for(int i=rows.length-1;i>=0;i--){
                 String[] row=rows[i];
-                if(!all&&!scope.equals(row[0])||"USDT".equals(selection[0]))continue;
+                if(!all&&!scope.equals(row[0]))continue;
+                if(!"全部".equals(selection[0])&&!selection[0].equals(WalletStatement.currency(row)))continue;
                 if(!"全部".equals(selection[1])&&!selection[1].equals(row[3]))continue;
                 if(selection[2].length()==10&&row[1].compareTo(selection[2])<0||selection[3].length()==10&&row[1].compareTo(selection[3])>0)continue;
                 LinearLayout line=line(),left=col();line.setPadding(dp(2),0,dp(2),0);
@@ -1579,7 +1594,10 @@ final class WorkspacePages {
                 tap(line,row[4]+" "+WalletStatement.label(row),()->{movement=row.clone();show(row==completed?"completed-order":"fund-movement");});
                 list.addView(line,lp(-1,dp(92),0));list.addView(divider(),lp(-1,dp(1),0));
             }
-            if(list.getChildCount()==0){TextView t=text("暂无符合条件的记录",16,INK,false);t.setGravity(Gravity.CENTER);list.addView(t,lp(-1,dp(70),0));}
+            if(!state.offline&&!ledgerData.statementLoaded){
+                TextView retry=button("暂时无法读取钱包流水，请稍后重试。",false,()->host.wallet());
+                list.addView(retry,lp(-1,-2,6));
+            }else if(list.getChildCount()==0){TextView t=text("暂无符合条件的记录",16,INK,false);t.setGravity(Gravity.CENTER);list.addView(t,lp(-1,dp(70),0));}
         };
         LinearLayout controls=line();controls.setGravity(Gravity.END);
         TextView apply=button("查询",true,reload),clear=button("清除",false,()->{

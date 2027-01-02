@@ -20,6 +20,13 @@ final class WalletStatement {
     static String label(String[] row) {
         return row.length>9&&row[9]!=null&&row[9].matches("[A-Z]{1,2}[0-9]+")?row[9]:row[5];
     }
+    static String currency(String[] row){
+        String unit=row.length>10?row[10]:"";
+        if("USDT".equals(unit))return "USDT";
+        if("CNY".equals(unit))return "人民币";
+        if(!unit.isEmpty())return "—";
+        return row[6].contains("USDT")?"USDT":row[6].contains("¥")||row[6].contains("CNY")?"人民币":"—";
+    }
     private static String category(String title,String status,String kind){
         if(!"流水".equals(kind))return kind;
         if("已退回".equals(status)||"已冲正".equals(status))return "冲回";
@@ -53,7 +60,8 @@ final class WalletStatement {
                 String title=required(entry,"title"),status=required(entry,"status"),kind=required(entry,"kind");
                 Object number=entry.opt("displayNo");
                 rows.add(new String[]{"储值余额",stamp.substring(0,10),stamp.substring(11),category(title,status,kind),
-                    title,required(entry,"reference"),required(entry,"amount"),"—",status,number instanceof String?(String)number:""});
+                    title,required(entry,"reference"),required(entry,"amount"),"—",status,number instanceof String?(String)number:"",
+                    entry.optString("currency","")});
             }
             if(!page.has("nextCursor"))throw new IllegalArgumentException("statement incomplete");
             if(page.isNull("nextCursor"))break;
