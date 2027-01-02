@@ -56,6 +56,7 @@
         final String originalDraft;
         final int selectionStart,selectionEnd;
         android.speech.SpeechRecognizer recognizer;
+        boolean finishing;
         ChatDictation(EditText field,java.util.function.BooleanSupplier current){
             this.field=field;
             this.current=current;
@@ -66,11 +67,7 @@
             LinearLayout body=col();
             status=text("",14,INK,false);
             host.uiLanguage().text(status,"正在启动本机语音识别…");
-            stop=dictationButton("停止听写",true,()->{
-                if(listening()){
-                    stopListening();
-                }
-            });
+            stop=dictationButton("停止听写",true,this::stopListening);
             review=input(host.uiLanguage().copy("语音转文字"),true);
             review.setMinLines(2);
             review.setMaxLines(4);
@@ -97,7 +94,7 @@
         }
         void close(){window.dismiss();}
         boolean live(){return dictation==this&&window.isShowing()&&current.getAsBoolean();}
-        boolean listening(){return live()&&recognizer!=null;}
+        boolean listening(){return live()&&recognizer!=null&&!finishing;}
         void insertReview(){
             if(!live()){close();return;}
             if(review.getVisibility()!=View.VISIBLE)return;
@@ -127,9 +124,14 @@
                 recognizer.startListening(intent);
             }catch(RuntimeException unavailable){onError(0);}
         }
-        void stopListening(){
+        void awaitFinalResult(){
+            finishing=true;
             stop.setEnabled(false);
             host.uiLanguage().text(status,"正在整理听写结果…");
+        }
+        void stopListening(){
+            if(!listening())return;
+            awaitFinalResult();
             try{recognizer.stopListening();}catch(RuntimeException unavailable){onError(0);}
         }
         String transcript(android.os.Bundle data){
@@ -140,7 +142,7 @@
         public void onBeginningOfSpeech(){}
         public void onRmsChanged(float rms){}
         public void onBufferReceived(byte[] buffer){}
-        public void onEndOfSpeech(){if(listening()){stop.setEnabled(false);host.uiLanguage().text(status,"正在整理听写结果…");}}
+        public void onEndOfSpeech(){if(listening())awaitFinalResult();}
         public void onPartialResults(android.os.Bundle data){
             String value=transcript(data);
             if(listening()&&!value.trim().isEmpty())host.uiLanguage().rawText(status,value);
