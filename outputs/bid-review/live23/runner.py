@@ -24,6 +24,11 @@ def run(out):
     if limit and not any(str(int(x)) in text if x==int(x) else str(x).rstrip('0') in text for x in (Decimal(str(limit)),Decimal(str(limit))/10000)):
         issues.append('无法核实限价，须对照原件或补遗')
         info['limit']=None
+    budget=info.get('budget')
+    if budget and not any(format(x.normalize(),'f') in text for x in (Decimal(str(budget)),Decimal(str(budget))/10000)):
+        issues.append('预算金额待核')
+        info['budget']=None
+        info['budgetBinding']=False
     if not info.get('scope'):info['scope']=req['scope']
     if not info.get('scope'):issues.append('未确认本包服务范围')
     sections=info['sections']
@@ -38,6 +43,8 @@ def run(out):
     info['issues']=issues
     info['scores']=[[s['title'],s['points'],s['page']] for s in sections]
     info['pack']=req['pack']
+    if info['pack']=='整份文件' and re.fullmatch(r'[0-9A-Z一二三四五六七八九十]+',info.get('packCode') or '') and re.search(r'(?:包号|标包|采购包|合同包|包)[:(]?' + re.escape(info['packCode'])+r'(?![0-9])',text):
+        info['pack']='包'+info['packCode']
     if info['pack']=='整份文件' and re.fullmatch(r'(?:包|标包|标段)[0-9A-Z一二三四五六七八九十]+|第?[0-9A-Z一二三四五六七八九十]+(?:包|标包|标段)',info.get('packCode') or ''):
         info['pack']=info['packCode']
     (out/'analysis.json').write_text(json.dumps(info,ensure_ascii=False),encoding='utf8')

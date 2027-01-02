@@ -351,7 +351,9 @@ def _kind(title, body=''):
     # column and identifying columns in the opening rows are stronger evidence
     # than the project's service type, or incidental prose further down.
     opening=_flat('\n'.join(_s(body).splitlines()[:4]))[:130]
-    if re.search('开标一览表|报价一览表|分项报价表|报价明细表|价格清单',title):
+    if '封面' in title:
+        return 'cover'
+    if re.search('开标一览表|报价一览表|分项报价表|报价明细表|价格清单|价格部分|价格文件|报价部分|报价文件|价格标',title):
         return 'price'
     if re.search(r'投标函|响应函|投标书|竞标函|报价函',title):
         return 'letter'
@@ -359,6 +361,10 @@ def _kind(title, body=''):
         return 'legal'
     if re.search('委托|授权书',title):
         return 'proxy'
+    # A combined implementation plan may explicitly include service commitments.
+    # Never treat the whole plan as a signature-only undertaking.
+    if re.search('方案|技术部分|技术文件|技术标|技术响应|技术说明|实施计划|组织设计|施工组织',title) and not re.search('偏离|偏差',title):
+        return 'solution'
     if re.search('承诺|声明|告知函|保证函|廉洁|贿赂|保证金|政策',title):
         return 'statement'
     if re.search('索引表|汇标表|检索表',title):
@@ -374,7 +380,7 @@ def _kind(title, body=''):
         return 'match'
     if re.search('方案|技术部分|技术文件|技术标|技术响应|技术说明|实施计划|服务计划|组织设计|技术建议|服务保障|售后服务|服务响应|服务部分|应急预案|施工组织', title):
         return 'solution'
-    if re.search('项目负责人|项目经理|人员配备|班子成员|人员情况|人员汇总|人员简历|团队配备',title):
+    if re.search('项目负责人|项目经理|人员配备|班子成员|人员情况|人员汇总|人员简历|团队配备|人员一览|组成人员|拟派人员|人员配置|人员名单|人员安排',title):
         return 'staff'
     if re.search('企业实力|综合实力|商务部分|商务响应|商务文件|商务标',title):
         return 'business'
@@ -383,12 +389,23 @@ def _kind(title, body=''):
     return 'other'
 
 
-def _target(title):
-    if re.search(r'报价|价格分|投标价格|下浮率|价格得分',title):
+def _target(title,category=''):
+    category=_flat(category)
+    if '价格' in category or '报价' in category:
+        return ('price','letter')
+    if '技术' in category:
+        return ('solution',)
+    if '商务' in category or '综合' in category:
+        if re.search('负责人|项目经理|人员|主管|职称|团队|项目组',title):
+            return ('staff','business')
+        if re.search('业绩|类似项目|同类合同',title):
+            return ('cases','business')
+        return ('business',)
+    if re.search(r'报价|价格分|投标价格|下浮率|价格得分|^价格$',title):
         return ('price','letter')
     if re.search('方案|措施|预案|机制|组织架构|培训|管理制度|质量保障|重难点|难点|分析|建设计划|运维|实施计划',title):
         return ('solution',)
-    if re.search('负责人|项目经理|项目主管|拟派人员|人员配备|服务人员|职称|人员配置|团队实力|拟投入人员|团队成员',title):
+    if re.search('负责人|经理|主管|拟派人员|人员配备|服务人员|职称|人员配置|团队实力|拟投入人员|团队成员|技术人员',title):
         return ('staff','business','solution')
     if re.search('业绩|类似项目|同类合同',title):
         return ('cases','business')
@@ -406,7 +423,7 @@ def _destination(section, chapters):
         words=[title[j:j+3] for j in range(len(title)-2)]
         return (int(title in key), sum(w in key for w in words),
                 int(title in body),sum(w in body for w in words), -index)
-    for tag in _target(title):
+    for tag in _target(title,section.get('category')):
         matches=[i for i,c in enumerate(chapters) if _kind(c['title'],c.get('text'))==tag]
         if matches:
             return max(matches,key=fit)
@@ -416,7 +433,7 @@ def _destination(section, chapters):
 def _chapter_name(c, pages, number):
     """Use the actual source prefix, including repeated form numbers and subforms."""
     title=_normalized_title(c['title'])
-    if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册'):
+    if _ORDER.match(title) or _MARKER.match(title) or title.startswith('附册') or re.match(r'^\d{1,2}(?=[\u4e00-\u9fff])',title):
         return title
     page=c.get('page')
     if isinstance(page,int) and 1<=page<=len(pages):
@@ -440,6 +457,7 @@ def _sign(doc, name):
 
 
 _COLS = sorted(set('''序号 编号 分项名称 分类名称 项目名称 项目编号 采购编号 服务名称 明细内容 项目概况 项目规模 项目内容 服务内容 工作内容 主要内容 分项报价 报价费用 金额 费用 合同名称 合同金额 合同签订日期 合同签订时间 签订时间 签订日期 服务时间 实施时间 服务期 服务期限 履约期限 服务地点 项目负责人 采购单位 联系人 联系电话 联系方式 服务对象 甲方名称 名称 规格 规格型号 型号 品牌 生产厂家 产地 单位 计量单位 数量 单价 合价 总价 含税单价 含税总价 报价 备注 年份 姓名 性别 年龄 出生年月 文化程度 最高学历 学历 毕业院校 毕业时间 专业 证书名称 证书编号 证书号码 岗位 职务 职称 工龄 工作年限 主要工作经历 拟任职务 拟任岗位 人数 工资 月工资 年工资 采购要求 招标要求 技术要求 响应内容 商务条款 偏离情况 偏离说明 出资方式 出资金额 占全部股份比例 统一社会信用代码'''.split()),key=lambda x:-len(x))
+_COLS = sorted(set(_COLS).union('''品目号 包名称 采购项目名称 投标总报价 服务范围 服务要求 服务标准 交货或服务期 交货或服务地点 制造商名称 职称或执业资格 身份证号 身份证号码 本项目拟任职务 拟任岗位 拟任职务 姓名 职业资格 联系电话 执业资格 标的名称 招标技术要求 投标响应内容 偏离程度 使用单位 业绩名称 合同总价 上浮/下浮率'''.split()),key=lambda s:-len(s))
 _COL = re.compile(r'(?:'+ '|'.join(map(re.escape,_COLS))+r')(?:[（(][^()（）]{1,12}[)）])?')
 
 
@@ -459,7 +477,17 @@ def _columns(line):
 
 def _original(doc, text, vals):
     """Recover editable columns from source headers instead of an empty run of labels."""
-    lines=_s(text).splitlines()
+    # Some PDF writers output one label per line, or layer the label twice.
+    raw=re.sub(r'(?m)^[-—]\s*第\s*\d+\s*页\s*[-—]\s*$', '', _s(text))
+    raw=re.sub(r'(?m)^投标投标人', '投标人',raw)
+    raw=re.sub(r'([：:])\s*\n_+(?=\s*\n)',r'\1',raw)
+    lines=[]
+    for line in raw.splitlines():
+        stripped=_flat(line)
+        if not stripped:continue
+        if lines and stripped==_flat(lines[-1]) and not stripped.isdecimal():
+            continue
+        lines.append(stripped if _COL.fullmatch(stripped) else line.strip())
     i=0
     pending=[]
     while i<len(lines):
@@ -470,13 +498,21 @@ def _original(doc, text, vals):
             i+=2
             continue
         head=[]
-        for j in range(i,min(i+5,len(lines))):
-            merged=' '.join(lines[i:j+1])
-            candidate=_columns(merged)
-            if candidate:
-                head=candidate
-                break
-            if not _COL.match(_flat(lines[j])) or len(merged)>90:break
+        # Read the complete stack of column labels, not just the first three.
+        j=i
+        while j<len(lines) and j-i<12 and _COL.fullmatch(lines[j]):
+            j+=1
+        if j-i>=3:
+            head=lines[i:j]
+            j-=1
+        else:
+            for j in range(i,min(i+5,len(lines))):
+                merged=' '.join(lines[i:j+1])
+                candidate=_columns(merged)
+                if candidate:
+                    head=candidate
+                    break
+                if not _COL.match(_flat(lines[j])) or len(merged)>90:break
         if not head:
             pending.append(lines[i])
             i+=1
@@ -490,8 +526,12 @@ def _original(doc, text, vals):
             if _columns(item)==head:
                 i+=1
                 continue
-            if not re.match(r'^(?:\d{1,3}(?:\s|$)|合计|小计|总计|…+|\.{3,}|详见明细|其他费用|利润$|税金$|报价合计)',item):
+            if not re.match(r'^(?:\d{1,3}(?:-\d+)?(?:\s|$)|合计|小计|总计|…+|\.{3,}|详见明细|其他费用|利润$|税金$|报价合计)',item):
                 break
+            if head[:2]==['品目号','序号'] and re.fullmatch(r'\d+-\d+',item) and i+1<len(lines) and lines[i+1].isdigit():
+                rows.append([item,lines[i+1]]+['']*(len(head)-2))
+                i+=2
+                continue
             cells=re.split(r'\t+|\s{2,}|[｜|]',item)
             if len(cells)==1:cells=item.split(maxsplit=len(head)-1)
             if len(cells)>len(head):break
@@ -543,6 +583,30 @@ def _price(doc, name, vals, info):
     doc.add_paragraph('金额以授权人核准的唯一报价为准。投标函、附录、明细表和电子报价须保持一致。')
 
 
+def _commitment(doc, title, body, vals, info):
+    """Match the requested undertaking fields, without inventing acceptance or concessions."""
+    rows=[('项目及包段',vals['项目名称+包段']), ('项目编号',vals['项目编号']),
+          ('承诺主体',vals['投标人名称'])]
+    source=_flat(body)
+    if '商务' in title:
+        fields=[
+            ('标的提供的时间|服务期|履行期限|履约期限|交货时间','履约时间',vals['合同履行期限']),
+            ('标的提供的地点|交货地点|服务地点','履约地点',_s(info.get('location')) or '【据原件核实】'),
+            ('投标有效期','投标有效期',vals['投标有效期']),
+            ('付款方式|支付方式','付款方式',_s(info.get('payment')) or '【待核合同及前附表】'),
+            ('验收','验收要求',_s(info.get('acceptance')) or '【待核验收口径】'),
+            ('履约保证','履约保证',_s(info.get('guarantee')) or '【按本包实际要求核实】'),
+            ('优于|优惠','优于原件的内容','【仅列企业核准的具体内容，无则填无】')]
+        rows.extend((name,value) for test,name,value in fields if re.search(test,source))
+    else:
+        if '投标有效期' in source:
+            rows.append(('投标有效期',vals['投标有效期']))
+        if '最终报价' in source or '投标总报价' in source:
+            rows.append(('报价对应', '以本包开标一览表经核准的唯一报价为准'))
+    rows.append(('签署','【由有权签字人确认并签章】'))
+    _table(doc,['承诺事项','对应信息'],rows)
+
+
 def _proof(doc, title, company, name, vals):
     if re.search('证书|资格|资质|基本情况',title):
         _table(doc, ['主体资料','填报内容'],[
@@ -553,7 +617,7 @@ def _proof(doc, title, company, name, vals):
     if _kind(title) in ('cases','business'):
         _table(doc,['项目名称与合同范围','合同签订时间','金额','证明文件及页码'],
                [('【仅填经核对符合本包要求的项目】','【以原合同为准】','【待核】','【合同及要求的附件】')])
-    if _kind(title) in ('business','staff'):
+    if _kind(title)=='business' or (_kind(title)=='staff' and not vals.get('人员原表')):
         _table(doc,['人员及岗位','拟任职责','证书及有效期','任职、用工及社保证明'],
                [('【姓名及岗位】','【按实际分工核实】','【待核】','【编号或页码】')])
     certs = [('【待提供证照】','【等级或专业】','【有效期】','【附件编号】')]
@@ -601,9 +665,10 @@ def build(out: Path, pages, info, company, answers):
         idx=_destination(s,chapters)
         if idx is None:
             key=s['title']
-            if _target(key)[0]=='price':
+            role=_target(key,s.get('category'))[0]
+            if role=='price':
                 appendix='附册　报价响应表'
-            elif _target(key)[0] in ('staff','cases','business'):
+            elif role in ('staff','cases','business'):
                 appendix='附册　商务响应'
             else:
                 appendix='附册　技术方案及服务响应'
@@ -620,6 +685,8 @@ def build(out: Path, pages, info, company, answers):
         body=_s(c.get('text'))
         kind=_kind(title,body)
         doc.add_heading(headings[idx],1)
+        if kind=='statement' and '承诺' in title:
+            _commitment(doc,title,body,vals,info)
         if kind=='index':
             _table(doc,['评审事项','对应章节','原件页码'],[
                 (sections[j]['title'],headings[n],str(sections[j].get('page','待核')))
@@ -635,7 +702,7 @@ def build(out: Path, pages, info, company, answers):
         if kind=='proxy':
             _table(doc,['委托事项','授权内容'],[('授权人、受托人','【姓名、证件及职务】'),('委托范围、期限','【依法核准并签署】'),('身份证件正反面','【按原件要求附后】')])
         if kind in ('qualification','business','cases','staff') or '中小企业' in title:
-            _proof(doc,title,company,name,vals)
+            _proof(doc,title,company,name,{**vals,'人员原表':bool(re.search('序号姓名.{0,16}职务',_flat(body)))})
         if kind=='solution':
             doc.add_heading('项目范围与交付依据',2)
             doc.add_paragraph(label+'　'+vals['投标范围'])

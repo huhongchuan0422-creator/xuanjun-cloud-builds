@@ -134,7 +134,7 @@ const source23='信财公开招标-2025-99'
  progressBox.className='progress23'
  root.append(progressBox)
  let stage23='正在读取评分条款',count23=0,started23=0
- function todoCount(x){return x.analysis.packs.find(y=>y.name===x.lot)?.sections.length||0}
+ function todoCount(x){return x.analysis.packs.find(y=>y.name===x.lot)?.sections?.length||0}
  function showStage23(total){
    const n=count23,seconds=Math.floor((Date.now()-started23)/1000)
    progressBox.innerHTML='<h2>正在生成投标文件</h2><p>'+esc(d.title)+'</p><progress style="width:100%;height:16px" max="'+(total+2)+'" value="'+n+'"></progress><p><b>'+esc(stage23)+'</b></p><p>共 '+total+' 项响应　已用 '+seconds+' 秒</p><p></p><footer><button id="hideProgress">收起进度</button></footer>'
@@ -156,8 +156,8 @@ const source23='信财公开招标-2025-99'
     if(job.analysis&&!ref.applied){
      const selected=ref.analysis.packs.find(x=>x.name===ref.lot),data=job.analysis
      if(selected){
-      Object.assign(selected,{sections:data.sections,scores:data.scores,total:data.total,scope:data.scope,issues:data.issues,limit:data.limit,start:Math.min(...data.sections.map(x=>x.page)),end:Math.max(...data.sections.map(x=>x.page))})
-      ref.analysis.outline=data.outline
+      Object.assign(selected,{sections:data.sections,scores:data.scores,total:data.total,scope:data.scope,issues:data.issues,budget:data.budget,budgetBinding:data.budgetBinding,limit:data.limit,start:Math.min(...data.sections.map(x=>x.page)),end:Math.max(...data.sections.map(x=>x.page))})
+      Object.assign(ref.analysis,{outline:data.outline,buyer:data.buyer||ref.buyer,deadline:data.deadline,code:data.code,budget:data.budget,duration:data.duration,quality:data.quality,validity:data.validity})
       Object.assign(ref,{title:data.name||ref.title,deadline:data.deadline||ref.deadline,buyer:data.buyer||ref.buyer,projectCode:data.code||ref.projectCode,joint:data.joint||ref.joint,applied:true})
      }
     }
@@ -175,13 +175,14 @@ const source23='信财公开招标-2025-99'
   const panel=(t,h)=>wide('<div class="op"><h3>'+esc(t)+'</h3>'+h+'</div>')
   const page=n=>n&&Number.isInteger(+n)?link('/file/'+a.id+'#page='+n,'第 '+n+' 页'):''
   const links=()=>file('bid.docx','下载 Word 合册')+'　'+file('核算.xlsx','评分与核算')+'　'+file('package.zip','全部资料')
-  const cap=chosen?.limit!=null?Number(chosen.limit).toLocaleString('zh-CN')+' 元':'以原文件为准'
+  const budget=chosen?.budget??(a?.packs?.length===1?a.budget:null)
+  const cap=[budget!=null?'预算 '+Number(budget).toLocaleString('zh-CN')+' 元':'',chosen?.limit!=null?'最高限价 '+Number(chosen.limit).toLocaleString('zh-CN')+' 元':''].filter(Boolean).join('　')||'报价上限待核'
   let h=wide('<div class="guide"><b>'+esc(d.title)+'</b><p>'+esc(profile.body.name)+' · '+esc(profile.body.scope||'业务待核')+'</p><p id="progress23" role="status">'+(busy23?'正在起草':z?'已生成本次草稿':a?'已读 '+a.pages+' 页':'正在读取招标文件')+'</p></div>')
   if(step===3){
    h+=wide(chargeBar())+wide(loadDoc('new23','更换招标文件 PDF').replace('.txt,.pdf,.docx,.xlsx,.csv','.pdf')+(z?btn('again23','重新生成'):''))
    if(a?.packs.length>1)h+=panel('选择标包',a.packs.map((x,j)=>panelBtn('pack23:'+j,x.name+' · 第 '+x.start+'–'+x.end+' 页',d.lot===x.name)).join(''))
    if(chosen&&fees.has(chargeKey())&&d.applied){
-    h+=panel('研读与评分','<p>'+esc(chosen.name)+'　最高限价 '+esc(cap)+'</p><p>'+esc([a.duration,a.quality,a.validity].filter(Boolean).join(' · '))+'</p><p>'+esc(chosen.scope)+'</p>'+chosen.issues.map(x=>'<p class="due">'+esc(x)+'</p>').join(''))
+    h+=panel('研读与评分','<p>'+esc(chosen.name)+'　'+esc(cap)+'</p><p>'+esc([a.duration,a.quality,a.validity].filter(Boolean).join(' · '))+'</p><p>'+esc(chosen.scope)+'</p>'+chosen.issues.map(x=>'<p class="due">'+esc(x)+'</p>').join(''))
     h+=panel('评分条款',chosen.scores.map(x=>'<p class="fact"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+' 分　'+page(x[2])+'</span></p>').join('')+'<p>分项合计 '+chosen.scores.reduce((n,x)=>n+Number(x[1]),0).toFixed(2)+' / '+esc(chosen.total)+' 分</p>')
     h+=panel('响应依据',chosen.sections.map(x=>'<p><b>'+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.requirement)+'</p>').join(''))
    }
@@ -190,7 +191,7 @@ const source23='信财公开招标-2025-99'
    h+=panel('投标文件',links()+'<p>公司证明、实际报价与签章待核。</p>')
    h+=wide('<div class="zz"><div class="tabs">'+z.chapters.map((x,j)=>panelBtn('tab23:'+j,x,i===j)).join('')+'</div></div>')
    h+=wide('<div class="zz"><div class="op">'+file(z.names[i],'下载本分册')+z.views[i]+'</div></div>')
-  }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+'<p>'+esc(d.lot)+'　最高限价 '+esc(cap)+'</p><label>试算报价（元）<input type="number" id="w23" value="'+esc(d.trial??'')+'"></label><p id="calc23"></p>')
+  }else if(step===5)h+=panel('核价',file('核算.xlsx','下载成本工作簿')+'<p>'+esc(d.lot)+'　'+esc(cap)+'</p><label>试算报价（元）<input type="number" id="w23" value="'+esc(d.trial??'')+'"></label><p id="calc23"></p>')
   else if(step===6)h+=panel('审标待办','<p>未确认企业授权、报价和签章，不可直接递交。</p>'+z.review.map(x=>'<p><b>'+esc(x.status)+' · '+esc(x.title)+'</b>　'+page(x.page)+'<br>'+esc(x.reason)+'　'+esc(x.action)+'</p>').join('')+'<p>'+links()+'</p>')
   else if(step===7)h+=panel('签章递交','未签章、未上传，无平台回执。'+(expired()?'本项目已截止。':'请核对投标截止时间。'))
   else if(step===8)h+=panel('开标评标','未提供开标记录，无实际评审得分。')
@@ -198,7 +199,7 @@ const source23='信财公开招标-2025-99'
   grid.innerHTML=h
   $('footer').innerHTML=btn('step:'+(step-1),'上一步')+btn(step===3&&!z?'again23':!z?'step:3':'next',step===3&&!z?(busy23?'查看生成进度':'确认并开始研读'):!z?'研读文件':step===9?'返回商机':steps[step+1],true)
   if(step===3&&!a&&!busy23){$('[data-act=again23]').disabled=true;read23()}
-  if($('#w23')){const el=$('#w23');el.oninput=()=>{d.trial=el.value;$('#calc23').textContent=!(+el.value>0)?'请填写正数金额':chosen.limit==null?'未确定限价，需复核原件':+el.value>chosen.limit?'超出本包限价':'在本包限价内，仍需核实成本'};el.oninput()}
+  if($('#w23')){const el=$('#w23');el.oninput=()=>{d.trial=el.value;$('#calc23').textContent=!(+el.value>0)?'请填写正数金额':chosen.limit==null?(budget&&chosen.budgetBinding?(+el.value>budget?'超出预算':'预算以内，请核对成本'):'报价上限待核'):+el.value>chosen.limit?'超出本包限价':'在本包限价内，仍需核实成本'};el.oninput()}
  }
 
  const criteria=a=>zz(a)?zreq:live(a)?rules23:a.projectCode!==code?rules.slice(5):a.joint==='接受'?rules.slice(0,4):rules.slice(4,5)
@@ -862,7 +863,9 @@ hits=notices.slice();if(job.state==='draft')d.proof=proofs();  delete d.eligibil
  }
  function projectView(){
   let a=notices.find(x=>x.projectCode===d.projectCode&&x.lot===d.lot)
-  const info=[['项目编号',d.liveId&&d.projectCode?.startsWith('PDF-')?d.analysis?.businessNumber||'待核对':d.projectCode],['标包',d.lot],['采购单位',a?.buyer||d.buyer],[d.analysis?'包段限价':zz(a)?'更正限价':'预计金额',d.analysis?(d.analysis.packs.find(x=>x.name===d.lot)?.limit?.toLocaleString('zh-CN')||'待核')+' 元':a&&a.price+' 万元'],['取件截止',a&&displayTime(a.obtain)],['递交截止',d.deadline&&displayTime(d.deadline)],['投标企业',profile.body.name],['联合体',d.route==='self'?'自己找联合体':d.route==='platform'?'平台找联合体':d.joint],['来源',!a&&(d.liveId?d.document:d.origin)]]
+  const selectedPack=d.analysis?.packs?.find(x=>x.name===d.lot)
+  const knownAmount=selectedPack?.limit??selectedPack?.budget??(d.analysis?.packs?.length===1?d.analysis.budget:null)
+  const info=[['项目编号',d.liveId&&d.projectCode?.startsWith('PDF-')?d.analysis?.businessNumber||'待核对':d.projectCode],['标包',d.lot],['采购单位',a?.buyer||d.buyer],[d.analysis?(selectedPack?.limit!=null?'包段限价':knownAmount!=null?'采购预算':'报价上限'):zz(a)?'更正限价':'预计金额',d.analysis?(knownAmount!=null?Number(knownAmount).toLocaleString('zh-CN')+' 元':'待核'):a&&a.price+' 万元'],['取件截止',a&&displayTime(a.obtain)],['递交截止',d.deadline&&displayTime(d.deadline)],['投标企业',profile.body.name],['联合体',d.route==='self'?'自己找联合体':d.route==='platform'?'平台找联合体':d.joint],['来源',!a&&(d.liveId?d.document:d.origin)]]
   return wide('<div class="op"><b>项目情况</b><h3>'+esc(d.title)+'</h3><div class="projectFacts">'+info.filter(x=>x[1]).map(([k,v])=>'<p class="fact"><b>'+k+'</b><span>'+esc(v)+'</span></p>').join('')+'</div>'+(a?original(a):'')+'</div>')
  }
 

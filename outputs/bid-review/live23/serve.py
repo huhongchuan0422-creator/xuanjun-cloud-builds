@@ -46,7 +46,8 @@ def book(out,info,rows):
         for x in subset:w.append([x['category'],x['title'],x['points'],x['page'],x['status'],x['reason'],x['action']])
     w=wb.create_sheet('报价核算')
     w.append(['核对项','金额或分值','依据'])
-    w.append(['最高限价（元）',info.get('limit'),'仅按本包原文。遇变更需复核'])
+    bound=info.get('limit') is None and info.get('budgetBinding') and info.get('budget')
+    w.append(['预算上限（元）' if bound else '最高限价（元）',bound or info.get('limit'),'仅按本包原文。遇变更需复核'])
     w.append(['本企业报价（元）',None,'由企业审批后填写'])
     w.append(['最低合格报价（元）',None,'仅供试算'])
     price=next((s for s in info['sections'] if re.search('报价|价格',s['title'])),None)
@@ -68,7 +69,7 @@ def book(out,info,rows):
 
 def make(out,info,co,state):
     assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
-    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
+    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')

@@ -35,7 +35,7 @@ def _grams(s):
 
 
 def _lots(text):
-    return set(re.findall(r'(?<![A-Z0-9每同任唯统逐])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干)', _text(text).upper()))
+    return set(re.findall(r'(?<!门前)(?<!责任)(?<!售后)(?<![A-Z0-9每同任唯统逐])(?:第?[一二三四五六七八九十\d]+|[A-Z])(?:标包|包|标段)(?!括|含|装|干|区|责任|服务期|政策)', _text(text).upper()))
 
 
 def _amounts(text):
@@ -145,6 +145,8 @@ def review(info, company, answers, doc, chapters):
         add('签署','签署位置','','待复核','未找到签署标识','核原件签章要求')
 
     limit = _number(info.get('limit'))
+    if limit is None and info.get('budgetBinding'):
+        limit = _number(info.get('budget'))
     amounts = _amounts(body)
     if not amounts:
         add('报价','投标总价','','待企业补件','未识别经确认的唯一金额','由企业核定报价、成本及大小写，不能用限价代替')
