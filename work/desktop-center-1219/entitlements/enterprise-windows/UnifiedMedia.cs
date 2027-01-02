@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Speech.Recognition;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -167,5 +168,94 @@ partial class Workspace {
         }catch(CenterSession.Expired){if(owner==session)ForgetAccount();}
         catch(Exception){if(current())callWatcher.Interval=TimeSpan.FromSeconds(10);}
         finally{incomingCallDialog=null;checkingCalls=false;}
+    }
+
+    internal static string VisionCommand(RecognitionResult result,RecognizerInfo recognizer,bool accepted){
+        if(result==null||String.IsNullOrWhiteSpace(result.Text))return null;
+        string command=result.Text.Trim().TrimEnd('。','！','？','.','!','?').Trim();
+        var halt=ScreenStopRequest(command);
+        if(halt!=null)return halt;
+        if(CancelAssistCommand(command)||ManualAssistConfirmation(command))return "取消";
+        var normalized=command.ToLowerInvariant();
+        switch(normalized){
+            case "停":case "停下來":case "停下来":case "停止協助":case "停止看屏":
+            case "stop now":case "stop sharing":return "停止协助";
+            case "暫停":case "暫停協助":case "暫停操作":case "暫停看屏":return "暂停协助";
+            case "取消操作":case "取消协助":case "取消協助":case "cancel":return "取消";
+            case "继续":case "繼續":case "继续协助":case "繼續協助":case "继续操作":
+            case "恢复协助":case "恢復協助":case "resume":case "continue":
+                return accepted?"继续协助":null;
+        }
+        // A rejected utterance can only interrupt. It must never become a new instruction.
+        if(!accepted){
+            var interrupt=AssistInterruption(result,recognizer);
+            return interrupt=="确认操作"?"取消":interrupt;
+        }
+        if(System.Text.RegularExpressions.Regex.IsMatch(normalized,
+           @"\A(?:请|請|麻烦|麻煩|please\s+)?(?:不要|别|別|不用|不许|不許|取消|禁止|do not\b|don't\b|never\b)"))
+            return "取消";
+        return result.Text;
+    }
+}
+
+internal sealed class VisionVoice : IDisposable {
+    readonly Action<string> phrase,fault;
+    volatile SpeechRecognitionEngine listener;
+    bool disposed;
+
+    internal VisionVoice(Action<string> phrase,Action<string> fault){
+        this.phrase=phrase;
+        this.fault=fault;
+    }
+
+    internal void Start(){Start(System.Globalization.CultureInfo.CurrentUICulture.Name);}
+
+    internal void Start(string languageTag){
+        if(disposed||listener!=null)return;
+        try{
+            var culture=System.Globalization.CultureInfo.GetCultureInfo(languageTag);
+            var installed=SpeechRecognitionEngine.InstalledRecognizers();
+            var recognizer=installed.FirstOrDefault(item=>item.Culture.Equals(culture));
+            if(recognizer==null&&culture.IsNeutralCulture)
+                recognizer=installed.FirstOrDefault(item=>item.Culture.TwoLetterISOLanguageName==culture.TwoLetterISOLanguageName);
+            if(recognizer==null){fault("本机没有当前语言的语音识别器，请使用文字指令。");return;}
+            var engine=new SpeechRecognitionEngine(recognizer.Id);
+            listener=engine;
+            var language=recognizer.Culture.TwoLetterISOLanguageName;
+            if(language=="zh"||language=="en"){
+                var controls=new GrammarBuilder{Culture=recognizer.Culture};
+                controls.Append(language=="zh"?
+                    new Choices("停止","停止协助","停止看屏","立即停止","暂停","暂停协助","暂停操作","取消","取消操作",
+                        "继续","继续协助","继续操作","别继续","不要继续","不要继续操作","别动","不要动"):
+                    new Choices("stop","stop now","pause","cancel","resume","continue","do not resume","do not continue"));
+                engine.LoadGrammar(new Grammar(controls){Priority=10});
+            }
+            engine.LoadGrammar(new DictationGrammar());
+            Action<RecognitionResult,bool> hear=(result,accepted)=>{
+                if(listener!=engine)return;
+                var text=Workspace.VisionCommand(result,recognizer,accepted);
+                if(listener==engine&&!String.IsNullOrWhiteSpace(text))phrase(text);
+            };
+            engine.SpeechRecognized+=(sender,e)=>hear(e.Result,true);
+            engine.SpeechRecognitionRejected+=(sender,e)=>hear(e.Result,false);
+            engine.RecognizeCompleted+=(sender,e)=>{
+                if(listener==engine)fault("语音监听已中断，请检查麦克风后重新开启。");
+            };
+            engine.SetInputToDefaultAudioDevice();
+            engine.RecognizeAsync(RecognizeMode.Multiple);
+        }catch(Exception){
+            Dispose();
+            fault("无法开启语音监听，请检查本机语音识别和麦克风权限。");
+        }
+    }
+
+    public void Dispose(){
+        disposed=true;
+        var engine=listener;
+        listener=null;
+        if(engine==null)return;
+        try{engine.RecognizeAsyncCancel();}
+        catch(InvalidOperationException){}
+        finally{engine.Dispose();}
     }
 }
