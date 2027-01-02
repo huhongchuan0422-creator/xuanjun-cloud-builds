@@ -342,7 +342,8 @@ partial class Workspace {
    r.CookieContainer=jar;r.UserAgent="XuanjunDesktop/1.0";r.Accept="application/json";
    r.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
    if(op=="feedback"){r.Headers["X-Desktop-Account"]=Uri.EscapeDataString(Id);r.Headers["X-CSRF-Token"]=marketProof;}
-   if(op=="chat-files"||op=="received_discussions"||op=="personalization_quote"||op=="geo/snapshot")r.Headers["X-CSRF-Token"]=marketProof;
+   if(op=="chat-files"||op=="received_discussions"||op=="personalization_quote"||op=="geo/snapshot"||op=="geo/command"||op=="geo/command-status")
+    r.Headers["X-CSRF-Token"]=marketProof;
    if((op=="workspace"||op=="chat-files")&&body!=null)r.Headers["X-Desktop-Account"]=Uri.EscapeDataString(Id);
    if(op=="market"||op=="referral"||op=="workspace")r.Headers["X-CSRF-Token"]=marketProof;
    if(workRoute||op=="market"||op=="referral")r.Headers["X-Desktop-Account"]=Uri.EscapeDataString(Id);

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 #if UNIFIED
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows;
 #endif
 
 partial class Workspace{
@@ -38,6 +39,26 @@ partial class Workspace{
   public sealed class GeoTrialSnapshot {
    public string project_id{get;set;}public string tenant_id{get;set;}public string customer_id{get;set;}
    public string connection{get;set;}public GeoTrialEntitlement entitlement{get;set;}public GeoTrialBrand brand{get;set;}
+   public string suggested_website{get;set;}public Dictionary<string,bool> actions{get;set;}
+   public bool CanInitialize(){
+    bool allowed;
+    return brand==null&&actions!=null&&actions.TryGetValue("INITIALIZE_TRIAL_BRAND",out allowed)&&allowed&&
+      (suggested_website=="https://xuanjunai.xin"||suggested_website=="https://xuanjunai.xin/");
+   }
+  }
+  sealed class GeoTrialCommand {public string state{get;set;}public string request_id{get;set;}public string idempotency_key{get;set;}}
+  public bool InitializeGeoTrial(GeoTrialSnapshot scope,string requestId){
+   var current=ReadGeoTrial();
+   if(current==null||!current.CanInitialize()||scope.project_id!=current.project_id||scope.tenant_id!=current.tenant_id||
+      scope.customer_id!=current.customer_id||scope.suggested_website!=current.suggested_website)return false;
+   var result=Call<GeoTrialCommand>("geo/command",new{type="INITIALIZE_TRIAL_BRAND",project_id=scope.project_id,
+     tenant_id=scope.tenant_id,idempotency_key=requestId,form=new{name="玄钧AI新",website=scope.suggested_website}});
+   return result!=null&&result.state=="SUCCEEDED"&&result.idempotency_key==requestId;
+  }
+  public string ReadGeoTrialCommand(GeoTrialSnapshot scope,string requestId){
+   var result=Call<GeoTrialCommand>("geo/command-status",new{project_id=scope.project_id,tenant_id=scope.tenant_id,
+      customer_id=scope.customer_id,request_id=requestId});
+   return result!=null&&result.request_id==requestId?result.state:null;
   }
   public GeoTrialSnapshot ReadGeoTrial(){
    var owner=Id;
@@ -75,13 +96,28 @@ partial class Workspace{
   var status=Text("正在读取 GEO 体验项目…",14);
   body.Children.Add(status);
   var details=new StackPanel();body.Children.Add(details);
+  var commandStatus=Text("",14);body.Children.Add(commandStatus);
   Button refresh=null;
-  Action read=async()=>{
-   if(!refresh.IsEnabled||owner!=session||account!=null||currentView!=GeoTrialView||!HasGeoTrial())return;
+  Func<bool> current=()=>owner==session&&account==null&&currentView==GeoTrialView&&card.IsLoaded&&HasGeoTrial();
+  string pending=null;
+  CenterSession.GeoTrialSnapshot pendingScope=null;
+  bool retryAllowed=false;
+  Func<Task> read=async()=>{
+   if(!refresh.IsEnabled||!current())return;
    refresh.IsEnabled=false;details.Children.Clear();status.Text="正在读取 GEO 体验项目…";
    CenterSession.GeoTrialSnapshot snapshot=null;
+   if(pending!=null){
+    string result=null;
+    try{result=await Task.Run(()=>owner.ReadGeoTrialCommand(pendingScope,pending));}catch(Exception){}
+    if(!current())return;
+    retryAllowed=result=="NOT_RECORDED";
+    if(result=="SUCCEEDED"){
+     commandStatus.Text="已核实首次设置回执。";
+     pending=null;pendingScope=null;
+    }else commandStatus.Text=retryAllowed?"该请求暂无记录。仍可使用原请求重试。":"首次设置结果待核。请重新读取，勿重复提交。";
+   }
    try{snapshot=await Task.Run(()=>owner.ReadGeoTrial());}catch(Exception){}
-   if(owner!=session||account!=null||currentView!=GeoTrialView||!card.IsLoaded||!HasGeoTrial())return;
+   if(!current())return;
    refresh.IsEnabled=true;
    status.Text=snapshot==null?"暂未能核实 GEO 体验项目，请重新读取。":"已核实 GEO 体验项目";
    if(snapshot==null)return;
@@ -93,14 +129,30 @@ partial class Workspace{
     if(!String.IsNullOrWhiteSpace(snapshot.brand.name))details.Children.Add(Text("品牌 · "+snapshot.brand.name,14));
     if(!String.IsNullOrWhiteSpace(snapshot.brand.website))details.Children.Add(Text("网站 · "+snapshot.brand.website,14));
    }
+   Func<bool> canSubmit=()=>snapshot.CanInitialize()&&(pending==null||(retryAllowed&&pendingScope.project_id==snapshot.project_id&&
+     pendingScope.tenant_id==snapshot.tenant_id&&pendingScope.customer_id==snapshot.customer_id&&pendingScope.suggested_website==snapshot.suggested_website));
+   if(canSubmit())details.Children.Add(Btn(pending==null?"设置试用品牌":"重试原设置请求",async()=>{
+    if(!current()||!refresh.IsEnabled||!canSubmit())return;
+    if(MessageBox.Show(this,"首次设置公开品牌：玄钧AI新\n官网："+snapshot.suggested_website,
+       "设置试用品牌",MessageBoxButton.YesNo)!=MessageBoxResult.Yes||!current()||!refresh.IsEnabled||!canSubmit())return;
+    if(pending==null){pending=Guid.NewGuid().ToString("N");pendingScope=snapshot;}
+    retryAllowed=false;
+    refresh.IsEnabled=false;details.Children.Clear();commandStatus.Text="正在设置试用品牌…";
+    bool saved=false;
+    try{saved=await Task.Run(()=>owner.InitializeGeoTrial(snapshot,pending));}catch(Exception){}
+    if(!current())return;
+    if(saved){pending=null;pendingScope=null;commandStatus.Text="已核实首次设置回执。";}
+    refresh.IsEnabled=true;
+    await read();
+   }));
   };
-  refresh=Btn("重新读取",read);
+  refresh=Btn("重新读取",async()=>await read());
   body.Children.Add(refresh);
   body.Children.Add(Btn(labels["benefits"],()=>{if(HasGeoTrial())ShowView(labels["benefits"]);}));
   System.Windows.RoutedEventHandler load=null;
-  load=(s,e)=>{
+  load=async(s,e)=>{
    card.Loaded-=load;
-   read();
+   await read();
   };
   card.Loaded+=load;
  }
