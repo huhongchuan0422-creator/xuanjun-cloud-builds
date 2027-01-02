@@ -178,6 +178,9 @@ partial class Workspace:Window{
   ((TextBlock)accountBody.Children[0]).Margin=new Thickness(4,4,4,6);
   var row=new DockPanel();
   var actions=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+#if UNIFIED
+  var passwords=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+#endif
   if(editNickname)row.SizeChanged+=(s,e)=>actions.MaxWidth=Math.Max(0,row.ActualWidth-132);
   foreach(var title in passwordOnly?new[]{"修改密码"}:editNickname?new[]{"账号昵称","修改密码","忘记密码","退出登录"}:new[]{"修改密码","忘记密码","退出登录"}){
    var button=createAction(title);
@@ -202,8 +205,13 @@ partial class Workspace:Window{
 #endif
    button.Padding=new Thickness(12,4,12,4);
 #if UNIFIED
-   button.Margin=title=="退出登录"?new Thickness(12,4,4,4):new Thickness(4);
+   button.Margin=title=="退出登录"?new Thickness(16,6,4,6):new Thickness(6);
    if(title=="退出登录")button.Foreground=Ink("#9b3434");
+   if(!passwordOnly&&(title=="修改密码"||title=="忘记密码")){
+    if(passwords.Children.Count==0)actions.Children.Add(passwords);
+    passwords.Children.Add(button);
+    continue;
+   }
 #endif
    actions.Children.Add(button);
   }
