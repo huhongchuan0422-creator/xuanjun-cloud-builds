@@ -1,9 +1,10 @@
 """Local XJ3 inference for source-grounded bid sections."""
+import os
 import importlib.util
 import re
 from pathlib import Path
 
-_path = Path(__file__).resolve().parents[3] / 'shared-modules/xj3/windows/candidate/local-ai/runtime.py'
+_path = Path(os.getenv("BID_WORKSPACE",str(Path(__file__).resolve().parents[3]))) / 'shared-modules/xj3/windows/candidate/local-ai/runtime.py'
 _spec = importlib.util.spec_from_file_location('bid_xj3_local', _path)
 runtime = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(runtime)
