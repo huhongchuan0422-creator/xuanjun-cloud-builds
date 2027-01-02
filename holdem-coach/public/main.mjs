@@ -3,7 +3,7 @@ import {eco} from './eco.mjs'
 import {mountHost} from './host.mjs'
 import {mountTraining,trainingSummary,createExample} from './training.mjs'
 import {esc,card,cards,btn,title,row,badge,box,note,field,select,board,actionText,table} from './ui.mjs'
-import {decisionDraft,spotDraft,reviewQueue,reviewReport,recurringSpots,sameTurnCalls,streets,moves,pct,amount as n,candidates,measure,compare,filterHands} from './stats.mjs'
+import {decisionDraft,spotDraft,reviewQueue,reviewReport,recurringSpots,sameTurnCalls,streets,moves,pct,amount as n,candidates,measure,compare,filterHands,matchesDecisionFilter} from './stats.mjs'
 
 const root=document.querySelector('#app'),toast=document.querySelector('#toast')
 const controller=new AbortController()
@@ -466,7 +466,9 @@ async function run(key,arg,form){
   if(route==='library')scroll=view.scrollTop
   previous=route
   const i=key==='first'?Math.max(0,list.findIndex(h=>pick(h)?.isLead)):+arg
-  return open(list[i],scopeList?.[i]?.d||list[i].decisions.find(x=>x.street===q.street))
+  const h=list[i]
+  const matching=previous==='library'&&(q.street||q.action||q.vs)?h.decisions.find(d=>matchesDecisionFilter(h,d,q)):undefined
+  return open(h,scopeList?.[i]?.d||matching)
  }
  case 'step':step=Math.max(0,Math.min(step+Number(arg),selected.frames.length-1));return replay()
  case 'jump':step=+arg;return go('replay')
@@ -474,7 +476,10 @@ async function run(key,arg,form){
  case 'key':step=pick(selected).index;return replay()
  case 'prevHand':case 'nextHand':{
   const idx=list.findIndex(h=>h.key===selected.key)+(key==='prevHand'?-1:1)
-  return list[idx]?open(list[idx],previous==='report-hands'?scopeList?.[idx]?.d||undefined:undefined):report('已到当前列表边界')
+  const h=list[idx]
+  if(!h)return report('已到当前列表边界')
+  const matching=previous==='library'&&(q.street||q.action||q.vs)?h.decisions.find(d=>matchesDecisionFilter(h,d,q)):undefined
+  return open(h,previous==='report-hands'?scopeList?.[idx]?.d||undefined:matching)
  }
  case 'decision':di=selected.decisions.find(d=>d.index===step)||di;return go('decision')
  case 'only':only=arg;return evidence(route==='after')

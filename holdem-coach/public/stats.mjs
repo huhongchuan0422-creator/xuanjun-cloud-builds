@@ -177,6 +177,11 @@ export function spotDraft(spot){
   '无已匹配策略基准。用80字以内说明样本能支持的行动倾向、不能判定的错误，以及应回查的决策因素。'].join('\n')
 }
 
+export function matchesDecisionFilter(h,d,q){
+ return (!q.street||q.street===d.street)&&(!q.action||d.action===q.action)&&
+  (!q.vs||h.players.some(p=>p.seat===d.opponent&&p.position===q.vs))
+}
+
 export function filterHands(hands,q){
  const matchesDate=date=>{
   if(q.date&&date!==q.date)return false
@@ -188,9 +193,7 @@ export function filterHands(hands,q){
   (!q.position||h.position===q.position)&&matchesDate(h.date)&&(!q.mode||q.mode===h.mode)&&
   (!q.depth||h.startEffective>=+q.depth)&&(!q.fav||h.favorite)&&
   (!q.search||[h.id,h.file,h.note,h.tags,h.table,h.cards.join('')].join(' ').toLowerCase().includes(q.search.toLowerCase()))&&
-  (!(q.street||q.action||q.vs)||h.decisions.some(d=>
-   (!q.street||q.street===d.street)&&(!q.action||d.action===q.action)&&
-   (!q.vs||h.players.some(p=>p.seat===d.opponent&&p.position===q.vs)))))
+  (!(q.street||q.action||q.vs)||h.decisions.some(d=>matchesDecisionFilter(h,d,q))))
 }
 
 // Post-session review only. The returned h/d references are for LOCAL navigation;
