@@ -1,10 +1,11 @@
-name: U1 Android 0.1.16 unsigned QA candidate
+name: U1 Android unsigned QA candidate
 on:
   push:
     branches: [qa/u1-235-016-candidate]
     paths:
       - '.github/workflows/u1-android-package.yml'
       - 'jobs/u1-android/webrtc-notice-input.json'
+      - 'work/u1-android-native/AndroidManifest.xml'
 permissions:
   actions: read
   contents: read

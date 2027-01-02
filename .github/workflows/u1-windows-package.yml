@@ -8,6 +8,7 @@ on:
       - '.github/workflows/u1-windows-package.yml'
       - 'shared-modules/xj3/windows/ChatFiles.cs'
       - 'jobs/u1-windows/media-input.json'
+      - 'jobs/u1-windows/cloud-inputs.json'
 
 permissions:
   actions: read
