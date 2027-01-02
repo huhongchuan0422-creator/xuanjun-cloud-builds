@@ -459,7 +459,7 @@ partial class Workspace {
                     var label="子任务 "+(job.Children.IndexOf(pick.Item)+1);
                     card.Children.Add(Text(label+" · 正在核对本机连接"));
                     active++;refresh();
-                    await Dispatch(pick,running.Token);
+                    await Dispatch(job,pick,running.Token);
                     active--;
                     if(!Current())return;
                     card.Children.Clear();card.Children.Add(Text(label,14,true));
@@ -478,7 +478,7 @@ partial class Workspace {
                 "本批处理结束。请核对每项回执，已发项不会重复派发。");
         }
 
-        async Task Dispatch(Pick pick,CancellationToken cancel){
+        async Task Dispatch(LocalGoal job,Pick pick,CancellationToken cancel){
             var item=pick.Item;
             byte[] data=null;
             string providerRequest=null;
@@ -505,8 +505,13 @@ partial class Workspace {
                 item.DispatchStartedUtc=DateTime.UtcNow;
                 item.Status="发送结果待核，未重派。";
                 if(!Save())return;
-                var response=await SendCustomerModel(settings,data,cancel,connectionGroup:item.Request,
-                    receiveRequestId:id=>providerRequest=id);
+                var origin=job.OriginThread==thread.Id.ToString("N")?thread:
+                    app.chatThreads.FirstOrDefault(t=>t.Id.ToString("N")==job.OriginThread);
+                Action<string> receiveId=id=>providerRequest=id;
+                var response=origin==null?
+                    await SendCustomerModel(settings,data,cancel,connectionGroup:item.Request,receiveRequestId:receiveId):
+                    await app.SendTopicModel(origin,"任务执行",settings,data,cancel,connectionGroup:item.Request,
+                        receiveRequestId:receiveId);
                 if(!Current())return;
                 item.ProviderRequest=response.ProviderRequestId;
                 if(cancel.IsCancellationRequested){Save();return;}

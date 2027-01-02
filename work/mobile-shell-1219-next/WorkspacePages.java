@@ -1726,7 +1726,13 @@ final class WorkspacePages {
             else if(data.availablePacks==0)total.setText("当前暂无可购份数");
             else if(count==0)total.setText("请输入 1 至 100 份");
             else if(count>data.availablePacks)total.setText("最多可购 "+data.availablePacks+" 份");
-            else total.setText("应付 ¥"+java.math.BigDecimal.valueOf(data.packUnitFen*count,2).toPlainString());
+            else {
+                java.math.BigDecimal due=java.math.BigDecimal.valueOf(data.packUnitFen,2)
+                    .multiply(java.math.BigDecimal.valueOf(count));
+                String equivalent=due.divide(new java.math.BigDecimal("6.75"),2,
+                    java.math.RoundingMode.HALF_UP).toPlainString();
+                total.setText("应付 ¥"+due.toPlainString()+" · 参考价 ≈ "+equivalent+" USDT");
+            }
             boolean enabled=sample!=null?count>0:data.canReviewPack(count);
             submit.setContentDescription(enabled?submit.getText():submit.getText()+"，"+total.getText());
             submit.setEnabled(enabled);

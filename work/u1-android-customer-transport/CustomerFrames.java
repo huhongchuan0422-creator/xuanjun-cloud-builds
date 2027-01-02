@@ -312,6 +312,15 @@ final class CustomerFrames {
             return counts.has(key)&&count(counts.opt(key))!=usage.total?null:usage;
         }catch(JSONException|ArithmeticException bad){return null;}
     }
+    boolean toolComplete(){
+        if(invalid||wrongModel||!ended||!tools)return false;
+        switch(profile.protocol){
+            case CHAT:return started&&model!=null&&"tool_calls".equals(finish);
+            case RESPONSES:return model!=null&&"completed".equals(finish);
+            case CLAUDE:return "tool_use".equals(finish);
+            default:return "STOP".equals(finish);
+        }
+    }
     boolean complete(){
         if(invalid||wrongModel||!ended||tools||answer.toString().trim().isEmpty())return false;
         switch(profile.protocol){

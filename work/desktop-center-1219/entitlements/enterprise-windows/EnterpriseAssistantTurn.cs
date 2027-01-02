@@ -31,8 +31,9 @@ partial class Workspace {
     }
 
     async Task<string> SendScopedMediaCustomerText(CustomerModelSettings settings,string text,bool stream,
-            Func<bool> inScope,CancellationToken cancellation,Action onDispatch=null){
+            Func<bool> inScope,CancellationToken cancellation,Action onDispatch=null,string usageKind="看屏"){
         if(!inScope())throw new OperationCanceledException();
+        var origin=chatThread;
         bool native=CustomerRawOnly(settings.Protocol);
         if(settings.Protocol==CustomerGenerateContent)stream=ValidateCustomerDestination(settings);
         var payload=await Task.Run(()=>native?CustomerNativeTextPayload(settings,text,null,stream):
@@ -40,7 +41,7 @@ partial class Workspace {
         try{
             if(!inScope())throw new OperationCanceledException();
             if(onDispatch!=null)onDispatch();
-            var response=await SendCustomerModel(settings,payload,cancellation);
+            var response=await SendTopicModel(origin,usageKind,settings,payload,cancellation);
             if(!inScope())throw new OperationCanceledException();
             string status;
             return native?CustomerNativeTextAnswer(response,settings,out status):
@@ -70,7 +71,7 @@ partial class Workspace {
         Func<bool> inScope=()=>!cancellation.IsCancellationRequested&&session==owner&&mediaGeneration==generation&&
             (thread.Unified.Room??thread.SharedRoom)==room.chat&&thread.Unified.CustomerModel==bound&&
             CanAskMeetingAi(room,revision,sessionRevision)&&SameMeetingCustomerModel(selected,CurrentMediaCustomerModel(owner,thread));
-        var answer=await SendScopedMediaCustomerText(selected,reviewed,bound.UseStream,inScope,cancellation,onDispatch);
+        var answer=await SendScopedMediaCustomerText(selected,reviewed,bound.UseStream,inScope,cancellation,onDispatch,"对话");
         if(String.IsNullOrWhiteSpace(answer))throw new InvalidDataException();
         return answer;
     }

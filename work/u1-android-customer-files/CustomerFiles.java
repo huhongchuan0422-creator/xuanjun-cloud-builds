@@ -59,6 +59,7 @@ public final class CustomerFiles {
         void updateDigest(MessageDigest destination) {
             destination.update(digest);
         }
+        boolean isChatFrame(){return localFrame!=null;}
     }
 
     /** Keep exactly the approved viewport in this draft, without a file or shared URI. */

@@ -62,10 +62,13 @@
         final java.util.function.BooleanSupplier signedIn=host.currentChat();
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority;
         final CustomerTransport transport;
+        final CustomerTurn.TopicUsage usage;
+        String usageKind="语音转文字";
         final String request=UUID.randomUUID().toString();
         volatile boolean cancelled,finish,issued;
         VoiceTurn(ConversationList.Entry entry,CustomerSettings.Selection selected){
             this.entry=entry;this.selected=selected;
+            usage=new CustomerTurn.TopicUsage(a,account,thread==null?null:thread.member,entry.localId.toString(),selected);
             authority=thread==null?null:host.privateAuthority(thread.member,thread.employee,thread);
             transport=new CustomerTransport(selected.profile,this::active);
         }
@@ -80,25 +83,7 @@
             cancelled=true;
             new Thread(transport::cancel,"U1-close-voice").start();
         }
-        // Store only non-content usage metadata, scoped to the originating account and topic.
-        void meter(CustomerTransport.Result reply){
-            try{
-                String scope=account+"\n"+(thread==null?"":thread.member.org)+"\n"+entry.localId;
-                String key=android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(scope.getBytes(java.nio.charset.StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
-                org.json.JSONObject meta=new org.json.JSONObject().put("model",selected.profile.model)
-                    .put("free",selected.profile.freeZone()).put("time",System.currentTimeMillis());
-                if(reply!=null){
-                    meta.put("status",reply.status).put("actual",reply.actualModel).put("reference",reply.providerRequestId);
-                    if(reply.usage!=null)meta.put("total",reply.usage.total).put("input",reply.usage.input)
-                        .put("output",reply.usage.output).put("thinking",reply.usage.thinking).put("tool",reply.usage.tool);
-                }
-                meta.put("pending",reply==null||reply.usage==null);
-                a.getSharedPreferences("u1-voice-usage",android.content.Context.MODE_PRIVATE).edit()
-                    .putString(key+"."+request,meta.toString()).apply();
-            }catch(Exception unavailable){meterFailed=true;}
-        }
-        volatile boolean meterFailed;
+
         void start(boolean automatic,java.util.function.Consumer<String> status,
                    java.util.function.Consumer<CustomerTransport.Result> received,
                    java.util.function.Consumer<String> failed){
@@ -115,9 +100,8 @@
                         stream,Collections.singletonList(recording));
                     if(!active())return;
                     a.runOnUiThread(()->{if(active())status.accept("正在转写…");});
-                    meter(null);issued=true;
-                    CustomerTransport.Result result=transport.send(requestBody,null,null);
-                    meter(result);
+                    issued=true;
+                    CustomerTransport.Result result=usage.invoke(transport,requestBody,null,usageKind,request);
                     if(!authorized())throw new java.io.IOException();
                     a.runOnUiThread(()->{
                         if(cancelled)return;
@@ -219,7 +203,7 @@
                 stop.setVisibility(View.GONE);
                 String receipt="语音转文字 · "+DirectReceipt.describe(result,turn.selected.profile.model);
                 turn.entry.receipt=receipt;turn.entry.latestReceipt=receipt;
-                status.setText(receipt+(turn.meterFailed?"\n本机用量记录未保存。":""));
+                status.setText(receipt+(turn.usage.storageFailed?"\n本机用量记录未保存。":""));
                 if(!DirectReceipt.complete(result,turn.selected.profile.model))return;
                 review.setText(result.text);review.setVisibility(View.VISIBLE);insert.setVisibility(View.VISIBLE);
             },error->{if(live()){status.setText(error);stop.setVisibility(View.GONE);}});

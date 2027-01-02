@@ -440,6 +440,10 @@
     void hideCompany(){
         closeMeeting();
         takeMeetingReturn();
+        if(toolPicker.open()){
+            root.setVisibility(View.INVISIBLE);
+            return;
+        }
         leaveCustomerChat();
         if(pendingPicker!=null){
             if(overlay!=null)overlay.dismiss();
@@ -2145,6 +2149,11 @@
                 },"U1-personal-group-check").start();
             }
             void showQuestions(TextView note,CustomerSettings.Selection selected){
+                UnifiedMembership owner=grantFor(link);
+                if(owner==null){clearQuestions();return;}
+                CustomerTurn.TopicUsage usage=new CustomerTurn.TopicUsage(a,account,owner,"group:"+link.chat,selected);
+                bindTopicUsage(questions,usage,()->questionsOpen&&visible()&&groupVerified&&grantFor(link)!=null&&
+                    CustomerSettings.isCurrent(a,account,selected));
                 note.setText("仅本人可见 · 使用本人模型 "+selected.profile.model+" 计费。只发送本人问题和本次问答历史。");
                 LinearLayout history=col();
                 questions.addView(history);
@@ -2177,6 +2186,7 @@
                     if(!pendingQuestions.add(digest)){receipt.setText("上次提问仍待核对，本次未重复发送。");return;}
                     CustomerTurn turn=new CustomerTurn(a,account,selected,
                         ()->questionsOpen&&sessionCurrent.getAsBoolean(),host.personalGroupAuthority(link,page),this::close);
+                    turn.meter=usage;turn.usageKind="群内本人问答";
                     questionTurn=turn;
                     draft.setEnabled(false);paint.run();
                     stop.setOnClickListener(ignored->{
@@ -2244,13 +2254,20 @@
         PendingPicker(ConversationList.Entry entry){this.entry=entry;}
     }
     private PendingPicker pendingPicker;
-    boolean pickerOpen(){return pendingPicker!=null||iconPickerOwner!=null;}
+    final CustomerToolPicker toolPicker=new CustomerToolPicker();
+    private final java.util.WeakHashMap<ConversationList.Entry,String> textToolGrants=new java.util.WeakHashMap<>();
+    boolean pickerOpen(){return pendingPicker!=null||iconPickerOwner!=null||toolPicker.open();}
     boolean blocksUpdate(){return pickerOpen()||overlayShowing()||meetingActive()||PersonalDrafts.busy();}
     void pickerResult(android.content.Intent data){
         if(pendingPicker==null)return;
         pendingPicker.done=true;pendingPicker.returned=data;finishPicker();
     }
     void finishPicker(){
+        if(toolPicker.open()){
+            root.setVisibility(View.VISIBLE);
+            toolPicker.resume();
+            return;
+        }
         if(iconPickerOwner!=null){
             if(iconReturned&&host.currentChat().getAsBoolean())finishAppIcon();
             return;
@@ -2652,13 +2669,26 @@
         cardShadow(inputRow,28,14,3,0x0f1a426d);
         TextView attach=icon(0xf64d,25,0xff14447e);
         inputRow.addView(attach,lp(dp(48),dp(48),0));
-        tap(attach,"选择本轮附件",()->{
-            if(entry.sending||pendingPicker!=null||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
+        Runnable selectFiles=()->{
+            if(entry.sending||pickerOpen()||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
             pendingPicker=new PendingPicker(entry);
             try{a.startActivityForResult(CustomerFiles.intent(),2462);}
             catch(android.content.ActivityNotFoundException|SecurityException unavailable){
                 pendingPicker=null;entry.receipt="无法打开本机文件选择器。";open(chatPage);
             }
+        };
+        tap(attach,"附件与本机工具",()->{
+            if(entry.sending||pickerOpen()||host.frozen()||!active(chatPage)||entry!=conversations.active)return;
+            if(selection==null){selectFiles.run();return;}
+            boolean enabled=selection.revision.equals(textToolGrants.get(entry));
+            new android.app.AlertDialog.Builder(a).setItems(new String[]{"选择本轮附件",
+                enabled?"关闭本机文本工具":"启用本机文本工具（每次选档并确认）"},(d,index)->{
+                if(entry.sending||pickerOpen()||!active(chatPage)||entry!=conversations.active||
+                    !CustomerSettings.isCurrent(a,host.personalAccount(),selection))return;
+                if(index==0){selectFiles.run();return;}
+                if(enabled)textToolGrants.remove(entry);else textToolGrants.put(entry,selection.revision);
+                open(chatPage);
+            }).show();
         });
         compose.removeView(field);
         compose.setBackground(null);
@@ -2678,6 +2708,7 @@
             "暂无企业模型。点「选模型」查看本人可用的模型。":
             selection!=null?"草稿读取失败。点发送可重试。":"可先写草稿，点「选模型」查看可用模型。";
         if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
+        if(modelReady&&selection.revision.equals(textToolGrants.get(entry)))connectionStatus+="\n本机文本工具已启用，逐次选档确认";
         TextView status=text(connectionStatus,12,0xff536986,false);
         TextView invite=button("邀请成员",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active)return;
@@ -2804,15 +2835,71 @@
                 if(!send.isEnabled()||!voiceCurrent.getAsBoolean()||host.frozen()||overlayShowing()||
                    !field.isAttachedToWindow()||!field.isEnabled()||!active(chatPage)||thread!=companyThread||
                    conversations.active!=entry||entry.sending||pendingPicker!=null)return;
-                if(isLocalTaskCommand(field.getText().toString())){
-                    status.setText("此任务命令暂不可用，原稿已保留。");return;
-                }
+                if(openGoalCommand(field,entry,null,voiceCurrent,status))return;
                 if(reloadDraft){open(chatPage);return;}
                 models.performClick();
             });
             bindChatDraftKeys(field,send);
             paint.run();
         }
+    }
+    private void bindTopicUsage(LinearLayout parent,CustomerTurn.TopicUsage usage,java.util.function.BooleanSupplier visible){
+        TextView link=text("本话题用量",13,BLUE,false);
+        link.setPadding(0,dp(4),0,dp(4));
+        link.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        class UsageLabel implements android.content.SharedPreferences.OnSharedPreferenceChangeListener,
+                View.OnAttachStateChangeListener {
+            int revision;
+            Dialog sheet;
+            public void onViewAttachedToWindow(View view){
+                usage.journal.registerOnSharedPreferenceChangeListener(this);refresh();
+            }
+            public void onViewDetachedFromWindow(View view){
+                ++revision;
+                usage.journal.unregisterOnSharedPreferenceChangeListener(this);
+                if(sheet!=null)sheet.dismiss();
+            }
+            public void onSharedPreferenceChanged(android.content.SharedPreferences store,String key){refresh();}
+            void refresh(){
+                int attempt=++revision;
+                link.postDelayed(()->{
+                    if(attempt!=revision||!link.isAttachedToWindow())return;
+                    new Thread(()->{
+                        String summary=usage.describe(false);
+                        a.runOnUiThread(()->{
+                            if(attempt!=revision||!link.isAttachedToWindow()||!visible.getAsBoolean())return;
+                            String value="用量明细 · "+summary;
+                            link.setText(value);link.setContentDescription(value);
+                        });
+                    },"U1-topic-usage").start();
+                },120);
+            }
+            void details(){
+                if(!link.isAttachedToWindow()||!visible.getAsBoolean()||host.frozen()||sheet!=null)return;
+                LinearLayout body=col();
+                ScrollView sc=new ScrollView(a);
+                TextView report=text("正在读取…",14,INK,false);
+                report.setTextIsSelectable(true);report.setPadding(dp(20),dp(12),dp(20),dp(16));sc.addView(report);
+                body.addView(sc,lp(-1,Math.min(dp(360),a.getResources().getDisplayMetrics().heightPixels/2),0));
+                Dialog view=host.uiLanguage().dialog(a).titleKey("本话题用量").setView(body).create();
+                body.addView(button("关闭",false,view::dismiss),lp(-1,dp(44),6));
+                sheet=view;
+                view.setOnDismissListener(ignored->{if(sheet==view)sheet=null;});
+                view.show();
+                new Thread(()->{
+                    String history=usage.describe(true);
+                    a.runOnUiThread(()->{
+                        if(sheet!=view||!view.isShowing())return;
+                        if(!visible.getAsBoolean()||!link.isAttachedToWindow()){view.dismiss();return;}
+                        host.uiLanguage().rawText(report,history);
+                    });
+                },"U1-topic-history").start();
+            }
+        }
+        UsageLabel label=new UsageLabel();
+        tap(link,"本话题用量",label::details);
+        link.addOnAttachStateChangeListener(label);
+        parent.addView(link,lp(-1,-2,2));
     }
     private void bindSavedDirectSend(EditText field,TextView send,TextView status,ConversationList.Entry entry,
             CustomerSettings.Selection selection,java.util.function.BooleanSupplier accountCurrent,TextView models){
@@ -2829,6 +2916,9 @@
                 thread.belongs(account,host.selectedCompany())&&thread.revision.equals(selection.revision));
         final java.util.function.BooleanSupplier current=()->samePage.getAsBoolean()&&
             CustomerSettings.isCurrent(a,account,selection);
+        CustomerTurn.TopicUsage usage=new CustomerTurn.TopicUsage(a,account,thread==null?null:thread.member,
+            entry.localId.toString(),selection);
+        bindTopicUsage((LinearLayout)status.getParent(),usage,current);
         status.setOnClickListener(view->{
             if(!current.getAsBoolean()||host.frozen()||overlayShowing()||entry.sending||
                entry.latestReceipt.isEmpty())return;
@@ -2856,9 +2946,7 @@
             if(!send.isEnabled()||!field.isAttachedToWindow()||host.frozen()||overlayShowing()||
                 !samePage.getAsBoolean()||entry.sending||pendingPicker!=null)return;
             String question=field.getText().toString();
-            if(isLocalTaskCommand(question)){
-                status.setText("此任务命令暂不可用，原稿已保留。");return;
-            }
+            if(openGoalCommand(field,entry,selection,samePage,status))return;
             if(!current.getAsBoolean()||missingTopicModels.contains(selection.binding)){
                 status.setText("模型授权已变化，未发送。请重新选择模型。");
                 models.performClick();return;
@@ -2883,6 +2971,11 @@
             },()->{
                 if(thread!=null&&samePage.getAsBoolean())companyChatDenied(thread,lastAccess.get());
             },thread==null?null:thread.employee);
+            turn.meter=usage;turn.usageRequest=request.toString();
+            turn.allowTextTool=selection.revision.equals(textToolGrants.get(entry));
+            turn.toolPicker=toolPicker;
+            turn.usageKind=files.stream().anyMatch(CustomerFiles.Item::isChatFrame)?"看屏问答":
+                thread==null?"对话":thread.employee!=null?"数字员工":thread.businessKey==null?"企业对话":"企业业务";
             if(thread==null){
                 turn.beforeDispatch=()->store.beforeSend(pending);
                 turn.cancelledBeforeSend=()->store.resolve(request,!question.isEmpty(),storageFailed);
@@ -2912,12 +3005,12 @@
             },result->{
                 if(!current.getAsBoolean()||running[0]!=turn)return;
                 main.removeView(partial);running[0]=null;cancelSavedDirectSend=null;entry.sending=false;
-                entry.receipt=(thread==null?"":"本人连接计费 · ")+DirectReceipt.describe(result,selection.profile.model);
+                entry.receipt=(thread==null?"":"本人连接计费 · ")+DirectReceipt.describe(result,selection.profile.model)+turn.toolSummary();
                 entry.latestReceipt=entry.receipt;
                 boolean complete=DirectReceipt.complete(result,selection.profile.model);
                 if(complete){
                     records.receive(question,result.text);entry.documents.clear();
-                    if(result.usage!=null){
+                    if(turn.allUsageKnown(result)){
                         entry.asked.remove(digest);
                         if(thread==null)store.resolve(request,false,storageFailed);
                     }
@@ -3288,6 +3381,7 @@
             void listen(){
                 if(!visible()||voiceUnavailable(selected)!=null){stopVoice();return;}
                 VoiceTurn owner=new VoiceTurn(entry,selected);
+                owner.usageKind="看屏语音";
                 listener=owner;
                 owner.start(true,progress->{
                     if(listener==owner&&visible())status.setText(paused?"协助已暂停，仅监听继续和停止。":progress);

@@ -301,6 +301,7 @@ partial class Workspace {
     }
 
     static CustomerModelSettings ReadBoundEnterpriseProfile(string owner,CustomerChatSelection selection){
+        if(selection.CatalogSource!=null)return ReadSelectedProfile(owner,selection);
         return ReadCustomerProfile(owner,CustomerRawOnly(selection.Protocol)?selection.Protocol:null);
     }
 
@@ -493,7 +494,7 @@ partial class Workspace {
                 }
                 note.Text="正在请求客户接口…";dispatched=true;
                 receiving=true;
-                var reply=await SendCustomerModel(saved,data,stop.Token,receive);
+                var reply=await SendTopicModel(item,"对话",saved,data,stop.Token,receive);
                 receiving=false;
                 if(!await authorized()||!sameConnection()){close();return;}
                 string status;
@@ -830,6 +831,7 @@ partial class Workspace {
                 return current()&&state.Employee==employee;
             };
             CustomerModelResponse response;
+            bool toolContinuation=false;
             while(true){
                 if(meter!=null)meter.Begin();
                 var live=selection.StreamText=selection.UseStream?new StringBuilder():null;
@@ -838,7 +840,8 @@ partial class Workspace {
                         live.Append(fragment);
                         RenderCustomerStreamBubble(owner,item,selection,fragment);
                     });
-                response=await SendCustomerModel(settings,data,stop.Token,receive);
+                response=await SendTopicModel(item,toolContinuation?"工具续发":"对话",settings,data,stop.Token,receive);
+                toolContinuation=true;
                 if(meter!=null)meter.Record(response);
                 if(!await stillAuthorized())return;
                 selection.Latest=response;

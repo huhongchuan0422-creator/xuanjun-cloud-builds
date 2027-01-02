@@ -540,7 +540,9 @@ partial class Workspace {
                     }):null;
                 sent=true;
                 meter.Begin();
-                response=await SendCustomerModel(settings,data,stop.Token,receive);
+                response=!management&&selected!=null?
+                    await SendTopicModel(thread,round==1?"对话":"工具续发",settings,data,stop.Token,receive):
+                    await SendCustomerModel(settings,data,stop.Token,receive);
                 meter.Record(response);
                 await verify();
                 if(!allowTool)break;

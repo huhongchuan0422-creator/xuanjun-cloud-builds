@@ -206,7 +206,7 @@ partial class Workspace {
    bool priced=terms!=null;
    refresh.Content=WalletCopy(refreshing?"正在刷新":signedIn&&(foreign||!priced)?"核对报价":"刷新额度");
    headline.Text=priced?WalletCopy("每份 ¥20 · 到账 ¥100 服务余额"):"";
-   if(foreign&&priced){
+   if(priced){
     var unit=terms.unitFen.Value/100m;
     headline.Text+="\n"+SettingsCopy("参考价")+" "+ReferenceUsdt(unit)+" USDT / "+suffix.Text;
    }
@@ -243,7 +243,7 @@ partial class Workspace {
     !ok?WalletCopy("请输入 1 至 {0} 之间的整数",left??100):
     foreign?WalletCopy("未取得 USDT 报价，暂不能购买。"):
     WalletCopy("实付 ¥{0} · 到账 ¥{1} 服务余额",(terms.unitFen.GetValueOrDefault()*n/100m).ToString("0.##"),(terms.faceFen.GetValueOrDefault()*n/100m).ToString("0.##"));
-   if(foreign&&!refreshing&&ok&&priced){
+   if(!refreshing&&ok&&priced){
     // Convert the entire order once. A display equivalent never becomes a settlement quote.
     var total=terms.unitFen.Value*n/100m;
     summary=SettingsCopy("参考价")+" ¥"+total.ToString("0.##")+" ≈ "+ReferenceUsdt(total)+" USDT · "+summary;

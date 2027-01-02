@@ -111,7 +111,7 @@ partial class Workspace {
             var meter=new CustomerToolMeter(settings.Protocol);
             meter.Begin();
             CustomerModelResponse response;
-            try{response=await SendCustomerModel(settings,payload,token);}
+            try{response=await SendTopicModel(chatThread,"看屏",settings,payload,token);}
             catch(System.Net.WebException){
                 token.ThrowIfCancellationRequested();
                 if(!current())throw new OperationCanceledException();
@@ -1031,7 +1031,7 @@ partial class Workspace {
             notice(String.Format(EnterpriseAccountText("正在直接请求 {0}…"),settings.Model)+(files.Length==0?"":" "+EnterpriseAccountText("附件")+" "+String.Join("、",files.Select(path=>displayNames[path]))));
             sent=true;
             toolMeter.Begin();
-            var response=await SendCustomerModel(settings,data,stop.Token,receive,receiveRequestId:recordProviderRequest);
+            var response=await SendTopicModel(thread,"对话",settings,data,stop.Token,receive,receiveRequestId:recordProviderRequest);
             await Task.Run(()=>toolMeter.Record(response));
             resolved=!nativeText&&!CustomerChatOutcomeUnknown(response,settings.Protocol);
             if(!CustomerChatActive(owner,thread)||state.CustomerModel!=selection||stop.IsCancellationRequested)return;
@@ -1069,7 +1069,7 @@ partial class Workspace {
                     notice("正在将已确认的文本工具结果直接回传给客户接口…");
                     resolved=false;
                     toolMeter.Begin();
-                    response=await SendCustomerModel(verified,data,stop.Token,receive,receiveRequestId:recordProviderRequest);
+                    response=await SendTopicModel(thread,"工具续发",verified,data,stop.Token,receive,receiveRequestId:recordProviderRequest);
                     await Task.Run(()=>toolMeter.Record(response));
                     resolved=!nativeText&&!CustomerChatOutcomeUnknown(response,verified.Protocol);
                     if(!toolCurrent())return;

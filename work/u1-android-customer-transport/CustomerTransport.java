@@ -121,7 +121,7 @@ public final class CustomerTransport {
     public static final class Result {
         public final int status;
         public final byte[] raw;
-        public final boolean stream,complete,hasToolCalls;
+        public final boolean stream,complete,hasToolCalls,toolComplete;
         public final String text,actualModel,finishReason,providerRequestId;
         public final Usage usage;
         Result(int status,byte[] raw,boolean stream,CustomerFrames frames){
@@ -132,6 +132,7 @@ public final class CustomerTransport {
             this.providerRequestId=providerRequestId;
             actualModel=frames.model;finishReason=frames.finish;hasToolCalls=frames.tools;
             complete=status>=200&&status<300&&frames.complete();
+            toolComplete=status>=200&&status<300&&frames.toolComplete();
             text=complete?frames.answer.toString():null;
             usage=frames.usage();
         }

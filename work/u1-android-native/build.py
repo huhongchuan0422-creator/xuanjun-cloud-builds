@@ -65,6 +65,10 @@ def activity():
         else if(pages!=null&&pages.active("chat"))pages.open("chat");
     }''')
     s=replace(s,'        started=false;','        started=false;\n        returningFromWorkspacePermission=workspacePermissionPending;\n        resumingNativeSession=false;\n        if(pages!=null)pages.hideCompany();')
+    s=replace(s,'        leaveView();\n        if(signingOut)login();',
+              '        if(signingOut||pages==null||!pages.toolPicker.open())leaveView();\n        if(signingOut)login();')
+    s=replace(s,'    @Override protected void onDestroy(){leaveView();',
+              '    @Override protected void onDestroy(){if(pages!=null)pages.toolPicker.clear();leaveView();')
     s=replace(s,'        generation++;','        if(pages!=null)pages.closeMeeting();\n        generation++;')
     s=replace(s,'    @Override protected void onStop(){','    @Override protected void onPause(){if(pages!=null)pages.pauseChatDictation();super.onPause();}\n    @Override protected void onStop(){')
     s=replace(s,'        super.onStop();','        if(pages!=null)pages.stopChatDictation();\n        PersonalDrafts.onStop();\n        super.onStop();')
@@ -133,7 +137,11 @@ def activity():
                     }catch(Exception ignored){/* An unavailable keystore must not turn a completed reset into a retry. */}
                     return reset;
                 }''')
-    s=replace(s,'        if(request==2461){','''        if(request==2463){
+    s=replace(s,'        if(request==2461){','''        if(request==2464){
+            if(pages!=null)pages.toolPicker.returned(result==RESULT_OK?data:null,started);
+            return;
+        }
+        if(request==2463){
             if(pages!=null)pages.iconPickerResult(result==RESULT_OK?data:null);
             return;
         }
@@ -249,7 +257,7 @@ def pages():
         java.util.function.Supplier<UnifiedMembership.PrivateAccess> privateAuthority(UnifiedMembership member,EmployeeRole employee,CompanyThread topic);
 ''')
     s=section(s,'    private void dock(){','    // Keep the approved',
-              (ROOT/'WorkspacePages.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceMeeting.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceDictation.java.inc').read_text('utf8')+'\n')
+              (ROOT/'WorkspacePages.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceGoals.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceMeeting.java.inc').read_text('utf8')+'\n'+(ROOT/'WorkspaceDictation.java.inc').read_text('utf8')+'\n')
     s=s.replace('a.requestPermissions(', '((NativeWorkspaceActivity)a).requestWorkspacePermissions(')
     s=section(s,'        case "meeting":','        case "meeting-invite":',
               '        case "meeting":meetingRoomPage();break;\n')
@@ -360,7 +368,7 @@ def pages():
         if("home".equals(id)||"chat".equals(id)){host.rememberCompany(null);host.releaseCompany();}
         if("company".equals(id)&&!restoreCompany())host.rememberCompany("");
         if(!"completed-order".equals(id)''')
-    s=replace(s,'    void clear(){','    void clear(){\n        clearEnterpriseCreation();clearIconPicker();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
+    s=replace(s,'    void clear(){','    void clear(){\n        toolPicker.clear();textToolGrants.clear();clearEnterpriseCreation();clearIconPicker();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
     s=replace(s,'    private void newChat(){','    private void newChat(){\n        conversations.rememberDraft();')
     s=replace(s,'        String target=visits.previous(parent);','''        if(active("meeting"))meetingBackToRoom();
         String target=visits.previous(parent);''')
@@ -650,6 +658,7 @@ def build():
             if source.name not in (NATIVE,PAGES,'MainActivity.java','ReviewActivity.java'):
                 shutil.copyfile(source,tmp/source.name)
         local=['AndroidManifest.xml','UnifiedMembership.java','CustomerTurn.java','CompanyThread.java','DirectReceipt.java','EmployeeRole.java','MessageInbox.java','NativeMeetingSignaling.java','NativeSessionStore.java','ApplicationWorkspace.java']
+        local.extend(['CustomerToolPicker.java','CustomerToolFrames.java'])
         local.append('PersonalDrafts.java')
         local.append('DeliveryBackup.java')
         for f in local:shutil.copyfile(ROOT/f,tmp/f)
@@ -691,7 +700,7 @@ def build():
         apk=next(tmp.glob('Xuanjun-U1-*.apk'))
         name=apk.name.split('-native-qa-')[0]
         with zipfile.ZipFile(tmp/(name+'-native-source.zip'),'w',compression=zipfile.ZIP_DEFLATED) as z:
-            for f in ['build.py','AccountHost.java.inc','WorkspacePages.java.inc','WorkspaceMeeting.java.inc','WorkspaceDictation.java.inc','SessionActivity.java.inc','DeliveryBackupPages.java.inc',*local]:
+            for f in ['build.py','AccountHost.java.inc','WorkspacePages.java.inc','WorkspaceGoals.java.inc','WorkspaceMeeting.java.inc','WorkspaceDictation.java.inc','SessionActivity.java.inc','DeliveryBackupPages.java.inc',*local]:
                 z.write(ROOT/f,f)
             for f in ('MeetingMediaBinding.java','AndroidManifest.xml'):
                 z.write(tmp/f,'generated/'+f)

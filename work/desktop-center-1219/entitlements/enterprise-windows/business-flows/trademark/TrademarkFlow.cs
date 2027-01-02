@@ -304,8 +304,9 @@ namespace Xuanjun.BusinessFlows
                 draft.Clear();
                 draft["mark"]=mark;
                 draft["riskName"]=riskName;
-                draft["riskCode"]=riskCode;
-                draft["riskItems"]=riskItems;
+                if(riskIndex>0){groups[riskIndex].Code=riskCode;groups[riskIndex].Entries=riskItems;}
+                draft["riskCode"]=riskIndex>0?groups[0].Code:riskCode;
+                draft["riskItems"]=riskIndex>0?groups[0].Entries:riskItems;
                 for(int i=0;i<groups.Count;i++){
                     draft["category"+i]=groups[i].Code;
                     draft["items"+i]=groups[i].Entries;
@@ -546,7 +547,7 @@ namespace Xuanjun.BusinessFlows
                         box.Children.Add(counter);
                         Action refreshFees=()=>{
                             var names=new HashSet<string>(selected,StringComparer.Ordinal);
-                            int currentIndex=itemsKey=="RiskItems"?0:Int32.Parse(itemsKey.Substring(5),CultureInfo.InvariantCulture);
+                            int currentIndex=itemsKey=="RiskItems"?riskIndex:Int32.Parse(itemsKey.Substring(5),CultureInfo.InvariantCulture);
                             for(int i=0;i<groups.Count;i++)if(i!=currentIndex&&Category(groups[i].Code)==number)names.UnionWith(Items(groups[i].Entries));
                             counter.Text=Estimate.Breakdown(names.Count);
                         };
@@ -614,8 +615,30 @@ namespace Xuanjun.BusinessFlows
                 var commands=Bar();ButtonOn(commands,current==0?"选择类别":"更换类别",()=>open(true),false);
                 ButtonOn(commands,"选择商品或服务",()=>open(false),false).IsEnabled=current>0;
             }
+            int riskIndex;
+            string earlierResults="";
+            void AcceptCategory(int target){
+                InvalidatePreparation();
+                if(closed||riskIndex>=groups.Count)return;
+                mark=riskName.Trim();
+                groups[riskIndex]=new Group{Code=Category(riskCode).ToString("00"),Entries=String.Join("\n",Items(riskItems))};
+                if(riskIndex>0&&earlierResults=="")riskIndex=0;
+                else{
+                    result=earlierResults+result;
+                    if(++riskIndex==groups.Count){
+                        riskIndex=0;earlierResults="";fromRisk=true;
+                        riskCode=groups[0].Code;riskItems=groups[0].Entries;
+                        SaveDraft();Go(target);return;
+                    }
+                    earlierResults=result+"\n";
+                }
+                riskCode=groups[riskIndex].Code;riskItems=groups[riskIndex].Entries;
+                result="";eligible=checkedRisk=imageVerified=fromRisk=false;
+                SaveDraft();Draw();ScrollToTop();
+            }
             void Risk()
             {
+                if(groups.Count>1)Text("逐类查重 · 第 "+(riskIndex+1)+" / "+groups.Count+" 组"+(earlierResults==""?"":"\n已核对\n"+earlierResults));
                 bool selected=artwork!=null;
                 Text(canImage?(canSearch?"文字与图形查重":"图形查重 · 文字未接通"):(canSearch?"文字查重 · 图形未接通":"填写检查 · 尚未查重"),13,Blue);
                 Text(selected&&canImage?"商标图形初筛":canSearch?"商标注册风险预查":"商标信息填写检查",19);
@@ -624,7 +647,7 @@ namespace Xuanjun.BusinessFlows
                 var output=new TextBlock{TextWrapping=TextWrapping.Wrap,LineHeight=22};
                 var next=new WrapPanel();
                 Action reset=()=>{version++;InvalidatePreparation();fromRisk=eligible=false;result="";checkedRisk=confirm=false;output.Text="";next.Children.Clear();};
-                Field("RiskMark","文字名称",riskName,x=>{riskName=x;reset();});
+                Field("RiskMark","文字名称",riskName,x=>{riskName=x;earlierResults="";reset();});
                 ButtonOn(Bar(),"从图片识别名称",ImportName,false);
                 SelectionFields("RiskCategory","RiskItems",riskCode,riskItems,x=>{riskCode=x;reset();},x=>{riskItems=x;reset();});
                 Text("电子版网上申请（接受电子发文） · 每类 ¥270 含 10 项，超出每项 ¥27。",13,Hint);
@@ -646,18 +669,14 @@ namespace Xuanjun.BusinessFlows
                     if(imageVerified)ButtonOn(next,"核对图形候选并继续",()=>{
                         if(!checkedRisk||Call("scope",null,null)==null||!checkedRisk||!imageVerified||artwork==null)return;
                         if(Items(riskItems).Length==0){note="请填写商品或服务项目后再检查。";Draw();return;}
-                        mark=riskName.Trim();groups.Clear();
-                        groups.Add(new Group{Code=Category(riskCode).ToString("00"),Entries=String.Join("\n",Items(riskItems))});
-                        InvalidatePreparation();SaveDraft();fromRisk=true;Go(0);
+                        AcceptCategory(0);
                     },true);
                     return;
                 }
                 if(!eligible||artwork!=null){output.Text+="\n尚未完成查重。保留本次填写，恢复数据后重新检查。";return;}
-                ButtonOn(next,"继续填写主体",()=>{
+                ButtonOn(next,riskIndex+1<groups.Count?"继续核对下一类":"继续填写主体",()=>{
                     if(!checkedRisk||!eligible||Call("scope",null,null)==null||!checkedRisk||artwork!=null)return;
-                    mark=riskName.Trim();groups.Clear();
-                    groups.Add(new Group{Code=Category(riskCode).ToString("00"),Entries=String.Join("\n",Items(riskItems))});
-                    InvalidatePreparation();SaveDraft();fromRisk=true;Go(Complete()?3:0);
+                    AcceptCategory(Complete()?3:0);
                 },true);
             }
             void ImageSearch(){ImageSearch(null);}
@@ -808,7 +827,7 @@ namespace Xuanjun.BusinessFlows
             void ClearArtwork()
             {
                 version++;
-                fromRisk=eligible=imageVerified=checkedRisk=confirm=false;result="";
+                earlierResults="";fromRisk=eligible=imageVerified=checkedRisk=confirm=false;result="";
                 if(artworkBytes!=null)Array.Clear(artworkBytes,0,artworkBytes.Length);
                 artworkBytes=null;
                 artwork=null;
@@ -953,7 +972,7 @@ namespace Xuanjun.BusinessFlows
                 foreach(var g in groups)
                 {
                     SelectionFields("Category"+i,"Items"+i,g.Code,g.Entries,x=>{g.Code=x;if(groups[0]==g)riskCode=x;fromRisk=false;},x=>{g.Entries=x;if(groups[0]==g)riskItems=x;fromRisk=false;});
-                    if(groups.Count>1) ButtonOn(Bar(),"删除该类别行",()=>{groups.Remove(g);InvalidatePreparation();SaveDraft();fromRisk=false;Draw();});
+                    if(groups.Count>1) ButtonOn(Bar(),"删除该类别行",()=>{groups.Remove(g);riskCode=groups[0].Code;riskItems=groups[0].Entries;InvalidatePreparation();SaveDraft();fromRisk=false;Draw();});
                     i++;
                 }
                 ButtonOn(Bar(),"添加类别",()=>{groups.Add(new Group());InvalidatePreparation();SaveDraft();fromRisk=false;Draw();});

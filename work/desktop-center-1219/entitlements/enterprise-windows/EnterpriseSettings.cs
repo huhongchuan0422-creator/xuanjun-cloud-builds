@@ -59,10 +59,12 @@ partial class Workspace {
     }
     static DateTime BeijingToday(){return DateTime.UtcNow.AddHours(8).Date;}
     static string Yuan(long fen){return "¥"+(fen/100m).ToString("N2",CultureInfo.InvariantCulture);}
-    string StyleUsdtReference(int count){
+    string StyleUsdtReference(int count){return EnterprisePriceReference(990L*count);}
+    string EnterprisePriceReference(long fen,string supplied=null){
+        if(!String.IsNullOrWhiteSpace(supplied))return supplied;
 #if UNIFIED
-        // Round the whole selection once. Only the cashier can quote a payment.
-        return " · "+WalletCopy("参考价")+" \u2066≈ "+ReferenceUsdt(9.90m*count)+" USDT\u2069";
+        // Convert the line total once. A display fallback never becomes an order quote.
+        return fen!=0?" · "+WalletCopy("参考价")+" \u2066≈ "+ReferenceUsdt(fen/100m)+" USDT\u2069":"";
 #else
         return "";
 #endif
@@ -1374,6 +1376,7 @@ partial class Workspace {
             var row=new DockPanel{Margin=new Thickness(0,strong&&!inlineCheckout?4:0,0,0)};
             bool emphasize=strong&&!(inlineCheckout&&seats);
             var value=EnterpriseLabel("",emphasize?17:inlineCheckout?BodySize:brand?14:15,emphasize);
+            value.TextWrapping=TextWrapping.Wrap;
             value.Foreground=emphasize?Ink("#164E9C"):checkoutInk;
             if(strong&&!inlineCheckout)value.MinHeight=24;
             value.TextAlignment=TextAlignment.Right;
@@ -1394,6 +1397,7 @@ partial class Workspace {
         var styleCount=brand?EnterpriseLabel(""):null;
         if(brand)summary.Children.Add(styleCount);
         Func<long,string> facePrice=fen=>fen%100==0?"¥"+(fen/100).ToString("N0",CultureInfo.InvariantCulture):Yuan(fen);
+        Func<long,string,string> displayPrice=(fen,supplied)=>facePrice(fen)+EnterprisePriceReference(fen,supplied);
         TextBlock ownedSeats=null,daysLeft=null,endsOn=null;
         TextBlock ownedLabel=null,daysLabel=null,endsLabel=null;
         if(inlineCheckout&&seats){
@@ -1402,9 +1406,9 @@ partial class Workspace {
             endsOn=summaryRow("新增席位统一到期日",false);endsLabel=priceCaption;
         }
         Func<string> displayUnit=()=>{
-            if(brand)return facePrice(price*styles.Count);
+            if(brand)return displayPrice(price*styles.Count,null);
             if(planPurchase)return "—";
-            var priced=facePrice(price)+estimate;
+            var priced=displayPrice(price,estimate);
             if(inlineCheckout&&enterpriseLanguageIndex==0)
                 return priced+(seats?" / 席 / 30 天":maintenance||service=="geo"?" / 期":" / 件");
             return priced+" · "+CashierText(seats?"每席":maintenance||service=="geo"?"每期":"每件");
@@ -1463,6 +1467,7 @@ partial class Workspace {
         }
         var total=summaryRow("订单金额",true);
         var net=EnterpriseLabel("",BodySize,true);net.TextAlignment=TextAlignment.Right;net.Visibility=Visibility.Collapsed;summary.Children.Add(net);
+        net.TextWrapping=TextWrapping.Wrap;
         var choices=new StackPanel{Margin=new Thickness(20,22,15,7)};
         var none=new RadioButton{Content=WalletBenefitName("none"),GroupName="EnterpriseOrderBenefit",IsChecked=true};
         var coupon=new RadioButton{Content=WalletBenefitName("coupon"),GroupName=none.GroupName,IsEnabled=false};
@@ -1584,8 +1589,8 @@ partial class Workspace {
             var span=read.periodSpans[0];
             bool uniform=read.periodSpans.All(x=>x.baseFee==span.baseFee&&x.billableSeats==span.billableSeats);
             if(!uniform){
-                unitPrice.Text=facePrice(read.baseFee);
-                planSeats.Text=facePrice(read.seatFee);
+                unitPrice.Text=displayPrice(read.baseFee,null);
+                planSeats.Text=displayPrice(read.seatFee,null);
                 return;
             }
             var perPeriod=zh?" / 期":" · "+CashierText("每期");
@@ -1595,32 +1600,34 @@ partial class Workspace {
             }
             // Each unit only uses its own matching catalog display. Rounded unit
             // equivalents cannot be multiplied to derive an order or seat subtotal.
-            unitPrice.Text=facePrice(span.baseFee)+MatchingCycleDisplay(span.baseFee,price,estimate)+perPeriod;
+            unitPrice.Text=displayPrice(span.baseFee,MatchingCycleDisplay(span.baseFee,price,estimate))+perPeriod;
             planSeatsLabel.Text+=zh?"（"+span.billableSeats+" 席，老板不计）":" · "+span.billableSeats;
             long standardSeatRate=0;
             if(read.standardCycleRates!=null)read.standardCycleRates.TryGetValue("seat_add",out standardSeatRate);
-            planSeats.Text=facePrice(read.seatUnitFee)+MatchingCycleDisplay(read.seatUnitFee,standardSeatRate,DisplayEstimate(read.standardCycleUsdt,"seat_add"))+
+            planSeats.Text=displayPrice(read.seatUnitFee,MatchingCycleDisplay(read.seatUnitFee,standardSeatRate,DisplayEstimate(read.standardCycleUsdt,"seat_add")))+
                 (zh?" / 席":" · "+CashierText("每席"))+perPeriod+
-                (zh?"，合计 ":" · ")+facePrice(span.seatFee)+perPeriod;
+                (zh?"，合计 ":" · ")+displayPrice(span.seatFee,null)+perPeriod;
         };
         Action<EnterpriseClient.Item,int> renderQuote=(read,count)=>{
             if(planSeats!=null)showPlanBreakdown(read);
             else if(planPurchase){
                 var prices=read.periodSpans.Select(x=>x.unitPrice).Distinct().ToArray();
-                unitPrice.Text=prices.Length==1?facePrice(prices[0])+" · "+CashierText("每期"):CashierText("按期计费");
-                period.Text=CashierText("基础费")+" "+facePrice(read.baseFee)+" · "+
-                    (seatInfo.Length>0?seatInfo:CashierText("员工席位"))+"　"+facePrice(read.seatFee);
+                unitPrice.Text=prices.Length==1?displayPrice(prices[0],null)+" · "+CashierText("每期"):CashierText("按期计费");
+                period.Text=CashierText("基础费")+" "+displayPrice(read.baseFee,null)+" · "+
+                    (seatInfo.Length>0?seatInfo:CashierText("员工席位"))+"　"+displayPrice(read.seatFee,null);
                 if(enterpriseLanguageIndex==0&&count==1&&read.seats>0&&read.baseFee>0&&read.periodSpans[0].billableSeats==read.seats){
-                    period.Text="含基础费 "+(read.baseFee/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元及 "+read.seats+
-                        " 个员工席位 "+(read.seatFee/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元。";
+                    period.Text="含基础费 "+(read.baseFee/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元"+
+                        EnterprisePriceReference(read.baseFee)+" 及 "+read.seats+" 个员工席位 "+
+                        (read.seatFee/100m).ToString("#,0.##",CultureInfo.InvariantCulture)+" 元"+EnterprisePriceReference(read.seatFee)+"。";
                 }
             }
-            total.Text=facePrice(seats?read.amount:read.price)+(read.couponDeduction==0&&!String.IsNullOrEmpty(read.usdtQuote)?" ≈ "+read.usdtQuote+" USDT":"");
+            var quoted=String.IsNullOrWhiteSpace(read.usdtQuote)?null:" ≈ "+read.usdtQuote+" USDT";
+            total.Text=displayPrice(seats?read.amount:read.price,read.couponDeduction==0?quoted:null);
             if(count==1&&planPurchase&&!inlineCheckout)unitPrice.Text=total.Text+" · "+CashierText("每期");
             if(subtotal!=null){
                 subtotal.Text=total.Text;
-                discount.Text=selectedBenefit()=="none"?WalletBenefitName("none"):Yuan(read.couponDeduction);
-                total.Text=facePrice(read.netFee)+(String.IsNullOrEmpty(read.usdtQuote)?"":" ≈ "+read.usdtQuote+" USDT");
+                discount.Text=selectedBenefit()=="none"?WalletBenefitName("none"):Yuan(read.couponDeduction)+EnterprisePriceReference(read.couponDeduction);
+                total.Text=displayPrice(read.netFee,quoted);
             }
             if(seats){
                 lastSeatDays=read.remainingDays;
@@ -1630,14 +1637,14 @@ partial class Workspace {
             if(subtotal!=null||read.couponDeduction==0&&read.netFee==(seats?read.amount:read.price))hideNet();
             else{
                 reserveNet=true;
-                net.Text=CashierText("待付金额")+"　"+Yuan(read.netFee)+(String.IsNullOrEmpty(read.usdtQuote)?"":"　≈ "+read.usdtQuote+" USDT");
+                net.Text=CashierText("待付金额")+"　"+Yuan(read.netFee)+EnterprisePriceReference(read.netFee,quoted);
                 net.Visibility=Visibility.Visible;
             }
         };
         Action refresh=async()=>{
             int stamp=++version,count=readCount();
             quote=null;confirm.IsEnabled=false;retry.Visibility=Visibility.Collapsed;
-            total.Text=count>0&&!seats&&!maintenance?facePrice(checked(count*price))+(count==1?estimate:""):"—";
+            total.Text=count>0&&!seats&&!maintenance?displayPrice(checked(count*price),count==1?estimate:null):"—";
             if(subtotal!=null){
                 subtotal.Text=total.Text;
                 discount.Text=selectedBenefit()=="none"?WalletBenefitName("none"):"—";
@@ -5027,9 +5034,10 @@ partial class Workspace {
         page.Children.Add(orderCard);
         var orderHeading=EnterpriseLabel(order.subject,SectionSize,true);
         orderHeading.Margin=new Thickness(4,4,4,14);detail.Children.Add(orderHeading);
-        Action<string,string,bool> addLine=(label,value,bold)=>{
+        Action<string,string,bool,long?> addLine=(label,value,bold,fen)=>{
             var line=new DockPanel();
             var amount=EnterpriseLabel(value,bold?DialogSize:BodySize,bold);
+            if(fen.HasValue)StageLocale(()=>amount.Text=value+EnterprisePriceReference(fen.Value));
             amount.Foreground=Ink(bold?"#164E9C":"#18324F");
             amount.TextWrapping=TextWrapping.Wrap;
             if(label!="本期交付"){
@@ -5042,12 +5050,12 @@ partial class Workspace {
             line.Children.Add(amount);detail.Children.Add(line);
         };
 #if UNIFIED
-        addLine("付款企业",UnifiedOwner(account.org),false);
+        addLine("付款企业",UnifiedOwner(account.org),false,null);
 #endif
-        addLine("本期交付",order.summary??"—",false);
-        addLine("本期款",Yuan(order.price),false);
-        addLine("可用抵扣","−"+Yuan(order.couponDeduction),false);
-        addLine("本期应付 · 人民币",Yuan(order.netFee),true);
+        addLine("本期交付",order.summary??"—",false,null);
+        addLine("本期款",Yuan(order.price),false,order.price);
+        addLine("可用抵扣","−"+Yuan(order.couponDeduction),false,-order.couponDeduction);
+        addLine("本期应付 · 人民币",Yuan(order.netFee),true,order.netFee);
         var scope=EnterpriseLabel(order.content??order.summary??order.subject);scope.Visibility=Visibility.Collapsed;
         const string scopeTitle="查看报价和交付范围";
         var scopeMarker=EnterpriseLabel("＋",14);

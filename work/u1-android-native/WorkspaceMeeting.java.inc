@@ -127,6 +127,7 @@
             if(reason!=null){pause(reason);return;}
             int session=generation;
             VoiceTurn owner=new VoiceTurn(entry,selected);
+            owner.usageKind="AI 通话转写";
             mic=owner;
             java.util.function.BooleanSupplier live=()->mic==owner&&session==generation&&ready();
             owner.start(true,progress->{if(live.getAsBoolean())state.setText(progress);},result->{
@@ -164,6 +165,8 @@
                 if(session!=generation||!current())return;
                 changed=false;hangup();companyChatDenied(thread,access.get());
             },thread==null?null:thread.employee);
+            turn.meter=new CustomerTurn.TopicUsage(a,account,thread==null?null:thread.member,entry.localId.toString(),selected);
+            turn.usageKind="AI 通话回答";
             running=turn;
             boolean stream=selected.profile.protocol!=CustomerTransport.Protocol.GEMINI||selected.profile.geminiStream();
             turn.start(new ArrayList<>(entry.messages),phrase,stream,delta->{

@@ -342,7 +342,9 @@ partial class Workspace {
         WatchStage(body,order,start,end,userRange);
         bool confirmed=SameStage(reviewed,order);
         var line=EnterpriseLabel("",BodySize,true);
-        StageLocale(()=>WalletValue(line,order.subject+" · "+order.summary+" · "+EnterpriseAccountText("本期应付")+" ",Yuan(order.netFee)));
+        line.TextWrapping=TextWrapping.Wrap;
+        StageLocale(()=>WalletValue(line,order.subject+" · "+order.summary+" · "+EnterpriseAccountText("本期应付")+" ",
+            Yuan(order.netFee)+EnterprisePriceReference(order.netFee)));
         body.Children.Add(line);
         var number=EnterpriseLabel("");
         StageLocale(()=>WalletValue(number,"",WalletDisplayNumber(order)));

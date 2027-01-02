@@ -165,6 +165,18 @@ partial class Workspace {
         return data;
     }
 
+    async Task<CustomerModelResponse> SendTopicModel(ChatThread origin,string kind,
+            CustomerModelSettings settings,byte[] data,CancellationToken cancellation,
+            Action<string> receive=null,string connectionGroup=null,Action<string> receiveRequestId=null){
+        cancellation.ThrowIfCancellationRequested();
+        var finish=BeginTopicUsage(origin,settings,kind);
+        CustomerModelResponse response=null;
+        try{
+            response=await SendCustomerModel(settings,data,cancellation,receive,connectionGroup,receiveRequestId);
+            return response;
+        }finally{finish(response);}
+    }
+
     static async Task<CustomerModelResponse> SendCustomerModel(CustomerModelSettings settings,byte[] data,
                                                                CancellationToken cancellation,Action<string> receive=null,string connectionGroup=null,
                                                                Action<string> receiveRequestId=null){

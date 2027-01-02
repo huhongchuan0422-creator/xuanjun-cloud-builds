@@ -56,6 +56,8 @@ work/u1-android-native/AndroidManifest.xml
 work/u1-android-native/AndroidNativeMeetingMedia.java
 work/u1-android-native/ApplicationWorkspace.java
 work/u1-android-native/CompanyThread.java
+work/u1-android-native/CustomerToolFrames.java
+work/u1-android-native/CustomerToolPicker.java
 work/u1-android-native/CustomerTurn.java
 work/u1-android-native/DeliveryBackup.java
 work/u1-android-native/DeliveryBackupPages.java.inc
@@ -70,6 +72,7 @@ work/u1-android-native/PersonalDrafts.java
 work/u1-android-native/SessionActivity.java.inc
 work/u1-android-native/UnifiedMembership.java
 work/u1-android-native/WorkspaceDictation.java.inc
+work/u1-android-native/WorkspaceGoals.java.inc
 work/u1-android-native/WorkspaceMeeting.java.inc
 work/u1-android-native/WorkspacePages.java.inc
 work/u1-android-native/build.py

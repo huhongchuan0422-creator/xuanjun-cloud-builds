@@ -220,13 +220,13 @@ partial class Workspace {
                     waiting=true;
                     try{
                         transcript.AppendText("我："+question+"\n");transcript.ScrollToEnd();
-                        var speechSummary=selected.SpeechUsage==null?"":"本话题 · "+selected.SpeechUsage.Summary();
+                        var speechSummary=selected.SpeechUsage==null?"":selected.SpeechUsage.Summary(EnterpriseAccountText);
                         meter.Text=speechSummary;status.Text="正在等待回答…";
                         var turns=selected.Turns;
                         int before=turns.Count;
                         if(corporate)await SendCustomerEnterpriseTurn(item,question,null,true);
                         else await SendCustomerChatTurn(question,null,null,null,true);
-                        if(!closed&&authorized())meter.Text=speechSummary+
+                        if(!closed&&authorized())meter.Text=(selected.SpeechUsage==null?speechSummary:selected.SpeechUsage.Summary(EnterpriseAccountText))+
                             (String.IsNullOrEmpty(selected.Status)?"":"\n"+selected.Status);
                         if(!current(n))return;
                         if(turns.Count!=before+2||turns[before]!=question){

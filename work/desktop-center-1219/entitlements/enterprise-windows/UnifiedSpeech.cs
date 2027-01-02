@@ -17,11 +17,11 @@ partial class Workspace {
         var thread=chatThread;
         var model=CurrentMediaCustomerModel(owner,thread);
         if(model==null){
-            MessageBox.Show(this,"请先在本对话选择可用的语音模型。未开启麦克风。","语音转文字");
+            MessageBox.Show(this,EnterpriseAccountText("请先在本对话选择可用的语音模型。未开启麦克风。"),EnterpriseAccountText("语音转文字"));
             return null;
         }
         if(model.Protocol!=CustomerChatCompletions&&model.Protocol!=CustomerResponses&&model.Protocol!=CustomerGenerateContent){
-            MessageBox.Show(this,"当前连接未提供可用的音频输入。未切换模型，未录音。","语音转文字");
+            MessageBox.Show(this,EnterpriseAccountText("当前连接未提供可用的音频输入。未切换模型，未录音。"),EnterpriseAccountText("语音转文字"));
             return null;
         }
         var selection=thread.Unified.CustomerModel;
@@ -29,16 +29,16 @@ partial class Workspace {
             current()&&UnifiedChatAllowed(thread);
         if(!valid())return null;
         if(consent==null||consent.Thread!=thread||consent.Selection!=selection){
-            var billing=IsFreeEndpoint(model.Endpoint)?"免费算力，不扣 Pro 额度。":"用量归入当前对话，按所选模型及账户计费。";
-            if(MessageBox.Show(this,"将麦克风语音分段发送给 "+model.Model+"（"+
-                CustomerModelEndpoint(model.Endpoint).Authority+"）转写。\n"+billing,
-                "语音转文字",MessageBoxButton.OKCancel,MessageBoxImage.Question,
+            var billing=EnterpriseAccountText(IsFreeEndpoint(model.Endpoint)?"免费算力，不扣 Pro 额度。":"用量归入当前对话，按所选模型及账户计费。");
+            if(MessageBox.Show(this,String.Format(EnterpriseAccountText("将麦克风语音分段发送给 {0}（{1}）转写。"),
+                model.Model,CustomerModelEndpoint(model.Endpoint).Authority)+"\n"+billing,
+                EnterpriseAccountText("语音转文字"),MessageBoxButton.OKCancel,MessageBoxImage.Question,
                 MessageBoxResult.Cancel)!=MessageBoxResult.OK)return null;
         }
         if(!valid()||!SameMeetingCustomerModel(model,CurrentMediaCustomerModel(owner,thread)))return null;
         var run=new PaidSpeech(this,thread,model,valid,onText,onError);
         try{run.Start();}
-        catch(Exception){run.Dispose();onError("无法启动麦克风。");return null;}
+        catch(Exception){run.Dispose();onError(EnterpriseAccountText("无法启动麦克风。"));return null;}
         if(consent!=null){consent.Thread=thread;consent.Selection=selection;}
         return run;
     }
@@ -62,7 +62,7 @@ partial class Workspace {
             mic=new PaidMicrophone(wave=>host.Dispatcher.BeginInvoke(new Action(()=>{
                 if(closed){Array.Clear(wave,0,wave.Length);return;}
                 pending.Enqueue(wave);Pump();
-            })),()=>host.Dispatcher.BeginInvoke(new Action(()=>Fail("麦克风不可用，已停止听写。"))));
+            })),()=>host.Dispatcher.BeginInvoke(new Action(()=>Fail(host.EnterpriseAccountText("麦克风不可用，已停止听写。")))));
             watch=new DispatcherTimer(DispatcherPriority.Normal,host.Dispatcher);
             watch.Interval=TimeSpan.FromMilliseconds(200);
             watch.Tick+=(s,e)=>{if(!valid())Dispose();};
@@ -105,7 +105,7 @@ partial class Workspace {
                             CustomerNativeTextAnswer(reply,model,out detail,false):
                             reply.IsEventStream?CustomerStreamText(reply,model.Model,model.Protocol,out detail,false):
                             CustomerTextAnswer(reply,model.Model,model.Protocol,out detail,false);
-                        if(answer==null){Fail("当前模型未返回完整转写。请核对本次用量。");return;}
+                        if(answer==null){Fail(host.EnterpriseAccountText("当前模型未返回完整转写。请核对本次用量。"));return;}
                         if(!String.IsNullOrWhiteSpace(answer))text(answer);
                     }finally{
                         Array.Clear(wave,0,wave.Length);
@@ -116,8 +116,8 @@ partial class Workspace {
                     var done=completed;bool notify=valid();Dispose();
                     if(notify&&done!=null)done();
                 }
-            }catch(NotSupportedException){Fail("当前模型连接不支持音频输入。");}
-            catch(Exception){Fail("语音转写中断。请核对本次用量，未自动重发。");}
+            }catch(NotSupportedException){Fail(host.EnterpriseAccountText("当前模型连接不支持音频输入。"));}
+            catch(Exception){Fail(host.EnterpriseAccountText("语音转写中断。请核对本次用量，未自动重发。"));}
             finally{busy=false;}
         }
         public void Dispose(){

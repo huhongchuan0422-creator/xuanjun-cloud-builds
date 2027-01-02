@@ -12,8 +12,17 @@ using System.Windows.Documents;
 using System.Windows.Threading;
 
 partial class Workspace {
+    static readonly string[] TopicUsageKinds={"对话","语音转写","工具续发","任务执行","看屏"};
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,SpeechUsageBook> topicUsageBooks=
+        new System.Runtime.CompilerServices.ConditionalWeakTable<ChatThread,SpeechUsageBook>();
     // Only the numeric receipt and correlation metadata are persisted.
     sealed class StoredSpeechReceipt {
+        public string Kind {get;set;}
+        public string Model {get;set;}
+        public string Host {get;set;}
+        public string Protocol {get;set;}
+        public string Profile {get;set;}
+        public bool Free {get;set;}
         public Guid Id {get;set;}
         public long UtcTicks {get;set;}
         public string Reference {get;set;}
@@ -23,8 +32,8 @@ partial class Workspace {
     sealed class SpeechUsageLine {
         internal DateTime Started=DateTime.UtcNow;
         internal Guid Id=Guid.NewGuid();
-        internal string Reference;
-        internal bool Settled;
+        internal string Reference,Kind,Model,Host,Protocol,Profile;
+        internal bool Settled,Free,Conflicted;
         internal Tuple<long,long,long,long> Units;
         internal long? TotalOnly;
         internal decimal? Total {
@@ -33,19 +42,21 @@ partial class Workspace {
                 return (decimal)Units.Item1+Units.Item2+Units.Item3+Units.Item4;
             }
         }
-        public override string ToString(){
-            var detail=Units!=null?"输入 "+Units.Item1+"，输出 "+Units.Item2+
-                (Units.Item3==0?"":"，思考 "+Units.Item3)+(Units.Item4==0?"":"，工具提示 "+Units.Item4)+
-                "，合计 "+Total+" Token":TotalOnly.HasValue?"合计 "+TotalOnly+" Token（未分输入和输出）":
-                Settled?"用量待核":"等待回执";
-            return Started.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+" · 语音转写 · "+detail+
-                "\n本机编号 "+Id.ToString("N")+(String.IsNullOrEmpty(Reference)?"":"\n核对号 "+Reference);
+        internal string Display(Func<string,string> tr){
+            var detail=Units!=null?String.Format(tr("输入 {0}"),Units.Item1)+" · "+String.Format(tr("输出 {0}"),Units.Item2)+
+                (Units.Item3==0?"":" · "+String.Format(tr("思考 {0}"),Units.Item3))+
+                (Units.Item4==0?"":" · "+String.Format(tr("工具提示 {0}"),Units.Item4))+
+                " · "+String.Format(tr("合计 {0} Token"),Total):
+                TotalOnly.HasValue?String.Format(tr("合计 {0} Token（未分输入和输出）"),TotalOnly):
+                tr(Settled?"用量待核":"等待回执");
+            return Started.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+" · "+tr(Kind)+" · "+detail+
+                "\n"+String.Format(tr("本机编号 {0}"),Id.ToString("N"))+
+                (String.IsNullOrEmpty(Reference)?"":"\n"+String.Format(tr("核对号 {0}"),Reference));
         }
     }
     sealed class SpeechUsageBook {
-        internal string Owner,Org,Grant,Room,Revision,Model,Host;
+        internal string Owner,Org,Grant,Room,Revision,Project,Employee;
         internal Guid Thread;
-        internal bool Free;
         internal int Version;
         internal int Known;
         internal decimal Sum;
@@ -53,31 +64,69 @@ partial class Workspace {
         internal string Folder;
         internal bool ReadFailed,WriteFailed;
         internal readonly List<SpeechUsageLine> Rows=new List<SpeechUsageLine>();
-        internal string Summary(){
-            if(Rows.Count==0&&ReadFailed)return "语音转写 · 未能读取本机用量";
+        readonly HashSet<Guid> localIds=new HashSet<Guid>();
+        readonly Dictionary<Tuple<string,string,string,string,string>,SpeechUsageLine> receipts=
+            new Dictionary<Tuple<string,string,string,string,string>,SpeechUsageLine>();
+        internal bool Add(SpeechUsageLine line){
+            if(!localIds.Add(line.Id))return false;
+            Rows.Add(line);
+            if(line.Settled)IndexReceipt(line);
+            return true;
+        }
+        // Keep each original encrypted record on disk. Coalesce only within this
+        // account/topic and the exact provider binding, never on prompt equality.
+        internal void IndexReceipt(SpeechUsageLine line){
+            if(!String.IsNullOrWhiteSpace(line.Reference)){
+                var key=Tuple.Create(line.Profile,line.Host,line.Protocol,line.Model,line.Reference);
+                SpeechUsageLine prior;
+                if(receipts.TryGetValue(key,out prior)){
+                    if(prior==line)return;
+                    Rows.Remove(line);
+                    if(prior.Conflicted)return;
+                    if(prior.Total.HasValue&&line.Total.HasValue&&
+                       (prior.Total!=line.Total||prior.Units!=null&&line.Units!=null&&!prior.Units.Equals(line.Units))){
+                        Sum-=prior.Total.Value;Known--;
+                        prior.Conflicted=true;prior.Units=null;prior.TotalOnly=null;
+                        return;
+                    }
+                    if(!line.Total.HasValue||prior.Units!=null)return;
+                    if(!prior.Total.HasValue){Known++;Sum+=line.Total.Value;}
+                    prior.Units=line.Units;prior.TotalOnly=line.TotalOnly;
+                    return;
+                }
+                receipts.Add(key,line);
+            }
+            if(line.Total.HasValue){Known++;Sum+=line.Total.Value;}
+        }
+        internal readonly HashSet<string> LegacyScopes=new HashSet<string>();
+        internal string Summary(Func<string,string> tr){
+            if(Rows.Count==0&&ReadFailed)return tr("本话题 · 未能读取本机用量");
             var missing=Rows.Count-Known;
-            return "语音转写 "+Rows.Count+" 笔"+
-                (Known==0?"":(missing==0&&!ReadFailed?" · 合计 ":" · 已知小计 ")+Sum+" Token")+
-                (missing==0?"":" · "+missing+" 笔待核")+
-                (ReadFailed?" · 本机记录读取不完整":"")+(WriteFailed?" · 部分用量未保存":"");
+            return String.Format(tr("本话题用量 {0} 笔"),Rows.Count)+
+                (Known==0?"":" · "+String.Format(tr(missing==0&&!ReadFailed?"合计 {0} Token":"已知小计 {0} Token"),Sum))+
+                (missing==0?"":" · "+String.Format(tr("{0} 笔待核"),missing))+
+                (ReadFailed?" · "+tr("本机记录读取不完整"):"")+(WriteFailed?" · "+tr("部分用量未保存"):"");
         }
         internal bool Matches(string owner,ChatThread thread){
             var state=thread.Unified;
             return Owner==owner&&Thread==thread.Id&&Org==state.Org&&Grant==state.Revision&&
-                Room==state.Room&&Revision==state.RoomRevision;
+                Room==state.Room&&Revision==state.RoomRevision&&Project==state.Project&&
+                Employee==(state.Employee==null?null:state.Employee.Id);
         }
-        internal void Bind(CustomerChatSelection selection,ChatThread thread){
+        internal byte[] StorageScope(CustomerChatSelection legacy=null){
             // Server rooms survive recreation of the local chat object. Private chats
             // use the same persisted thread id as saved drafts, never a display title.
-            var bytes=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(new object[]{
-                "Xuanjun/speech-usage/v1",Owner,Org,Grant,Room,Revision,
-                String.IsNullOrEmpty(Room)?Thread.ToString("N"):null,thread.Unified.Project,
-                thread.Unified.Employee==null?null:thread.Unified.Employee.Id,
-                selection.Protocol,selection.Endpoint,selection.Model,selection.Credential}));
-            try{using(var hash=SHA256.Create())Scope=hash.ComputeHash(bytes);}
+            var values=new List<string>{legacy==null?"Xuanjun/topic-usage/v2":"Xuanjun/speech-usage/v1",
+                Owner,Org,Grant,Room,Revision,String.IsNullOrEmpty(Room)?Thread.ToString("N"):null,Project,Employee};
+            // The old credential discriminator is process scoped. Never use it for new persistent paths.
+            if(legacy!=null)values.AddRange(new[]{legacy.Protocol,legacy.Endpoint,legacy.Model,legacy.Credential});
+            var bytes=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(values));
+            try{using(var hash=SHA256.Create())return hash.ComputeHash(bytes);}
             finally{Array.Clear(bytes,0,bytes.Length);}
-            Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "XuanjunU1","SpeechUsage",BitConverter.ToString(Scope));
+        }
+        internal static string StorageFolder(byte[] scope){
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "XuanjunU1","SpeechUsage",BitConverter.ToString(scope));
         }
         internal void Save(SpeechUsageLine line){
             if(Folder==null){WriteFailed=true;return;}
@@ -87,6 +136,7 @@ partial class Workspace {
                 string staging=path+"."+Guid.NewGuid().ToString("N")+".tmp";
                 var parts=line.Units;
                 var receipt=new StoredSpeechReceipt{Id=line.Id,UtcTicks=line.Started.Ticks,
+                    Kind=line.Kind,Model=line.Model,Host=line.Host,Protocol=line.Protocol,Profile=line.Profile,Free=line.Free,
                     Reference=line.Reference,TotalOnly=line.TotalOnly,
                     Units=parts==null?null:new[]{parts.Item1,parts.Item2,parts.Item3,parts.Item4}};
                 var bytes=Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(receipt));
@@ -104,13 +154,13 @@ partial class Workspace {
                 }
             }catch(Exception){WriteFailed=true;}
         }
-        internal List<SpeechUsageLine> Read(out bool incomplete){
+        internal List<SpeechUsageLine> Read(byte[] scope,SpeechUsageLine legacy,out bool incomplete){
             incomplete=false;
             var loaded=new List<SpeechUsageLine>();
             try{
-                foreach(var path in Directory.EnumerateFiles(Folder,"*.bin")){
+                foreach(var path in Directory.EnumerateFiles(StorageFolder(scope),"*.bin")){
                     try{
-                        var bytes=ProtectedData.Unprotect(File.ReadAllBytes(path),Scope,DataProtectionScope.CurrentUser);
+                        var bytes=ProtectedData.Unprotect(File.ReadAllBytes(path),scope,DataProtectionScope.CurrentUser);
                         StoredSpeechReceipt record;
                         try{record=new JavaScriptSerializer().Deserialize<StoredSpeechReceipt>(Encoding.UTF8.GetString(bytes));}
                         finally{Array.Clear(bytes,0,bytes.Length);}
@@ -119,9 +169,19 @@ partial class Workspace {
                                 record.TotalOnly.HasValue||record.Units.Any(v=>v<0))){
                             incomplete=true;continue;
                         }
+                        if(legacy!=null&&record.Kind==null){
+                            record.Kind="语音转写";record.Model=legacy.Model;record.Host=legacy.Host;
+                            record.Protocol=legacy.Protocol;record.Profile=legacy.Profile;record.Free=legacy.Free;
+                        }
+                        if(!TopicUsageKinds.Contains(record.Kind)||String.IsNullOrEmpty(record.Model)||
+                            String.IsNullOrEmpty(record.Host)||String.IsNullOrEmpty(record.Protocol)||String.IsNullOrEmpty(record.Profile)){
+                            incomplete=true;continue;
+                        }
                         var u=record.Units;
                         // A dispatch without a durable response remains unknown. Never resend.
                         loaded.Add(new SpeechUsageLine{Id=record.Id,Started=new DateTime(record.UtcTicks,DateTimeKind.Utc),
+                            Kind=record.Kind,Model=record.Model,Host=record.Host,Protocol=record.Protocol,
+                            Profile=record.Profile,Free=record.Free,
                             Reference=record.Reference,Settled=true,TotalOnly=record.TotalOnly,
                             Units=u==null?null:Tuple.Create(u[0],u[1],u[2],u[3])});
                     }catch(Exception){incomplete=true;}
@@ -130,44 +190,80 @@ partial class Workspace {
             return loaded;
         }
     }
-    async void RestoreSpeechUsage(SpeechUsageBook book){
+    async void RestoreSpeechUsage(SpeechUsageBook book,byte[] scope,SpeechUsageLine legacy=null){
         bool incomplete=false;
         try{
-            var rows=await Task.Run(()=>book.Read(out incomplete));
-            var seen=new HashSet<Guid>(book.Rows.Select(row=>row.Id));
-            foreach(var row in rows){
-                if(!seen.Add(row.Id))continue;
-                book.Rows.Add(row);
-                if(row.Total.HasValue){book.Known++;book.Sum+=row.Total.Value;}
+            var rows=await Task.Run(()=>book.Read(scope,legacy,out incomplete));
+            foreach(var row in rows.OrderBy(value=>value.Started).ThenBy(value=>value.Id)){
+                if(!book.Add(row))continue;
+                if(legacy!=null)book.Save(row);
             }
             book.Rows.Sort((a,b)=>a.Started.CompareTo(b.Started));
         }catch(Exception){incomplete=true;}
-        book.ReadFailed=incomplete;
+        book.ReadFailed|=incomplete;
         book.Version++;
         if(VisibleSpeechUsage()==book)RefreshSpeechUsage();
     }
     SpeechUsageBook SpeechBook(ChatThread thread){
         var selected=thread.Unified.CustomerModel;
-        var book=selected.SpeechUsage;
-        if(book==null||!book.Matches(session.Id,thread)){
+        SpeechUsageBook book;
+        if(!topicUsageBooks.TryGetValue(thread,out book)||!book.Matches(session.Id,thread)){
             book=new SpeechUsageBook{Owner=session.Id,Org=thread.Unified.Org,Grant=thread.Unified.Revision,
                 Room=thread.Unified.Room,Revision=thread.Unified.RoomRevision,Thread=thread.Id,
-                Model=selected.Model,Free=IsFreeEndpoint(selected.Endpoint)};
+                Project=thread.Unified.Project,Employee=thread.Unified.Employee==null?null:thread.Unified.Employee.Id};
+            topicUsageBooks.Remove(thread);
+            topicUsageBooks.Add(thread,book);
+            try{
+                book.Scope=book.StorageScope();
+                book.Folder=SpeechUsageBook.StorageFolder(book.Scope);
+                RestoreSpeechUsage(book,book.Scope);
+            }catch(Exception){book.ReadFailed=true;}
+        }
+        if(selected!=null&&selected.SpeechUsage!=book){
             selected.SpeechUsage=book;
             try{
-                book.Host=CustomerModelEndpoint(selected.Endpoint).Authority;
-                book.Bind(selected,thread);
-                RestoreSpeechUsage(book);
+                var legacy=book.StorageScope(selected);
+                if(book.LegacyScopes.Add(BitConverter.ToString(legacy))&&Directory.Exists(SpeechUsageBook.StorageFolder(legacy))){
+                    var profile=CurrentMediaCustomerModel(session,thread);
+                    if(profile!=null)RestoreSpeechUsage(book,legacy,NewTopicLine(profile,"语音转写"));
+                }
             }catch(Exception){book.ReadFailed=true;}
         }
         return book;
     }
     Action<CustomerModelResponse> BeginSpeechUsage(ChatThread thread,CustomerModelSettings settings){
+        return BeginTopicUsage(thread,settings,"语音转写");
+    }
+    static SpeechUsageLine NewTopicLine(CustomerModelSettings settings,string kind){
+        return new SpeechUsageLine{Kind=kind,Model=settings.Model,Host=CustomerModelEndpoint(settings.Endpoint).Authority,
+            Protocol=settings.Protocol,Profile=CustomerDraftBinding(settings),Free=IsFreeEndpoint(settings.Endpoint)};
+    }
+    bool CanReadTopicUsage(ChatThread thread){
+        if(session==null||String.IsNullOrEmpty(session.Id)||thread==null||thread.Id==Guid.Empty||
+            !UnifiedChatAllowed(thread))return false;
+        if(IsUnifiedEnterprise(thread)&&(account==null||!account.localContent||!HasUnifiedMember(account)||
+            account.org!=thread.Unified.Org||account.grantRevision!=thread.Unified.Revision||
+            unifiedChatIdentity!=account.org))return false;
+        var selected=thread.Unified.CustomerModel;
+        return selected==null||selected.DraftOwner==null||selected.DraftOwner==session.Id;
+    }
+    Action<CustomerModelResponse> BeginTopicUsage(ChatThread thread,CustomerModelSettings settings,string kind){
+        // The task panel has already checked the child profile against its owner's store.
+        // Other calls must match the exact selection rather than a similarly named model.
+        if(!TopicUsageKinds.Contains(kind)||settings==null||String.IsNullOrEmpty(settings.Model)||
+            !CanReadTopicUsage(thread))return ignored=>{};
+        SpeechUsageLine line;
+        try{
+            var selected=thread.Unified.CustomerModel;
+            if(kind!="任务执行"&&(selected==null||settings.Model!=selected.Model||
+                settings.Protocol!=selected.Protocol||settings.Endpoint!=selected.Endpoint||
+                CustomerChatProfileKey(settings)!=selected.Credential))return ignored=>{};
+            line=NewTopicLine(settings,kind);
+        }catch(Exception){return ignored=>{};}
         var book=SpeechBook(thread);
-        var line=new SpeechUsageLine();
         var meter=new CustomerToolMeter(settings.Protocol);
         meter.Begin();
-        book.Rows.Add(line);
+        book.Add(line);
         book.Save(line);
         book.Version++;
         RefreshSpeechUsage();
@@ -181,10 +277,10 @@ partial class Workspace {
                     meter.Record(response);
                     line.Units=meter.Latest;
                     line.TotalOnly=meter.LatestTotalOnly;
-                }catch(FormatException){}catch(OverflowException){}
+                }catch(Exception){line.Units=null;line.TotalOnly=null;}
             }
-            if(line.Total.HasValue){book.Known++;book.Sum+=line.Total.Value;}
             book.Save(line);
+            book.IndexReceipt(line);
             book.Version++;
             if(VisibleSpeechUsage()==book)RefreshSpeechUsage();
         };
@@ -192,13 +288,7 @@ partial class Workspace {
     TextBlock speechUsageHint;
     SpeechUsageBook VisibleSpeechUsage(){
         var thread=chatThread;
-        if(session==null||thread==null||currentView!=labels["assistant"]||!UnifiedChatAllowed(thread))return null;
-        if(IsUnifiedEnterprise(thread)&&(account==null||!account.localContent||!HasUnifiedMember(account)||
-            account.org!=thread.Unified.Org||account.grantRevision!=thread.Unified.Revision||
-            unifiedChatIdentity!=account.org))return null;
-        var selected=thread.Unified.CustomerModel;
-        if(selected==null||String.IsNullOrEmpty(session.Id)||thread.Id==Guid.Empty||
-            selected.DraftOwner!=null&&selected.DraftOwner!=session.Id)return null;
+        if(currentView!=labels["assistant"]||!CanReadTopicUsage(thread))return null;
         var book=SpeechBook(thread);
         return book.Rows.Count!=0||book.ReadFailed?book:null;
     }
@@ -218,20 +308,41 @@ partial class Workspace {
         hint.Inlines.Clear();
         hint.Visibility=book==null?Visibility.Collapsed:Visibility.Visible;
         if(book==null)return;
-        var link=new Hyperlink(new Run(book.Summary()+" · 明细"));
+        var link=new Hyperlink(new Run(book.Summary(EnterpriseAccountText)+" · "+EnterpriseAccountText("明细")));
         link.Click+=(s,e)=>{if(VisibleSpeechUsage()==book)ShowSpeechUsage(book);};
         hint.Inlines.Add(link);
     }
+    string TopicSubtotal(IEnumerable<SpeechUsageLine> source){
+        var rows=source.ToArray();
+        int known=rows.Count(line=>line.Total.HasValue);
+        return String.Format(EnterpriseAccountText("{0} 笔"),rows.Length)+
+            (known==0?"":" · "+String.Format(EnterpriseAccountText(known==rows.Length?"合计 {0} Token":"已知小计 {0} Token"),
+                rows.Sum(line=>line.Total??0m)))+
+            (known==rows.Length?"":" · "+String.Format(EnterpriseAccountText("{0} 笔待核"),rows.Length-known));
+    }
+    IEnumerable<string> TopicDetails(SpeechUsageBook book){
+        foreach(var kind in TopicUsageKinds){
+            var rows=book.Rows.Where(line=>line.Kind==kind).ToArray();
+            if(rows.Length>0)yield return EnterpriseAccountText(kind)+" · "+TopicSubtotal(rows);
+        }
+        var groups=book.Rows.GroupBy(line=>line.Profile);
+        int index=0;
+        foreach(var group in groups){
+            var first=group.First();
+            yield return String.Format(EnterpriseAccountText("连接 {0}"),++index)+" · "+first.Model+" · "+first.Host+
+                (first.Free?" · "+EnterpriseAccountText("免费算力"):"")+"\n"+TopicSubtotal(group);
+            foreach(var row in group.Reverse())yield return row.Display(EnterpriseAccountText);
+        }
+    }
     void ShowSpeechUsage(SpeechUsageBook book){
         var panel=new DockPanel{Margin=new Thickness(16)};
-        var dialog=new Window{Owner=this,Title="本对话语音转写用量",Width=Math.Min(550,SystemParameters.WorkArea.Width),
+        var dialog=new Window{Owner=this,Title=EnterpriseAccountText("本话题用量明细"),Width=Math.Min(550,SystemParameters.WorkArea.Width),
             Height=Math.Min(430,SystemParameters.WorkArea.Height),WindowStartupLocation=WindowStartupLocation.CenterOwner,
             Content=panel,ShowInTaskbar=false};
-        Add(panel,Text(UnifiedOwner(book.Org)+" · "+book.Model+" · "+book.Host+
-            (book.Free?" · 免费算力":""),14,true),Dock.Top);
+        Add(panel,Text(UnifiedOwner(book.Org)+" · "+EnterpriseAccountText("本话题"),14,true),Dock.Top);
         var summary=Text("",13);
         Add(panel,summary,Dock.Top);
-        Add(panel,Text("本机记录的接口用量，实际结算以账单为准。",12),Dock.Bottom);
+        Add(panel,Text(EnterpriseAccountText("本机记录的接口用量，实际结算以账单为准。"),12),Dock.Bottom);
         var list=new ListBox();
         panel.Children.Add(list);
         var watch=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(300)};
@@ -240,8 +351,8 @@ partial class Workspace {
             if(VisibleSpeechUsage()!=book){if(dialog.IsVisible)dialog.Close();return;}
             if(version==book.Version)return;
             version=book.Version;
-            summary.Text=book.Summary();
-            list.ItemsSource=book.Rows.AsEnumerable().Reverse().Select(x=>x.ToString()).ToList();
+            summary.Text=book.Summary(EnterpriseAccountText);
+            list.ItemsSource=TopicDetails(book).ToList();
         };
         watch.Tick+=(s,e)=>refresh();
         refresh();watch.Start();
