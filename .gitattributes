@@ -1,0 +1,8 @@
+/jobs/u1-windows-tools/ci.py -text
+/work/acp-integration/context-mode-stdio-probe.mjs -text
+/work/acp-integration/context_windows.py -text
+/work/acp-integration/desktop_tool_updates.py -text
+/work/acp-integration/family/shared-modules/xj3/windows/local-model.json -text
+/work/acp-integration/family/shared-modules/xj3/windows/local-tools.json -text
+/work/acp-integration/node-v24.19.0-LICENSE.txt -text
+/jobs/u1-windows-tools/public-inputs.txt -text
