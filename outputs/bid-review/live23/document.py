@@ -143,7 +143,7 @@ def build(out,pages,company,sections,answers):
                 d.add_heading('7.2.'+str(i)+'　'+title,3)
                 p(requirement)
                 draft=responses.get(title,'')
-                if draft and draft not in requirement and not draft.startswith('【'):
+                if title not in {'薪资及保险保障','失职责任与损失处理','考核、纪律与换岗','服务要求核对','分类清运与交接管理'} and draft and draft not in requirement and not draft.startswith('【'):
                     p('补充措施（待核）　'+draft)
             h('7.3　接管、退场与人员失职责任')
             p('接管前会同总务科逐楼确认点位、设施、在办事项和责任边界。双方登记数量、状况、遗留问题、处置人和移交日期。首班由主管核验到岗及物品领用情况，异常点位列入首周复查清单。')

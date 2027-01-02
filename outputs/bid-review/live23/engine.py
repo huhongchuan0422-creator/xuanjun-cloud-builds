@@ -24,6 +24,10 @@ def _valid(text, source):
     original = re.sub(r'\s+', '', source)
     if re.search(r'得.{0,3}分|不得分|中标公告|通知书|投标人|合同及|全部满足|投标方|甲方与甲方',flat):return False
     if '谁来' in flat or '院方立即' in flat or re.search(r'(.{10,})，\1',flat):return False
+    if re.search(r'([\u4e00-\u9fff]{7,}).*?\1',flat):
+        return False
+    if re.search(r'由(用工人员|员工|保洁员|院方|采购人|招标人)(?:负责|自行|处理|承担|核实|复核|指定)|无误。$',flat):
+        return False
     if len(flat) < 20 or flat in original:
         return False
     if re.search(r'如何|请根据|作为AI|任务[:：]|[？?]|(.{8,})\1|我方(已|曾|拥有|具备)|我司(已|曾|拥有|具备)', flat):
@@ -68,6 +72,8 @@ def generate(context, sections, progress):
                     if seed[:-1] in tail and not tail.startswith(seed):continue
                 except ValueError:
                     text = ''
+                if title=='薪资及保险保障' and not re.search(r'(人事|财务|项目经理|人力资源)',text):
+                    continue
                 if _valid(text, requirement) and len(text[len(seed):].strip('。'))>=8 and title not in text[len(seed):]:
                     results.append(text)
                     break
