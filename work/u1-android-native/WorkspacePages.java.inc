@@ -1437,7 +1437,7 @@
                 status.setText("正在读取本账号的 Pro 权益…");
                 host.personalProState(state->{
                     if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
-                    status.setText("Pro 对话暂不可用。这里可以查看额度。");
+                    status.setText("Pro 对话暂不可用。这里可以查看额度和授权模型。");
                     org.json.JSONArray grants=state.optJSONArray("grants");
                     boolean usable=false;
                     for(int i=0;i<grants.length();i++){
@@ -1465,6 +1465,34 @@
                     Object pending=state.opt("pendingRequests");
                     if((pending instanceof Integer||pending instanceof Long)&&((Number)pending).longValue()>0)
                         body.addView(text("待核对用量 "+pending+" 笔",13,INK,false),lp(-1,-2,6));
+                    body.addView(text("授权模型",14,INK,true),lp(-1,-2,12));
+                    org.json.JSONArray models=state.optJSONArray("models");
+                    boolean displayedModel=false;
+                    for(int i=0;i<models.length();i++){
+                        org.json.JSONObject model=models.optJSONObject(i);
+                        if(model==null)continue;
+                        String id=proModelLabel(model,"id");
+                        if(id.isEmpty())continue;
+                        String title=proModelLabel(model,"title");
+                        String heading=title.isEmpty()?id:title;
+                        String provider=proModelLabel(model,"provider");
+                        String version=proModelLabel(model,"version");
+                        body.addView(text(heading,14,INK,true),lp(-1,-2,8));
+                        String details=id;
+                        if(!provider.isEmpty())details+=" · "+provider;
+                        if(!version.isEmpty())details+=" · "+version;
+                        if(!details.equals(heading))
+                            body.addView(text(details,13,INK,false),lp(-1,-2,2));
+                        String inputPrice=proModelLabel(model,"inputPrice");
+                        String outputPrice=proModelLabel(model,"outputPrice");
+                        String serviceFee=proModelLabel(model,"serviceFee");
+                        body.addView(text("输入："+(inputPrice.isEmpty()?"未提供":inputPrice)+
+                            "\n输出："+(outputPrice.isEmpty()?"未提供":outputPrice)+
+                            "\n服务费："+(serviceFee.isEmpty()?"未提供":serviceFee),13,INK,false),lp(-1,-2,4));
+                        displayedModel=true;
+                    }
+                    if(!displayedModel)body.addView(text(models.length()==0?"当前没有可用的授权模型。":
+                        "暂未取得可显示的授权模型信息。",14,INK,false),lp(-1,-2,8));
                     body.addView(button("重新读取",false,this),lp(-2,dp(40),10));
                 },()->{
                     if(overlay!=window||!window.isShowing()||!account.getAsBoolean()||!active("chat"))return;
@@ -1477,6 +1505,10 @@
     }
     private static String formatProTokens(long available){
         return java.text.NumberFormat.getIntegerInstance().format(available)+" Token";
+    }
+    private static String proModelLabel(org.json.JSONObject model,String field){
+        Object value=model.opt(field);
+        return value instanceof String&&!((String)value).trim().isEmpty()?(String)value:"";
     }
     private void showPersonalInvite(ConversationList.Entry entry){
         if(!active("chat")||companyThread!=null||entry!=conversations.active||overlayShowing())return;
