@@ -1,0 +1,121 @@
+name: U1 Android QA original signer
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        type: string
+        required: true
+        description: Successful U1 build run ID
+      revision:
+        type: string
+        required: true
+        description: Full approved build commit
+      unsigned_sha256:
+        type: string
+        required: true
+        description: Approved unsigned APK SHA256
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: u1-android-nativeqa-code16
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    environment: u1-android-qa-signing
+    timeout-minutes: 15
+    env:
+      BUILD_RUN: ${{ inputs.build_run }}
+      REVISION: ${{ inputs.revision }}
+      EXPECTED: ${{ inputs.unsigned_sha256 }}
+      ORIGINAL: d69cd641e185bf33b3ec1e7a0e9d27c825cf37480d9c65307f9aedb347f88c66
+      APK: Xuanjun-U1-0.1.16-native-qa-unsigned.apk
+      SIGNED: Xuanjun-U1-0.1.16-native-qa.apk
+    steps:
+      - name: Match the custodian-approved build and source
+        shell: bash
+        env:
+          APPROVED: ${{ vars.U1_APPROVED_BUILD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[1-9][0-9]*$ && "$REVISION" =~ ^[0-9a-f]{40}$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$APPROVED" == "$BUILD_RUN:$REVISION:$EXPECTED" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" > "$RUNNER_TEMP/build.json"
+          jq -e --arg rev "$REVISION" --arg repo "$GITHUB_REPOSITORY" '
+            .head_sha==$rev and .head_repository.full_name==$repo and .conclusion=="success"
+            and (.event=="workflow_dispatch" or .event=="push")' "$RUNNER_TEMP/build.json" >/dev/null
+          echo "attempt=$(jq -r .run_attempt "$RUNNER_TEMP/build.json")" >> "$GITHUB_OUTPUT"
+        id: source
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: jobs/u1-android
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: u1-android-${{ inputs.revision }}-${{ steps.source.outputs.attempt }}
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ github.token }}
+          path: incoming
+      - name: Check unsigned package against both original build receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f jobs/u1-android/verify_signed.py
+          test -f jobs/u1-android/ci.py
+          cd incoming
+          echo "$EXPECTED  $APK" | sha256sum --check -
+          jq -e --arg rev "$REVISION" --arg run "$BUILD_RUN" --arg sha "$EXPECTED" --arg file "$APK" '
+            .product=="u1-android" and .revision==$rev and (.run|tostring)==$run and
+            any(.items[]; .file==$file and .sha256==$sha)' receipt.json >/dev/null
+          jq -e --arg rev "$REVISION" --arg run "$BUILD_RUN" --arg sha "$EXPECTED" --arg file "$APK" '
+            .package=="com.xuanjun.u1.nativeqa" and .versionName=="0.1.16" and (.versionCode|tostring)=="16"
+            and .sourceRevision==$rev and (.run|tostring)==$run and .signing=="unsigned"
+            and .meetingMediaIncluded==true and .apk.file==$file and .apk.sha256==$sha' u1-android.json >/dev/null
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='com.xuanjun.u1.nativeqa' versionCode='16' versionName='0.1.16'" "$RUNNER_TEMP/badging"
+          "$tools/zipalign" -c -P 16 4 "$APK"
+          test -x "$tools/apksigner"
+          mkdir ../verified
+      - name: Sign only with the protected original QA identity
+        shell: bash
+        env:
+          STORE_B64: ${{ secrets.U1_QA_SIGNING_STORE_B64 }}
+          STORE_PASS: ${{ secrets.U1_QA_SIGNING_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.U1_QA_SIGNING_KEY_PASSWORD }}
+          SIGN_ALIAS: ${{ vars.U1_QA_SIGNING_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SIGN_ALIAS" && test -n "$STORE_B64" && test -n "$STORE_PASS" && test -n "$KEY_PASS" || exit 1
+          ks=$(mktemp /dev/shm/u1.XXXXXXXX)
+          trap 'rm -f -- "$ks"' EXIT
+          printf '%s' "$STORE_B64" | base64 --decode > "$ks"
+          unset STORE_B64
+          fingerprint=$(keytool -exportcert -alias "$SIGN_ALIAS" -keystore "$ks" -storepass:env STORE_PASS | sha256sum | cut -d' ' -f1)
+          [[ "$fingerprint" == "$ORIGINAL" ]]
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$ks" --ks-key-alias "$SIGN_ALIAS" \
+            --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --v2-signing-enabled true \
+            --v3-signing-enabled true --v4-signing-enabled false --out "verified/$SIGNED" "incoming/$APK"
+      - name: Verify certificate, signature schemes, payload and lineage of build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 jobs/u1-android/verify_signed.py --unsigned-receipt incoming/u1-android.json \
+            --unsigned-apk "incoming/$APK" --signed-apk "verified/$SIGNED" \
+            --expected-unsigned-sha256 "$EXPECTED" --expected-source-revision "$REVISION" \
+            --expected-build-run "$BUILD_RUN" --out verified/u1-android-signed.json
+          jq -e --arg cert "$ORIGINAL" '.certificateSha256==$cert and .meetingMediaIncluded==true' verified/u1-android-signed.json >/dev/null
+          sha256sum "verified/$SIGNED" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: u1-android-qa-16-${{ github.run_id }}
+          path: |
+            verified/Xuanjun-U1-0.1.16-native-qa.apk
+            verified/u1-android-signed.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
