@@ -1,0 +1,62 @@
+name: Holdem Android signed review
+on:
+  push:
+    tags: [holdem-review-69]
+permissions:
+  contents: read
+jobs:
+  review:
+    environment: holdem-android-review-signing
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare locked SDK
+        shell: pwsh
+        run: |
+          $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools/latest/bin/sdkmanager.bat'
+          & $sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          exit $LASTEXITCODE
+      - name: Build and verify original-signature review APK
+        shell: pwsh
+        env:
+          COACH_REVIEW_KEYSTORE_B64: ${{ secrets.COACH_REVIEW_KEYSTORE_B64 }}
+          HOLDEM_REVIEW_KEY: ${{ secrets.HOLDEM_REVIEW_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$env:COACH_REVIEW_KEYSTORE_B64 -or !$env:HOLDEM_REVIEW_KEY) {
+            throw 'Original Holdem review signing credentials are unavailable'
+          }
+          $env:COACH_REVIEW_KEYSTORE = Join-Path $env:RUNNER_TEMP 'holdem-review.p12'
+          $env:XJ_OUT = Join-Path $env:RUNNER_TEMP 'holdem-review-out'
+          try {
+            [IO.File]::WriteAllBytes($env:COACH_REVIEW_KEYSTORE, [Convert]::FromBase64String($env:COACH_REVIEW_KEYSTORE_B64))
+            Remove-Item Env:COACH_REVIEW_KEYSTORE_B64
+            python jobs/holdem-android/ci.py build
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item -LiteralPath $env:COACH_REVIEW_KEYSTORE -ErrorAction SilentlyContinue
+            Remove-Item Env:HOLDEM_REVIEW_KEY -ErrorAction SilentlyContinue
+          }
+      - name: Check package and receipt
+        shell: pwsh
+        run: |
+          $env:XJ_OUT = Join-Path $env:RUNNER_TEMP 'holdem-review-out'
+          python jobs/holdem-android/ci.py unpack
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $receipt = Get-Content (Join-Path $env:XJ_OUT 'holdem-android.json') -Raw | ConvertFrom-Json
+          if ($receipt.versionCode -ne 69 -or $receipt.version -ne '0.1.68') {
+            throw 'Unexpected Holdem review version'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: holdem-review-69
+          path: |
+            ${{ runner.temp }}/holdem-review-out/HoldemCoach-review.apk
+            ${{ runner.temp }}/holdem-review-out/holdem-android.json
+          if-no-files-found: error
