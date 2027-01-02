@@ -1356,7 +1356,7 @@
             dialog("选模型",body);
         });
         LinearLayout.LayoutParams modelBounds=lp(-2,dp(44),0);
-        if(thread==null)modelBounds.setMarginEnd(dp(10));
+        modelBounds.setMarginEnd(dp(10));
         submission.addView(models,modelBounds);
         TextView send=button("发送",true,()->{});submission.addView(send,lp(-2,dp(44),0));
         status.setMaxLines(3);status.setEllipsize(android.text.TextUtils.TruncateAt.END);
