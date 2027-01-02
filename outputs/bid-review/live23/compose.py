@@ -615,6 +615,10 @@ def _vertical_quote(doc, lines, vals):
         value=vals['投标人名称'] if not rows else vals['合同履行期限'] if field=='服务期' else ''
         if label.strip() in ('付款方式','支付方式','结算方式'): value=vals['付款方式']
         elif label.strip()=='项目内容': value=vals['投标范围']
+        elif label.strip()=='服务方案':value='详见服务方案及逐项响应'
+        elif re.search('投入.*人|负责人姓名',label):value='【待企业提供人员名单及证明】'
+        elif vals.get('_fixed') and label.split('（')[0].strip()==vals['_fixed']:
+            value=format(float(vals['_amount'])/(10000 if '万元' in label else 1),'.10f').rstrip('0').rstrip('.')
         elif re.search('金额|报价|总价|费用',label):value='【待企业核价】'
         rows.append([label.strip(),value+('（注：'+note if note else '')])
     _prose(doc,'\n'.join(lines[:first]),vals)
@@ -833,6 +837,10 @@ def build(out: Path, pages, info, company, answers):
             '投标范围':get('scope','投标范围'),
             '付款方式':get('payment','付款方式'),'合同履行期限':get('duration','合同期限'),'服务质量':get('quality','服务质量'),
             '投标有效期':get('validity','投标有效期')}
+    if info.get('splitQuote'):
+        q=info['splitQuote']
+        vals['_fixed']=q['fixed']
+        vals['_amount']=str(q['price'])
     normalized=[]
     for c in chapters:
         parts=_title_parts(c['title'])

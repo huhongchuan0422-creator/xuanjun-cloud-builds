@@ -65,11 +65,15 @@ def book(out,info,rows):
                 c.alignment=Alignment(wrap_text=True,vertical='center')
                 if c.row==1:
                     c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='1852AA')
+    if info.get('splitQuote'):
+        q=info['splitQuote']
+        w.append([q['fixed'],q['price'],'原件固定金额（元）'])
+        w.append([q['other'],'=IF(ISNUMBER(B3),B3-'+str(q['price'])+',"待核")','分项上限（元）',q['cap']])
     wb.save(out/'核算.xlsx')
 
 def make(out,info,co,state):
     assessed=json.loads((out/'analysis.json').read_text(encoding='utf8'))
-    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
+    info.update({k:assessed[k] for k in ('name','pack','packCode','code','scope','limit','budget','budgetBinding','splitQuote','payment','deadline','validity','duration','quality','joint','buyer','issues','sections','scores','outline','total') if k in assessed})
     raw=json.loads((out/'answers.json').read_text(encoding='utf8'))
     answers=raw['answers']
     if len(answers)!=len(info['sections']):raise ValueError('章节数量不一致')

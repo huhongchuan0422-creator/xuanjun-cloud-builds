@@ -5,6 +5,22 @@ R=Path(__file__).resolve().parent
 sys.path.insert(0,str(R))
 import engine,compose,intake
 
+def split_quote(text,limit):
+    # Require a stated sum, mandatory price and component ceiling that reconcile.
+    if not limit:return None
+    rules=[]
+    for eq in re.finditer(r'(?:投标总价|报价总额|投标报价)=([\u4e00-\u9fff]{2,20})\+([\u4e00-\u9fff]{2,20})(?=[,。;、])',text):
+        for fixed,other in [eq.groups(),eq.groups()[::-1]]:
+            def amounts(pattern):
+                return {Decimal(x)*(10000 if u else 1) for x,u in re.findall(pattern+r'([0-9]+(?:\.[0-9]+)?)(万?)元',text)}
+            prices=amounts(fixed+r'[^。;]{0,16}(?:不可竞争|固定费用|固定金额)[^。;]{0,25}?(?:统一按|统一为|固定为|按)')
+            ceilings=amounts(r'(?:超过?|上限为|最高限价为)'+other.removesuffix('用')+r'用?')
+            if len(prices)==len(ceilings)==1:
+                price,cap=prices.pop(),ceilings.pop()
+                if price+cap==Decimal(str(limit)):
+                    rules.append(dict(fixed=fixed,other=other,price=float(price),cap=float(cap)))
+    return rules[0] if rules and all(x==rules[0] for x in rules) else None
+
 def run(out):
     req=json.loads((out/'request.json').read_text('utf8'))
     public=req.get('public') is True
@@ -24,6 +40,13 @@ def run(out):
     if limit and not any(str(int(x)) in text if x==int(x) else str(x).rstrip('0') in text for x in (Decimal(str(limit)),Decimal(str(limit))/10000)):
         issues.append('无法核实限价，须对照原件或补遗')
         info['limit']=None
+    info['splitQuote']=split_quote(text,info.get('limit'))
+    if info.get('payment'):
+        terms=[]
+        for line in info['payment'].splitlines():
+            if terms and norm(''.join(terms)+line) not in text:break
+            terms.append(line)
+        info['payment']=''.join(terms)
     budget=info.get('budget')
     if budget and not any(format(x.normalize(),'f') in text for x in (Decimal(str(budget)),Decimal(str(budget))/10000)):
         issues.append('预算金额待核')
