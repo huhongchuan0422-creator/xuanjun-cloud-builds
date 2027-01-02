@@ -1,0 +1,14 @@
+name: U1 QA meeting media prerequisite
+on:
+  push:
+    branches: [qa/u1-windows-media-132]
+    paths:
+      - '.github/workflows/u1-windows-media-132.yml'
+permissions:
+  contents: read
+jobs:
+  media:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: u1-windows-media
+      platform: windows-2022

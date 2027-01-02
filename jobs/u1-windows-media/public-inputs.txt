@@ -1,0 +1,9 @@
+jobs/u1-windows-media/ci.py
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/MeetingCameraSource.cs
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/MeetingVideoTransport.cs
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/MfH264Codec.cs
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/Program.cs
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/THIRD-PARTY-NOTICES.txt
+work/desktop-center-1219/entitlements/enterprise-windows/native-meeting/XuanjunMeetingMedia.csproj
+work/desktop-center-1219/entitlements/enterprise-windows/u1_media.py
+work/four-client-handoff/u1-223/meeting-mic-media/u1-meeting-packages.lock.json
