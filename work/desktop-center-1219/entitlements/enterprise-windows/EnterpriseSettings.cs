@@ -76,6 +76,20 @@ partial class Workspace {
     static string UnitEstimate(EnterpriseClient.Item catalog,string service){
         return DisplayEstimate(catalog.unitUsdtQuotes,service);
     }
+    static bool HasServiceRightsSnapshot(EnterpriseClient.Item data){
+        return data!=null&&data.rightsAvailable!=false&&data.items!=null;
+    }
+    static bool ServicePurchaseAllowed(EnterpriseClient.Item data){
+        // Legacy writable catalogs predate availability flags and list prices.
+        return data.readOnly!=true&&(data.canPurchase==true||
+            (data.canPurchase==null&&data.readOnly==null&&data.pricesAvailable==null&&data.listPrices==null&&
+             data.rightsAvailable==null&&data.applicationsAvailable==null&&data.planAvailable==null));
+    }
+    string ServiceListPrice(EnterpriseClient.Item data,string key){
+        long fen;
+        if(data==null||data.listPrices==null||!data.listPrices.TryGetValue(key,out fen)||fen<=0)return "";
+        return CashierText("原价")+" "+Yuan(fen)+DisplayEstimate(data.listUsdtReferences,key);
+    }
     static string CycleRateText(EnterpriseClient.Item catalog,string service,bool dual){
         long amount;
         if(catalog==null||catalog.standardCycleRates==null||
@@ -136,7 +150,8 @@ partial class Workspace {
                 table.Children.Add(new Border{Child=line,BorderBrush=Ink("#E1E9F3"),BorderThickness=new Thickness(0,0,0,1),SnapsToDevicePixels=true});
             };
             append(new[]{"申请编号","受理编号","项目","申请时间","办理状态","状态更新时间","官方查询"},true,"");
-            foreach(var entry in services==null?new EnterpriseClient.Item[0]:services.items??new EnterpriseClient.Item[0]){
+            if(!HasServiceRightsSnapshot(services))lookupLabels.Add(()=>hint.Text=CashierText("暂未取得企业服务记录，请稍后重试。"));
+            foreach(var entry in HasServiceRightsSnapshot(services)?services.items:new EnterpriseClient.Item[0]){
                 if(entry==null)continue;
                 if(entry.service=="copyright"||entry.service=="trademark"){
                     EnterpriseClient.Item receipt=null;
@@ -353,7 +368,7 @@ partial class Workspace {
             try{
                 records=await enterprise.Send(new{action="services"});
                 if(account!=owner||!routeCurrent())return;
-                if(records!=null&&records.caseStatusAvailable&&records.items!=null){
+                if(HasServiceRightsSnapshot(records)&&records.caseStatusAvailable){
                     foreach(var order in records.items){
                         if(!routeCurrent())return;
                         if(MaterialLookupCells(records,order,null)==null||order.state=="refunded")continue;
@@ -379,7 +394,7 @@ partial class Workspace {
             }catch(UnauthorizedAccessException){throw;}
             catch(System.Net.WebException){receipts.Clear();}
             if(account!=owner||!routeCurrent())return;
-            ReconcileMaterialDrafts(records);
+            if(HasServiceRightsSnapshot(records))ReconcileMaterialDrafts(records);
             await EnterpriseLookup(records,receipts);
             return;
         }
@@ -388,10 +403,14 @@ partial class Workspace {
         RenderEnterpriseServices(selected,data,revision);
     }
     void RenderEnterpriseServices(string selected,EnterpriseClient.Item data,int revision){
-        ReconcileMaterialDrafts(data);
+        if(data==null)data=new EnterpriseClient.Item{readOnly=true,pricesAvailable=false};
+        bool rightsKnown=HasServiceRightsSnapshot(data);
+        if(rightsKnown)ReconcileMaterialDrafts(data);
         long price=0;
-        var items=data.items??new EnterpriseClient.Item[0];
-        bool priced=data.prices!=null && data.prices.TryGetValue(selected,out price) && price>0;
+        var items=rightsKnown?data.items:new EnterpriseClient.Item[0];
+        bool published=data.pricesAvailable!=false&&data.prices!=null&&data.prices.TryGetValue(selected,out price)&&price>0;
+        bool purchaseAllowed=ServicePurchaseAllowed(data);
+        bool priced=published&&purchaseAllowed;
         var body=AccountPage(BusinessName(selected));
         var labels=new List<Action>();
         Func<string> serviceCaption=()=>EnterpriseNavigationText(BusinessName(selected))??BusinessName(selected);
@@ -409,10 +428,11 @@ partial class Workspace {
         actions.Children.Add(reload);
         labels.Add(()=>reload.Content=EnterpriseAccountText("刷新"));
         if(selected=="maintenance"){
-            Action<string,int,bool> addText=(key,size,bold)=>{
-                var label=EnterpriseLabel("",size,bold);
+            Action<Func<string>> addText=translate=>{
+                var label=EnterpriseLabel("",BodySize,false);
+                label.TextWrapping=TextWrapping.Wrap;
                 body.Children.Add(label);
-                labels.Add(()=>label.Text=EnterpriseAccountText(key));
+                labels.Add(()=>label.Text=translate());
             };
             var intro=EnterpriseLabel("");
             labels.Add(()=>intro.Text=enterpriseLanguageIndex==0?"企业版使用费按服务周期计收。":EnterpriseAccountText("企业版系统维护"));
@@ -446,14 +466,18 @@ partial class Workspace {
             body.Children.Add(actions);
             bool planVisible=account.role=="admin";
             long baseRate=0,seatRate=0;
-            bool hasBase=data.standardCycleRates!=null&&data.standardCycleRates.TryGetValue("maintenance",out baseRate)&&baseRate>0;
-            bool hasSeat=data.standardCycleRates!=null&&data.standardCycleRates.TryGetValue("seat_add",out seatRate)&&seatRate>0;
+            bool planKnown=data.planAvailable!=false&&(data.planAvailable==null||data.enterprisePlan!=null);
+            bool hasBase=purchaseAllowed&&planKnown&&data.standardCycleRates!=null&&data.standardCycleRates.TryGetValue("maintenance",out baseRate)&&baseRate>0;
+            bool hasSeat=purchaseAllowed&&planKnown&&data.standardCycleRates!=null&&data.standardCycleRates.TryGetValue("seat_add",out seatRate)&&seatRate>0;
+            if(!planKnown)addText(()=>CashierText("暂未取得企业服务计划。"));
+            if(!purchaseAllowed)addText(()=>CashierText("仅供查看，暂未开放购买。"));
             Action<Button,bool> requireRate=(button,available)=>{
                 button.IsEnabled=available;
                 if(available)return;
                 button.Opacity=.58;
                 ToolTipService.SetShowOnDisabled(button,true);
-                labels.Add(()=>button.ToolTip=InvitationText("服务价格暂不可用，点击服务可重试。"));
+                labels.Add(()=>button.ToolTip=!purchaseAllowed?CashierText("仅供查看，暂未开放购买。"):
+                    !planKnown?CashierText("暂未取得企业服务计划。"):InvitationText("服务价格暂不可用，点击服务可重试。"));
             };
             if(planVisible){
                 var buyMaintenance=EnterprisePrimary("",()=>{
@@ -480,9 +504,9 @@ partial class Workspace {
                 addSeats.BorderBrush=Ink("#B9CCE3");addSeats.Foreground=Ink("#18324F");
                 labels.Add(()=>addSeats.Content=enterpriseLanguageIndex==0?"增购席位":MeetingText("查看增购报价"));
                 actions.Children.Insert(planVisible?1:0,addSeats);
-                actions.Children.Remove(reload);
+                if(hasBase&&hasSeat&&data.applicationsAvailable!=false&&data.applications!=null)actions.Children.Remove(reload);
             }
-            var offers=data.applications??new EnterpriseClient.Item[0];
+            var offers=data.applicationsAvailable==false?new EnterpriseClient.Item[0]:data.applications??new EnterpriseClient.Item[0];
             foreach(var offer in offers){
                 string state=offer.mode=="buyout"?"已买断":offer.active?"服务中":offer.price>0?"未开通":"价格待配置";
                 var offerLabel=EnterpriseLabel("",SectionSize,true);
@@ -491,7 +515,7 @@ partial class Workspace {
                     string amount=offer.price>0?" · "+String.Format(EnterpriseAccountText("{0} / 30 天"),Yuan(offer.price)):"";
                     offerLabel.Text=(offer.name??offer.subject)+amount+" · "+EnterpriseAccountText(state);
                 });
-                if(!offer.active&&offer.price>0){
+                if(purchaseAllowed&&!offer.active&&offer.price>0){
                     var activate=EnterprisePrimary("",()=>ServiceDialog(selected,offer.price,offer.subject));
                     body.Children.Add(activate);
                     labels.Add(()=>activate.Content=EnterpriseAccountText("开通"));
@@ -502,7 +526,8 @@ partial class Workspace {
                     labels.Add(()=>access.Content=EnterpriseAccountText("应用成员权限"));
                 }
             }
-            if(offers.Length==0&&!priced)addText("暂无已配置的维护服务。",BodySize,false);
+            if(data.applicationsAvailable==false||data.applications==null)addText(()=>CashierText("暂未取得企业应用列表。"));
+            else if(offers.Length==0&&!priced)addText(()=>EnterpriseAccountText("暂无已配置的维护服务。"));
         }else{
             body.Children[0].Visibility=body.Children[1].Visibility=Visibility.Collapsed;
             var paths=serviceCards=new Grid{Margin=new Thickness(0,0,0,14)};
@@ -518,6 +543,19 @@ partial class Workspace {
             owned.Children.Add(leftTitle);
             purchase.Children.Add(rightTitle);
             bool geo=selected=="geo";
+            Func<string> catalogPrice=()=>{
+                string original=ServiceListPrice(data,selected);
+                string unit=CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}");
+                return String.IsNullOrEmpty(original)?"":String.Format(unit,original)+"\n";
+            };
+            Func<string> unavailablePrice=()=>{
+                string text=catalogPrice();
+                if(published)text+=String.Format(CashierText(geo?"每品牌 30 天 · {0}":"每件 · {0}"),
+                    CashierText("已发布价")+" "+Yuan(price)+UnitEstimate(data,selected))+"\n";
+                if(text.Length>0&&(selected=="patent"||selected=="trademark"))text+=CashierText("官费另计")+"\n";
+                return text+(data.pricesAvailable==false||data.prices==null?CashierText("暂未取得已发布价，请刷新。"):
+                    published?CashierText("仅供查看，暂未开放购买。"):CashierText("暂无可购买的报价。"));
+            };
             var rights=items.Where(x=>x.service==selected&&!String.IsNullOrWhiteSpace(x.reference)&&
                 (geo ? x.state=="active"&&x.expires.HasValue : x.state=="available"&&x.remaining>0)).ToArray();
             var summary=EnterpriseLabel("",BodySize);
@@ -528,6 +566,8 @@ partial class Workspace {
             labels.Add(()=>{
                 leftTitle.Text=CashierText(geo?"已购服务":"使用已有权益");
                 rightTitle.Text=CashierText(geo?"续购服务":"增购申请次数");
+                if(!purchaseAllowed)rightTitle.Text=EnterpriseAccountText("服务费");
+                if(!rightsKnown){summary.Text=CashierText("暂未取得企业服务权益。");return;}
                 summary.Text=geo?String.Join("\n",rights.Select(r=>(rights.Length>1?r.subject+" · ":"")+EnterpriseGeoTerm(r))):
                     String.Format(CashierText("{0} 件"),count);
                 if(geo&&rights.Length==0)summary.Text="—";
@@ -570,22 +610,26 @@ partial class Workspace {
                         priceLine.Text="¥"+(price/100m).ToString("0.##",CultureInfo.InvariantCulture)+estimate+(geo?" / 30 天":" / 件");
                     }
                     if(selected=="patent"||selected=="trademark")priceLine.Text+=" · "+CashierText("官费另计");
+                    priceLine.Text=catalogPrice()+priceLine.Text;
                     explanation.Visibility=String.IsNullOrEmpty(explanation.Text)?Visibility.Collapsed:Visibility.Visible;
                 });
             }else{
                 var empty=EnterpriseLabel("",BodySize);
                 purchase.Children.Add(empty);
-                labels.Add(()=>empty.Text=CashierText("暂无可购买的报价。"));
+                empty.TextWrapping=TextWrapping.Wrap;
+                labels.Add(()=>empty.Text=unavailablePrice());
             }
-            if(rights.Length==0&&selected=="patent"){
+            if(rightsKnown&&rights.Length==0&&selected=="patent"){
                 paths.Children.Clear();
                 paths.Margin=new Thickness(0,14,0,10);
                 var fees=ServicePath(paths,0);
                 var emptyCard=ServicePath(paths,1);
-                fees.Children.Add(EnterpriseLabel("服务费"));
+                var serviceFee=EnterpriseLabel("");
+                fees.Children.Add(serviceFee);
+                labels.Add(()=>serviceFee.Text=EnterpriseAccountText("服务费"));
                 var patentPrice=EnterpriseLabel("",SectionSize,true);
                 Action updatePatentPrice=()=>{
-                    if(!priced){patentPrice.Text=CashierText("暂无可购买的报价。");return;}
+                    if(!priced){patentPrice.Text=unavailablePrice();return;}
                     string quote="¥"+(price/100m).ToString("0.##",CultureInfo.InvariantCulture)+UnitEstimate(data,selected)+" / 件";
                     string governmentFee=CashierText("官费另计");
                     string text=quote+" · "+governmentFee;
@@ -598,14 +642,22 @@ partial class Workspace {
                         if(unwrapped.DesiredSize.Width>patentPrice.ActualWidth)
                             displayed=quote+" ·\u2060 \u2060官\u2060费\u2060另\u2060计";
                     }
+                    displayed=catalogPrice()+displayed;
+                    text=catalogPrice()+text;
                     if(patentPrice.Text!=displayed)patentPrice.Text=displayed;
                     System.Windows.Automation.AutomationProperties.SetName(patentPrice,text);
                 };
                 labels.Add(updatePatentPrice);
                 patentPrice.SizeChanged+=(sender,args)=>{if(args.WidthChanged)updatePatentPrice();};
                 fees.Children.Add(patentPrice);
-                emptyCard.Children.Add(EnterpriseLabel("可用权益"));
-                emptyCard.Children.Add(EnterpriseLabel("暂无可用",SectionSize,true));
+                var benefitsTitle=EnterpriseLabel("");
+                var benefitsEmpty=EnterpriseLabel("",SectionSize,true);
+                emptyCard.Children.Add(benefitsTitle);
+                emptyCard.Children.Add(benefitsEmpty);
+                labels.Add(()=>{
+                    benefitsTitle.Text=CashierText("可用权益");
+                    benefitsEmpty.Text=CashierText("暂无可用");
+                });
                 foreach(var card in new[]{fees,emptyCard}){
                     var caption=(TextBlock)card.Children[0];caption.Foreground=Ink("#18324F");
                     caption.Margin=new Thickness(4,4,4,1);
@@ -616,6 +668,7 @@ partial class Workspace {
                 }else body.Children.Add(actions);
             }
         }
+        if(selected!="maintenance"&&actions.Parent==null&&(!rightsKnown||!priced))body.Children.Add(actions);
         foreach(var row in items){
             if(row.service!=selected)continue;
             var item=row;
@@ -746,7 +799,7 @@ partial class Workspace {
                 bool orderInvalidated=false;
                 Func<EnterpriseClient.Item,bool> verifyOrder=latest=>{
                     if(revision!=enterprise.SessionRevision||!line.IsLoaded)return false;
-                    if(latest==null||latest.items==null)return false;
+                    if(!HasServiceRightsSnapshot(latest))return false;
                     var found=SingleMaterialOrder(latest,item.reference);
                     if(found!=null&&found.service==item.service&&new MaterialDraft(item).Matches(found))return true;
                     ForgetMaterialDraft(Tuple.Create(item.service,item.reference));
@@ -777,7 +830,7 @@ partial class Workspace {
                             try{
                                 if(!submitting&&IsActive&&line.IsVisible&&openMaterials.Visibility==Visibility.Collapsed){
                                     var latest=await enterprise.Send(new{action="services"});
-                                    if(!submitting&&latest!=null&&latest.items!=null&&line.IsLoaded&&
+                                    if(!submitting&&HasServiceRightsSnapshot(latest)&&line.IsLoaded&&
                                        revision==enterprise.SessionRevision&&
                                        !(awaitingReceipt&&fieldPreparation!=null&&IsRegistrationTransition(item,latest))&&
                                        !verifyOrder(latest))
@@ -814,7 +867,7 @@ partial class Workspace {
                     catch(UnauthorizedAccessException){throw;}
                     catch(OperationCanceledException){throw;}
                     catch(Exception){return;}
-                    if(revision!=enterprise.SessionRevision||!line.IsLoaded||latest==null||latest.items==null)return;
+                    if(revision!=enterprise.SessionRevision||!line.IsLoaded||!HasServiceRightsSnapshot(latest))return;
                     var found=SingleMaterialOrder(latest,item.reference);
                     if(found==null||found.service!=item.service||found.paid_at!=item.paid_at||
                        found.projectId!=item.projectId||found.grantRevision!=item.grantRevision||

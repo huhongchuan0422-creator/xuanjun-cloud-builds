@@ -218,8 +218,152 @@ partial class Workspace {
  }
 #if UNIFIED
  Border visibleAccessCard;
+ sealed partial class CenterSession {
+  public void ResetFromMail(string token,string password){
+   var receipt=Call<System.Collections.Generic.Dictionary<string,object>>("reset",new{token,password});
+   object changed;
+   if(receipt==null||!receipt.TryGetValue("reset",out changed)||!Object.Equals(changed,true))
+    throw new System.IO.InvalidDataException();
+  }
+ }
+ void ResetAccess(string address,Action<string,string,string> done,Panel target,bool requested,Action<string> resetCompleted){
+  var host=target??panel;
+  var root=new StackPanel();
+  var card=LoginCard(root);
+  host.Children.Add(card);
+  var api=new CenterSession();
+  var title=Text("",26,true);
+  title.Margin=new Thickness(9,6,4,4);
+  var email=new TextBox{Name="AccessEmail",Text=address};
+  var code=new PasswordBox{Name="AccessCode",MaxLength=512};
+  var password=new PasswordBox{Name="AccessPassword",MaxLength=128};
+  var repeat=new PasswordBox{Name="AccessRepeat",MaxLength=128};
+  foreach(Control field in new Control[]{email,code,password,repeat}){
+   field.Padding=new Thickness(10,6,10,6);field.MinHeight=35;
+   field.Margin=new Thickness(2,1,2,1);field.BorderBrush=Ink("#aab1bd");
+  }
+  var status=Text("");
+  int step=0;
+  string notice="";
+  var nextMail=DateTime.MinValue;
+  Action clearPasswords=()=>{password.Clear();repeat.Clear();};
+  Action clear=()=>{code.Clear();clearPasswords();};
+  Action<string> showNotice=key=>{
+   notice=key;
+   status.Text=key==""?"":SettingsCopy(key);
+   status.Visibility=key==""?Visibility.Collapsed:Visibility.Visible;
+  };
+  var send=Primary("",()=>{});send.Name="AccessSend";
+  var existing=Btn("",()=>{});existing.Name="AccessExistingCode";
+  var advance=Primary("",()=>{});advance.Name="AccessNext";
+  var previous=Btn("",()=>{});previous.Name="AccessPrevious";
+  var submit=Primary("",()=>{});submit.Name="AccessSubmit";
+  var back=Btn("",()=>{});back.Name="AccessReturn";
+  foreach(var button in new[]{send,existing,advance,previous,submit,back}){
+   bool primary=button==send||button==advance||button==submit;
+   button.Template=FlatLoginButton;button.Padding=new Thickness(12,5,12,5);
+   button.MinHeight=34;button.Margin=new Thickness(4,4,4,3);
+   button.BorderBrush=Ink(primary?"#a2b6e9":"#dce8ff");
+   if(primary)button.Background=Ink("#2056df");
+  }
+  Action<Control,string> fieldRow=(field,key)=>{
+   var label=SettingsCopy(key);
+   System.Windows.Automation.AutomationProperties.SetName(field,label);
+   root.Children.Add(Text(label));root.Children.Add(field);
+  };
+  var options=new WrapPanel();
+  Action render=()=>{
+   options.Children.Clear();
+   root.Children.Clear();
+   title.Text=SettingsCopy(step==0?"忘记密码":step==1?"输入重置码":step==2?"重设密码":"密码重设完成");
+   root.Children.Add(title);
+   if(step==0){
+    root.Children.Add(Text(SettingsCopy("重设后，原登录会话将失效。")));
+    fieldRow(email,"注册邮箱");
+    send.Content=SettingsCopy("继续，获取验证码");existing.Content=SettingsCopy("已有重置码");
+    options.Children.Add(send);options.Children.Add(existing);
+   }else if(step==1){
+    root.Children.Add(Text(email.Text.Trim()));
+    fieldRow(code,"邮件中的重置码");
+    // This endpoint consumes the reset code only together with the new password.
+    root.Children.Add(Text(SettingsCopy("重设时会一并验证邮件中的重置码。")));
+    advance.Content=SettingsCopy("下一步");options.Children.Add(advance);
+   }else if(step==2){
+    fieldRow(password,"新密码（8 至 128 个字符）");fieldRow(repeat,"确认新密码");
+    submit.Content=SettingsCopy("确认重设");options.Children.Add(submit);
+   }else root.Children.Add(Text(SettingsCopy("密码已更新，请重新登录。")));
+   if(step==1||step==2){previous.Content=SettingsCopy("上一步");options.Children.Add(previous);}
+   back.Content=SettingsCopy(requested&&step<3?"返回设置":"返回登录");
+   showNotice(notice);root.Children.Add(status);root.Children.Add(options);root.Children.Add(back);
+   scroll.ScrollToTop();
+  };
+  Action<int,string> move=(to,message)=>{
+   step=to;notice=message;render();
+   if(step==0)email.Focus();else if(step==1)code.Focus();else if(step==2)password.Focus();else back.Focus();
+  };
+  Func<bool> validEmail=()=>{
+   if(email.Text.Trim().Contains("@"))return true;
+   showNotice("请输入邮箱地址");email.Focus();return false;
+  };
+  Func<bool,Task> perform=async completing=>{
+   if(!root.IsEnabled||!card.IsLoaded||step!=(completing?2:0)||!validEmail())return;
+   if(!completing&&DateTime.UtcNow<nextMail){showNotice("请稍后再发送，或使用已收到的邮件。");return;}
+   string mail=email.Text.Trim(),token=code.Password.Trim(),secret=password.Password;
+   if(completing&&(secret.Length<8||secret!=repeat.Password)){
+    showNotice("请确认两次密码一致，且至少 8 个字符。");return;
+   }
+   root.IsEnabled=false;showNotice("正在处理…");
+   try{
+    if(!completing){
+     await Task.Run(()=>api.SendCode(true,mail));
+     if(!card.IsLoaded)return;
+     nextMail=DateTime.UtcNow.AddSeconds(60);
+     move(1,"如该邮箱可用于找回密码，请查收验证码。");
+    }else{
+     await Task.Run(()=>api.ResetFromMail(token,secret));
+     if(!card.IsLoaded)return;
+     clear();
+     if(resetCompleted!=null)resetCompleted(mail);
+     move(3,"");
+    }
+   }catch(CenterSession.Throttled){showNotice("操作频繁，请稍后再试。");}
+   catch(CenterSession.Expired){
+    if(completing){clear();move(1,"重设未通过，请核对最新邮件和填写的信息。");}
+    else showNotice("未能发送，请核对邮箱或稍后重试。");
+   }catch{
+    if(completing){clear();move(1,"重设结果未确认，请先尝试登录。");}
+    else showNotice("未确认发送结果，请检查网络和收件箱。");
+   }finally{root.IsEnabled=true;token=secret=null;}
+  };
+  send.Click+=async(s,e)=>await perform(false);
+  existing.Click+=(s,e)=>{if(validEmail())move(1,"");};
+  advance.Click+=(s,e)=>{
+   if(String.IsNullOrWhiteSpace(code.Password)){showNotice("请填写邮件中的重置码。");return;}
+   move(2,"");
+  };
+  previous.Click+=(s,e)=>{if(step==1)clear();else clearPasswords();move(step-1,"");};
+  submit.Click+=async(s,e)=>await perform(true);
+  back.Click+=(s,e)=>{
+   clear();host.Children.Remove(card);
+   done(step==3?email.Text.Trim():address,null,step==3?SettingsCopy("密码已更新，请重新登录。"):"");
+  };
+  SelectionChangedEventHandler translate=(s,e)=>move(step,notice);
+  languages.SelectionChanged+=translate;
+  visibleAccessCard=card;
+  card.Unloaded+=(s,e)=>{
+   clear();languages.SelectionChanged-=translate;
+   if(visibleAccessCard==card)visibleAccessCard=null;
+  };
+  render();
+  if(requested){
+   RoutedEventHandler start=null;start=async(s,e)=>{card.Loaded-=start;await perform(false);};card.Loaded+=start;
+  }else{card.UpdateLayout();email.Focus();}
+ }
 #endif
  void Access(bool reset,string address,Action<string,string,string> done,Panel target=null,bool requested=false,Action<string> resetCompleted=null){
+#if UNIFIED
+  if(reset){ResetAccess(address,done,target,requested,resetCompleted);return;}
+#endif
   var host=target??panel;
   var title=reset?"找回密码":"注册玄钧账号";
   var hint=reset?"重置后，旧登录会话将失效。":"一个账号通用官网和桌面版。";

@@ -952,16 +952,24 @@ partial class Workspace {
     async void InviteUnifiedMember(ChatThread item){
         if(item.Unified.CustomerModel!=null){chatHint.Text="客户直连仅限本人。请点新建企业对话后邀请成员。";return;}
         var host=unifiedChatHost;
-        Func<bool> current=()=>host!=null&&host.IsLoaded&&item==chatThread&&UnifiedChatAllowed(item)&&unifiedChatHost==host;
+        var origin=account;
+        var org=item.Unified.Org;
+        var revision=item.Unified.Revision;
+        Func<bool> current=()=>host!=null&&host.IsLoaded&&item==chatThread&&UnifiedChatAllowed(item)&&unifiedChatHost==host&&
+            account==origin&&item.Unified.Org==org&&item.Unified.Revision==revision&&item.Unified.CustomerModel==null;
         if(!current())return;
         if(!item.Unified.Owner){chatHint.Text="仅对话发起人可邀请成员。";return;}
         try{
             var client=await UnifiedChannel(item);
             if(!current())return;
-            var id=await EnsureUnifiedEnterpriseRoom(item,client);
-            if(!current())return;
-            await InviteInConversation(id,client,client.UnifiedMember,host,current,
-                ()=>LoadUnifiedThread(item),notice=>{if(item==chatThread&&UnifiedChatAllowed(item))chatHint.Text=notice();});
+            var project=item.Unified.Project;
+            await InviteInConversation(item.Unified.Room,client,client.UnifiedMember,host,current,
+                ()=>LoadUnifiedThread(item),notice=>{if(item==chatThread&&UnifiedChatAllowed(item))chatHint.Text=notice();},
+                ()=>{
+                    if(!current()||!item.Unified.Owner||item.Unified.Busy||item.Unified.Room!=null||item.Unified.Project!=project)
+                        throw new OperationCanceledException();
+                    return EnsureUnifiedEnterpriseRoom(item,client);
+                });
         }catch(Exception){if(current())chatHint.Text="成员名单或邀请结果未确认，请重试。";}
     }
     async void ShowUnifiedAttachments(ChatThread item){

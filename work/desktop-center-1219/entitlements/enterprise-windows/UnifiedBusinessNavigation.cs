@@ -11,6 +11,7 @@ using System.Windows.Media;
 
 partial class Workspace {
     StackPanel unifiedRail,unifiedPersonal,unifiedManagement;
+    readonly List<Action> unifiedServicePriceLabels=new List<Action>();
     Button unifiedChatButton,unifiedProjectsButton,unifiedMessagesButton;
     Border unifiedBusinessBody;
     ChatThread unifiedSettingsThread;
@@ -48,6 +49,7 @@ partial class Workspace {
         if(language!=enterpriseLanguageIndex){
             enterpriseLanguageIndex=language;
             if(UnifiedBusinessActive())ApplyEnterpriseLanguage();
+            foreach(var refresh in unifiedServicePriceLabels)refresh();
         }
         UpdateIdentityCaption();
         unifiedNewChat=null;
@@ -125,6 +127,7 @@ partial class Workspace {
         LeaveUnifiedBusiness();
         unifiedBusinessRevision=revision;
         navigationItems.Clear();
+        unifiedServicePriceLabels.Clear();
         managementLocaleControls.Clear();
         enterpriseNavigationRoot.Children.Clear();
         unifiedManagement=null;
@@ -138,26 +141,66 @@ partial class Workspace {
         AddUnifiedBusinessLink(group,"我的应用",()=>OpenUnifiedBusiness("我的应用",EnterpriseMyApplications));
         if(account.role=="admin"){
             var services=new StackPanel{Tag="企业服务",Visibility=Visibility.Collapsed};
+            var serviceOrg=account.org;
+            var serviceMember=account.id;
+            var serviceGrant=account.grantRevision;
+            Func<bool> serviceCurrent=()=>services.Parent==group&&revision==unifiedBusinessRevision&&
+                UnifiedBusinessActive()&&account.role=="admin"&&account.org==serviceOrg&&
+                account.id==serviceMember&&account.grantRevision==serviceGrant;
+            int serviceLoad=0;
             AddUnifiedBusinessLink(group,"企业服务",async()=>{
-                if(services.Children.Count==0){
-                    EnterpriseClient.Item catalog=null;
-                    try{catalog=await enterprise.Send(new{action="services"});}
-                    catch(System.Net.WebException){
-                        if(UnifiedBusinessActive()&&revision==unifiedBusinessRevision)
-                            ShowLocalizedNotice(()=>InvitationText("服务价格暂不可用，点击服务可重试。"));
-                    }
-                    if(!UnifiedBusinessActive()||revision!=unifiedBusinessRevision)return;
-                    FillEnterpriseServices(services,left,catalog,key=>revision==unifiedBusinessRevision
-                        ?OpenUnifiedBusiness(key=="query"?"知识产权查询":BusinessName(key),()=>EnterpriseServices(key))
-                        :Task.CompletedTask);
-                    foreach(Button link in services.Children){
-                        if(link.Content is DockPanel)link.MinHeight=54.5;
-                        navigationItems.Add(link);
-                    }
-                    ApplyEnterpriseNavigationLanguage();
-                    HighlightNavigation(currentNavigation);
+                if(!serviceCurrent())return;
+                int load=++serviceLoad;
+                bool collapse=services.Visibility==Visibility.Visible;
+                // Even a failed read previously created six links. Reopening must fetch
+                // the current catalogue, not reuse that first set or its price labels.
+                services.Visibility=Visibility.Collapsed;
+                navigationItems.RemoveAll(link=>link.Parent==services);
+                unifiedServicePriceLabels.Clear();
+                services.Children.Clear();
+                if(collapse)return;
+                Func<bool> currentLoad=()=>load==serviceLoad&&serviceCurrent();
+                EnterpriseClient.Item catalog=null;
+                try{catalog=await enterprise.Send(new{action="services"});}
+                catch(System.Net.WebException){
+                    if(currentLoad())
+                        ShowLocalizedNotice(()=>InvitationText("服务价格暂不可用，点击服务可重试。"));
                 }
-                services.Visibility=services.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+                if(!currentLoad())return;
+                var railCatalog=catalog;
+                if(catalog!=null&&catalog.pricesAvailable==false)
+                    railCatalog=new EnterpriseClient.Item{standardCycleRates=catalog.standardCycleRates,standardCycleUsdt=catalog.standardCycleUsdt};
+                FillEnterpriseServices(services,left,railCatalog,key=>currentLoad()
+                    ?OpenUnifiedBusiness(key=="query"?"知识产权查询":BusinessName(key),()=>EnterpriseServices(key))
+                    :Task.CompletedTask);
+                foreach(Button link in services.Children){
+                    string service=Array.Find(new[]{"patent","copyright","trademark","geo"},key=>Equals(link.Tag,BusinessName(key)));
+                    if(service!=null){
+                        string original=ServiceListPrice(catalog,service);
+                        if(original.Length>0){
+                            var line=link.Content as DockPanel;
+                            if(line==null){
+                                line=new DockPanel();
+                                var unit=EnterpriseLabel("",12);unit.Tag="service-unit";
+                                Add(line,unit,Dock.Right);
+                                line.Children.Add(new TextBlock{Text=(string)link.Tag,Tag=link.Tag});
+                                link.Content=line;
+                                link.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                            }
+                            var listLabel=EnterpriseLabel(original,12);
+                            unifiedServicePriceLabels.Add(()=>listLabel.Text=ServiceListPrice(catalog,service));
+                            listLabel.TextWrapping=TextWrapping.Wrap;
+                            listLabel.Foreground=Ink("#48627D");
+                            DockPanel.SetDock(listLabel,Dock.Bottom);
+                            line.Children.Insert(0,listLabel);
+                        }
+                    }
+                    if(link.Content is DockPanel)link.MinHeight=54.5;
+                    navigationItems.Add(link);
+                }
+                ApplyEnterpriseNavigationLanguage();
+                HighlightNavigation(currentNavigation);
+                services.Visibility=Visibility.Visible;
             });
             group.Children.Add(services);
         }
@@ -353,12 +396,11 @@ partial class Workspace {
         int tab=view.Tab,epoch=enterprise.SessionRevision;
         bool management=section!=null;
         bool localManagement=management&&section.localOnly;
-        if(tab==3){ShowAccountNotice("请在系统报价中核对项目和价格。提交需求请切换到对应栏目。");return;}
         if((management?(tab< -1||String.IsNullOrEmpty(section.id)||
                          (localManagement?!LocalManagementGrant(section):
                              section.chat!=target||String.IsNullOrEmpty(section.roomRevision))):
                      tab<0||thread==null||!UnifiedChatAllowed(thread))||
-           tab>2||view.DirectRequest!=null||
+           tab>=OptimizationViews.Length||view.DirectRequest!=null||
            owner==null||member==null||member.role=="guest"||!member.localContent){
             ShowAccountNotice("请从获授权的企业对话进入智能优化。未发送。");return;
         }

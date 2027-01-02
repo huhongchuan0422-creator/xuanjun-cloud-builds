@@ -197,7 +197,11 @@ partial class Workspace {
             labels.Add(slot,profile.Model+" · "+CustomerModelEndpoint(profile.Endpoint).Authority);
             bindings.Add(slot,CustomerDraftBinding(profile));
         }
-        if(labels.Count==0)throw new InvalidDataException();
+        if(labels.Count==0){
+            MessageBox.Show(this,"当前没有可用的授权模型。消息未发送，草稿和附件已保留。",
+                "选模型",MessageBoxButton.OK,MessageBoxImage.Information);
+            return null;
+        }
         var slots=labels.Keys.OrderBy(i=>i).ToArray();
         var body=new StackPanel{Margin=new Thickness(16)};
         var dialog=new Window{Title="选模型",Owner=this,Content=body,Width=420,
@@ -242,9 +246,7 @@ partial class Workspace {
         }
         var selection=item.Unified.CustomerModel;
         var employee=item.Unified.Employee;
-        if(selection==null&&(employee==null&&!UnifiedFresh(item)||!CustomerEnterpriseScope(owner,item)||
-           !HasCustomerEnterpriseProfile(owner.Id,null)&&!HasCustomerEnterpriseProfile(owner.Id,CustomerMessages)&&
-           !HasCustomerEnterpriseProfile(owner.Id,CustomerGenerateContent)))return;
+        if(selection==null&&(employee==null&&!UnifiedFresh(item)||!CustomerEnterpriseScope(owner,item)))return;
         var button=ChatNavigation(selection!=null?"新建企业对话":"选模型",()=>{
             if(!CustomerEnterpriseScope(owner,item)||item.Unified.Busy){
                 if(chatThread==item&&!item.Unified.Busy)chatHint.Text="请先切回本对话所属企业。";

@@ -150,6 +150,10 @@ sealed partial class EnterpriseClient {
         public Item wallet;
         public Dictionary<string,long> prices;
         public Dictionary<string,string> unitUsdtQuotes;
+        public Dictionary<string,long> listPrices;
+        public Dictionary<string,string> listUsdtReferences;
+        public bool? pricesAvailable,rightsAvailable,applicationsAvailable,planAvailable,canPurchase,readOnly;
+        public string referenceCnyPerUsdt;
         public Dictionary<string,long> standardCycleRates;
         public Dictionary<string,string> standardCycleUsdt;
         public Item[] chats, members, messages, items, projects, applications, pendingOrders, progress, approvals;
@@ -1836,7 +1840,7 @@ partial class Workspace {
             OptimizationState view;
             if(!enterpriseOptimizationViews.TryGetValue(target,out view))view=managementDirect;
             if(view==null)return directOptimization;
-            if(view.Tab==3||view.DirectRequest!=null)return true;
+            if(view.DirectRequest!=null)return true;
             if(files==null){
                 var picker=new Microsoft.Win32.OpenFileDialog{Title="选择本次直连附件",Multiselect=true,
                     CheckFileExists=true,DereferenceLinks=false};
@@ -2223,7 +2227,7 @@ partial class Workspace {
             loading=true;failed=false;render();
             try{
                 offers=loadOffers==null?(await enterprise.Send(new{action="services"})).applications:await loadOffers();
-                if(offers==null)offers=new EnterpriseClient.Item[0];
+                if(offers==null)failed=true;
             }catch(Exception){failed=true;}
             finally{
                 loading=false;
@@ -2247,7 +2251,15 @@ partial class Workspace {
             offersContent.Children.Clear();
             if(current<3)return;
             if(loading){offersContent.Children.Add(EnterpriseLabel(MeetingText("加载报价中…"),BodySize));return;}
-            if(failed){offersContent.Children.Add(CommandButton(EnterpriseAccountText("刷新"),getOffers));return;}
+            if(failed){
+#if UNIFIED
+                var issue=EnterpriseLabel(WalletCopy("暂未取得有效报价，请重新核对。"),BodySize);
+                issue.TextWrapping=TextWrapping.Wrap;
+                offersContent.Children.Add(issue);
+#endif
+                offersContent.Children.Add(CommandButton(EnterpriseAccountText("刷新"),getOffers));
+                return;
+            }
             if(offers==null||offers.Length==0){
                 var empty=EnterpriseLabel(MeetingText("暂无报价"),BodySize);
                 empty.Margin=new Thickness(0,14,0,0);empty.Foreground=Ink("#18324F");
@@ -2437,13 +2449,16 @@ partial class Workspace {
         await InviteInConversation(target,enterprise,account,host,()=>activeChat==target,()=>Conversations(target),ShowLocalizedNotice);
     }
     async Task InviteInConversation(string target,EnterpriseClient client,EnterpriseClient.Item actor,Grid host,
-            Func<bool> isCurrent,Func<Task> refresh,Action<Func<string>> notice){
+            Func<bool> isCurrent,Func<Task> refresh,Action<Func<string>> notice,Func<Task<string>> createOnConfirm=null){
         if(host==null||!isCurrent())return;
         var people=await client.Send(new{action="directory"});
         if(!isCurrent())return;
-        var conversation=await client.Send(new{action="chat_open",chat=target,after=0});
-        if(conversation.chat!=target||conversation.memberIds==null)throw new UnauthorizedAccessException();
-        var joined=new HashSet<string>(conversation.memberIds,StringComparer.Ordinal);
+        var joined=new HashSet<string>(StringComparer.Ordinal);
+        if(target!=null){
+            var conversation=await client.Send(new{action="chat_open",chat=target,after=0});
+            if(conversation.chat!=target||conversation.memberIds==null)throw new UnauthorizedAccessException();
+            joined.UnionWith(conversation.memberIds);
+        }else if(createOnConfirm==null)throw new InvalidOperationException();
         var selections=new Dictionary<CheckBox,EnterpriseClient.Item>();
         var all=new CheckBox{Content=InvitationText("允许查看此窗口的全部共享历史"),Margin=new Thickness(4,14,4,14)};
         if(!isCurrent()||host.Children.OfType<Border>().Any(x=>Equals(x.Tag,"invite")))return;
@@ -2607,7 +2622,7 @@ partial class Workspace {
         var normal=enterpriseLanguageIndex==0?"加入对话":InvitationText("邀请");
         Action updateSelection=()=>{
             confirm.IsEnabled=hasSelection();
-            all.IsEnabled=outsideTab||mode.IsChecked!=true;
+            all.IsEnabled=target!=null&&(outsideTab||mode.IsChecked!=true);
             bool visible=confirm.IsEnabled&&all.IsEnabled;
             if(!visible)all.IsChecked=false;
             all.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
@@ -2653,7 +2668,7 @@ partial class Workspace {
         var historyHeading=EnterpriseLabel(enterpriseLanguageIndex==0?"邀请历史":InvitationText("邀请成员"),SectionSize,true);
         historyHeading.Margin=new Thickness(0,4,0,0);form.Children.Add(historyHeading);
         List<Tuple<string,object>> events;
-        if(enterpriseInvitationNotices.TryGetValue(target,out events)){
+        if(target!=null&&enterpriseInvitationNotices.TryGetValue(target,out events)){
             foreach(var item in events)form.Children.Add(EnterpriseLabel(String.Format(InvitationText(item.Item1),item.Item2)));
         }else if(enterpriseLanguageIndex==0){
             var noEvents=EnterpriseLabel("暂无邀请记录");noEvents.Margin=new Thickness(0,0,0,0);
@@ -2683,6 +2698,14 @@ partial class Workspace {
         }
         if(!confirmed||!isCurrent()||!host.IsLoaded)return;
         bool revoke=!outsideTab&&mode.IsChecked==true;
+        if(target==null){
+            // For a new chat, opening or dismissing the picker only reads the directory.
+            if(revoke||!hasSelection()||(outsideTab&&externalRecipients.Length==0))return;
+            if(!outsideTab&&selections.Any(p=>p.Key.IsChecked==true&&String.IsNullOrWhiteSpace(p.Value.id)))
+                throw new InvalidDataException();
+            target=await createOnConfirm();
+            if(String.IsNullOrEmpty(target)||!isCurrent()||!host.IsLoaded)return;
+        }
         var action=revoke?"chat_revoke":"chat_invite";
         string history=all.IsChecked==true?"all":"new";
         var applied=new List<string>();
