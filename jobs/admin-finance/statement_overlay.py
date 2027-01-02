@@ -71,8 +71,14 @@ def assets(base):
     ui = replace(ui, " dialog.append(create('h2','原单只读详情'),detail,reconcile,close,status,related);",
         " dialog.append(create('h2','原单只读详情'),detail,reconcile,close,status,related);\n"
         " if(row.serviceRefundAvailable===true && row.paid>0 && row.refunded===0){\n"
+        "  dialog.setAttribute('aria-label','原单详情');\n"
+        "  dialog.querySelector('h2').textContent='原单详情';\n"
         "  dialog.append(financeRefundAction(financeLink,row,label,page,()=>active()&&financeOrderDialog===dialog));\n"
         " }")
+    ui = replace(ui,
+        " if(!received&&!locked&&financeTransactions)financeStatus.textContent='交易记录未读回，请重新查询。';",
+        " if(!received&&!locked&&financeTransactions)financeStatus.textContent='交易记录未读回，请重新查询。';\n"
+        " return received;")
     web['app.js'] = ui
     return back,web
 

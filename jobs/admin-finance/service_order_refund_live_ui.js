@@ -51,8 +51,8 @@ function financeRefundAction(financeLink, row, label, page, active) {
     return;
    }
    closeFinanceOrder();
-   await fetchTransactions(page);
-   if (financeTransactions && liveFinanceDates.from.value === financeLink.from
+   const refreshed = await fetchTransactions(page);
+   if (refreshed && financeTransactions && liveFinanceDates.from.value === financeLink.from
        && liveFinanceDates.to.value === financeLink.to) {
     financeStatus.textContent += ' · 原订单 ' + label + ' 已全额退回储值。';
    }
