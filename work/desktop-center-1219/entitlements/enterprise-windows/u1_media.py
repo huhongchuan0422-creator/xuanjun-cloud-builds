@@ -41,9 +41,16 @@ def source_hashes(directory):
 def verify(media, receipt, source):
     """Require the exact current source and all files from the documented publish."""
     record = json.loads(receipt.read_bytes())
-    if (record.get("profile") != PROFILE or source_hashes(source) != record.get("sources")
-            or set(record.get("files", {})) != set(FILES)):
-        raise ValueError("Native meeting publish receipt does not match current sources")
+    if record.get("profile") != PROFILE or set(record.get("files", {})) != set(FILES):
+        raise ValueError("Native meeting publish receipt has a different profile or output list")
+    actual = source_hashes(source)
+    expected = record.get("sources")
+    if not isinstance(expected, dict):
+        raise ValueError("Native meeting publish receipt has no source digest list")
+    changed = sorted(name for name in actual.keys() | expected.keys()
+                     if actual.get(name) != expected.get(name))
+    if changed:
+        raise ValueError("Native meeting publish source digests differ: " + ", ".join(changed))
     if sha(receipt.parent / PACKAGE_LOCK) != record.get("packageLockSha256"):
         raise ValueError("Native meeting dependency lock differs from publish receipt")
     if sha(media / NOTICES) != record["sources"][NOTICES]:
