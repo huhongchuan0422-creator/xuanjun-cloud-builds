@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 source = Path(__file__).parent
 archive = Path(os.environ['XJ_OUT']) / 'admin-finance-refund.zip'
 output = Path(os.environ['XJ_EXTRACT'])
-files = ('service_order_refund.py', 'service_order_refund_delta.py', 'service_order_refund_ui.js')
+files = ('statement_overlay.py', 'service_order_refund_delta.py', 'service_order_refund_live_source.py', 'service_order_refund_live_ui.js')
 phase = sys.argv[1]
 if phase == 'build':
     with ZipFile(archive, 'x', ZIP_DEFLATED) as bundle:
@@ -30,3 +30,4 @@ elif phase == 'test':
             subprocess.run(['node', '--check', str(path)], check=True)
 else:
     raise ValueError(phase)
+
