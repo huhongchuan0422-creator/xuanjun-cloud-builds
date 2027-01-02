@@ -203,7 +203,7 @@ partial class Workspace {
    }
    if(start.SelectedDate>end.SelectedDate){results.Children.Add(Text(WalletCopy("结束日期早于开始日期")));return;}
    if(statementNotice!=null){results.Children.Add(Text(WalletCopy(statementNotice)));return;}
-   var firstEntries=firstStatementPage==null?report?.entries:firstStatementPage.entries;
+   var firstEntries=firstStatementPage!=null?firstStatementPage.entries:report!=null?report.entries:null;
    if(firstEntries==null){results.Children.Add(Text(WalletCopy("暂未取得本人流水")));return;}
    Action<bool,string[]> line=(heading,values)=>{
     var table=new Grid();
@@ -217,7 +217,7 @@ partial class Workspace {
    };
    line(true,new[]{"发生时间","类型","项目","关联单号","金额","状态"});
    var first=start.SelectedDate;var last=end.SelectedDate;
-   var cursor=firstStatementPage==null?report?.nextCursor:firstStatementPage.nextCursor;
+   var cursor=firstStatementPage!=null?firstStatementPage.nextCursor:report!=null?report.nextCursor:null;
    var generation=statementVersion;
    bool reading=false;
    var visited=new HashSet<string>();
@@ -373,9 +373,10 @@ partial class Workspace {
      if(!currentRead())return;
      var latest=await Task.Run(()=>owner.Read());
      if(!currentRead())return;
-     statementNotice=latest?.verifiedOwner==true&&latest.statement?.entries!=null
+     bool verifiedLatest=latest!=null&&latest.verifiedOwner;
+     statementNotice=verifiedLatest&&latest.statement!=null&&latest.statement.entries!=null
       ?null:"暂未取得本人流水，请重新查询。";
-     if(latest?.verifiedOwner==true)balance=latest;
+     if(verifiedLatest)balance=latest;
     }
    }catch(CenterSession.Expired){
     if(currentRead())ForgetAccount();
