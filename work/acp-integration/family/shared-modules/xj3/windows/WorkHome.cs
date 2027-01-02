@@ -45,8 +45,9 @@ partial class Workspace {
   }
   var systems=new UniformGrid{Columns=1,Margin=overview?new Thickness(-2,0,1,0):new Thickness(-8,0,0,0)};
   var pending=new StackPanel();
+  var featuresByProject=featureButtons.Keys.ToLookup(f=>Tuple.Create(f.Project,f.Revision));
   foreach(var p in rows){
-   var feature=featureButtons.Keys.FirstOrDefault(f=>f.Project==p.id&&f.Revision==p.draft_scope);
+   var feature=featuresByProject[Tuple.Create(p.id,p.draft_scope)].FirstOrDefault();
    if(feature==null)continue;
    var op=p.operations;
    bool live=op!=null&&op.expires>Now();
@@ -137,7 +138,10 @@ partial class Workspace {
    }
   if(SourceReady(view,"trials")&&view.trials!=null&&view.trials.Any(x=>x!=null&&x.key=="geo")){
 #if UNIFIED
-   if(HasGeoTrial()){
+   var entitlement=CurrentGeoTrial();
+   if(entitlement!=null){
+    if(entitlement.expires>0&&(workExpiry==0||entitlement.expires<workExpiry))
+     workExpiry=entitlement.expires;
     var trial=Card(GeoTrialView,WalletCopy("体验权限"),workHome);
     ((StackPanel)trial.Child).Children.Add(Btn("查看应用",OpenGeoTrial));
    }

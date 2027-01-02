@@ -166,6 +166,7 @@ def pages():
         String previousCompany();
         void rememberCompany(String org);
         String personalAccount();
+        void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable);
         com.xuanjun.mobile.UiLanguage uiLanguage();
         void personalProState(java.util.function.Consumer<org.json.JSONObject> loaded,Runnable unavailable);
         void invitePersonalDiscussion(String localId,String email,java.util.function.BooleanSupplier current,

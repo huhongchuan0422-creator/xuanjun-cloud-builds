@@ -4,6 +4,39 @@
         public String companyAccessIssue(){return companyIssue;}
         private volatile int choice;
         public String personalAccount(){return account;}
+        public void readAppColors(java.util.function.Consumer<java.util.Set<String>> loaded,Runnable unavailable){
+            RequestScope scope=new RequestScope();
+            WorkspacePages view=pages;
+            if(view==null||scope.member==null||scope.csrf==null||!started){unavailable.run();return;}
+            network.submit(()->{
+                if(!scope.current()||!started)return;
+                try{
+                    JSONObject reply=http(scope,"wallet_order",new JSONObject().put("op","appearance_state"));
+                    if(!scope.member.equals(reply.opt("user_id"))||reply.getLong("settingsVersion")<0)
+                        throw new IOException();
+                    org.json.JSONArray assets=reply.getJSONArray("assets");
+                    java.util.Set<String> purchased=null;
+                    for(int i=0;i<assets.length();i++){
+                        JSONObject asset=assets.getJSONObject(i);
+                        if(!"app-color".equals(asset.opt("kind")))continue;
+                        if(purchased!=null)throw new IOException();
+                        purchased=new java.util.HashSet<>();
+                        org.json.JSONArray history=asset.getJSONArray("history");
+                        for(int j=0;j<history.length();j++){
+                            JSONObject item=history.getJSONObject(j);
+                            if(!(item.opt("reference") instanceof String)||item.getString("reference").trim().isEmpty())
+                                throw new IOException();
+                            purchased.add(item.getString("color"));
+                        }
+                    }
+                    if(purchased==null)throw new IOException();
+                    java.util.Set<String> result=purchased;
+                    runOnUiThread(()->{if(scope.live()&&started&&pages==view)loaded.accept(result);});
+                }catch(Exception failure){
+                    runOnUiThread(()->{if(scope.live()&&started&&pages==view)unavailable.run();});
+                }
+            });
+        }
         public UiLanguage uiLanguage(){return ui;}
         public void personalProState(java.util.function.Consumer<JSONObject> loaded,Runnable unavailable){
             RequestScope scope=new RequestScope();

@@ -41,7 +41,7 @@
     }
     private int selectedWorkspaceDock(){
         if(retainsWorkspaceOnAreaSwitch()&&enterpriseNavigation!=null)return enterpriseNavigation?1:0;
-        return Arrays.asList("settings","account","language","backup","appearance","updates").contains(page)?4:
+        return Arrays.asList("settings","account","language","backup","appearance","theme","nav-settings","updates").contains(page)?4:
                 "company".equals(page)?1:"messages".equals(page)?3:
                 Arrays.asList("chat","company-chat","meeting","meeting-invite","history","chat-invite").contains(page)?2:0;
     }
@@ -117,6 +117,7 @@
         }
         refreshWorkspaceDock=()->{for(Runnable update:updateSelection)update.run();};
         root.addView(bar,lp(-1,dp(94),0));a.setContentView(root);root.requestApplyInsets();
+        restoreAppPalette();
         ScrollView target=scroll;int y=offsets.containsKey(page)?offsets.get(page):0;
         target.post(()->target.scrollTo(0,y));
     }
@@ -136,25 +137,93 @@
         String saved=key==null?"chat":startupPreferences().getString(key,"chat");
         return "home".equals(saved)||"projects".equals(saved)?saved:"chat";
     }
+    private static final String[] APP_COLORS={"original","light-gray","light-green","light-purple"};
+    private static final String[] APP_COLOR_LABELS={"玄钧蓝白","浅灰","浅绿","浅紫","跟随系统"};
+    private static final int[] APP_SURFACES={Color.TRANSPARENT,0xfff5f6f8,0xffeef8ef,0xfff4effa};
+    private String paletteOwner;
+    private int paletteIndex;
+    private int paletteRequest;
+    private android.content.SharedPreferences appPalettes(){
+        return a.getSharedPreferences("u1-local-app-color",android.content.Context.MODE_PRIVATE);
+    }
+    private int savedAppPalette(String owner){
+        return owner==null?0:Math.max(0,Arrays.asList(APP_COLORS).indexOf(appPalettes().getString(owner,"original")));
+    }
+    private void restoreAppPalette(){
+        String owner=startupPageKey();
+        if(owner==null)return;
+        if(!owner.equals(paletteOwner)){
+            paletteOwner=owner;
+            paletteIndex=0;
+            int saved=savedAppPalette(owner);
+            int request=++paletteRequest;
+            if(saved!=0)host.readAppColors(colors->{
+                if(request!=paletteRequest||!owner.equals(startupPageKey()))return;
+                if(colors.contains(APP_COLORS[saved])){
+                    paletteIndex=saved;
+                    scroll.setBackgroundColor(APP_SURFACES[saved]);
+                }else appPalettes().edit().remove(owner).apply();
+            },()->{if(request==paletteRequest)paletteOwner=null;});
+        }
+        if(paletteIndex!=0)scroll.setBackgroundColor(APP_SURFACES[paletteIndex]);
+    }
     private void personalAppearance(){
-        row("配色预览","查看本机效果",()->show("theme"));
+        row("App 配色","仅此设备",()->show("theme"));
         row("首页入口","仅此设备",()->show("nav-settings"));
     }
     private void personalPalette(){
         LinearLayout settings=card(null);
-        TextView choice=selector("配色",false,new String[]{"玄钧蓝白","跟随系统"},name->{});
-        choice.setText("玄钧蓝白");
+        final String owner=startupPageKey();
+        TextView choice=selector("配色",false,APP_COLOR_LABELS,name->{});
+        choice.setText(APP_COLOR_LABELS[savedAppPalette(owner)]);
         fieldView(settings,"配色",choice);
         settings.addView(button("预览配色",true,()->{
-            boolean system="跟随系统".contentEquals(choice.getText());
+            int picked=Arrays.asList(APP_COLOR_LABELS).indexOf(choice.getText().toString());
+            if(picked<0)return;
+            final int index=picked==APP_COLORS.length?0:picked;
             LinearLayout sample=col();
-            sample.addView(text(system?"跟随系统字体与显示，保留玄钧蓝白配色。":"玄钧蓝白",14,INK,false));
+            sample.setBackgroundColor(APP_SURFACES[index]);
+            sample.setPadding(dp(10),dp(10),dp(10),dp(10));
+            sample.addView(text(picked==APP_COLORS.length?"跟随系统字体与显示，保留玄钧蓝白配色。":
+                APP_COLOR_LABELS[index],14,INK,false));
             sample.addView(text("白色内容区",15,INK,true),lp(-1,dp(40),8));
             TextView accent=text("品牌蓝主操作",14,WHITE,true);
             accent.setGravity(Gravity.CENTER);
             accent.setBackground(bg(0xff175bbf,10,0));
             sample.addView(accent,lp(-1,dp(44),4));
+            TextView status=text("仅在这台手机恢复已购配色。",13,INK,false);
+            sample.addView(status,lp(-1,-2,8));
+            TextView apply=button(index==0?"恢复默认配色":"恢复已购配色",true,()->{});
+            sample.addView(apply,lp(-1,dp(44),8));
             dialog("配色预览",sample);
+            Dialog window=overlay;
+            if(owner==null){apply.setEnabled(false);status.setText("请登录后恢复本机配色。");return;}
+            java.util.function.BooleanSupplier current=()->overlay==window&&window.isShowing()&&
+                active("theme")&&owner.equals(startupPageKey());
+            Runnable save=()->{
+                if(!current.getAsBoolean())return;
+                appPalettes().edit().putString(owner,APP_COLORS[index]).apply();
+                paletteOwner=owner;
+                paletteIndex=index;
+                scroll.setBackgroundColor(APP_SURFACES[index]);
+                window.dismiss();
+            };
+            apply.setOnClickListener(view->{
+                if(!current.getAsBoolean()||host.frozen())return;
+                if(index==0){++paletteRequest;save.run();return;}
+                int request=paletteRequest;
+                apply.setEnabled(false);
+                status.setText("正在核对本账号已购配色…");
+                host.readAppColors(colors->{
+                    if(request!=paletteRequest||!current.getAsBoolean())return;
+                    if(colors.contains(APP_COLORS[index]))save.run();
+                    else status.setText("本账号未购买此 App 配色，仅供预览。");
+                },()->{
+                    if(request!=paletteRequest||!current.getAsBoolean())return;
+                    status.setText("暂未能核对已购配色，请重试。");
+                    apply.setEnabled(true);
+                });
+            });
         }),lp(-2,dp(45),12));
     }
     private void personalStartupSettings(){
