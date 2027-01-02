@@ -214,6 +214,9 @@ partial class Workspace {
 #endif
   if(changing)fields[0].Focus();else if(resetting)email.Focus();else cancel.Focus();
  }
+#if UNIFIED
+ Border visibleAccessCard;
+#endif
  void Access(bool reset,string address,Action<string,string,string> done,Panel target=null,bool requested=false){
   var host=target??panel;
   var title=reset?"找回密码":"注册玄钧账号";
@@ -273,7 +276,11 @@ partial class Workspace {
    if(!reset)send.Content=accessCopy("发送验证码");
   };
   languages.SelectionChanged+=refreshAccessCopy;
-  card.Unloaded+=(s,e)=>languages.SelectionChanged-=refreshAccessCopy;
+  visibleAccessCard=card;
+  card.Unloaded+=(s,e)=>{
+   languages.SelectionChanged-=refreshAccessCopy;
+   if(visibleAccessCard==card)visibleAccessCard=null;
+  };
   if(target!=null&&!requested){
    foreach(Control field in new Control[]{email,code,nick,pass,again}){
     field.Padding=new Thickness(10,6,10,6);field.MinHeight=35;

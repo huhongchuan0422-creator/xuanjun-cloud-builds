@@ -228,6 +228,7 @@ partial class Workspace {
     var route=back==null?null:back.Tag as Tuple<WalletPage,int>;
     if(route!=null&&route.Item2==loginGeneration){ShowWalletPage(route.Item1);return;}
    }
+   if(session==null&&visibleAccessCard!=null&&visibleAccessCard.IsVisible)return;
 #endif
    if(currentView!=null&&active==null)ShowView(currentView);
   };
