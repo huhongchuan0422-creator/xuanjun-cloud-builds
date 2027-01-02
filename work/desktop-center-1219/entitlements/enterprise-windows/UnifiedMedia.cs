@@ -103,7 +103,7 @@ partial class Workspace {
                 choices.Children.Add(Btn("取消",picker.Close));
                 if(picker.ShowDialog()!=true||chatThread!=item||!CustomerChatActive(owner,item)||state.Busy||
                    state.CustomerModel!=null)return;
-                if(!offline){ShowPro();return;}
+                if(!offline){ShowDirectModels();return;}
                 state.LocalComputeExplicit=true;
                 state.Pro=null;
                 local=true;
@@ -122,9 +122,9 @@ partial class Workspace {
         var dialog=new Window{Owner=this,Title="与 AI 通话",Width=460,SizeToContent=SizeToContent.Height,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,Content=panel,
             ResizeMode=ResizeMode.NoResize,FontFamily=NativeTypeface};
-        panel.Children.Add(Text(local?"本机模型 · 免费算力":selected.Model+" · "+CustomerModelEndpoint(selected.Endpoint).Authority,17,true));
+        panel.Children.Add(Text(local?"本机模型 · Qwen2.5":selected.Model+" · "+(selected.Endpoint==FreeChat?"免费算力":CustomerModelEndpoint(selected.Endpoint).Authority),17,true));
         panel.Children.Add(Text(local?"使用本机语音识别和播报，保留当前话题，不发送草稿和附件。":
-            "开始后，发言在本机转为文字，随本话题历史发送到所选模型，由本人连接计费。不会发送未发草稿或附件。"+
+            "开始后，发言在本机转为文字，随本话题历史发送到所选模型。"+(selected.Endpoint==FreeChat?"不扣 Pro 额度。":"由本人连接计费。")+"不会发送未发草稿或附件。"+
             (state.Employee==null?"":"一并发送岗位名称、职责和部门。"),13));
         var status=Text("点击开始通话后才开启麦克风。",14,true);
         panel.Children.Add(status);

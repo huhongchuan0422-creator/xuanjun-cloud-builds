@@ -337,7 +337,12 @@ partial class Workspace {
     // A catalog choice is local to the topic. Reopen the same account's original profile
     // every time and never rewrite or reuse a changed binding.
     static CustomerModelSettings ReadSelectedProfile(string owner,string protocol,string source,string model){
-        var profile=ReadCustomerProfile(owner,protocol);
+        bool free=source!=null&&source.StartsWith(FreeBinding,StringComparison.Ordinal);
+        if(free){
+            if(protocol!=CustomerChatCompletions)return null;
+            source=source.Substring(FreeBinding.Length);
+        }
+        var profile=ReadCustomerProfile(owner,protocol,free);
         if(source==null)return profile;
         if(profile==null||!ClawCatalogAvailable(profile)||CustomerDraftBinding(profile)!=source||
            String.IsNullOrWhiteSpace(model)||model.Any(Char.IsControl))return null;
@@ -359,7 +364,8 @@ partial class Workspace {
             selection=new CustomerChatSelection(settings.Endpoint,settings.Model,credential,settings.Protocol);
             selection.DraftOwner=owner.Id;
             selection.DraftBinding=CustomerDraftBinding(settings);
-            if(settings.Protocol==CustomerGenerateContent)selection.UseStream=ValidateCustomerDestination(settings);
+            if(settings.Endpoint==FreeChat)selection.UseStream=true;
+            else if(settings.Protocol==CustomerGenerateContent)selection.UseStream=ValidateCustomerDestination(settings);
             state.CustomerConnections.Add(key,selection);
         }
         selection.CatalogSource=catalogSource;
@@ -638,8 +644,8 @@ partial class Workspace {
         var selection=thread.Unified.CustomerModel;
         if(selection==null||!CustomerChatActive(session,thread))return;
         thinking=draft.IsReadOnly=thread.Unified.Busy;
-        chatHint.Text=selection.Model+" · "+
-            (selection.Status??"续本话题的同模型文字对话");
+        chatHint.Text=(selection.Endpoint==FreeChat?"免费算力 · ":"")+selection.Model+
+            (String.IsNullOrEmpty(selection.Status)?"":" · "+selection.Status);
         var owner=session;
         if(!thread.Unified.Busy){
             string toolCaption=selection.AllowTextTool?"关闭本机文本工具":"启用本机文本工具";

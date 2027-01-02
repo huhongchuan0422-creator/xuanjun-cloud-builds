@@ -68,6 +68,7 @@ public final class CustomerTransport {
                 if(geminiStream?!"sse".equals(alt):alt!=null&&!"json".equals(alt))
                     throw new IllegalArgumentException("Select a matching Gemini response format");
             }else geminiStream=false;
+            if(freeEndpoint(uri)&&!freeZone())throw new IllegalArgumentException("Invalid free-zone connection");
         }
         private static String decode(String value){
             try{return URLDecoder.decode(value,"UTF-8");}
@@ -75,7 +76,18 @@ public final class CustomerTransport {
         }
         private static boolean blank(String s){return s==null||s.trim().isEmpty();}
         private static boolean printable(String s){return s!=null&&s.matches("[!-~]+");}
+        private static boolean freeEndpoint(URI uri){
+            return "https".equalsIgnoreCase(uri.getScheme())&&"xuanjunai.xin".equalsIgnoreCase(uri.getHost())&&
+                (uri.getPort()==-1||uri.getPort()==443)&&uri.getRawQuery()==null&&
+                ("/free/v1/chat/completions".equals(uri.getRawPath())||"/free/v1/responses".equals(uri.getRawPath()));
+        }
+        boolean freeZone(){
+            return freeEndpoint(uri)&&"Authorization".equals(header)&&!blank(secret)&&
+                (protocol==Protocol.CHAT&&uri.getRawPath().endsWith("/chat/completions")||
+                 protocol==Protocol.RESPONSES&&uri.getRawPath().endsWith("/responses"));
+        }
         boolean hasClawDirectory(){
+            if(freeZone())return true;
             // Exact paths only. Never send a custom API key to a guessed host or another tenant.
             return "claw.xuanjunai.xin".equalsIgnoreCase(uri.getHost())&&
                 (uri.getPort()==-1||uri.getPort()==443)&&uri.getRawQuery()==null&&
@@ -149,7 +161,7 @@ public final class CustomerTransport {
         if(!profile.hasClawDirectory()||CookieHandler.getDefault()!=null||!sent.compareAndSet(false,true))
             throw new IOException("Model directory unavailable");
         check();
-        HttpsURLConnection c=(HttpsURLConnection)profile.uri.resolve("/v1/models").toURL().openConnection(Proxy.NO_PROXY);
+        HttpsURLConnection c=(HttpsURLConnection)profile.uri.resolve(profile.freeZone()?"/free/v1/models":"/v1/models").toURL().openConnection(Proxy.NO_PROXY);
         active=c;
         try{
             c.setInstanceFollowRedirects(false);c.setUseCaches(false);
@@ -202,7 +214,7 @@ public final class CustomerTransport {
         return send(rawUtf8,frame,delta,null);
     }
     static String clawRequestId(URI endpoint,String trace){
-        if(!"claw.xuanjunai.xin".equalsIgnoreCase(endpoint.getHost())||trace==null)return null;
+        if(trace==null||(!"claw.xuanjunai.xin".equalsIgnoreCase(endpoint.getHost())&&!Profile.freeEndpoint(endpoint)))return null;
         String[] parts=trace.split("-",3);
         return parts.length==3&&!parts[0].isEmpty()&&!parts[1].isEmpty()&&
             parts[2].matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")?parts[2]:null;

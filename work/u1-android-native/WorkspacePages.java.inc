@@ -1913,7 +1913,8 @@
             }
         });
     }
-    private void showTopicModels(ConversationList.Entry entry,CustomerSettings.Selection selection){
+    private void showTopicModels(ConversationList.Entry entry,CustomerSettings.Selection selection,boolean free){
+        if(free&&companyThread!=null)return;
         if(entry.sending||pendingPicker!=null||host.frozen()||overlayShowing())return;
         String account=host.personalAccount();
         View frame=root;
@@ -1924,9 +1925,9 @@
         final ConversationList records=origin==null?conversations:origin.records;
         final java.util.function.Supplier<UnifiedMembership.PrivateAccess> authority=origin==null?null:
             host.privateAuthority(origin.member,origin.employee);
-        TextView note=text("正在读取本人可用的模型…",14,INK,false);
+        TextView note=text(free?"正在读取 Claw 免费专区…":"正在读取本人可用的模型…",14,INK,false);
         body.addView(note);
-        dialog("选模型",body);
+        dialog(free?"选模型 · 免费算力":"选模型",body);
         Dialog window=overlay;
         CustomerSettings.Directory directory=new CustomerSettings.Directory();
         window.setOnDismissListener(ignored->directory.close());
@@ -1937,21 +1938,41 @@
         Runnable retry=()->{
             if(!visible.getAsBoolean())return;
             window.dismiss();
-            showTopicModels(entry,selection);
+            showTopicModels(entry,selection,free);
         };
+        if(origin==null){
+            Runnable switchZone=()->{
+                if(!visible.getAsBoolean())return;
+                window.dismiss();
+                showTopicModels(entry,selection,!free);
+            };
+            if(!free||CustomerSettings.signedQa(a)){
+                TextView zone=button("免费算力",free,free?retry:switchZone);
+                if(CustomerSettings.signedQa(a))zone.setOnLongClickListener(v->{
+                    CustomerSettings.provisionFree(a,account,visible,()->{
+                        if(!visible.getAsBoolean())return;
+                        window.dismiss();
+                        showTopicModels(entry,selection,true);
+                    });
+                    return true;
+                });
+                body.addView(zone,lp(-1,-2,8));
+            }
+            if(free)body.addView(button("查看其他授权模型",false,switchZone),lp(-1,-2,8));
+        }
         new Thread(()->{
             try{
-                List<CustomerSettings.ModelChoice> choices=directory.choices(a,account,signedIn);
+                List<CustomerSettings.ModelChoice> choices=directory.choices(a,account,signedIn,free);
                 a.runOnUiThread(()->{
                     if(!visible.getAsBoolean())return;
                     if(choices.isEmpty()){
-                        note.setText((directory.failed?"暂未能读取本人授权的模型目录。":
+                        note.setText((free?"暂未取得免费模型。":directory.failed?"暂未能读取本人授权的模型目录。":
                             directory.empty?"当前连接的授权目录没有可用模型。":
                             "此设备上尚未绑定当前账号的模型连接。")+"未发送，草稿和附件已保留。");
                         body.addView(button("重新读取",true,retry),lp(-1,-2,8));
                         return;
                     }
-                    note.setText(origin==null?"仅切换本话题。各模型的草稿、附件和历史分别保留。":
+                    note.setText(free?"Claw 免费专区，仅切换本话题。草稿、附件和历史分别保留。":origin==null?"仅切换本话题。各模型的草稿、附件和历史分别保留。":
                         "尚未接通企业额度。可明确选择本人已授权的模型开新私聊，由本人连接计费，原话题内容不会转交。");
                     if(directory.failed||directory.empty){
                         note.append(directory.failed?"\n部分连接的目录暂不可用。":"\n部分连接未返回可用模型。");
@@ -2027,7 +2048,7 @@
             }catch(Exception unavailable){
                 a.runOnUiThread(()->{
                     if(!visible.getAsBoolean())return;
-                    note.setText("暂时无法读取当前账号的模型。未发送，草稿和附件已保留。");
+                    note.setText((free?"暂未取得免费模型。":"暂时无法读取当前账号的模型。")+"未发送，草稿和附件已保留。");
                     body.addView(button("重新读取",true,retry),lp(-1,-2,8));
                 });
             }
@@ -2067,7 +2088,7 @@
         final boolean modelReady=selection!=null&&(thread==null?conversations.ordinary(entry)&&conversations.local!=null:
             thread.belongs(host.personalAccount(),host.selectedCompany())&&thread.revision.equals(selection.revision)&&
                 topicModels.get(entry)!=null&&topicModels.get(entry).matches(selection));
-        String connectionStatus=modelReady?(thread==null?"当前模型：":"本人连接计费 · ")+selection.profile.model:thread!=null?
+        String connectionStatus=modelReady?(selection.profile.freeZone()?"免费算力 · ":thread==null?"当前模型：":"本人连接计费 · ")+selection.profile.model:thread!=null?
             "本机尚未取得企业模型连接。草稿仅在本次登录期间暂存。":
             selection!=null?"暂时无法读取本机草稿。请重新读取后发送。":"还未选择模型。点发送可先选模型，确认后再发送。";
         if(!entry.receipt.isEmpty())connectionStatus=entry.receipt+"\n"+connectionStatus;
@@ -2099,7 +2120,7 @@
         TextView models=button("选模型",false,()->{
             if(host.frozen()||!active(chatPage)||entry!=conversations.active||thread!=companyThread||overlayShowing())return;
             if(thread!=null||conversations.ordinary(entry)){
-                showTopicModels(entry,selection);return;
+                showTopicModels(entry,selection,thread==null&&(selection==null||selection.profile.freeZone()));return;
             }
             LinearLayout body=col();
             body.addView(text(thread==null?"暂未取得当前账号可用的模型连接，请稍后再试。":

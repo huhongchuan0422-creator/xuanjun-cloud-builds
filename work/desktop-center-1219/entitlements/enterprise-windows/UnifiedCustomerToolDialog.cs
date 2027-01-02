@@ -37,6 +37,9 @@ partial class Workspace {
             if(!active())return null;
             try{
                 var bound=thread.Unified.CustomerModel;
+                if(bound!=null&&bound.Endpoint==FreeChat&&CustomerChatActive(owner,thread)&&
+                   (bound.Protocol!=protocol||bound.CatalogSource==null||
+                    !bound.CatalogSource.StartsWith(FreeBinding,StringComparison.Ordinal)))return null;
                 var saved=bound!=null&&bound.CatalogSource!=null&&bound.Protocol==protocol?
                     ReadSelectedProfile(owner.Id,bound):ReadCustomerProfile(owner.Id,protocol);
                 return turn.Matches(saved)?saved:null;

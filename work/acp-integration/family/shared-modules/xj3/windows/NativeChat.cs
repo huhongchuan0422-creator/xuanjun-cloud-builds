@@ -1621,8 +1621,7 @@ partial class Workspace {
 #if UNIFIED
   bool personalSource=chatThread!=null&&session!=null&&UnifiedChatAllowed(chatThread)&&!IsUnifiedEnterprise(chatThread);
   bool platformSelected=personalSource&&chatThread.Unified.CustomerModel==null&&chatThread.Unified.Pro!=null;
-  bool freeSelected=personalSource&&chatThread.Unified.LocalComputeExplicit&&
-   chatThread.Unified.Pro==null&&chatThread.Unified.CustomerModel==null&&HasLocalModel();
+  bool freeSelected=personalSource&&chatThread.Unified.CustomerModel!=null&&chatThread.Unified.CustomerModel.Endpoint==FreeChat;
   var pro=ChatPill(EnterpriseAccountText("超能力 Pro"),ShowPro);
   pro.Name="ProOpen";
 #else
@@ -1634,15 +1633,10 @@ partial class Workspace {
    if(thinking)return;
 #if UNIFIED
    if(!PersonalComputeAvailable())return;
-   chatThread.Unified.LocalComputeExplicit=HasLocalModel();
-   chatThread.Unified.Pro=null;
-   if(chatThread.Unified.CustomerModel!=null){SwitchCustomerDraft(chatThread,null);ChatView();}
-   else ChatView();
-#endif
+   ShowFreeModels();
+#else
    bool available=HasLocalModel();
    chatHint.Text=available?"本机文本模型 · 不消耗平台 Token":"本机未安装离线模型，免费算力不可用。草稿已保留。";
-#if UNIFIED
-   chatHint.Text=EnterpriseAccountText(chatHint.Text);
 #endif
   });
 #if UNIFIED
@@ -1679,7 +1673,7 @@ partial class Workspace {
   bottom.Margin=new Thickness(0,8,0,0);
 #endif
 #if UNIFIED
-  chatHint=Text(freeSelected?(thinking?"正在本机生成回答…":"本机文本模型 · Qwen2.5 · 对话不会上传"):
+  chatHint=Text(freeSelected?"免费算力":
    personalSource&&PrivateProChat(chatThread)?"请先选择模型。草稿和附件已保留。":"",13);
   chatHint.Text=EnterpriseAccountText(chatHint.Text);
   if(chatThread!=null&&chatThread.Unified.Pro!=null){

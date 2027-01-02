@@ -122,6 +122,164 @@ public final class CustomerSettings {
         }
     }
 
+    private static String freeOwner(String accountId){return "free-"+owner(accountId);}
+
+    private static final String FREE_BASE="https://xuanjunai.xin/free/v1";
+
+    static boolean signedQa(Context context){
+        if(android.os.Build.VERSION.SDK_INT<30||!"com.xuanjun.u1.nativeqa".equals(context.getPackageName()))return false;
+        String fingerprint="D69CD641E185BF33B3EC1E7A0E9D27C825CF37480D9C65307F9AEDB347F88C66";
+        byte[] digest=new byte[32];
+        for(int i=0;i<digest.length;i++)digest[i]=(byte)Integer.parseInt(fingerprint.substring(2*i,2*i+2),16);
+        return context.getPackageManager().hasSigningCertificate(context.getPackageName(),digest,
+            android.content.pm.PackageManager.CERT_INPUT_SHA256);
+    }
+
+    static void provisionFree(android.app.Activity activity,String accountId,
+            java.util.function.BooleanSupplier current,Runnable saved){
+        if(!signedQa(activity)||!current.getAsBoolean())return;
+        android.hardware.biometrics.BiometricPrompt prompt=new android.hardware.biometrics.BiometricPrompt.Builder(activity)
+            .setTitle("验证本人后录入免费专区授权")
+            .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG|
+                android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL).build();
+        prompt.authenticate(new android.os.CancellationSignal(),activity.getMainExecutor(),
+            new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){
+                    if(current.getAsBoolean())freeInput(activity,accountId,current,saved);
+                }
+            });
+    }
+
+    private static void freeInput(android.app.Activity activity,String accountId,
+            java.util.function.BooleanSupplier current,Runnable saved){
+        LinearLayout body=new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setSaveFromParentEnabled(false);
+        body.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        body.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
+        int pad=Math.round(20*activity.getResources().getDisplayMetrics().density);
+        body.setPadding(pad,pad,pad,0);
+        TextView address=new TextView(activity);
+        address.setText(FREE_BASE+"\n仅用于本机当前账号。核验后请选择型号保存，不发送对话。");
+        body.addView(address);
+        EditText field=new EditText(activity){
+            @Override public boolean onTextContextMenuItem(int id){return false;}
+        };
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setTransformationMethod(new PasswordTransformationMethod(){
+            @Override public CharSequence getTransformation(CharSequence source,View view){
+                return new CharSequence(){
+                    public int length(){return source.length();}
+                    public char charAt(int index){return '\u2022';}
+                    public CharSequence subSequence(int start,int end){
+                        char[] mask=new char[end-start];Arrays.fill(mask,'\u2022');return new String(mask);
+                    }
+                    public String toString(){return subSequence(0,length()).toString();}
+                };
+            }
+            @Override public void onTextChanged(CharSequence text,int start,int before,int count){}
+        });
+        field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_ACTION_DONE);
+        field.setSaveEnabled(false);
+        field.setLongClickable(false);
+        field.setFilterTouchesWhenObscured(true);
+        field.setHint("免费专区专用授权");
+        body.addView(field);
+        TextView status=new TextView(activity);
+        body.addView(status);
+        Button verify=new Button(activity);
+        verify.setText("核验免费目录");
+        body.addView(verify);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(activity);
+        scroll.addView(body);
+        AlertDialog window=new AlertDialog.Builder(activity).setTitle("Claw 免费算力").setView(scroll)
+            .setNegativeButton("取消",null).create();
+        window.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        java.util.concurrent.atomic.AtomicBoolean open=new java.util.concurrent.atomic.AtomicBoolean(true);
+        java.util.concurrent.atomic.AtomicReference<CustomerTransport> reading=new java.util.concurrent.atomic.AtomicReference<>();
+        window.setOnDismissListener(ignored->{
+            open.set(false);field.getText().clear();body.removeAllViews();
+            CustomerTransport call=reading.getAndSet(null);
+            if(call!=null)new Thread(call::cancel,"U1-free-close").start();
+        });
+        verify.setOnClickListener(v->{
+            if(!current.getAsBoolean()){window.dismiss();return;}
+            if(field.length()==0)return;
+            String value=field.getText().toString();
+            field.getText().clear();
+            verify.setEnabled(false);field.setEnabled(false);
+            status.setText("正在核验免费专区…");
+            IO.execute(()->{
+                try{
+                    // Discovery uses only GET /free/v1/models. No model is selected by discovery.
+                    Slot pending=new Slot(Protocol.CHAT,FREE_BASE+"/chat/completions","directory","Authorization",value,"","","");
+                    CustomerTransport call=new CustomerTransport(pending.profile(),()->open.get()&&current.getAsBoolean());
+                    reading.set(call);
+                    java.util.Set<String> ids=call.clawModels();
+                    reading.set(null);
+                    if(ids.isEmpty())throw new IOException();
+                    activity.runOnUiThread(()->{
+                        if(!open.get()||!current.getAsBoolean()){window.dismiss();return;}
+                        body.removeView(field);body.removeView(verify);
+                        status.setText("选择免费型号以保存授权。保存后请在当前话题确认切换。");
+                        for(String id:ids){
+                            Button option=new Button(activity);
+                            option.setText(id);option.setAllCaps(false);
+                            body.addView(option);
+                            option.setOnClickListener(choice->{
+                                if(!current.getAsBoolean()){window.dismiss();return;}
+                                window.setCancelable(false);
+                                window.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+                                for(int i=0;i<body.getChildCount();i++)body.getChildAt(i).setEnabled(false);
+                                status.setText("正在保存…");
+                                IO.execute(()->{
+                                    try{
+                                        if(!open.get()||!current.getAsBoolean()){
+                                            activity.runOnUiThread(window::dismiss);return;
+                                        }
+                                        saveFreeGrant(activity,accountId,pending.withModel(id));
+                                        activity.runOnUiThread(()->{
+                                            window.dismiss();
+                                            if(current.getAsBoolean())saved.run();
+                                        });
+                                    }catch(Exception failure){
+                                        activity.runOnUiThread(()->{
+                                            window.setCancelable(true);
+                                            window.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
+                                            status.setText("保存未完成，请关闭后重新核对。");
+                                        });
+                                    }
+                                });
+                            });
+                        }
+                    });
+                }catch(Exception failure){
+                    reading.set(null);
+                    activity.runOnUiThread(()->{
+                        if(!open.get()||!current.getAsBoolean()){window.dismiss();return;}
+                        status.setText("未取得免费模型，原授权未更改。");
+                        field.setEnabled(true);verify.setEnabled(true);
+                    });
+                }
+            });
+        });
+        window.show();
+    }
+
+    private static synchronized void saveFreeGrant(Context context,String accountId,Slot grant)
+            throws IOException,GeneralSecurityException {
+        String scope=freeOwner(accountId);
+        Store store=new Store(context,scope);
+        Slots slots=new Slots();
+        if(grant!=null){
+            if(!grant.profile().freeZone())throw new IllegalArgumentException("Expected free-zone authorization");
+            slots.save(scope,grant,store.keys);
+        }
+        store.write(slots);
+        live.put(scope,slots.version());
+    }
+
     // A directory belongs to one picker instance, never to another account or chat.
     static final class Directory {
         private volatile boolean closed;
@@ -134,7 +292,11 @@ public final class CustomerSettings {
         }
         java.util.List<ModelChoice> choices(Context context,String accountId,
                                             java.util.function.BooleanSupplier current)throws IOException {
-            String owner=owner(accountId);
+            return choices(context,accountId,current,false);
+        }
+        java.util.List<ModelChoice> choices(Context context,String accountId,
+                java.util.function.BooleanSupplier current,boolean free)throws IOException {
+            String owner=free?freeOwner(accountId):owner(accountId);
             Store store=new Store(context,owner);
             Slots slots;
             synchronized(CustomerSettings.class){
@@ -147,6 +309,7 @@ public final class CustomerSettings {
                 try{
                     Slot slot=slots.open(owner,protocol,store.keys);
                     Selection source=new Selection(owner,slot,slots.version());
+                    if(source.profile.freeZone()!=free)continue;
                     if(!source.profile.hasClawDirectory()){
                         result.add(new ModelChoice(source,source.binding));continue;
                     }
@@ -178,13 +341,14 @@ public final class CustomerSettings {
     static synchronized Selection forChat(Context context,String accountId,ModelChoice choice)
             throws IOException,GeneralSecurityException {
         if(choice==null)return current(context,accountId);
-        String owner=owner(accountId);
+        String owner=choice.owner.equals(freeOwner(accountId))?freeOwner(accountId):owner(accountId);
         if(!choice.owner.equals(owner))throw new IOException();
         Store store=new Store(context,owner);
         Slots slots=store.read();
         if(!slots.version().equals(choice.revision))throw new IOException();
         Slot slot=slots.open(owner,choice.protocol,store.keys);
         if(slot==null||!binding(owner,slot).equals(choice.sourceBinding))throw new IOException();
+        if(slot.profile().freeZone()!=owner.equals(freeOwner(accountId)))throw new IOException();
         if(!slot.model.equals(choice.model)){
             if(!slot.profile().hasClawDirectory())throw new IOException();
             slot=slot.withModel(choice.model);
@@ -205,6 +369,7 @@ public final class CustomerSettings {
             if(slots.active!=null){
                 Slot chosen=slots.open(owner,slots.active,file.keys);
                 Selection selection=new Selection(owner,chosen,slots.version());
+                if(selection.profile.freeZone())throw new IOException();
                 live.put(owner,selection.revision);
                 return selection;
             }
@@ -224,7 +389,8 @@ public final class CustomerSettings {
 
     public static boolean isCurrent(Context context,String accountId,Selection selection){
         if(context==null||selection==null||accountId==null||accountId.trim().isEmpty())return false;
-        return selection.owner.equals(owner(accountId))&&selection.revision.equals(live.get(selection.owner));
+        return selection.owner.equals(selection.profile.freeZone()?freeOwner(accountId):owner(accountId))&&
+            selection.revision.equals(live.get(selection.owner));
     }
 
     static String owner(String accountId){
