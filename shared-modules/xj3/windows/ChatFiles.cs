@@ -224,16 +224,20 @@ partial class Workspace {
         Action<int> progress=value=>showStatus("传输进度 {0}%",new object[]{value});
         string before=null;
         Button more=null;
-        Func<CancellationToken,Task> page=async token=>{
+        Func<string,CancellationToken,Task> page=async (cursor,token)=>{
             ChatFile result;
-            try{result=await call(new{action="list",chat,before});}
+            try{result=await call(new{action="list",chat,before=cursor});}
             catch(Exception){
                 token.ThrowIfCancellationRequested();
                 showStatus("无法读取附件列表，请刷新重试。",new object[0]);
                 return;
             }
             token.ThrowIfCancellationRequested();
-            if(before==null){
+            if(result==null||result.files==null){
+                showStatus("无法读取附件列表，请刷新重试。",new object[0]);
+                return;
+            }
+            if(cursor==null){
                 files.Children.Clear();
                 files.Children.Add(text(shared?"聊天附件":"已上传",16,true));
             }
@@ -271,11 +275,8 @@ partial class Workspace {
             if(!String.IsNullOrEmpty(before))files.Children.Add(more);
             showStatus("已列出 {0} 个附件",new object[]{count});
         };
-        more=button("加载更多",async()=>await run(page));
-        Func<CancellationToken,Task> refresh=async token=>{
-            before=null;
-            await page(token);
-        };
+        more=button("加载更多",async()=>await run(token=>page(before,token)));
+        Func<CancellationToken,Task> refresh=token=>page(null,token);
         Func<string[],Task> queue=async chosen=>{
             var additions=chosen.Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(path=>!versions.ContainsKey(path)).ToArray();
