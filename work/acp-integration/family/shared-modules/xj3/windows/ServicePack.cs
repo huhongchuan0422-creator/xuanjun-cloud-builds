@@ -231,6 +231,14 @@ partial class Workspace {
     !ok?WalletCopy("请输入 1 至 {0} 之间的整数",left??100):
     terms==null?WalletCopy(session==null?"请登录并刷新额度，取得本人份额后再核价":"暂未取得有效报价，请重新核对。"):
     WalletCopy("实付 ¥{0} · 到账 ¥{1} 服务余额",(terms.unitFen.GetValueOrDefault()*n/100m).ToString("0.##"),(terms.faceFen.GetValueOrDefault()*n/100m).ToString("0.##"));
+   if(foreign&&!refreshing&&ok&&terms!=null&&owner!=null&&session==owner){
+    var fx=WalletReferenceRate(balance.statement);
+    if(fx.HasValue){
+     var total=terms.unitFen.Value*n/100m;
+     var equivalent=Decimal.Round(total/fx.Value,2,MidpointRounding.AwayFromZero);
+     if(equivalent>0)summary="¥"+total.ToString("0.##")+" ≈ "+equivalent.ToString("N2")+" USDT · "+summary;
+    }
+   }
    if(due.Text!=summary){
     due.Text=summary;
     if(AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)){

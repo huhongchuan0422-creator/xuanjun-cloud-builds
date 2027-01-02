@@ -139,8 +139,7 @@ partial class Workspace {
    bool activeNew=coupon!=null&&coupon.currency=="CNY"&&coupon.usable&&coupon.expires>Now()&&coupon.expires<253401000000L&&coupon.remainingFen>0&&coupon.remainingFen<=100000&&coupon.remainingUses>0&&coupon.remainingUses<=5;
    bool activeInvites=invites!=null&&invites.nextExpiry>Now()&&invites.nextExpiry<253401000000L&&invites.faceFen==10000&&invites.count>0&&invites.count<=50;
    long available=(activeNew?coupon.remainingFen:0)+(activeInvites?invites.faceFen*invites.count:0);
-   decimal? fx=report!=null&&report.cnyPerUsdt>=.000001m&&report.cnyPerUsdt<1000000m&&report.quoteExpires>Now()&&report.quoteExpires<253401000000L?report.cnyPerUsdt:null;
-   if(fx.HasValue&&(nextExpiry==0||nextExpiry>report.quoteExpires))nextExpiry=report.quoteExpires.Value;
+   decimal? fx=WalletReferenceRate(report);
    var vouchers=verified==null?null:verified.walletVouchers;
    var now=Now();
    bool hasVoucherRows=vouchers!=null&&vouchers.Length<=51&&vouchers.All(v=>v!=null&&v.issuedAt>0&&v.expires>v.issuedAt&&v.expires<253401000000L&&
@@ -412,6 +411,12 @@ partial class Workspace {
   RoutedEventHandler onReady=null;
   onReady=(s,e)=>{results.Loaded-=onReady;readStatement();};
   results.Loaded+=onReady;
+ }
+ decimal? WalletReferenceRate(CenterSession.Statement report){
+  if(report==null||!(report.cnyPerUsdt>=.000001m&&report.cnyPerUsdt<1000000m&&
+     report.quoteExpires>Now()&&report.quoteExpires<253401000000L))return null;
+  if(nextExpiry==0||nextExpiry>report.quoteExpires.Value)nextExpiry=report.quoteExpires.Value;
+  return report.cnyPerUsdt;
  }
  Button Ticket(long fen,int count,decimal? fx,CenterSession.Statement report,bool invited,long expiry,CenterSession.WalletVoucher[] items=null){
   var body=new StackPanel();var row=new WrapPanel();
