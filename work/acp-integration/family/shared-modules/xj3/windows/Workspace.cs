@@ -1535,15 +1535,23 @@ partial class Workspace:Window{
     var result=await Task.Run(()=>source.QuotePersonalization(changes));
     if(version!=quoteVersion||session!=source||!panel.Children.Contains(pricing))return;
     VerifyPersonalizationQuote(result,changes);
+    if(String.IsNullOrEmpty(result.usdtQuote)){
+     pricing.Text="本次只取得人民币报价。USDT 报价暂不可用，请重新核价。";
+     return;
+    }
     if(!ValidPersonalizationUsdt(result.usdtQuote))throw new InvalidDataException();
     var unit=changes.Length==1?result.usdtQuote:result.usdtUnitQuote;
     bool hasUnit=ValidPersonalizationUsdt(unit);
     usdt.Content=result.usdtQuote+" USDT";
     if(tab==2&&hasUnit)unitPrice.Text="人民币 ¥9.90 / 项    "+unit+" USDT / 项";
     pricing.Text=(hasUnit?unit+" USDT / "+(tab==2?"项":"次")+" · ":"单价暂未取得 · ")+
+     (tab==2?"已选 "+changes.Length+" 项 · ":"")+
      "合计 "+result.usdtQuote+" USDT。当前仅可核价，USDT 支付暂不可用。";
    }catch(CenterSession.Expired){
     if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))ForgetAccount();
+   }catch(InvalidDataException){
+    if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))
+     pricing.Text="报价与当前选择不符或金额无效，请重新核价。";
    }catch(Exception){
     if(version==quoteVersion&&session==source&&panel.Children.Contains(pricing))pricing.Text="暂未取得 USDT 报价，请重新核价。";
    }
