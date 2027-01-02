@@ -58,7 +58,7 @@ def payload_hashes(aar, members=PAYLOAD):
         return hashes
 
 
-def read_official_inputs(archives, work_dir, expected_payload):
+def read_official_inputs(archives, work_dir, expected_payload, maven):
     staged = {}
     for role, archive_path in archives.items():
         _, digest, filename = OFFICIAL_ARTIFACTS[role]
@@ -83,7 +83,23 @@ def read_official_inputs(archives, work_dir, expected_payload):
         **payload_hashes(staged["arm32"], (PAYLOAD[0],)),
         **payload_hashes(staged["arm64"], (PAYLOAD[1],)),
     }
+    print("Payloads:", json.dumps({"publisher": original_payload, "maven": expected_payload,
+          "arm64Java": payload_hashes(staged["arm64"], (PAYLOAD[0],))}), flush=True)
     if original_payload != expected_payload:
+        import io
+        def jar_contents(aar):
+            with zipfile.ZipFile(aar) as src, zipfile.ZipFile(io.BytesIO(src.read("classes.jar"))) as jar:
+                return {x.filename:hashlib.sha256(jar.read(x)).hexdigest() for x in jar.infolist() if not x.is_dir()}
+        target=jar_contents(maven)
+        for role in ("arm32","arm64"):
+            original=jar_contents(staged[role])
+            changed=sorted(k for k in original.keys() & target.keys() if original[k]!=target[k])
+            print(role,"jar entries",len(original),len(target),"different",len(changed),changed[:4],
+                  "only publisher",sorted(original.keys()-target.keys())[:4],
+                  "only Maven",sorted(target.keys()-original.keys())[:4],flush=True)
+        for role,fn in (("arm64",staged["arm64"]),("maven",maven)):
+            with zipfile.ZipFile(fn) as z:
+                print(role,"native bytes",z.getinfo(PAYLOAD[1]).file_size,flush=True)
         raise ValueError("Official Android Java or ARM64 payload differs from Maven. No notice record was issued.")
 
 
@@ -168,7 +184,7 @@ def reproduce(args):
     if archives and len(archives) != len(OFFICIAL_ARTIFACTS):
         raise ValueError("Supply all three original Actions artifacts together")
     if archives:
-        read_official_inputs(archives, args.work_dir, expected_payload)
+        read_official_inputs(archives, args.work_dir, expected_payload, args.maven_aar)
     builder = args.work_dir / "webrtc-build"
     publisher = args.work_dir / "android-publisher"
     build_work = args.work_dir / "release-work"
