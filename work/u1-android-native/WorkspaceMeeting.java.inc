@@ -6,12 +6,252 @@
     private boolean meetingExperts;
     private int meetingInvitationRevision;
     private final Set<String> meetingSelected=new LinkedHashSet<>();
+    private static final int ASSISTANT_MIC=2473;
+    private AssistantCall assistantCall,permissionCall;
+
+    private void openAssistantCall(EditText field,ConversationList.Entry entry,CompanyThread thread,
+            CustomerSettings.Selection selected,java.util.function.BooleanSupplier accountLive){
+        if(assistantCall!=null||meetingActive()||!accountLive.getAsBoolean()||!field.isAttachedToWindow())return;
+        stopChatDictation();
+        assistantCall=new AssistantCall(entry,thread,selected,accountLive);
+        assistantCall.openCall();
+    }
+    // One client-side ASR -> current model -> local playback conversation. No group room or invitation.
+    private final class AssistantCall {
+        final String account=host.personalAccount();
+        final ConversationList.Entry entry;
+        final CompanyThread thread;
+        final CustomerSettings.Selection selected;
+        final ConversationList records;
+        final java.util.function.BooleanSupplier accountLive;
+        final java.util.function.Supplier<UnifiedMembership.PrivateAccess> verify;
+        final LinearLayout panel=col();
+        final TextView state=text("开始后请说话。说“挂断通话”或点挂断即可结束。",14,INK,false);
+        final TextView words=text("",15,INK,false),meter=text("",13,INK,false);
+        final TextView action=button("开始通话",true,this::toggle);
+        final StringBuilder receipts=new StringBuilder();
+        Dialog window;
+        android.speech.SpeechRecognizer mic;
+        android.speech.tts.TextToSpeech audio;
+        CustomerTurn running;
+        String key,playId;
+        volatile boolean closed;
+        boolean activeCall,changed;
+        int generation;
+        long known;
+        int unknown;
+        AssistantCall(ConversationList.Entry entry,CompanyThread thread,CustomerSettings.Selection selected,
+                      java.util.function.BooleanSupplier accountLive){
+            this.entry=entry;this.thread=thread;this.selected=selected;this.accountLive=accountLive;
+            records=thread==null?conversations:thread.records;
+            verify=thread==null?null:host.privateAuthority(thread.member,thread.employee);
+        }
+        boolean current(){
+            return !closed&&assistantCall==this&&accountLive.getAsBoolean()&&companyThread==thread&&
+                active(thread==null?"chat":"company-chat")&&records.active==entry&&
+                (thread==null||thread.belongs(account,host.selectedCompany()))&&
+                CustomerSettings.isCurrent(a,account,selected);
+        }
+        boolean ready(){
+            return activeCall&&current()&&window==overlay&&window.isShowing()&&panel.hasWindowFocus()&&!host.frozen();
+        }
+        void openCall(){
+            panel.addView(text(selected.profile.model+" · "+(thread==null?"当前话题":"企业私聊"),16,INK,true));
+            panel.addView(text("语音在本机转写，逐句发送给当前模型，由本人连接计费。沿用本话题问答，不发送草稿或待选附件。"+
+                (thread!=null&&thread.employee!=null?"包含当前数字员工的名称、岗位和部门。":""),13,INK,false),lp(-1,-2,6));
+            state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            panel.addView(state,lp(-1,-2,10));
+            LinearLayout bar=line();
+            bar.addView(action,weight(-2));
+            bar.addView(button("挂断",false,this::hangup),mobileToolSlot());
+            panel.addView(bar,lp(-1,-2,10));
+            panel.addView(meter,lp(-1,-2,6));
+            words.setTextIsSelectable(true);
+            panel.addView(words,lp(-1,-2,8));
+            dialog("AI 通话",panel);window=overlay;
+            window.setOnDismissListener(ignored->hangup());
+            panel.getViewTreeObserver().addOnWindowFocusChangeListener(focused->{
+                if(!focused&&activeCall)pause("通话已暂停。");
+            });
+        }
+        void toggle(){
+            if(activeCall){pause("已暂停。");return;}
+            if(!current()){hangup();return;}
+            if(!localDictationAvailable()){state.setText("此设备未提供本机语音识别，未发起模型请求。");return;}
+            if(a.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                if(permissionCall!=null)return;
+                permissionCall=this;
+                try{a.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},ASSISTANT_MIC);}
+                catch(RuntimeException issue){permissionCall=null;state.setText("无法申请麦克风权限。");}
+                return;
+            }
+            if(!panel.hasWindowFocus()){state.setText("请点开始通话。");return;}
+            activeCall=true;int session=++generation;
+            action.setText("暂停");state.setText("正在启动本机语音…");
+            try{
+                audio=new android.speech.tts.TextToSpeech(a,code->panel.post(()->{
+                    if(session!=generation||!ready())return;
+                    try{
+                        if(code!=android.speech.tts.TextToSpeech.SUCCESS)throw new IllegalStateException();
+                        java.util.Locale locale=a.getResources().getConfiguration().getLocales().get(0);
+                        android.speech.tts.Voice best=null;
+                        for(android.speech.tts.Voice v:audio.getVoices()){
+                            if(v.isNetworkConnectionRequired()||!v.getLocale().getLanguage().equals(locale.getLanguage()))continue;
+                            if(v.getFeatures()!=null&&v.getFeatures().contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))continue;
+                            if(best==null||v.getLocale().equals(locale))best=v;
+                        }
+                        if(best==null||audio.setVoice(best)!=android.speech.tts.TextToSpeech.SUCCESS)
+                            throw new IllegalStateException();
+                        audio.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
+                            public void onStart(String id){}
+                            public void onDone(String id){panel.post(()->{
+                                if(ready()&&id.equals(playId)){playId=null;listen();}
+                            });}
+                            public void onError(String id){panel.post(()->{
+                                if(ready()&&session==generation&&playId!=null)pause("答复已收到，播报失败。请查看本次用量。");
+                            });}
+                        });
+                        listen();
+                    }catch(RuntimeException issue){pause("未找到当前语言可用的本机音色，未发送。");}
+                }));
+            }catch(RuntimeException unavailable){pause("本机语音启动失败，未发送。");}
+        }
+        void releaseMic(){
+            android.speech.SpeechRecognizer old=mic;mic=null;
+            if(old!=null){
+                try{old.cancel();}catch(RuntimeException ignored){}
+                try{old.destroy();}catch(RuntimeException ignored){}
+            }
+        }
+        void listen(){
+            if(!ready()||mic!=null||running!=null||playId!=null)return;
+            int session=generation;
+            try{
+                android.speech.SpeechRecognizer owner=android.speech.SpeechRecognizer.createOnDeviceSpeechRecognizer(a);
+                mic=owner;
+                owner.setRecognitionListener(new android.speech.RecognitionListener(){
+                    boolean valid(){return mic==owner&&session==generation&&ready();}
+                    public void onReadyForSpeech(Bundle params){if(valid())state.setText("正在听，请说话…");}
+                    public void onBeginningOfSpeech(){}
+                    public void onRmsChanged(float level){}
+                    public void onBufferReceived(byte[] buffer){}
+                    public void onEndOfSpeech(){}
+                    public void onPartialResults(Bundle parts){}
+                    public void onEvent(int type,Bundle event){}
+                    public void onError(int error){
+                        if(!valid())return;
+                        releaseMic();
+                        if(error==android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT||error==android.speech.SpeechRecognizer.ERROR_NO_MATCH)
+                            panel.postDelayed(()->{if(session==generation)listen();},400);
+                        else pause("本机语音识别暂不可用，未发送。");
+                    }
+                    public void onResults(Bundle result){
+                        if(!valid())return;
+                        releaseMic();
+                        List<String> lines=result==null?null:result.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                        String phrase=lines==null||lines.isEmpty()?null:lines.get(0);
+                        if(phrase==null||phrase.trim().isEmpty()){listen();return;}
+                        String command=phrase.trim().replaceFirst("[。！？.!?]+$","");
+                        if("挂断通话".equals(command)||"结束通话".equals(command)){hangup();return;}
+                        if("暂停通话".equals(command)){pause("已暂停。");return;}
+                        ask(phrase);
+                    }
+                });
+                android.content.Intent intent=new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,a.getResources().getConfiguration().getLocales().get(0).toLanguageTag());
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+                owner.startListening(intent);
+            }catch(RuntimeException issue){pause("本机语音识别无法启动。");}
+        }
+        void ask(String phrase){
+            if(!ready()||running!=null)return;
+            String digest=DirectReceipt.key(phrase,Collections.emptyList());
+            if(entry.asked.contains(digest)){pause("该问题仍待核，未重复发送。");return;}
+            key=digest;entry.asked.add(key);
+            words.setText(phrase+"\n");state.setText("正在回答…");
+            final java.util.concurrent.atomic.AtomicReference<UnifiedMembership.PrivateAccess> access=
+                new java.util.concurrent.atomic.AtomicReference<>(UnifiedMembership.PrivateAccess.UNAVAILABLE);
+            int session=generation;
+            CustomerTurn turn=new CustomerTurn(a,account,selected,this::current,verify==null?null:()->{
+                access.set(verify.get());return access.get()==UnifiedMembership.PrivateAccess.ALLOWED;
+            },()->{
+                if(session!=generation||!current())return;
+                changed=false;hangup();companyChatDenied(thread,access.get());
+            },thread==null?null:thread.employee);
+            running=turn;
+            boolean stream=selected.profile.protocol!=CustomerTransport.Protocol.GEMINI||selected.profile.geminiStream();
+            turn.start(new ArrayList<>(entry.messages),phrase,stream,delta->{
+                if(ready()&&running==turn)words.append(delta);
+            },result->{
+                if(!ready()||running!=turn)return;
+                running=null;
+                if(result.usage!=null){known+=result.usage.total;entry.asked.remove(key);}
+                else unknown++;
+                String receipt=DirectReceipt.describe(result,selected.profile.model);
+                record(receipt);
+                if(!DirectReceipt.complete(result,selected.profile.model)){pause(receipt);return;}
+                entry.messages.add(phrase);entry.messages.add(result.text);entry.latestMessageMillis=System.currentTimeMillis();
+                words.setText(phrase+"\n"+result.text);
+                speak(result.text);
+            },error->{
+                if(running!=turn)return;
+                running=null;
+                if(turn.dispatched()){unknown++;record(error);}else entry.asked.remove(key);
+                pause(error);
+            });
+        }
+        void record(String line){
+            changed=true;
+            receipts.append("\n").append(line);
+            String sum="本次通话"+(unknown==0?"合计 ":"已知 ")+known+" Token"+(unknown==0?"":"，待核 "+unknown+" 笔");
+            entry.receipt=sum;entry.latestReceipt=sum+receipts;
+            meter.setText(sum);
+        }
+        void speak(String answer){
+            state.setText("正在播报…");
+            try{
+                for(int start=0;start<answer.length();){
+                    int end=Math.min(answer.length(),start+android.speech.tts.TextToSpeech.getMaxSpeechInputLength());
+                    if(end<answer.length()&&Character.isHighSurrogate(answer.charAt(end-1)))end--;
+                    playId=UUID.randomUUID().toString();
+                    if(audio.speak(answer.substring(start,end),android.speech.tts.TextToSpeech.QUEUE_ADD,null,playId)
+                        !=android.speech.tts.TextToSpeech.SUCCESS)throw new IllegalStateException();
+                    start=end;
+                }
+            }catch(RuntimeException issue){pause("答复已收到，播报失败，请核对用量。");}
+        }
+        void pause(String message){
+            activeCall=false;generation++;releaseMic();
+            if(running!=null){
+                running.cancel();
+                if(running.dispatched()){unknown++;record("已停止接收，原请求用量待核。");}
+                else entry.asked.remove(key);
+                running=null;
+            }
+            playId=null;
+            android.speech.tts.TextToSpeech old=audio;audio=null;
+            if(old!=null){
+                try{old.stop();}catch(RuntimeException ignored){}
+                try{old.shutdown();}catch(RuntimeException ignored){}
+            }
+            state.setText(message);action.setText("继续通话");
+        }
+        void hangup(){
+            if(closed)return;
+            boolean repaint=(changed||running!=null)&&current()&&overlay==window;
+            closed=true;pause("已挂断");
+            if(assistantCall==this)assistantCall=null;
+            if(window!=null&&window.isShowing())window.dismiss();
+            if(repaint)WorkspacePages.this.open(thread==null?"chat":"company-chat");
+        }
+    }
 
     private boolean meetingPage(String route){
         return "meeting".equals(route)||"meeting-invite".equals(route);
     }
     boolean meetingActive(){
-        return meeting!=null&&meeting.available()&&(meeting.preparing()||meeting.room!=null);
+        return assistantCall!=null||meeting!=null&&meeting.available()&&(meeting.preparing()||meeting.room!=null);
     }
     private void openMeeting(MessageInbox.Link link,MessageInbox.Room room){
         closeMeeting();
@@ -27,6 +267,7 @@
         }
     }
     void closeMeeting(){
+        if(assistantCall!=null){assistantCall.changed=false;assistantCall.hangup();}
         NativeMeetingController old=meeting;
         // Keep the request slot occupied until Android returns the old permission result.
         meeting=null;meetingOrigin=null;meetingPermissionOwner=null;meetingSelected.clear();
@@ -180,6 +421,15 @@
         }
     }
     boolean meetingPermission(int request,int[] result){
+        if(request==ASSISTANT_MIC){
+            AssistantCall call=permissionCall;permissionCall=null;
+            if(call!=null&&call.current()){
+                if(result.length==1&&result[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    call.panel.post(()->{if(call.current()&&!call.activeCall)call.toggle();});
+                else call.state.setText("麦克风未授权，未拨出。");
+            }
+            return true;
+        }
         if(request!=MEETING_MIC&&request!=MEETING_CAMERA)return false;
         NativeMeetingController owner=meetingPermissionOwner;
         if(request!=meetingPermissionCode)return true;

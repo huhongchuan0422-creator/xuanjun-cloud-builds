@@ -178,19 +178,44 @@
                 java.util.function.BooleanSupplier visible,java.util.function.Consumer<String> created,Runnable unavailable){
             RequestScope scope=new RequestScope();
             java.util.function.BooleanSupplier current=()->started&&scope.live()&&visible.getAsBoolean();
-            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){unavailable.run();return;}
+            companyIssue="";
+            if(frozen()||scope.member==null||scope.csrf==null||!current.getAsBoolean()){
+                companyIssue="未能核对当前登录身份，本次请求未发送。";unavailable.run();return;
+            }
             network.submit(()->{
                 try{
                     if(!started||!scope.current())return;
                     UnifiedMembership.Identity center=body->http(scope,"enterprise_identity",body);
-                    String org=company==null?UnifiedMembership.creationStatus(center,request):
+                    final String org=company==null?UnifiedMembership.creationStatus(center,request):
                         UnifiedMembership.create(center,company,request);
-                    runOnUiThread(()->{if(current.getAsBoolean())created.accept(org);});
+                    runOnUiThread(()->{
+                        if(!current.getAsBoolean())return;
+                        companyIssue=org==null?"尚未查到本次创建记录。":"";
+                        created.accept(org);
+                    });
                 }catch(Exception error){
                     boolean expired=error instanceof AccessDenied&&scope.current()&&sessionRejected(scope,(AccessDenied)error);
                     runOnUiThread(()->{
                         if(!current.getAsBoolean())return;
-                        if(expired)login();else unavailable.run();
+                        if(expired){login();return;}
+                        String action=company==null?"核对创建结果":"创建企业";
+                        if(error instanceof EnterpriseIdentityResponse){
+                            int status=((EnterpriseIdentityResponse)error).status;
+                            if(status==404||status==405)companyIssue=action+"的服务入口暂不可用（HTTP "+status+"）。";
+                            else if(status==409)companyIssue="企业名称或创建状态存在冲突，请先核对企业列表（HTTP 409）。";
+                            else if(status==429)companyIssue="请求过于频繁，请稍后核对。";
+                            else companyIssue=action+"请求未获确认（HTTP "+status+"）。";
+                        }else if(error instanceof AccessDenied)
+                            companyIssue=action+"请求被拒绝（HTTP "+((AccessDenied)error).status+"）。";
+                        else if(error instanceof java.net.SocketTimeoutException)
+                            companyIssue=action+"超时，请核对原请求。";
+                        else if(error instanceof java.net.UnknownHostException||error instanceof java.net.ConnectException||
+                                error instanceof javax.net.ssl.SSLException)
+                            companyIssue="未能连接企业服务，请检查网络。";
+                        else if(error instanceof org.json.JSONException)
+                            companyIssue="无法读取企业服务返回的结果。";
+                        else companyIssue="暂时无法确认创建结果。";
+                        unavailable.run();
                     });
                 }
             });

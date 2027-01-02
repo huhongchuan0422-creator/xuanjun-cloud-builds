@@ -139,6 +139,26 @@ def activity():
 
 def pages():
     s=(BASE/PAGES).read_text('utf8')
+    s=replace(s,'        main.addView(footer);','''        main.addView(footer);
+        LinearLayout version=line();
+        version.setGravity(Gravity.CENTER);
+        TextView title=text("当前版本",13,0xff536986,false);
+        host.uiLanguage().text(title,"当前版本");
+        version.addView(title);
+        TextView value=text("",13,0xff536986,false);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        try{
+            android.content.pm.PackageInfo info=a.getPackageManager().getPackageInfo(a.getPackageName(),0);
+            long code=android.os.Build.VERSION.SDK_INT>=28?info.getLongVersionCode():info.versionCode;
+            String name=info.versionName==null?"":info.versionName.trim();
+            host.uiLanguage().rawText(value,name.isEmpty()?Long.toString(code):name+" ("+code+")");
+        }catch(android.content.pm.PackageManager.NameNotFoundException|RuntimeException unavailable){
+            host.uiLanguage().text(value,"未获取");
+        }
+        LinearLayout.LayoutParams versionSlot=lp(-2,-2,0);
+        versionSlot.setMarginStart(dp(6));
+        version.addView(value,versionSlot);
+        main.addView(version,lp(-1,-2,6));''')
     s=section(s,'        default Runnable bindScreen(','        default void personalChat(')
     s=replace(s,'        reward();tileRow("我的项目"','        tileRow("我的项目"')
     s=replace(s,'        group("最近项目");','''        row("新建企业","输入企业名称后直接进入",this::showEnterpriseCreation);
@@ -264,15 +284,20 @@ def pages():
     s=replace(s,'    private static final String[][] pages={','''    private static final String[][] pages={
         {"company","企业",null},{"company-chat","企业私聊","company"},{"messages","消息",null},''')
     s=replace(s,'        if(!"completed-order".equals(id)','''        leaveCustomerChat();
+        if(active("chat")&&!"chat".equals(id))conversations.rememberDraft();
+        if("home".equals(id)||"company".equals(id)||"chat".equals(id)||"company-chat".equals(id))
+            enterpriseNavigation=null;
         workspaceNavigationControl=null;
         if(!meetingPage(id))closeMeeting();
         if("company-chat".equals(id)&&(companyThread==null||!companyThread.belongs(host.personalAccount(),host.selectedCompany())))return open("company");
+        if("company-chat".equals(id))recentCompanyChat=companyThread;
+        else if(recentCompanyChat!=null&&!companyThreads.contains(recentCompanyChat))recentCompanyChat=null;
         if(!"company-chat".equals(id))companyThread=null;
         if(!"company".equals(id)&&!"company-chat".equals(id)&&!meetingPage(id))host.suspendCompany();
         if("home".equals(id)||"chat".equals(id)){host.rememberCompany(null);host.releaseCompany();}
         if("company".equals(id)&&!restoreCompany())host.rememberCompany("");
         if(!"completed-order".equals(id)''')
-    s=replace(s,'    void clear(){','    void clear(){\n        clearEnterpriseCreation();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;host.releaseCompany();')
+    s=replace(s,'    void clear(){','    void clear(){\n        clearEnterpriseCreation();closeMeeting();enterpriseNavigation=null;pendingPicker=null;leaveCustomerChat();companyThreads.clear();companyThread=null;recentCompanyChat=null;host.releaseCompany();')
     s=replace(s,'    private void newChat(){','    private void newChat(){\n        conversations.rememberDraft();')
     s=replace(s,'        String target=visits.previous(parent);','''        if(active("meeting"))meetingBackToRoom();
         String target=visits.previous(parent);''')
