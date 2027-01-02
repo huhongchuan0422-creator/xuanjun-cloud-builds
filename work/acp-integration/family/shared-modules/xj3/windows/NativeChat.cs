@@ -1300,8 +1300,9 @@ partial class Workspace {
    cancel.IsEnabled=request!=null||proposal!=null;
    pause.IsEnabled=target!=null;
    pause.Content=paused?"继续":"暂停";
-   localScroll.IsEnabled=target!=null&&!paused&&request==null;
-   voiceQuestions.IsEnabled=target!=null&&!paused;
+   // Existing permissions can always be withdrawn, including during an action.
+   localScroll.IsEnabled=localScroll.IsChecked==true||ready;
+   voiceQuestions.IsEnabled=voiceQuestions.IsChecked==true||ready;
    listen.IsEnabled=voice!=null||(ready&&(voiceQuestions.IsChecked==true||localScroll.IsChecked==true));
    listen.Content=voice==null?"开启语音":"关闭语音";
   }
