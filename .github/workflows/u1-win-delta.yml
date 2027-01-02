@@ -1,0 +1,64 @@
+name: Verify U1 device delta against installed release
+on:
+  push:
+    branches: ['qa/u1-win-delta-53272474088']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    env:
+      XJ_CLOUD_ONLY: '1'
+      PYTHONUTF8: '1'
+      XJ_WORK: ${{ github.workspace }}/delta-work
+      XJ_OUT: ${{ github.workspace }}/candidate
+      XJ_EXTRACT: ${{ github.workspace }}/readback
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: 'c0a60c7a7bd2801920c1e9d43abb7250bc1527d1'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '18455975680'
+          run-id: '53272474088'
+          github-token: ${{ github.token }}
+          path: candidate
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '18452710018'
+          run-id: '53264130855'
+          github-token: ${{ github.token }}
+          path: installed
+          merge-multiple: true
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory delta-work,readback | Out-Null
+          if((Get-FileHash candidate/*.msi).Hash -ne '6ac0902e865bff28c99dac1dfdde6f328477056ffb523d3a5b4578059ba5d26c'){throw 'MSI changed'}
+          if((Get-FileHash installed/*.msi).Hash -ne 'c623e103b5c098d336f9d546bb72f26d120eb410b22a40471e84eee52d37d900'){throw 'Prior MSI changed'}
+          python -B jobs/u1-windows/ci.py unpack
+          if($LASTEXITCODE){exit $LASTEXITCODE}
+          Move-Item -LiteralPath candidate/u1-windows-cloud.json -Destination delta-work/original-u1-windows-cloud.json
+          python -B jobs/u1-windows/ci.py test
+          if($LASTEXITCODE){exit $LASTEXITCODE}
+          @'
+          import json,pathlib,hashlib
+          def read(path):
+              return json.loads(pathlib.Path(path,'u1-qa-verified.json').read_bytes())['files']
+          old,new=read('installed'),read('candidate')
+          changes=[k for k in set(old)|set(new) if old.get(k)!=new.get(k)]
+          print('Changed:',changes[:10])
+          assert changes==['Xuanjun-U1-Preview.exe']
+          exe=pathlib.Path('readback/app',changes[0])
+          print('U1_PORTABLE',exe.stat().st_size,hashlib.sha256(exe.read_bytes()).hexdigest(),len(new)-1)
+          '@ | python -
+          if($LASTEXITCODE){exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: readback/app/Xuanjun-U1-Preview.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 2
+
