@@ -1,3 +1,4 @@
+run-name: U1 android 132-item device verification batch 01
 name: U1 Android unsigned QA candidate
 on:
   push:
