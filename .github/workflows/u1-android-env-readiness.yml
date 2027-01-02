@@ -1,0 +1,25 @@
+name: U1 Android QA hosting prerequisites
+on:
+  push:
+    branches: [qa/u1-signing-environment-16]
+    paths: [.github/workflows/u1-android-env-readiness.yml]
+permissions: {}
+jobs:
+  prerequisites:
+    if: github.repository == 'huhongchuan0422-creator/xuanjun-cloud-builds'
+    environment:
+      name: u1-android-qa-signing
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check installed Android signing tools only
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tool in apksigner aapt zipalign; do
+            test -x "$ANDROID_HOME/build-tools/35.0.0/$tool"
+          done
+          command -v keytool
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
+          echo 'Tool prerequisites only. No signing identity or APK accessed.' >> "$GITHUB_STEP_SUMMARY"
