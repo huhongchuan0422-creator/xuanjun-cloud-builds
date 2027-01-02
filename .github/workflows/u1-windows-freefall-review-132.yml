@@ -1,0 +1,14 @@
+name: U1 QA Freefall reproducibility review
+on:
+  push:
+    branches: [qa/u1-windows-freefall-review-132]
+    paths:
+      - '.github/workflows/u1-windows-freefall-review-132.yml'
+permissions:
+  contents: read
+jobs:
+  freefall:
+    uses: huhongchuan0422-creator/xuanjun-cloud-builds/.github/workflows/cloud.yml@4bb0d8b822cbdbfbbe80df0b9d57b47c62753ee9
+    with:
+      product: u1-windows-freefall-rebuild
+      platform: windows-2022

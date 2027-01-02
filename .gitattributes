@@ -1,0 +1,9 @@
+/jobs/u1-windows-freefall-rebuild/ci.py -text
+/work/acp-integration/context_windows.py -text
+/work/acp-integration/desktop_tool_updates.py -text
+/work/acp-integration/family/shared-modules/xj3/windows/local-model.json -text
+/work/acp-integration/family/shared-modules/xj3/windows/local-tools.json -text
+/work/acp-integration/freefall-selected-window.rs -text
+/work/acp-integration/freefall_candidate.py -text
+/work/acp-integration/freefall_windows.py -text
+/jobs/u1-windows-freefall-rebuild/public-inputs.txt -text
