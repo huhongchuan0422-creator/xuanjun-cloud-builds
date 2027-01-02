@@ -38,7 +38,15 @@
         if(verified==null){NativeSessionStore.clear(this);return;}
         lastInteractionRenewal=android.os.SystemClock.elapsedRealtime();
         try{NativeSessionStore.write(this,verified,sessionNow());}
-        catch(Exception unavailable){NativeSessionStore.clear(this);}
+        catch(Exception unavailable){
+            // AtomicFile can still hold the last verified session after a failed renewal write.
+            try{
+                NativeSessionStore.State previous=NativeSessionStore.read(this,sessionNow());
+                if(previous!=null&&previous.account.equals(verified.account)&&
+                   previous.cookie.equals(verified.cookie)&&previous.csrf.equals(verified.csrf))return;
+            }catch(Exception unreadable){/* No verified local copy to retain. */}
+            NativeSessionStore.clear(this);
+        }
     }
 
     private static CookieManager resumeCookie(NativeSessionStore.State stored)throws IOException{
