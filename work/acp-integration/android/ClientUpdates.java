@@ -193,10 +193,12 @@ public final class ClientUpdates implements Application.ActivityLifecycleCallbac
         if(matchesDigest(apk,size,hash)){
             verifyArchive(manager,installed,apk,app,code);
         }else{
-            if(directory.getUsableSpace()<size*2+32*1024*1024)throw new IOException();
             // Android's archive parser expects an .apk suffix. Keep the staged file separate
             // from every verified APK until its digest and signer have been checked.
             File part=new File(directory,hash+".part.apk");
+            // A killed download may leave a partial file that would prevent its own retry.
+            if(part.isFile()&&!part.delete())throw new IOException("unfinished download");
+            if(directory.getUsableSpace()<size*2+32*1024*1024)throw new IOException();
             HttpsURLConnection download=connection(path+code+".apk");
             try{
                 if(download.getResponseCode()!=200||download.getContentLengthLong()!=size)throw new IOException();

@@ -1049,7 +1049,6 @@
                 roomDetails.addView(content);
                 roomDetails.addView(next,lp(-1,dp(44),10));
                 panel.addView(roomDetails);
-                if(page.messages.isEmpty())content.addView(text("暂无可读消息",14,INK,false));
                 append(page);
                 dialog(title,panel);window=overlay;
                 View.OnAttachStateChangeListener lifetime=new View.OnAttachStateChangeListener(){
@@ -1063,6 +1062,9 @@
                 });
             }
             void append(MessageInbox.Room room){
+                if(room.messages.isEmpty()&&content.getChildCount()==0)
+                    content.addView(text("暂无可读消息",14,INK,false));
+                else if(!room.messages.isEmpty()&&page.after==0)content.removeAllViews();
                 for(MessageInbox.Message entry:room.messages){
                     TextView message=text((entry.own?"本人":entry.author)+"\n"+
                         (entry.content==null?"消息正文暂不可读":entry.content),14,INK,false);
@@ -1081,14 +1083,15 @@
                 UnifiedMembership member=grantFor(link);
                 if(member==null){close();return;}
                 reading=true;next.setEnabled(false);
-                // While the dialog stays open, recheck authorization without retrieving the same message bodies.
-                host.openMessageRoom(member,link,revision,append?page.after:Long.MAX_VALUE,room->{
+                // Leave pending history to the load button; at the end, fetch only new messages.
+                boolean loadMessages=append||!page.more;
+                host.openMessageRoom(member,link,revision,loadMessages?page.after:Long.MAX_VALUE,room->{
                     if(!visible())return;
                     reading=false;next.setEnabled(true);
                     if(grantFor(link)==null){close();return;}
                     groupVerified=room.groupChat;
                     groupActions.setVisibility(groupVerified?View.VISIBLE:View.GONE);
-                    if(append)append(room);
+                    if(loadMessages)append(room);
                 },()->{
                     if(!visible())return;
                     close();problem="共享会话权限无法核对，已关闭。";renderStatus();

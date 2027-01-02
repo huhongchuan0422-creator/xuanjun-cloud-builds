@@ -105,6 +105,7 @@ partial class Workspace {
     Button identityButton;
     readonly Popup identityPopup=new Popup{Placement=PlacementMode.Bottom,StaysOpen=false,AllowsTransparency=true};
     int membershipRead,memberSelection;
+    const string MembershipReadFailed="暂时无法核对企业授权，请刷新。";
     string membershipStatus="尚未读取企业授权。";
     Action refreshIdentityChoices;
 
@@ -361,14 +362,20 @@ partial class Workspace {
                 throw new InvalidDataException();
             result=rows.ToDictionary(x=>x.org);
             if(monitor&&result.Count==memberships.Count&&result.Values.All(item=>
-                HasUnifiedMember(item)&&memberships[item.org].company==item.company))return;
+                HasUnifiedMember(item)&&memberships[item.org].company==item.company)){
+                if(membershipStatus==MembershipReadFailed){
+                    membershipStatus="";
+                    if(refreshIdentityChoices!=null)refreshIdentityChoices();
+                }
+                return;
+            }
             membershipStatus="";
         }catch(CenterSession.Expired){
             if(session==source&&seq==membershipRead)ForgetAccount();
             return;
         }catch(Exception){
             if(monitor||session!=source||seq!=membershipRead)return;
-            membershipStatus="暂时无法核对企业授权，请刷新。";
+            membershipStatus=MembershipReadFailed;
             if(account==null&&memberships.Count==0)ApplyUnifiedIdentity(false);
             if(refreshIdentityChoices!=null)refreshIdentityChoices();
             return;
